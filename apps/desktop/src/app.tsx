@@ -56,6 +56,7 @@ import type { StorageReadyStatus } from "./lib/store/storage";
 import type { FontInfo } from "./types/mods";
 import { usePerfBackgroundSync } from "@/hooks/performance/use-perf-background-sync";
 import { useHostedSourcesSync } from "@/hooks/use-hosted-sources-sync";
+import { usePublishGameStatus } from "@/lib/squads/use-publish-game-status";
 import { usePublishLoadout } from "@/lib/squads/use-publish-loadout";
 import { useSyncJoinLinks } from "@/lib/squads/use-sync-join-links";
 
@@ -89,6 +90,7 @@ const App = ({ runtime, storage }: AppProps) => {
   usePerfBackgroundSync();
   useHostedSourcesSync();
   usePublishLoadout();
+  usePublishGameStatus();
   useSyncJoinLinks();
   useIngestToolInit(integrations?.ingestion !== "disabled");
   const { t } = useTranslation();

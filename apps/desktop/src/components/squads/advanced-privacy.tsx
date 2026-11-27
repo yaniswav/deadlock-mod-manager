@@ -25,6 +25,10 @@ export const AdvancedPrivacy = ({
   const { t } = useTranslation();
   const shareSkins = usePersistedStore((state) => state.shareSkins);
   const setShareSkins = usePersistedStore((state) => state.setShareSkins);
+  const showWhenInGame = usePersistedStore((state) => state.showWhenInGame);
+  const setShowWhenInGame = usePersistedStore(
+    (state) => state.setShowWhenInGame,
+  );
 
   return (
     <Section
@@ -36,6 +40,13 @@ export const AdvancedPrivacy = ({
         id='toggle-share-skins'
         onCheckedChange={setShareSkins}
         title={t("settings.shareSkins")}
+      />
+      <SettingToggleRow
+        checked={showWhenInGame}
+        description={t("settings.showWhenInGameDescription")}
+        id='toggle-show-when-in-game'
+        onCheckedChange={setShowWhenInGame}
+        title={t("settings.showWhenInGame")}
       />
       {steamId !== null && (
         <SquadSharingToggles serverOrigin={serverOrigin} steamId={steamId} />

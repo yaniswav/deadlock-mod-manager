@@ -59,10 +59,16 @@ export const SquadsHeader = ({
         )}
         {onlineFriends && (
           <p className='text-muted-foreground'>
-            {t("squads.header.friendsOnline", {
-              online: onlineFriends.online,
-              count: onlineFriends.total,
-            })}
+            {t(
+              onlineFriends.playing > 0
+                ? "squads.header.friendsOnlinePlaying"
+                : "squads.header.friendsOnline",
+              {
+                online: onlineFriends.online,
+                playing: onlineFriends.playing,
+                count: onlineFriends.total,
+              },
+            )}
           </p>
         )}
       </div>

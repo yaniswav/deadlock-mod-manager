@@ -13,6 +13,7 @@ import {
   type SquadInvite,
   squadInviteSchema,
   type UpdateProfileInput,
+  type UpdateStatusInput,
   squadSchema,
   squadsResponseSchema,
 } from "@deadlock-mods/shared";
@@ -97,6 +98,12 @@ export const updateProfile = (
   input: UpdateProfileInput,
 ): Promise<null> =>
   syncRequest(serverOrigin, "PUT", "/v1/me", noContent, input);
+
+export const updateGameStatus = (
+  serverOrigin: string,
+  input: UpdateStatusInput,
+): Promise<null> =>
+  syncRequest(serverOrigin, "PUT", "/v1/me/status", noContent, input);
 
 export type SquadErrorKind =
   | "unauthorized"

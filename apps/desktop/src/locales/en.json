@@ -4310,6 +4310,8 @@
     "squads_other": "{{count}} squads",
     "onlineFriends_one": "{{count}} friend online",
     "onlineFriends_other": "{{count}} friends online",
+    "onlineFriendsPlaying_one": "{{count}} friend online, {{playing}} playing",
+    "onlineFriendsPlaying_other": "{{count}} friends online, {{playing}} playing",
     "lastSync": "Last synced {{time}}",
     "neverSynced": "Not synced yet",
     "friendSkinsOn_one": "{{count}} friend skin on",
@@ -4429,7 +4431,9 @@
     "header": {
       "signedInAs": "Signed in as {{name}}",
       "friendsOnline_one": "{{online}} of {{count}} friend online",
-      "friendsOnline_other": "{{online}} of {{count}} friends online"
+      "friendsOnline_other": "{{online}} of {{count}} friends online",
+      "friendsOnlinePlaying_one": "{{online}} of {{count}} friend online, {{playing}} playing",
+      "friendsOnlinePlaying_other": "{{online}} of {{count}} friends online, {{playing}} playing"
     },
     "setup": {
       "label": "Paste an invite link or a sync server address",
@@ -4565,6 +4569,7 @@
       "unnamed": "Player …{{id}}",
       "online": "Online",
       "offline": "Offline",
+      "playing": "In game",
       "kick": "Remove",
       "notSharing": "Not sharing skins",
       "noLoadout": "Shares skins but has none on yet",
@@ -4673,6 +4678,8 @@
     "skinSyncOpenSquads": "Open Squads",
     "shareSkins": "Share my skins with my squads",
     "shareSkinsDescription": "Your active skins are sent to the sync server so your squads can see and use them. Turn this off to stop sharing in every squad.",
+    "showWhenInGame": "Show friends when I'm playing",
+    "showWhenInGameDescription": "Your squads see a controller badge while your game is running. Off: you only appear as online.",
     "allowNsfwFromSquads": "Allow NSFW skins from squads",
     "allowNsfwFromSquadsDescription": "Skins your squad members share are blocked when they are NSFW or not rated. Turning this on also needs NSFW content to be shown in the app settings.",
     "integrations": "Integrations",

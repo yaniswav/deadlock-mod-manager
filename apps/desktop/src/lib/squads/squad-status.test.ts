@@ -17,19 +17,20 @@ const seen = (minutesAgo: number) =>
 
 const squad = (
   id: string,
-  members: [string, string | null | undefined][],
+  members: [string, string | null | undefined, boolean?][],
 ): Squad => ({
   id,
   name: id,
   ownerSteamId: SELF,
   expiresAt: null,
   createdAt: seen(60),
-  members: members.map(([steamId, lastSeenAt]) => ({
+  members: members.map(([steamId, lastSeenAt, inGame]) => ({
     steamId,
     sharesSkins: true,
     joinedAt: seen(60),
     loadout: null,
     lastSeenAt,
+    inGame,
   })),
 });
 
@@ -126,6 +127,24 @@ describe("squadStatusView", () => {
     });
   });
 
+  it("adds the friends playing to the online line", () => {
+    const view = squadStatusView(
+      input({
+        squads: [
+          squad("a", [
+            [SELF, seen(0), true],
+            [ANA, seen(1), true],
+            [BEN, seen(1)],
+          ]),
+        ],
+      }),
+    );
+    expect(view.lines).toContainEqual({
+      key: "squadStatus.onlineFriendsPlaying",
+      params: { count: 2, playing: 1 },
+    });
+  });
+
   it("drops the name when none was sent and the counts while the squads are unknown", () => {
     const view = squadStatusView(
       input({ displayName: null, squads: undefined, lastSyncAt: null }),
@@ -168,12 +187,28 @@ describe("squadHeadcount", () => {
     expect(squadHeadcount(squads, SELF, NOW)).toEqual({
       squads: 2,
       onlineFriends: 1,
+      playingFriends: 0,
+    });
+  });
+
+  it("counts a playing friend as online and as playing, not the user or a stale flag", () => {
+    const squads = [
+      squad("a", [
+        [SELF, seen(0), true],
+        [ANA, seen(1), true],
+        [BEN, seen(30), true],
+      ]),
+    ];
+    expect(squadHeadcount(squads, SELF, NOW)).toEqual({
+      squads: 1,
+      onlineFriends: 1,
+      playingFriends: 1,
     });
   });
 
   it("counts nobody online when the server does not report presence", () => {
     expect(squadHeadcount([squad("a", [[ANA, undefined]])], SELF, NOW)).toEqual(
-      { squads: 1, onlineFriends: 0 },
+      { squads: 1, onlineFriends: 0, playingFriends: 0 },
     );
   });
 });

@@ -1,7 +1,11 @@
-import type { Squad } from "@deadlock-mods/shared";
-import { memberPresence } from "@/lib/squads/presence";
+import type { Squad, SquadMember } from "@deadlock-mods/shared";
+import { memberStatus } from "@/lib/squads/presence";
 
-export type OnlineFriends = { online: number; total: number };
+export type OnlineFriends = {
+  online: number;
+  playing: number;
+  total: number;
+};
 
 /** Friends across every squad, each counted once; null when there are none or the server does not report presence. */
 export const countOnlineFriends = (
@@ -9,20 +13,22 @@ export const countOnlineFriends = (
   selfSteamId: string,
   now: number,
 ): OnlineFriends | null => {
-  const lastSeen = new Map<string, string | null | undefined>();
+  const friends = new Map<string, SquadMember>();
   for (const squad of squads) {
     for (const member of squad.members) {
       if (member.steamId !== selfSteamId) {
-        lastSeen.set(member.steamId, member.lastSeenAt);
+        friends.set(member.steamId, member);
       }
     }
   }
-  const presences = [...lastSeen.values()].map((seen) =>
-    memberPresence(seen, now),
+  const statuses = [...friends.values()].map((member) =>
+    memberStatus(member.lastSeenAt, member.inGame, now),
   );
-  if (presences.every((presence) => presence === "unknown")) return null;
+  if (statuses.every((status) => status === "unknown")) return null;
+  const playing = statuses.filter((status) => status === "playing").length;
   return {
-    online: presences.filter((presence) => presence === "online").length,
-    total: presences.length,
+    online: statuses.filter((status) => status === "online").length + playing,
+    playing,
+    total: statuses.length,
   };
 };

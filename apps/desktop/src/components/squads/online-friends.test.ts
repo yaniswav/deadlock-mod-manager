@@ -10,12 +10,14 @@ const OLD = "2026-01-01T10:00:00Z";
 const member = (
   steamId: string,
   lastSeenAt: string | null | undefined,
+  inGame?: boolean | null,
 ): SquadMember => ({
   steamId,
   sharesSkins: true,
   joinedAt: OLD,
   loadout: null,
   lastSeenAt,
+  inGame,
 });
 
 const squad = (id: string, members: SquadMember[]): Squad => ({
@@ -40,7 +42,25 @@ describe("countOnlineFriends", () => {
 
     expect(countOnlineFriends(squads, SELF, NOW)).toEqual({
       online: 1,
+      playing: 0,
       total: 2,
+    });
+  });
+
+  it("counts a playing friend as online too, and ignores a stale or hidden in-game flag", () => {
+    const squads = [
+      squad("a", [
+        member("76561198000000002", RECENT, true),
+        member("76561198000000003", RECENT, null),
+        member("76561198000000004", RECENT, false),
+        member("76561198000000005", OLD, true),
+      ]),
+    ];
+
+    expect(countOnlineFriends(squads, SELF, NOW)).toEqual({
+      online: 3,
+      playing: 1,
+      total: 4,
     });
   });
 

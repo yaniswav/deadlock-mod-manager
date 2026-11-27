@@ -13,6 +13,8 @@ export const isReceptionMode = (value: string): value is ReceptionMode =>
 export type SyncServerState = {
   syncServerUrl: string | null;
   shareSkins: boolean;
+  /** Squad members see a playing badge while the game runs; off leaves them only the online dot. */
+  showWhenInGame: boolean;
   allowNsfwFromSquads: boolean;
   /** Null until the user answers the first-squad question; until then nothing goes on by itself. */
   receptionDefault: ReceptionMode | null;
@@ -28,6 +30,7 @@ export type SyncServerState = {
   dismissedFriendSkins: Record<string, true>;
   setSyncServerUrl: (url: string | null) => void;
   setShareSkins: (share: boolean) => void;
+  setShowWhenInGame: (show: boolean) => void;
   setAllowNsfwFromSquads: (allow: boolean) => void;
   setReceptionDefault: (mode: ReceptionMode) => void;
   setOnlyWhenOnline: (only: boolean) => void;
@@ -77,6 +80,7 @@ export const createSyncServerSlice: StateCreator<
 > = (set) => ({
   syncServerUrl: null,
   shareSkins: false,
+  showWhenInGame: true,
   allowNsfwFromSquads: false,
   receptionDefault: null,
   onlyWhenOnline: true,
@@ -96,6 +100,7 @@ export const createSyncServerSlice: StateCreator<
         : {
             syncServerUrl: url,
             shareSkins: false,
+            showWhenInGame: true,
             allowNsfwFromSquads: false,
             receptionDefault: null,
             onlyWhenOnline: true,
@@ -108,6 +113,8 @@ export const createSyncServerSlice: StateCreator<
     ),
 
   setShareSkins: (share) => set({ shareSkins: share }),
+
+  setShowWhenInGame: (show) => set({ showWhenInGame: show }),
 
   setAllowNsfwFromSquads: (allow) => set({ allowNsfwFromSquads: allow }),
 

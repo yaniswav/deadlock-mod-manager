@@ -1,6 +1,6 @@
 import type { Squad } from "@deadlock-mods/shared";
 import { formatDistance } from "date-fns";
-import { memberPresence } from "./presence";
+import { memberStatus } from "./presence";
 import type { SquadActivityEvent } from "./squad-activity";
 
 export type SquadStatusState =
@@ -66,7 +66,11 @@ export const squadStatusState = ({
   return friendSkinsOn > 0 ? "active" : "idle";
 };
 
-type SquadHeadcount = { squads: number; onlineFriends: number };
+type SquadHeadcount = {
+  squads: number;
+  onlineFriends: number;
+  playingFriends: number;
+};
 
 /** The user's squads, and the other members seen lately in any of them, each counted once. */
 export const squadHeadcount = (
@@ -75,17 +79,22 @@ export const squadHeadcount = (
   now: number,
 ): SquadHeadcount => {
   const online = new Set<string>();
+  const playing = new Set<string>();
   for (const squad of squads) {
     for (const member of squad.members) {
-      if (
-        member.steamId !== selfSteamId &&
-        memberPresence(member.lastSeenAt, now) === "online"
-      ) {
+      if (member.steamId === selfSteamId) continue;
+      const status = memberStatus(member.lastSeenAt, member.inGame, now);
+      if (status === "online" || status === "playing") {
         online.add(member.steamId);
       }
+      if (status === "playing") playing.add(member.steamId);
     }
   }
-  return { squads: squads.length, onlineFriends: online.size };
+  return {
+    squads: squads.length,
+    onlineFriends: online.size,
+    playingFriends: playing.size,
+  };
 };
 
 const serverHost = (serverUrl: string): string =>
@@ -130,10 +139,18 @@ export const squadStatusView = (input: SquadStatusInput): SquadStatusView => {
     const headcount = squadHeadcount(squads, input.selfSteamId, now);
     lines.push(
       { key: "squadStatus.squads", params: { count: headcount.squads } },
-      {
-        key: "squadStatus.onlineFriends",
-        params: { count: headcount.onlineFriends },
-      },
+      headcount.playingFriends > 0
+        ? {
+            key: "squadStatus.onlineFriendsPlaying",
+            params: {
+              count: headcount.onlineFriends,
+              playing: headcount.playingFriends,
+            },
+          }
+        : {
+            key: "squadStatus.onlineFriends",
+            params: { count: headcount.onlineFriends },
+          },
     );
   }
 

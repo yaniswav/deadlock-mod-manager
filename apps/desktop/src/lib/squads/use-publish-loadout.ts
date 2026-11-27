@@ -75,7 +75,7 @@ const isRetryable = (error: Error): boolean =>
     error instanceof ValidationError
   );
 
-const isSignedIn = (origin: string): Promise<boolean> =>
+export const isSignedIn = (origin: string): Promise<boolean> =>
   queryClient
     .fetchQuery({
       queryKey: syncLoginStatusKey(origin),

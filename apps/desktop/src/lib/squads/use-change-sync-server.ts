@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { usePersistedStore } from "@/lib/store";
 import { leaveSyncServer } from "./leave-sync-server";
+import { clearRemoteGameStatus } from "./use-publish-game-status";
 import { clearRemoteLoadout } from "./use-publish-loadout";
 import { useSquadsSignOut } from "./use-squads";
 
@@ -13,6 +14,7 @@ export const useChangeSyncServer = () => {
       if (current !== null && next !== current) {
         await leaveSyncServer(current, {
           clearLoadout: clearRemoteLoadout,
+          clearStatus: clearRemoteGameStatus,
           signOut,
         });
       }

@@ -18,6 +18,7 @@ describe("sync server slice", () => {
     expect(createTestStore().getState()).toMatchObject({
       syncServerUrl: null,
       shareSkins: false,
+      showWhenInGame: true,
       receptionDefault: null,
       onlyWhenOnline: true,
       syncDisplayName: null,
@@ -43,6 +44,17 @@ describe("sync server slice", () => {
     store.getState().setSyncServerUrl(null);
     expect(store.getState().syncServerUrl).toBeNull();
     expect(store.getState().shareSkins).toBe(false);
+  });
+
+  it("shows the playing status again when the server changes", () => {
+    const store = createTestStore();
+    store.getState().setSyncServerUrl("https://sync.example.com");
+    store.getState().setShowWhenInGame(false);
+    store.getState().setSyncServerUrl("https://sync.example.com");
+    expect(store.getState().showWhenInGame).toBe(false);
+
+    store.getState().setSyncServerUrl("https://other.example.com");
+    expect(store.getState().showWhenInGame).toBe(true);
   });
 
   it("blocks NSFW squad skins by default and drops the opt-in when the server changes", () => {

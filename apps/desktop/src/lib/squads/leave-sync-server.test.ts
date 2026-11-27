@@ -4,7 +4,7 @@ import { leaveSyncServer } from "./leave-sync-server";
 const ORIGIN = "https://a.example.com";
 
 describe("leaveSyncServer", () => {
-  it("clears the loadout before signing out", async () => {
+  it("clears the loadout and the status before signing out", async () => {
     const events: string[] = [];
     await leaveSyncServer(ORIGIN, {
       clearLoadout: async (origin) => {
@@ -12,12 +12,16 @@ describe("leaveSyncServer", () => {
         await Promise.resolve();
         events.push("clear:end");
       },
+      clearStatus: async (origin) => {
+        events.push(`status:${origin}`);
+      },
       signOut: async (origin) => {
         events.push(`signOut:${origin}`);
       },
     });
     expect(events).toEqual([
       `clear:start:${ORIGIN}`,
+      `status:${ORIGIN}`,
       "clear:end",
       `signOut:${ORIGIN}`,
     ]);
@@ -27,6 +31,7 @@ describe("leaveSyncServer", () => {
     const signedOut: string[] = [];
     await leaveSyncServer(ORIGIN, {
       clearLoadout: () => Promise.reject(new Error("offline")),
+      clearStatus: async () => {},
       signOut: async (origin) => {
         signedOut.push(origin);
       },
@@ -38,6 +43,7 @@ describe("leaveSyncServer", () => {
     const signedOut: string[] = [];
     await leaveSyncServer(ORIGIN, {
       clearLoadout: () => new Promise<void>(() => {}),
+      clearStatus: async () => {},
       signOut: async (origin) => {
         signedOut.push(origin);
       },
