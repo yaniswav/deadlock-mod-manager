@@ -32,7 +32,8 @@ const build = (
   mods: LoadoutSourceMod[],
   friendPlacedModIds: ReadonlySet<string> = new Set(),
   displacedMods: LoadoutSourceMod[] = [],
-) => buildLoadout({ mods, friendPlacedModIds, displacedMods });
+  mainHeroes: readonly string[] = [],
+) => buildLoadout({ mods, friendPlacedModIds, displacedMods, mainHeroes });
 
 const downloads = (...names: string[]) =>
   names.map((name) => ({ name, url: `https://files.example/${name}` }));
@@ -140,6 +141,19 @@ describe("buildLoadout", () => {
     expect(result.loadout).toEqual({ version: "1", heroes: [] });
     expect(result.dropped).toEqual({ heroes: 0, mods: 0 });
     expect(loadoutSchema.safeParse(result.loadout).success).toBe(true);
+  });
+
+  it("publishes only the main heroes' skins when any are picked", () => {
+    const mods = [makeMod("100"), makeMod("300", { heroOverride: "Wraith" })];
+    const result = build(mods, new Set(), [], ["Wraith"]);
+    expect(result.loadout.heroes).toEqual([
+      { heroKey: "Wraith", mods: [{ remoteId: "300", submissionType: "mod" }] },
+    ]);
+    expect(result.dropped).toEqual({ heroes: 0, mods: 0 });
+
+    const none = build(mods, new Set(), [], ["Abrams"]);
+    expect(none.loadout).toEqual({ version: "1", heroes: [] });
+    expect(loadoutsEqual(none.loadout, result.loadout)).toBe(false);
   });
 
   it("truncates to the per-hero cap and reports the drop", () => {

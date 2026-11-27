@@ -4,7 +4,7 @@ import { leaveSyncServer } from "./leave-sync-server";
 const ORIGIN = "https://a.example.com";
 
 describe("leaveSyncServer", () => {
-  it("clears the loadout and the status before signing out", async () => {
+  it("clears the loadout, the status and the mains before signing out", async () => {
     const events: string[] = [];
     await leaveSyncServer(ORIGIN, {
       clearLoadout: async (origin) => {
@@ -15,6 +15,9 @@ describe("leaveSyncServer", () => {
       clearStatus: async (origin) => {
         events.push(`status:${origin}`);
       },
+      clearMains: async (origin) => {
+        events.push(`mains:${origin}`);
+      },
       signOut: async (origin) => {
         events.push(`signOut:${origin}`);
       },
@@ -22,6 +25,7 @@ describe("leaveSyncServer", () => {
     expect(events).toEqual([
       `clear:start:${ORIGIN}`,
       `status:${ORIGIN}`,
+      `mains:${ORIGIN}`,
       "clear:end",
       `signOut:${ORIGIN}`,
     ]);
@@ -32,6 +36,7 @@ describe("leaveSyncServer", () => {
     await leaveSyncServer(ORIGIN, {
       clearLoadout: () => Promise.reject(new Error("offline")),
       clearStatus: async () => {},
+      clearMains: async () => {},
       signOut: async (origin) => {
         signedOut.push(origin);
       },
@@ -44,6 +49,7 @@ describe("leaveSyncServer", () => {
     await leaveSyncServer(ORIGIN, {
       clearLoadout: () => new Promise<void>(() => {}),
       clearStatus: async () => {},
+      clearMains: async () => {},
       signOut: async (origin) => {
         signedOut.push(origin);
       },

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { MAX_MAIN_HEROES } from "@deadlock-mods/shared";
 import { create } from "zustand";
 import type { ProvenanceRecord } from "@/lib/squads/provenance";
 import { createProfileId } from "@/types/profiles";
@@ -200,5 +201,38 @@ describe("sync server slice", () => {
       { ...pending, restoreOnly: true },
       settled,
     ]);
+  });
+
+  it("caps main heroes at the limit and keeps them across a server change", () => {
+    const store = createTestStore();
+    expect(store.getState().mainHeroes).toEqual([]);
+    const heroes = Array.from(
+      { length: MAX_MAIN_HEROES + 1 },
+      (_, index) => `Hero ${index}`,
+    );
+
+    store.getState().setMainHeroes(["Haze", "Haze", "Wraith"]);
+    store.getState().setSyncServerUrl("https://other.example.com");
+    expect(store.getState().mainHeroes).toEqual(["Haze", "Wraith"]);
+
+    store.getState().setMainHeroes(heroes);
+    expect(store.getState().mainHeroes).toHaveLength(MAX_MAIN_HEROES);
+  });
+
+  it("keeps tiers on mains only, dropping a hero's tier with the hero", () => {
+    const store = createTestStore();
+    expect(store.getState().mainPriorities).toEqual({});
+
+    store
+      .getState()
+      .setMainHeroes(["Haze", "Wraith"], { Haze: "top", Abrams: "high" });
+    expect(store.getState().mainPriorities).toEqual({ Haze: "top" });
+
+    store.getState().setMainHeroes(["Wraith"]);
+    expect(store.getState().mainPriorities).toEqual({});
+
+    store.getState().setMainHeroes(["Haze", "Wraith"], { Wraith: "high" });
+    store.getState().setMainHeroes(["Haze", "Wraith", "Abrams"]);
+    expect(store.getState().mainPriorities).toEqual({ Wraith: "high" });
   });
 });

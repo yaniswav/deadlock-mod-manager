@@ -7,10 +7,13 @@ import { useTranslation } from "react-i18next";
 import { memberLabel } from "@/lib/squads/member-label";
 import { memberStatus } from "@/lib/squads/presence";
 import { useKickMember } from "@/lib/squads/use-squads";
+import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { ConfirmSquadActionDialog } from "./confirm-squad-action-dialog";
+import { EditMainHeroesDialog } from "./edit-main-heroes-dialog";
 import { MemberActivity } from "./member-activity";
 import { MemberLoadout } from "./member-loadout";
+import { MemberMains } from "./member-mains";
 import { MemberReceptionStatus } from "./member-reception-status";
 
 type SquadMemberRowProps = {
@@ -31,6 +34,10 @@ export const SquadMemberRow = ({
   const { t } = useTranslation();
   const kick = useKickMember(serverOrigin, squad.id);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [editHeroesOpen, setEditHeroesOpen] = useState(false);
+  const localMains = usePersistedStore((state) => state.mainHeroes);
+  const localPriorities = usePersistedStore((state) => state.mainPriorities);
+  const showLocalMains = isSelf && localMains.length > 0;
   const name = memberLabel(member);
   const status = memberStatus(member.lastSeenAt, member.inGame, Date.now());
 
@@ -59,6 +66,12 @@ export const SquadMemberRow = ({
           <span className='truncate font-bold text-sm' title={member.steamId}>
             {name}
           </span>
+          <MemberMains
+            mains={showLocalMains ? localMains : member.mains}
+            priorities={
+              showLocalMains ? localPriorities : member.mainPriorities
+            }
+          />
           {member.steamId === squad.ownerSteamId && (
             <Badge variant='secondary'>{t("squads.member.owner")}</Badge>
           )}
@@ -68,6 +81,14 @@ export const SquadMemberRow = ({
           )}
         </div>
         <div className='flex flex-wrap items-center gap-2'>
+          {isSelf && (
+            <Button
+              onClick={() => setEditHeroesOpen(true)}
+              size='sm'
+              variant='outline'>
+              {t("squads.member.editHeroes")}
+            </Button>
+          )}
           {canKick && (
             <Button
               disabled={kick.isPending}
@@ -80,7 +101,10 @@ export const SquadMemberRow = ({
         </div>
       </div>
       {member.loadout && member.sharesSkins ? (
-        <MemberLoadout loadout={member.loadout.loadout} />
+        <MemberLoadout
+          canChangeSkins={isSelf}
+          loadout={member.loadout.loadout}
+        />
       ) : (
         <p className='text-muted-foreground text-sm'>
           {member.sharesSkins
@@ -100,6 +124,13 @@ export const SquadMemberRow = ({
         open={confirmOpen}
         title={t("squads.confirm.kickTitle")}
       />
+      {isSelf && (
+        <EditMainHeroesDialog
+          onOpenChange={setEditHeroesOpen}
+          open={editHeroesOpen}
+          steamId={member.steamId}
+        />
+      )}
     </li>
   );
 };

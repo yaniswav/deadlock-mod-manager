@@ -46,6 +46,11 @@ const member = (
   },
 });
 
+const tiered = (
+  base: SquadMemberState,
+  priorities: SquadMemberState["priorities"],
+): SquadMemberState => ({ ...base, priorities });
+
 const allowed = (overrides: Partial<ModVerdict> = {}): ModVerdict => ({
   inCatalog: true,
   skinForHero: true,
@@ -437,6 +442,142 @@ describe("planReconciliation", () => {
       expect(kinds(actions)).toEqual(["install", "skip"]);
       expect(findAction(actions, "skip").memberId).toBe("alice");
       expect(findAction(actions, "install").record.memberId).toBe("bob");
+    });
+  });
+
+  describe("main hero priority", () => {
+    const alicePlaced = (displaced: string[] = []) => ({
+      activeSkins: { haze: ["h1", ...displaced] },
+      records: [record("haze", "alice", "h1", displaced)],
+    });
+
+    it.each([
+      ["top priority over none", undefined, { haze: "top" }],
+      ["top priority over priority", { haze: "high" }, { haze: "top" }],
+      [
+        "priority over a tier on another hero",
+        { yamato: "top" },
+        { haze: "high" },
+      ],
+    ] as const)(
+      "gives the hero to %s, whatever the join order",
+      (_, alicePriorities, bobPriorities) => {
+        const install = findAction(
+          plan(
+            scenario({
+              members: [
+                tiered(
+                  member("alice", "auto", { haze: ["h1"] }),
+                  alicePriorities,
+                ),
+                tiered(member("bob", "auto", { haze: ["h2"] }), bobPriorities),
+              ],
+              verdicts: { h1: allowed(), h2: allowed() },
+            }),
+          ),
+          "install",
+        );
+
+        expect(install.record.memberId).toBe("bob");
+      },
+    );
+
+    it("hands a placed skin to a higher tier once, then never swaps back", () => {
+      let world = scenario({
+        ...alicePlaced(),
+        members: [
+          member("alice", "auto", { haze: ["h1"] }),
+          tiered(member("bob", "auto", { haze: ["h2"] }), { haze: "top" }),
+        ],
+        verdicts: { h1: allowed(), h2: allowed() },
+      });
+      const first = plan(world);
+      expect(kinds(first)).toEqual(["restore", "install"]);
+      expect(findAction(first, "install").record).toEqual(
+        record("haze", "bob", "h2", [], true),
+      );
+
+      for (let cycle = 0; cycle < 3; cycle++) {
+        world = apply(world, plan(world));
+        expect(world.activeSkins.haze).toEqual(["h2"]);
+        expect(plan(world)).toEqual([]);
+      }
+    });
+
+    it("keeps the placed skin against an equal tier", () => {
+      const actions = plan(
+        scenario({
+          ...alicePlaced(),
+          members: [
+            tiered(member("bob", "auto", { haze: ["h2"] }), { haze: "high" }),
+            tiered(member("alice", "auto", { haze: ["h1"] }), { haze: "high" }),
+          ],
+          verdicts: { h1: allowed(), h2: allowed() },
+        }),
+      );
+
+      expect(actions).toEqual([]);
+    });
+
+    it("takes nothing for an offline higher tier", () => {
+      const actions = plan(
+        scenario({
+          ...alicePlaced(),
+          members: [
+            member("alice", "auto", { haze: ["h1"] }),
+            tiered(member("bob", "auto", { haze: ["h2"] }, 1, false), {
+              haze: "top",
+            }),
+          ],
+          verdicts: { h1: allowed(), h2: allowed() },
+        }),
+      );
+
+      expect(actions).toEqual([]);
+    });
+
+    it("leaves a placed skin alone when the higher tier publishes the same mod", () => {
+      const actions = plan(
+        scenario({
+          ...alicePlaced(),
+          members: [
+            member("alice", "auto", { haze: ["h1"] }),
+            tiered(member("bob", "auto", { haze: ["h1"] }), { haze: "top" }),
+          ],
+          verdicts: { h1: allowed() },
+        }),
+      );
+
+      expect(actions).toEqual([]);
+    });
+
+    it("keeps a placed skin that displaced the user's own when a higher tier could not replace it", () => {
+      const start = scenario({
+        ...alicePlaced(["mine"]),
+        activeSkins: { haze: ["h1"] },
+        members: [
+          member("alice", "auto", { haze: ["h1"] }),
+          tiered(member("bob", "auto", { haze: ["h2"] }), { haze: "top" }),
+        ],
+        verdicts: { h1: allowed(), h2: allowed(), mine: allowed() },
+      });
+
+      expect(plan(start)).toEqual([]);
+    });
+
+    it("keeps a placed skin when the higher tier is only proposed", () => {
+      const actions = plan(
+        scenario({
+          ...alicePlaced(),
+          members: [
+            member("alice", "auto", { haze: ["h1"] }),
+            tiered(member("bob", "ask", { haze: ["h2"] }), { haze: "top" }),
+          ],
+          verdicts: { h1: allowed(), h2: allowed() },
+        }),
+      );
+
+      expect(actions).toEqual([]);
     });
   });
 

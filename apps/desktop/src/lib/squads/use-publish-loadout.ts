@@ -139,6 +139,7 @@ export const usePublishLoadout = () => {
       const { loadout } = buildLoadout({
         mods: getEnabledMods(state),
         ...friendSkinsOnProfile(state),
+        mainHeroes: state.mainHeroes,
       });
       const plan = shouldPublish({
         syncServerUrl: state.syncServerUrl,
@@ -190,7 +191,8 @@ export const usePublishLoadout = () => {
         state.activeProfileId !== previous.activeProfileId ||
         state.syncServerUrl !== previous.syncServerUrl ||
         state.shareSkins !== previous.shareSkins ||
-        state.friendSkinRecords !== previous.friendSkinRecords
+        state.friendSkinRecords !== previous.friendSkinRecords ||
+        state.mainHeroes !== previous.mainHeroes
       ) {
         schedule();
       }

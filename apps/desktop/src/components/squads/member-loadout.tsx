@@ -1,10 +1,22 @@
 import type { Loadout } from "@deadlock-mods/shared";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { HeroIcon } from "@/components/heroes/hero-icon";
+import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
 import { useModNames } from "@/lib/squads/use-mod-names";
 
-export const MemberLoadout = ({ loadout }: { loadout: Loadout }) => {
+type MemberLoadoutProps = {
+  loadout: Loadout;
+  /** Offers a way to the Hero Skins page next to each hero: the user's own row. */
+  canChangeSkins?: boolean;
+};
+
+export const MemberLoadout = ({
+  loadout,
+  canChangeSkins = false,
+}: MemberLoadoutProps) => {
   const { t } = useTranslation();
+  const skinsEnabled = useFeatureEnabled("skins");
   const heroes = loadout.heroes
     .map((hero) => ({
       heroKey: hero.heroKey,
@@ -36,6 +48,13 @@ export const MemberLoadout = ({ loadout }: { loadout: Loadout }) => {
               )
               .join(", ")}
           </span>
+          {canChangeSkins && skinsEnabled && (
+            <Link
+              className='ml-auto shrink-0 text-muted-foreground text-xs underline-offset-4 hover:text-foreground hover:underline'
+              to='/skins'>
+              {t("squads.member.changeSkin")}
+            </Link>
+          )}
         </li>
       ))}
     </ul>

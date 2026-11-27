@@ -8,6 +8,7 @@ import { CaretDownIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { AdvancedContent } from "./advanced-content";
 import { AdvancedDisplayName } from "./advanced-display-name";
+import { AdvancedMainHeroes } from "./advanced-main-heroes";
 import { AdvancedPrivacy } from "./advanced-privacy";
 import { AdvancedReception } from "./advanced-reception";
 import { AdvancedServer } from "./advanced-server";
@@ -43,6 +44,7 @@ export const SquadsAdvanced = ({
           {steamId !== null && (
             <AdvancedDisplayName serverOrigin={serverOrigin} />
           )}
+          <AdvancedMainHeroes steamId={steamId} />
           <AdvancedReception
             serverOrigin={serverOrigin}
             signedIn={steamId !== null}

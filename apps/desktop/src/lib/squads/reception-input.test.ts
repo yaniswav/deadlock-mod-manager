@@ -183,6 +183,29 @@ describe("squadMembers", () => {
     expect(online(true)).toEqual([true, false, true, true, false]);
     expect(online(false)).toEqual([true, true, true, true, true]);
   });
+
+  it("reads tiers of each member's mains only, and none from older servers", () => {
+    const priorities = squadMembers(
+      [
+        squad("one", [
+          squadMember(ALICE, "2026-10-01T00:00:00.000Z", {
+            mains: ["Haze", "Wraith"],
+            mainPriorities: { Haze: "top", Abrams: "high" },
+          }),
+          squadMember(BOB, "2026-10-02T00:00:00.000Z", {
+            mains: ["Haze"],
+            mainPriorities: null,
+          }),
+          squadMember(CAROL, "2026-10-03T00:00:00.000Z"),
+        ]),
+      ],
+      SELF,
+      reception(),
+      NOW,
+    ).map((member) => member.priorities);
+
+    expect(priorities).toEqual([{ Haze: "top" }, undefined, undefined]);
+  });
 });
 
 const library = (

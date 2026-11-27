@@ -5,6 +5,7 @@ import {
   type SyncServerState,
 } from "@/lib/store/slices/sync-server";
 import { type LocalMod, ModStatus } from "@/types/mods";
+import { type MainPriorities, pruneMainPriorities } from "./main-priorities";
 import { memberPresence, type Presence } from "./presence";
 import type { ProvenanceRecord } from "./provenance";
 import { dismissedKey } from "./reconcile";
@@ -26,6 +27,17 @@ const PRESENCE_RANK = { offline: 0, unknown: 1, online: 2 } satisfies Record<
 >;
 
 const joinTime = (joinedAt: string) => Date.parse(joinedAt) || 0;
+
+/** Undefined when none is raised; older servers send neither field. */
+const memberPriorities = (
+  member: Pick<Squad["members"][number], "mains" | "mainPriorities">,
+): MainPriorities | undefined => {
+  const priorities = pruneMainPriorities(
+    member.mains ?? [],
+    member.mainPriorities ?? {},
+  );
+  return Object.keys(priorities).length > 0 ? priorities : undefined;
+};
 
 export type ReceptionSettings = Pick<
   SyncServerState,
@@ -56,6 +68,7 @@ export const squadMembers = (
       const published = member.sharesSkins ? member.loadout : null;
       const joinedAt = joinTime(member.joinedAt);
       const presence = memberPresence(member.lastSeenAt, now);
+      const priorities = memberPriorities(member);
       const known = seen.get(member.steamId);
       if (!known) {
         seen.set(member.steamId, {
@@ -64,6 +77,7 @@ export const squadMembers = (
           published,
           joinedAt,
           presence,
+          priorities,
         });
         continue;
       }
@@ -72,6 +86,7 @@ export const squadMembers = (
         known.presence = presence;
       }
       known.published ??= published;
+      known.priorities ??= priorities;
       known.joinedAt = Math.min(known.joinedAt, joinedAt);
     }
   }
@@ -79,11 +94,12 @@ export const squadMembers = (
     .sort(
       (a, b) => a.joinedAt - b.joinedAt || a.memberId.localeCompare(b.memberId),
     )
-    .map(({ memberId, mode, published, presence }) => ({
+    .map(({ memberId, mode, published, presence, priorities }) => ({
       memberId,
       mode,
       published,
       online: !settings.onlyWhenOnline || presence !== "offline",
+      priorities,
     }));
 };
 

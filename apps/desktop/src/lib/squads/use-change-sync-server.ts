@@ -3,9 +3,10 @@ import { usePersistedStore } from "@/lib/store";
 import { leaveSyncServer } from "./leave-sync-server";
 import { clearRemoteGameStatus } from "./use-publish-game-status";
 import { clearRemoteLoadout } from "./use-publish-loadout";
+import { clearRemoteMains } from "./use-publish-mains";
 import { useSquadsSignOut } from "./use-squads";
 
-/** Leaves the saved server (skins cleared there, then signed out) before saving `next`. */
+/** Leaves the saved server (skins, status and mains cleared there, then signed out) before saving `next`. */
 export const useChangeSyncServer = () => {
   const signOut = useSquadsSignOut();
   return useMutation({
@@ -15,6 +16,7 @@ export const useChangeSyncServer = () => {
         await leaveSyncServer(current, {
           clearLoadout: clearRemoteLoadout,
           clearStatus: clearRemoteGameStatus,
+          clearMains: clearRemoteMains,
           signOut,
         });
       }

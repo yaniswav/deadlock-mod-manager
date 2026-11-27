@@ -604,6 +604,293 @@ describe("display names", () => {
   });
 });
 
+const profileOf = async (
+  squadsOf: ReturnType<typeof setup>["squadsOf"],
+  viewer: string,
+  member: string,
+) => {
+  const found = (await squadsOf(viewer))[0]?.members.find(
+    (candidate) => candidate.steamId === member,
+  );
+  return { displayName: found?.displayName, mains: found?.mains };
+};
+
+const update = (
+  call: ReturnType<typeof setup>["call"],
+  caller: string,
+  input: UpdateProfileInput,
+) => call(caller, "PUT", "/v1/me", input);
+
+describe("mains", () => {
+  it("updates only the fields sent", async () => {
+    const { call, createSquad, join, squadsOf } = setup();
+    const { invite } = await createSquad(ALICE);
+    await join(BOB, invite.code);
+    const profile = () => profileOf(squadsOf, ALICE, BOB);
+
+    expect(await profile()).toEqual({ displayName: null, mains: null });
+
+    expect((await update(call, BOB, { displayName: "Bob" })).status).toBe(204);
+    expect(await profile()).toEqual({ displayName: "Bob", mains: null });
+
+    expect(
+      (await update(call, BOB, { mains: ["haze", "abrams"] })).status,
+    ).toBe(204);
+    expect(await profile()).toEqual({
+      displayName: "Bob",
+      mains: ["haze", "abrams"],
+    });
+
+    expect((await update(call, BOB, { displayName: "Robert" })).status).toBe(
+      204,
+    );
+    expect(await profile()).toEqual({
+      displayName: "Robert",
+      mains: ["haze", "abrams"],
+    });
+
+    expect(
+      (await update(call, BOB, { displayName: "Bobby", mains: ["lash"] }))
+        .status,
+    ).toBe(204);
+    expect(await profile()).toEqual({ displayName: "Bobby", mains: ["lash"] });
+  });
+
+  it("trims and dedupes keeping the first occurrence, and an empty list clears them", async () => {
+    const { call, createSquad, join, squadsOf } = setup();
+    const { invite } = await createSquad(ALICE);
+    await join(BOB, invite.code);
+
+    await update(call, BOB, { mains: ["haze", " abrams ", "haze", "abrams"] });
+    expect((await profileOf(squadsOf, ALICE, BOB)).mains).toEqual([
+      "haze",
+      "abrams",
+    ]);
+
+    await update(call, BOB, { displayName: "Bob", mains: [] });
+    expect(await profileOf(squadsOf, ALICE, BOB)).toEqual({
+      displayName: "Bob",
+      mains: null,
+    });
+  });
+
+  it("rejects more than 12 heroes, blank keys and a request with neither field", async () => {
+    const { call, createSquad, join, squadsOf } = setup();
+    const { invite } = await createSquad(ALICE);
+    await join(BOB, invite.code);
+    await update(call, BOB, { mains: ["haze"] });
+
+    const twelve = Array.from({ length: 12 }, (_, index) => `hero_${index}`);
+    expect(
+      (await update(call, BOB, { mains: [...twelve, "extra"] })).status,
+    ).toBe(400);
+    expect((await update(call, BOB, { mains: [" "] })).status).toBe(400);
+    expect((await update(call, BOB, {})).status).toBe(400);
+    expect((await profileOf(squadsOf, ALICE, BOB)).mains).toEqual(["haze"]);
+
+    expect((await update(call, BOB, { mains: twelve })).status).toBe(204);
+    expect((await profileOf(squadsOf, ALICE, BOB)).mains).toEqual(twelve);
+  });
+
+  it("shows mains to every member, sharing skins or not, and on join", async () => {
+    const { call, createSquad, join, squadsOf } = setup();
+    const { squad, invite } = await createSquad(ALICE);
+    await join(BOB, invite.code);
+    await join(CAROL, invite.code);
+    await call(BOB, "PATCH", `/v1/squads/${squad.id}/me`, {
+      sharesSkins: false,
+    });
+    await update(call, BOB, { mains: ["haze"] });
+
+    expect((await profileOf(squadsOf, ALICE, BOB)).mains).toEqual(["haze"]);
+    expect((await profileOf(squadsOf, CAROL, BOB)).mains).toEqual(["haze"]);
+
+    const joined = await join(ALICE, invite.code);
+    expect(
+      squadSchema
+        .parse(await joined.json())
+        .members.find((member) => member.steamId === BOB)?.mains,
+    ).toEqual(["haze"]);
+  });
+
+  it("reads malformed stored mains as null", async () => {
+    const { db, call, createSquad, join, squadsOf } = setup();
+    const { invite } = await createSquad(ALICE);
+    await join(BOB, invite.code);
+    await update(call, BOB, { displayName: "Bob" });
+
+    const tooMany = JSON.stringify(Array.from({ length: 13 }, () => "haze"));
+    for (const stored of ["not json", '{"a":1}', "[1]", '[""]', tooMany]) {
+      db.run("UPDATE users SET mains = ? WHERE steam_id = ?", [stored, BOB]);
+      expect(await profileOf(squadsOf, ALICE, BOB)).toEqual({
+        displayName: "Bob",
+        mains: null,
+      });
+    }
+  });
+});
+
+describe("main priorities", () => {
+  const priorityScene = async () => {
+    const scene = setup();
+    const { invite } = await scene.createSquad(ALICE);
+    await scene.join(BOB, invite.code);
+    const priorities = async () =>
+      (await scene.squadsOf(ALICE))[0]?.members.find(
+        (member) => member.steamId === BOB,
+      )?.mainPriorities;
+    return { ...scene, invite, priorities };
+  };
+
+  it("sets mains and priorities in one request, then priorities alone", async () => {
+    const { call, priorities } = await priorityScene();
+    expect(await priorities()).toBeNull();
+
+    expect(
+      (
+        await update(call, BOB, {
+          mains: ["haze", "abrams"],
+          mainPriorities: { haze: "top" },
+        })
+      ).status,
+    ).toBe(204);
+    expect(await priorities()).toEqual({ haze: "top" });
+
+    await update(call, BOB, { mainPriorities: { abrams: "high" } });
+    expect(await priorities()).toEqual({ abrams: "high" });
+
+    await update(call, BOB, { displayName: "Bob" });
+    expect(await priorities()).toEqual({ abrams: "high" });
+  });
+
+  it("drops priorities of heroes that are not mains", async () => {
+    const { call, priorities } = await priorityScene();
+    await update(call, BOB, { mains: ["haze"] });
+
+    await update(call, BOB, { mainPriorities: { haze: "top", lash: "high" } });
+    expect(await priorities()).toEqual({ haze: "top" });
+
+    await update(call, BOB, {
+      mains: ["abrams"],
+      mainPriorities: { haze: "top", abrams: "high" },
+    });
+    expect(await priorities()).toEqual({ abrams: "high" });
+
+    await update(call, BOB, { mains: [] });
+    await update(call, BOB, { mainPriorities: { abrams: "top" } });
+    expect(await priorities()).toBeNull();
+  });
+
+  it("re-filters the stored priorities when mains change alone", async () => {
+    const { call, priorities } = await priorityScene();
+    await update(call, BOB, {
+      mains: ["haze", "abrams"],
+      mainPriorities: { haze: "top", abrams: "high" },
+    });
+
+    await update(call, BOB, { mains: ["abrams", "lash"] });
+    expect(await priorities()).toEqual({ abrams: "high" });
+
+    await update(call, BOB, { mains: [] });
+    expect(await priorities()).toBeNull();
+    await update(call, BOB, { mains: ["abrams"] });
+    expect(await priorities()).toBeNull();
+  });
+
+  it("clears with an empty object", async () => {
+    const { call, priorities } = await priorityScene();
+    await update(call, BOB, {
+      mains: ["haze"],
+      mainPriorities: { haze: "top" },
+    });
+
+    expect((await update(call, BOB, { mainPriorities: {} })).status).toBe(204);
+    expect(await priorities()).toBeNull();
+  });
+
+  it("rejects more than 12 priorities, an unknown tier and an empty request", async () => {
+    const { app, call, priorities } = await priorityScene();
+    const thirteen: Record<string, "high" | "top"> = {};
+    for (let index = 0; index < 13; index++) thirteen[`hero_${index}`] = "high";
+    await update(call, BOB, {
+      mains: ["haze"],
+      mainPriorities: { haze: "top" },
+    });
+
+    expect((await update(call, BOB, { mainPriorities: thirteen })).status).toBe(
+      400,
+    );
+    const unknownTier = await app.request("/v1/me", {
+      method: "PUT",
+      headers: { "content-type": "application/json", "x-steam-id": BOB },
+      body: JSON.stringify({ mainPriorities: { haze: "low" } }),
+    });
+    expect(unknownTier.status).toBe(400);
+    expect((await update(call, BOB, {})).status).toBe(400);
+    expect(await priorities()).toEqual({ haze: "top" });
+  });
+
+  it("shows priorities to every member, sharing skins or not, and on join", async () => {
+    const { call, createSquad, join, squadsOf } = setup();
+    const { squad, invite } = await createSquad(ALICE);
+    await join(BOB, invite.code);
+    await join(CAROL, invite.code);
+    await call(BOB, "PATCH", `/v1/squads/${squad.id}/me`, {
+      sharesSkins: false,
+    });
+    await update(call, BOB, {
+      mains: ["haze"],
+      mainPriorities: { haze: "top" },
+    });
+
+    for (const viewer of [ALICE, CAROL]) {
+      expect(
+        (await squadsOf(viewer))[0]?.members.find(
+          (member) => member.steamId === BOB,
+        )?.mainPriorities,
+      ).toEqual({ haze: "top" });
+    }
+    const joined = await join(ALICE, invite.code);
+    expect(
+      squadSchema
+        .parse(await joined.json())
+        .members.find((member) => member.steamId === BOB)?.mainPriorities,
+    ).toEqual({ haze: "top" });
+  });
+
+  it("reads malformed stored priorities as null and ignores heroes outside the mains", async () => {
+    const { db, call, priorities } = await priorityScene();
+    await update(call, BOB, { mains: ["haze"] });
+
+    const tooMany = JSON.stringify(
+      Object.fromEntries(
+        Array.from({ length: 13 }, (_, index) => [`hero_${index}`, "high"]),
+      ),
+    );
+    for (const stored of [
+      "not json",
+      "[1]",
+      '{"haze":"low"}',
+      '{"haze":1}',
+      '{"lash":"top"}',
+      "{}",
+      tooMany,
+    ]) {
+      db.run("UPDATE users SET main_priorities = ? WHERE steam_id = ?", [
+        stored,
+        BOB,
+      ]);
+      expect(await priorities()).toBeNull();
+    }
+
+    db.run("UPDATE users SET main_priorities = ? WHERE steam_id = ?", [
+      '{"haze":"top","lash":"high"}',
+      BOB,
+    ]);
+    expect(await priorities()).toEqual({ haze: "top" });
+  });
+});
+
 const reportInGame = (
   call: ReturnType<typeof setup>["call"],
   caller: string,

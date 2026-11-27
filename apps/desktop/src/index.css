@@ -686,6 +686,124 @@
   }
 }
 
+/* Main heroes: a raised priority burns behind the hero, harder at top priority */
+@keyframes main-flame-flicker {
+  0%,
+  100% {
+    opacity: 0.8;
+    transform: scale(1, 1) skewX(0deg);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1.02, var(--flame-rise)) skewX(-1deg);
+  }
+  45% {
+    opacity: 0.85;
+    transform: scale(0.98, 0.94) skewX(0.8deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.01, var(--flame-rise)) skewX(-0.5deg);
+  }
+}
+
+.main-flame[data-tier] {
+  isolation: isolate;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+}
+
+/* Inside the host's box: the hero grid scrolls and would grow or clip an overflow. */
+.main-flame[data-tier]::before {
+  content: "";
+  position: absolute;
+  inset: var(--flame-inset);
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--flame-fill);
+  filter: blur(var(--flame-blur));
+  transform-origin: 50% 100%;
+  pointer-events: none;
+  animation: main-flame-flicker var(--flame-speed) ease-in-out infinite;
+}
+
+/* The centre stays dim: the hero name sits there. */
+.main-flame[data-tier="high"] {
+  --flame-inset: 40% 0 0;
+  --flame-blur: 3px;
+  --flame-speed: 2.8s;
+  --flame-rise: 1.08;
+  --flame-fill:
+    radial-gradient(
+      22% 80% at 16% 100%,
+      hsl(30 100% 55% / 0.6),
+      transparent 70%
+    ),
+    radial-gradient(
+      30% 70% at 50% 100%,
+      hsl(36 100% 58% / 0.4),
+      hsl(24 100% 50% / 0.2) 45%,
+      transparent 72%
+    ),
+    radial-gradient(
+      22% 75% at 84% 100%,
+      hsl(20 100% 52% / 0.55),
+      transparent 70%
+    );
+}
+
+.main-flame[data-tier="top"] {
+  --flame-inset: 0;
+  --flame-blur: 4px;
+  --flame-speed: 1.2s;
+  --flame-rise: 1.12;
+  --flame-fill:
+    radial-gradient(
+      10% 40% at 15% 100%,
+      hsl(var(--primary) / 0.95),
+      transparent 70%
+    ),
+    radial-gradient(
+      10% 40% at 85% 100%,
+      hsl(var(--primary) / 0.95),
+      transparent 70%
+    ),
+    radial-gradient(
+      22% 90% at 15% 100%,
+      hsl(32 100% 56% / 0.9),
+      hsl(18 100% 50% / 0.5) 50%,
+      transparent 72%
+    ),
+    radial-gradient(
+      22% 90% at 85% 100%,
+      hsl(28 100% 54% / 0.9),
+      hsl(14 100% 48% / 0.5) 50%,
+      transparent 72%
+    ),
+    radial-gradient(
+      32% 60% at 50% 100%,
+      hsl(30 100% 55% / 0.4),
+      transparent 75%
+    ),
+    radial-gradient(75% 65% at 50% 55%, hsl(28 100% 55% / 0.3), transparent 80%);
+}
+
+.main-flame-mark[data-tier="high"] {
+  --flame-inset: -40% -40% 0;
+  --flame-blur: 1px;
+}
+
+.main-flame-mark[data-tier="top"] {
+  --flame-inset: -110% -60% -20%;
+  --flame-blur: 1.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main-flame[data-tier]::before {
+    animation: none;
+    opacity: 0.9;
+  }
+}
+
 /* Announcements Ticker */
 @keyframes ticker-scroll {
   from {
