@@ -11,7 +11,7 @@ export const AdvancedMainHeroes = ({ steamId }: { steamId: string | null }) => {
 
   return (
     <Section
-      description={t("squads.advanced.mainHeroesScope")}
+      description={t("squads.advanced.mainHeroesIntro")}
       title={t("squads.advanced.mainHeroes")}>
       <MainHeroesPicker
         onChange={(roster) => setMainHeroes(roster.heroes, roster.priorities)}

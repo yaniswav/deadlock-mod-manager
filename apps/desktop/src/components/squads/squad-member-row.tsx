@@ -15,6 +15,7 @@ import { EditMainHeroesDialog } from "./edit-main-heroes-dialog";
 import { MemberActivity } from "./member-activity";
 import { MemberLoadout } from "./member-loadout";
 import { MemberMains } from "./member-mains";
+import { MemberReceptionSelect } from "./member-reception-select";
 import { MemberReceptionStatus } from "./member-reception-status";
 import { OwnSharingOff } from "./own-sharing-off";
 
@@ -120,6 +121,9 @@ export const SquadMemberRow = ({
         <p className='text-muted-foreground text-sm'>
           {t(`squads.member.${skinsView}`)}
         </p>
+      )}
+      {!isSelf && (
+        <MemberReceptionSelect squadId={squad.id} steamId={member.steamId} />
       )}
       {!isSelf && <MemberReceptionStatus steamId={member.steamId} />}
       <ConfirmSquadActionDialog

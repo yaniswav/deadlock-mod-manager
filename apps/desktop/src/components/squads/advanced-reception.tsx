@@ -13,7 +13,9 @@ import {
 } from "@/components/settings/setting-row";
 import { usePersistedStore } from "@/lib/store";
 import {
+  isLaunchMissingSkins,
   isReceptionMode,
+  LAUNCH_MISSING_SKINS,
   RECEPTION_MODES,
 } from "@/lib/store/slices/sync-server";
 import { FriendOverrides } from "./friend-overrides";
@@ -35,6 +37,12 @@ export const AdvancedReception = ({
   const onlyWhenOnline = usePersistedStore((state) => state.onlyWhenOnline);
   const setOnlyWhenOnline = usePersistedStore(
     (state) => state.setOnlyWhenOnline,
+  );
+  const launchMissingSkins = usePersistedStore(
+    (state) => state.launchMissingSkins,
+  );
+  const setLaunchMissingSkins = usePersistedStore(
+    (state) => state.setLaunchMissingSkins,
   );
 
   return (
@@ -71,6 +79,26 @@ export const AdvancedReception = ({
         onCheckedChange={setOnlyWhenOnline}
         title={t("squads.advanced.onlyWhenOnline")}
       />
+      <SettingRow title={t("squads.advanced.launchMissingSkins")}>
+        <Select
+          onValueChange={(value) => {
+            if (isLaunchMissingSkins(value)) setLaunchMissingSkins(value);
+          }}
+          value={launchMissingSkins}>
+          <SelectTrigger
+            aria-label={t("squads.advanced.launchMissingSkins")}
+            className='h-8 w-52 normal-case'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {LAUNCH_MISSING_SKINS.map((choice) => (
+              <SelectItem key={choice} value={choice}>
+                {t(`squads.advanced.launchMissingOptions.${choice}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingRow>
     </Section>
   );
 };

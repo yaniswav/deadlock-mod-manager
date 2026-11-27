@@ -23,7 +23,18 @@ describe("sync server slice", () => {
       receptionDefault: null,
       onlyWhenOnline: true,
       syncDisplayName: null,
+      launchMissingSkins: "ask",
     });
+  });
+
+  it("remembers the answer for missing skins at launch across a server change", () => {
+    const store = createTestStore();
+    store.getState().setLaunchMissingSkins("download");
+    store.getState().setSyncServerUrl("https://other.example.com");
+    expect(store.getState().launchMissingSkins).toBe("download");
+
+    store.getState().setLaunchMissingSkins("ask");
+    expect(store.getState().launchMissingSkins).toBe("ask");
   });
 
   it("keeps sharing when the same server is saved again", () => {

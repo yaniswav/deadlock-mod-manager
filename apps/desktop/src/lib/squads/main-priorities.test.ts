@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { MAX_MAIN_HEROES } from "@deadlock-mods/shared";
 import {
   addSuggestedHeroes,
-  flameTier,
+  heroFlame,
   heroesByTier,
   type MainRoster,
   pruneMainPriorities,
@@ -78,14 +78,14 @@ describe("pruneMainPriorities", () => {
 });
 
 describe("heroesByTier", () => {
-  it("puts top priority first, then priority, keeping pick order within a tier", () => {
+  it("puts top priority first, then priority, by name within a tier", () => {
     expect(
-      heroesByTier(["Abrams", "Haze", "Wraith", "Dynamo", "Bebop"], {
+      heroesByTier(["Wraith", "Haze", "Bebop", "Dynamo", "Abrams"], {
         Wraith: "top",
-        Dynamo: "high",
         Haze: "high",
+        Dynamo: "high",
       }),
-    ).toEqual(["Wraith", "Haze", "Dynamo", "Abrams", "Bebop"]);
+    ).toEqual(["Wraith", "Dynamo", "Haze", "Abrams", "Bebop"]);
   });
 });
 
@@ -116,10 +116,10 @@ describe("addSuggestedHeroes", () => {
   });
 });
 
-describe("flameTier", () => {
-  it("burns only a raised priority", () => {
-    expect(flameTier("default")).toBeUndefined();
-    expect(flameTier("high")).toBe("high");
-    expect(flameTier("top")).toBe("top");
+describe("heroFlame", () => {
+  it("burns only a raised priority, top priority with more tongues and embers", () => {
+    expect(heroFlame("default")).toBeUndefined();
+    expect(heroFlame("high")).toEqual({ tier: "high", tongues: 3, embers: 0 });
+    expect(heroFlame("top")).toEqual({ tier: "top", tongues: 6, embers: 4 });
   });
 });

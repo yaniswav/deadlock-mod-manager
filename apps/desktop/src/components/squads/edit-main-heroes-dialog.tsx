@@ -33,7 +33,7 @@ export const EditMainHeroesDialog = ({
         <DialogHeader>
           <DialogTitle>{t("squads.advanced.mainHeroes")}</DialogTitle>
           <DialogDescription>
-            {t("squads.advanced.mainHeroesScope")}
+            {t("squads.advanced.mainHeroesIntro")}
           </DialogDescription>
         </DialogHeader>
         <MainHeroesPicker

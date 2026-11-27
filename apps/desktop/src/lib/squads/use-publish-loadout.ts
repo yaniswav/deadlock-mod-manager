@@ -18,8 +18,11 @@ import {
   syncRequest,
 } from "@/lib/sync/sync-client";
 import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
-import { ModStatus } from "@/types/mods";
-import { buildLoadout } from "./build-loadout";
+import { readProfileVpkManifest } from "@/lib/tauri-commands";
+import { type LocalMod, ModStatus } from "@/types/mods";
+import type { VpkManifest } from "@/types/profiles";
+import { buildLoadout, type LoadoutSourceMod } from "./build-loadout";
+import { installedArchives } from "./installed-archives";
 import { friendPlacedModIds, hasSquadWork } from "./provenance";
 import { EMPTY_LOADOUT, shouldPublish } from "./should-publish";
 
@@ -45,6 +48,43 @@ const friendSkinsOnProfile = (state: State) => {
     ),
   };
 };
+
+/**
+ * The manifest's VPK names, read only when a shared multi-file mod may need
+ * them: undefined when none does, null when it could not be read.
+ */
+const readVariantManifest = async (
+  state: State,
+  mods: readonly LocalMod[],
+): Promise<VpkManifest | undefined | null> => {
+  if (
+    !state.shareSkins ||
+    !mods.some((mod) => (mod.downloads?.length ?? 0) > 1)
+  ) {
+    return undefined;
+  }
+  const folder = state.getActiveProfile()?.folderName ?? null;
+  return readProfileVpkManifest(folder).catch((error) => {
+    logger
+      .withMetadata({ profileFolder: folder })
+      .withError(error)
+      .warn("Not publishing the loadout: the profile manifest is unreadable");
+    return null;
+  });
+};
+
+/** Publishes the archives a multi-file mod really has installed when its recorded selection is missing or out of date. */
+const withInstalledVariants =
+  (manifest: VpkManifest | undefined | null) =>
+  (mod: LocalMod): LoadoutSourceMod => {
+    const archives = installedArchives(
+      mod,
+      manifest?.mods[mod.remoteId]?.originalVpkNames,
+    );
+    return archives
+      ? { ...mod, selectedDownloads: archives.map((name) => ({ name })) }
+      : mod;
+  };
 
 const putLoadout = (origin: string, loadout: Loadout) =>
   syncRequest(origin, "PUT", "/v1/loadout", ownLoadoutSchema, { loadout });
@@ -136,9 +176,17 @@ export const usePublishLoadout = () => {
         (state.shareSkins || !lastPublished.current.has(syncServerUrl))
           ? await isSignedIn(syncServerUrl)
           : false;
+      const onProfile = friendSkinsOnProfile(state);
+      const mods = getEnabledMods(state);
+      const manifest = await readVariantManifest(state, [
+        ...mods,
+        ...onProfile.displacedMods,
+      ]);
+      const withVariants = withInstalledVariants(manifest);
       const { loadout } = buildLoadout({
-        mods: getEnabledMods(state),
-        ...friendSkinsOnProfile(state),
+        mods: mods.map(withVariants),
+        friendPlacedModIds: onProfile.friendPlacedModIds,
+        displacedMods: onProfile.displacedMods.map(withVariants),
         mainHeroes: state.mainHeroes,
       });
       const plan = shouldPublish({
@@ -157,7 +205,8 @@ export const usePublishLoadout = () => {
         }
         lastPublished.current.set(origin, EMPTY_LOADOUT);
       }
-      if (plan.publish) await publish(plan.publish);
+      // File choices read from another source would publish a different list.
+      if (plan.publish && manifest !== null) await publish(plan.publish);
     };
 
     const run = async () => {

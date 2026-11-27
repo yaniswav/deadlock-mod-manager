@@ -13,6 +13,7 @@ import { useSuggestedMainHeroes } from "@/lib/squads/use-suggested-main-heroes";
 import { cn } from "@/lib/utils";
 import { MainHeroCard } from "./main-hero-card";
 import { MainHeroRoster } from "./main-hero-roster";
+import { MainHeroesInfo } from "./main-heroes-info";
 
 type MainHeroesPickerProps = {
   value: MainRoster;
@@ -64,6 +65,7 @@ export const MainHeroesPicker = ({
               max: MAX_MAIN_HEROES,
             })}
           </span>
+          <MainHeroesInfo />
         </h3>
         <div className='flex flex-wrap gap-2'>
           <Button
@@ -97,7 +99,7 @@ export const MainHeroesPicker = ({
         )}>
         <div
           aria-label={t("squads.advanced.mainHeroes")}
-          className='grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-1.5'
+          className='grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-1.5 p-1'
           role='group'>
           {heroes.map((hero) => (
             <MainHeroCard

@@ -1,4 +1,5 @@
 import type { ModDto, Squad } from "@deadlock-mods/shared";
+import { isDownloadInProgress } from "@/lib/download/status";
 import { groupModsByHero, type HeroSelectableMod } from "@/lib/mods/hero-mods";
 import {
   selectMemberReception,
@@ -220,16 +221,15 @@ export const activeSkinsByHero = (
 
 /**
  * A mod in the middle of a change. Planning then would read a half-done change,
- * such as an update in progress, as a skin the user took off.
+ * such as an update in progress, as a skin the user took off. A first download
+ * has nothing installed to misread, so the other skins can still go on.
  */
 export const isSettling = (
   mod: Pick<LocalMod, "status" | "installedVpks">,
 ): boolean =>
   mod.status === ModStatus.Installing ||
   mod.status === ModStatus.Removing ||
-  mod.status === ModStatus.Extracting ||
-  ((mod.status === ModStatus.Downloading || mod.status === ModStatus.Paused) &&
-    (mod.installedVpks?.length ?? 0) > 0);
+  (isDownloadInProgress(mod.status) && (mod.installedVpks?.length ?? 0) > 0);
 
 type ProfileMods = {
   mods: readonly Pick<LocalMod, "remoteId" | "status">[];

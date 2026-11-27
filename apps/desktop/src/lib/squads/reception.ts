@@ -1,3 +1,4 @@
+import type { LoadoutMod, ModDto } from "@deadlock-mods/shared";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { create } from "zustand";
 import i18n from "@/lib/i18n";
@@ -39,6 +40,50 @@ export const receptionSession = {
   failed: new Set<string>(),
   /** Friend skins whose files cannot be picked without asking. */
   undownloadable: new Set<string>(),
+};
+
+let openModPage: (remoteId: string) => void = () => undefined;
+
+/** Registered by the renderer, which can reach the router. */
+export const setModPageOpener = (open: (remoteId: string) => void): void => {
+  openModPage = open;
+};
+
+/** Leaves the skin undownloaded this session and says so once. */
+export const markNeedsFileChoice = (
+  remoteId: string,
+  modName: string,
+): void => {
+  if (receptionSession.undownloadable.has(remoteId)) return;
+  receptionSession.undownloadable.add(remoteId);
+  logger
+    .withMetadata({ remoteId })
+    .info("A squad skin needs a file choice, so it is not downloaded");
+  toast.info(i18n.t("squads.reception.needsFileChoice"), {
+    description: i18n.t("squads.reception.needsFileChoiceBody", {
+      mod: modName,
+    }),
+    action: {
+      label: i18n.t("squads.reception.openMod"),
+      onClick: () => openModPage(remoteId),
+    },
+  });
+};
+
+/** A friend's skin the launch would put on, if only it were downloaded. */
+export type MissingSquadSkin = {
+  memberId: string;
+  memberName: string;
+  heroKey: string;
+  mod: LoadoutMod;
+  listed: ModDto;
+};
+
+let launchMissing: MissingSquadSkin[] = [];
+
+/** Set by the launch cycle before it applies its plan. */
+export const reportLaunchMissing = (skins: MissingSquadSkin[]): void => {
+  launchMissing = skins;
 };
 
 export type SquadProposal = {
@@ -171,6 +216,7 @@ export const launchReceptionBudget = (
   totalMs = LAUNCH_RECEPTION_TIMEOUT_MS,
 ) => {
   let left = totalMs;
+  let missing: MissingSquadSkin[] = [];
   const spend = async (work: Promise<void>) => {
     const started = Date.now();
     await withinMs(work, left);
@@ -179,6 +225,8 @@ export const launchReceptionBudget = (
   return {
     /** Lets a swap or restore in flight finish, before the randomizer rolls and before the game starts. */
     settle: fileChangesSettled,
+    /** Skins `receive` could not put on for want of a download; empty unless its cycle finished in time. */
+    missing: (): MissingSquadSkin[] => missing,
     /** Puts squad skins on, after the randomizer and before the game starts. */
     receive: async (): Promise<SquadSkinsOutcome> => {
       const { syncServerUrl } = usePersistedStore.getState();
@@ -186,10 +234,12 @@ export const launchReceptionBudget = (
       let checked = false;
       if (syncServerUrl !== null && left > 0) {
         const deadline = new AbortController();
+        launchMissing = [];
         try {
           await spend(
             requestReception("launch", deadline.signal).then(() => {
               checked = !useSquadActivity.getState().cycleFailed;
+              missing = checked ? launchMissing : [];
             }),
           );
         } finally {

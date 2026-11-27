@@ -4292,7 +4292,8 @@
       "writingSearchPaths": "Writing game search paths",
       "applyingPerformance": "Applying performance config",
       "openingSteam": "Opening Steam",
-      "waitingForGame": "Waiting for Deadlock to start"
+      "waitingForGame": "Waiting for Deadlock to start",
+      "downloadingSquadSkins": "Downloading friends' skins ({{done}} of {{total}})"
     },
     "stepState": {
       "done": "done",
@@ -4342,7 +4343,10 @@
       "none": "No new squad skins",
       "skipped": "Squad skins skipped",
       "toast_one": "Put on {{count}} friend skin from your squads",
-      "toast_other": "Put on {{count}} friend skins from your squads"
+      "toast_other": "Put on {{count}} friend skins from your squads",
+      "notReady": "Some friends' skins were not ready and will go on at the next launch",
+      "unlisted_one": "{{count}} friend skin could not be checked for download, so the game starts without it",
+      "unlisted_other": "{{count}} friend skins could not be checked for download, so the game starts without them"
     }
   },
   "common": {
@@ -4602,7 +4606,13 @@
         "ignore": "Never",
         "ask": "Ask me",
         "auto": "Put on automatically"
-      }
+      },
+      "receptionModes": {
+        "ignore": "Do not use their skins",
+        "ask": "Ask me before wearing their skins",
+        "auto": "Wear their skins automatically"
+      },
+      "receptionInherited": "{{mode}} (default)"
     },
     "reception": {
       "proposalTitle": "Squad skin for {{hero}}",
@@ -4614,7 +4624,20 @@
       "waiting": "{{hero}}: {{mod}} goes on once it is downloaded and the game is closed",
       "applied": "On your {{hero}}: {{mod}}",
       "finishing": "{{hero}}: {{mod}} finishes changing once the game is closed",
-      "ownSkinStuckOff": "{{mod}} could not go back on by itself. Turn it back on in My Mods."
+      "ownSkinStuckOff": "{{mod}} could not go back on by itself. Turn it back on in My Mods.",
+      "needsFileChoice": "A friend's skin has several files and no choice was shared",
+      "needsFileChoiceBody": "{{mod}} is not downloaded. Open it to pick its files yourself.",
+      "openMod": "Open"
+    },
+    "launchMissing": {
+      "title": "Friends' skins are missing",
+      "description": "These skins would go on for this game, but they are not on this PC yet.",
+      "line": "{{name}}: {{mods}}",
+      "size": "({{size}})",
+      "dontAskAgain": "Don't ask again",
+      "download": "Download and launch",
+      "skip": "Launch without them",
+      "cancel": "Cancel launch"
     },
     "confirm": {
       "cancel": "Cancel",
@@ -4640,7 +4663,10 @@
       "saveName": "Save",
       "profile": "Profile",
       "mainHeroes": "Your main heroes",
-      "mainHeroesScope": "Your squads see these heroes next to your name, and only their skins are shared. Leave the roster empty to share all your active skins. When two friends main the same hero, the higher priority wears it first.",
+      "mainHeroesIntro": "Your squads get your main heroes' skins, or all your active skins while the roster is empty. When two friends main the same hero, the higher priority wears it first.",
+      "mainHeroesInfoLabel": "How main heroes work",
+      "mainHeroesInfo": "Your squads see these heroes next to your name. Leave the roster empty to share all your active skins instead. Top priority beats priority, and priority beats a main without one. Click a hero to add it or change its priority.",
+      "clickToAdd": "Click to add",
       "mainHeroesPicked": "{{picked}} of {{max}} picked",
       "mainHeroesClear": "Clear",
       "mainHeroesSuggest": "Suggest from my games",
@@ -4668,6 +4694,12 @@
       "friendInSquad": "{{name}} in {{squad}}",
       "onlyWhenOnline": "Only from friends who are online",
       "onlyWhenOnlineDescription": "A friend's skins go on only while their app is open. When they go offline, your own skin comes back the next time you launch the game.",
+      "launchMissingSkins": "When friends' skins are missing at launch",
+      "launchMissingOptions": {
+        "ask": "Ask me",
+        "download": "Download them",
+        "skip": "Launch without them"
+      },
       "refused": "Skins you turned down",
       "refusedEmpty": "None. Skins you ignore or take off show up here.",
       "allowAgain": "Allow again",

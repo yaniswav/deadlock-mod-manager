@@ -1,7 +1,7 @@
 import type { GameActivity } from "@deadlock-mods/shared";
 import { invoke } from "@tauri-apps/api/core";
 import type { AnalyzeAddonsResult } from "@/types/mods";
-import type { ProfileVpkSnapshot } from "@/types/profiles";
+import type { ProfileVpkSnapshot, VpkManifest } from "@/types/profiles";
 import { BASE_URL } from "./api-client";
 import logger from "./logger";
 import { invokeGuarded } from "@/lib/game-guard";
@@ -111,6 +111,10 @@ export const analyzeLocalAddons = async (
 
 export const getProfileVpkSnapshot = (profileFolder: string | null) =>
   invoke<ProfileVpkSnapshot>("get_profile_vpk_snapshot", { profileFolder });
+
+/** Read-only: unlike the snapshot it never repairs or migrates the profile. */
+export const readProfileVpkManifest = (profileFolder: string | null) =>
+  invoke<VpkManifest>("read_profile_vpk_manifest", { profileFolder });
 
 export const deleteProfileVpk = async (
   vpkName: string,

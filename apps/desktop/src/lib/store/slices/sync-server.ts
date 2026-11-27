@@ -15,6 +15,14 @@ export const DEFAULT_RECEPTION_MODE: ReceptionMode = "ask";
 export const isReceptionMode = (value: string): value is ReceptionMode =>
   RECEPTION_MODES.some((mode) => mode === value);
 
+export const LAUNCH_MISSING_SKINS = ["ask", "download", "skip"] as const;
+export type LaunchMissingSkins = (typeof LAUNCH_MISSING_SKINS)[number];
+
+export const isLaunchMissingSkins = (
+  value: string,
+): value is LaunchMissingSkins =>
+  LAUNCH_MISSING_SKINS.some((choice) => choice === value);
+
 export type SyncServerState = {
   syncServerUrl: string | null;
   shareSkins: boolean;
@@ -37,6 +45,8 @@ export type SyncServerState = {
   mainHeroes: string[];
   /** Raised tiers of `mainHeroes`; a main not listed is at the default tier. */
   mainPriorities: Record<string, MainHeroPriority>;
+  /** What a modded launch does when friends' skins it would put on are not on this PC yet. */
+  launchMissingSkins: LaunchMissingSkins;
   setSyncServerUrl: (url: string | null) => void;
   setShareSkins: (share: boolean) => void;
   setShowWhenInGame: (show: boolean) => void;
@@ -59,6 +69,7 @@ export type SyncServerState = {
     heroKeys: readonly string[],
     priorities?: MainPriorities,
   ) => void;
+  setLaunchMissingSkins: (choice: LaunchMissingSkins) => void;
 };
 
 export const syncServerDeepMergeKeys =
@@ -104,6 +115,7 @@ export const createSyncServerSlice: StateCreator<
   dismissedFriendSkins: {},
   mainHeroes: [],
   mainPriorities: {},
+  launchMissingSkins: "ask",
 
   // Consent was given for one server operator, so neither sharing, NSFW
   // consent, receiving choices nor the name sent there carries over to another.
@@ -140,6 +152,8 @@ export const createSyncServerSlice: StateCreator<
   setOnlyWhenOnline: (only) => set({ onlyWhenOnline: only }),
 
   setSyncDisplayName: (name) => set({ syncDisplayName: name }),
+
+  setLaunchMissingSkins: (choice) => set({ launchMissingSkins: choice }),
 
   setMemberReception: (squadId, steamId, mode) =>
     set((state) => ({
