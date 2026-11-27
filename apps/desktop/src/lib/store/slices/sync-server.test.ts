@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { MAX_MAIN_HEROES } from "@deadlock-mods/shared";
 import { create } from "zustand";
 import type { ProvenanceRecord } from "@/lib/squads/provenance";
 import { createProfileId } from "@/types/profiles";
@@ -200,5 +201,28 @@ describe("sync server slice", () => {
       { ...pending, restoreOnly: true },
       settled,
     ]);
+  });
+
+  it("toggles main heroes up to the limit and keeps them across a server change", () => {
+    const store = createTestStore();
+    expect(store.getState().mainHeroes).toEqual([]);
+    const heroes = Array.from(
+      { length: MAX_MAIN_HEROES + 1 },
+      (_, index) => `Hero ${index}`,
+    );
+    for (const hero of heroes) store.getState().toggleMainHero(hero);
+    expect(store.getState().mainHeroes).toEqual(
+      heroes.slice(0, MAX_MAIN_HEROES),
+    );
+
+    store.getState().toggleMainHero("Hero 0");
+    expect(store.getState().mainHeroes).not.toContain("Hero 0");
+
+    store.getState().setMainHeroes(["Haze", "Haze", "Wraith"]);
+    store.getState().setSyncServerUrl("https://other.example.com");
+    expect(store.getState().mainHeroes).toEqual(["Haze", "Wraith"]);
+
+    store.getState().setMainHeroes(heroes);
+    expect(store.getState().mainHeroes).toHaveLength(MAX_MAIN_HEROES);
   });
 });

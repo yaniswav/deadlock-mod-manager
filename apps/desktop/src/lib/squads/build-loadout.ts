@@ -26,6 +26,8 @@ export type BuildLoadoutInput = {
   friendPlacedModIds: ReadonlySet<string>;
   /** The user's own skins a friend's skin took off; they still count as the user's choice. */
   displacedMods: readonly LoadoutSourceMod[];
+  /** When not empty, only these heroes' skins are published. */
+  mainHeroes: readonly string[];
 };
 
 export type BuildLoadoutResult = {
@@ -100,6 +102,7 @@ export function buildLoadout({
   mods,
   friendPlacedModIds,
   displacedMods,
+  mainHeroes,
 }: BuildLoadoutInput): BuildLoadoutResult {
   const shareable = [
     ...mods,
@@ -114,6 +117,9 @@ export function buildLoadout({
   });
 
   const candidates: LoadoutHero[] = [...groups]
+    .filter(
+      ([heroKey]) => mainHeroes.length === 0 || mainHeroes.includes(heroKey),
+    )
     .map(([heroKey, group]) => {
       const byId = new Map<string, LoadoutMod>();
       // Skins only: a friend's planner takes one mod per hero as that hero's skin.

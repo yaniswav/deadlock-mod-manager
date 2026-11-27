@@ -1,4 +1,4 @@
-import type { NSFWSettings } from "@deadlock-mods/shared";
+import { MAX_MAIN_HEROES, type NSFWSettings } from "@deadlock-mods/shared";
 import type { StateCreator } from "zustand";
 import { type ProvenanceRecord, sameRecord } from "@/lib/squads/provenance";
 
@@ -28,6 +28,8 @@ export type SyncServerState = {
   friendSkinRecords: ProvenanceRecord[];
   /** `dismissedKey`s of friend skins the user ignored or took off. */
   dismissedFriendSkins: Record<string, true>;
+  /** Hero keys the user plays; when any are set, only their skins are published. Empty means every hero. */
+  mainHeroes: string[];
   setSyncServerUrl: (url: string | null) => void;
   setShareSkins: (share: boolean) => void;
   setShowWhenInGame: (show: boolean) => void;
@@ -45,6 +47,9 @@ export type SyncServerState = {
   dropFriendSkinRecord: (record: ProvenanceRecord) => void;
   dismissFriendSkin: (key: string) => void;
   forgetFriendSkinDismissals: (keys: readonly string[]) => void;
+  /** Adds the hero, or removes it when already picked; adding past the limit does nothing. */
+  toggleMainHero: (heroKey: string) => void;
+  setMainHeroes: (heroKeys: readonly string[]) => void;
 };
 
 export const syncServerDeepMergeKeys =
@@ -88,10 +93,12 @@ export const createSyncServerSlice: StateCreator<
   memberReception: {},
   friendSkinRecords: [],
   dismissedFriendSkins: {},
+  mainHeroes: [],
 
   // Consent was given for one server operator, so neither sharing, NSFW
   // consent, receiving choices nor the name sent there carries over to another.
   // Records stay: they are how the skins friends placed get taken back off.
+  // Main heroes stay too: they are a preference, not consent.
   // A swap the old server's approval started is undone, not finished.
   setSyncServerUrl: (url) =>
     set((state) =>
@@ -160,4 +167,19 @@ export const createSyncServerSlice: StateCreator<
       for (const key of keys) delete kept[key];
       return { dismissedFriendSkins: kept };
     }),
+
+  toggleMainHero: (heroKey) =>
+    set((state) => {
+      if (state.mainHeroes.includes(heroKey)) {
+        return {
+          mainHeroes: state.mainHeroes.filter((hero) => hero !== heroKey),
+        };
+      }
+      return state.mainHeroes.length < MAX_MAIN_HEROES
+        ? { mainHeroes: [...state.mainHeroes, heroKey] }
+        : state;
+    }),
+
+  setMainHeroes: (heroKeys) =>
+    set({ mainHeroes: [...new Set(heroKeys)].slice(0, MAX_MAIN_HEROES) }),
 });

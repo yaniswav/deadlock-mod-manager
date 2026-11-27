@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { ConfirmSquadActionDialog } from "./confirm-squad-action-dialog";
 import { MemberActivity } from "./member-activity";
 import { MemberLoadout } from "./member-loadout";
+import { MemberMains } from "./member-mains";
 import { MemberReceptionStatus } from "./member-reception-status";
 
 type SquadMemberRowProps = {
@@ -59,6 +60,7 @@ export const SquadMemberRow = ({
           <span className='truncate font-bold text-sm' title={member.steamId}>
             {name}
           </span>
+          <MemberMains mains={member.mains} />
           {member.steamId === squad.ownerSteamId && (
             <Badge variant='secondary'>{t("squads.member.owner")}</Badge>
           )}
