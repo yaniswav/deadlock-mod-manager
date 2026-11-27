@@ -1,5 +1,6 @@
 import type { LoadoutMod, OwnLoadout } from "@deadlock-mods/shared";
 import type { ProfileId } from "@/types/profiles";
+import type { MainPriorities } from "./main-priorities";
 import type { ProvenanceRecord } from "./provenance";
 
 export type MemberMode = "ignore" | "ask" | "auto";
@@ -11,6 +12,8 @@ export interface SquadMemberState {
   published: Pick<OwnLoadout, "revision" | "loadout"> | null;
   /** False keeps the member's skins from going on; ones already on come off at the next launch. */
   online: boolean;
+  /** Tiers of the member's mains; any other hero, or every hero when absent, is at the default tier. */
+  priorities?: MainPriorities;
 }
 
 export interface ModVerdict {
@@ -31,7 +34,10 @@ export interface ModVerdict {
 
 export interface ReconciliationInput {
   profileId: ProfileId;
-  /** Squad join order: the first member whose mod passes the filters wins a hero. */
+  /**
+   * Squad join order. For each hero the member whose mod passes the filters
+   * wins by the hero's tier, then by already having it on, then by this order.
+   */
   members: readonly SquadMemberState[];
   /** Installed skins per hero in the active profile. */
   activeSkins: ReadonlyMap<string, readonly string[]>;

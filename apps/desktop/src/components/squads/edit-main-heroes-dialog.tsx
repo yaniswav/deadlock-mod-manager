@@ -24,22 +24,23 @@ export const EditMainHeroesDialog = ({
 }: EditMainHeroesDialogProps) => {
   const { t } = useTranslation();
   const mainHeroes = usePersistedStore((state) => state.mainHeroes);
+  const mainPriorities = usePersistedStore((state) => state.mainPriorities);
   const setMainHeroes = usePersistedStore((state) => state.setMainHeroes);
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className='sm:max-w-2xl'>
+      <DialogContent className='max-h-[90vh] overflow-y-auto sm:max-w-2xl'>
         <DialogHeader>
           <DialogTitle>{t("squads.advanced.mainHeroes")}</DialogTitle>
           <DialogDescription>
-            {t("squads.advanced.mainHeroesDescription")}
+            {t("squads.advanced.mainHeroesScope")}
           </DialogDescription>
         </DialogHeader>
         <MainHeroesPicker
-          onChange={setMainHeroes}
+          onChange={(roster) => setMainHeroes(roster.heroes, roster.priorities)}
           scrollable
           steamId={steamId}
-          value={mainHeroes}
+          value={{ heroes: mainHeroes, priorities: mainPriorities }}
         />
         <DialogFooter>
           <Button onClick={() => onOpenChange(false)}>

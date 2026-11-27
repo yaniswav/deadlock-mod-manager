@@ -1,23 +1,9 @@
-import { MAX_MAIN_HEROES, normalizeHero } from "@deadlock-mods/shared";
+import { normalizeHero } from "@deadlock-mods/shared";
 import type { SteamAccount } from "@/hooks/use-steam-accounts";
 import type { PlayerHeroStats } from "@/lib/stats/api";
 import { STEAM_ID64_BASE } from "@/lib/stats/steam-id";
 
 export type HeroMatches = { hero: string; matches: number };
-
-/** Adds the hero, or removes it when already picked; adding past the limit changes nothing. */
-export const toggleMainHero = (
-  heroes: readonly string[],
-  hero: string,
-): readonly string[] => {
-  if (heroes.includes(hero)) return heroes.filter((picked) => picked !== hero);
-  return heroes.length < MAX_MAIN_HEROES ? [...heroes, hero] : heroes;
-};
-
-export const addMainHeroes = (
-  heroes: readonly string[],
-  more: readonly string[],
-): string[] => [...new Set([...heroes, ...more])].slice(0, MAX_MAIN_HEROES);
 
 /** Matches per hero key the picker uses; rows whose hero the catalog does not know are dropped. */
 export const heroMatchCounts = (

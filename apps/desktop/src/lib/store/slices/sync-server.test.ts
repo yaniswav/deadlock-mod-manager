@@ -218,4 +218,21 @@ describe("sync server slice", () => {
     store.getState().setMainHeroes(heroes);
     expect(store.getState().mainHeroes).toHaveLength(MAX_MAIN_HEROES);
   });
+
+  it("keeps tiers on mains only, dropping a hero's tier with the hero", () => {
+    const store = createTestStore();
+    expect(store.getState().mainPriorities).toEqual({});
+
+    store
+      .getState()
+      .setMainHeroes(["Haze", "Wraith"], { Haze: "top", Abrams: "high" });
+    expect(store.getState().mainPriorities).toEqual({ Haze: "top" });
+
+    store.getState().setMainHeroes(["Wraith"]);
+    expect(store.getState().mainPriorities).toEqual({});
+
+    store.getState().setMainHeroes(["Haze", "Wraith"], { Wraith: "high" });
+    store.getState().setMainHeroes(["Haze", "Wraith", "Abrams"]);
+    expect(store.getState().mainPriorities).toEqual({ Wraith: "high" });
+  });
 });

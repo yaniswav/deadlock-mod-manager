@@ -36,6 +36,8 @@ export const SquadMemberRow = ({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [editHeroesOpen, setEditHeroesOpen] = useState(false);
   const localMains = usePersistedStore((state) => state.mainHeroes);
+  const localPriorities = usePersistedStore((state) => state.mainPriorities);
+  const showLocalMains = isSelf && localMains.length > 0;
   const name = memberLabel(member);
   const status = memberStatus(member.lastSeenAt, member.inGame, Date.now());
 
@@ -65,7 +67,10 @@ export const SquadMemberRow = ({
             {name}
           </span>
           <MemberMains
-            mains={isSelf && localMains.length > 0 ? localMains : member.mains}
+            mains={showLocalMains ? localMains : member.mains}
+            priorities={
+              showLocalMains ? localPriorities : member.mainPriorities
+            }
           />
           {member.steamId === squad.ownerSteamId && (
             <Badge variant='secondary'>{t("squads.member.owner")}</Badge>

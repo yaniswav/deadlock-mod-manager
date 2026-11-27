@@ -1,36 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { MAX_MAIN_HEROES } from "@deadlock-mods/shared";
 import type { SteamAccount } from "@/hooks/use-steam-accounts";
 import {
-  addMainHeroes,
   heroMatchCounts,
   suggestionAccountId,
-  toggleMainHero,
   topHeroesByMatches,
 } from "./main-heroes";
-
-const full = Array.from({ length: MAX_MAIN_HEROES }, (_, i) => `Hero ${i}`);
-
-describe("toggleMainHero", () => {
-  it.each([
-    [[], "Haze", ["Haze"]],
-    [["Haze", "Wraith"], "Haze", ["Wraith"]],
-    [full, "Haze", full],
-    [full, "Hero 0", full.slice(1)],
-  ])("toggles %p with %p into %p", (heroes, hero, expected) => {
-    expect(toggleMainHero(heroes, hero)).toEqual(expected);
-  });
-});
-
-describe("addMainHeroes", () => {
-  it("keeps the picks, adds the new ones once and stops at the limit", () => {
-    expect(addMainHeroes(["Haze"], ["Wraith", "Haze"])).toEqual([
-      "Haze",
-      "Wraith",
-    ]);
-    expect(addMainHeroes(full, ["Haze"])).toEqual(full);
-  });
-});
 
 describe("heroMatchCounts", () => {
   const names = new Map([

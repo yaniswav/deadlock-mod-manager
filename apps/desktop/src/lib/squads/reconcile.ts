@@ -1,4 +1,5 @@
 import type { LoadoutMod } from "@deadlock-mods/shared";
+import { heroTier, TIER_RANK } from "./main-priorities";
 import type { ProvenanceRecord } from "./provenance";
 import type {
   InstallAction,
@@ -117,6 +118,9 @@ const memberSkins = (
   return skins;
 };
 
+const tierOf = (member: SquadMemberState | undefined, heroKey: string) =>
+  member ? TIER_RANK[heroTier(member.priorities, heroKey)] : -1;
+
 const noticeKey = (
   kind: string,
   memberId: string,
@@ -182,17 +186,34 @@ const planHero = (
     changed.get(remoteId) ??
     input.verdicts.get(remoteId)?.installed ??
     active.has(remoteId);
+  const ranked = [...input.members].sort(
+    (a, b) => tierOf(b, heroKey) - tierOf(a, heroKey),
+  );
+  const memberOf = (record: ProvenanceRecord) =>
+    input.members.find((m) => m.memberId === record.memberId);
   const stillOffered = (record: ProvenanceRecord) => {
-    const member = input.members.find((m) => m.memberId === record.memberId);
+    const member = memberOf(record);
     return member
       ? memberSkins(member, heroKey, input, input.launching).passing.find(
           (mod) => mod.remoteId === record.placedRemoteId,
         )
       : undefined;
   };
+  // A friend with a higher tier for the hero takes it over; an equal tier never does.
+  const outranked = (record: ProvenanceRecord) => {
+    const tier = tierOf(memberOf(record), heroKey);
+    return ranked.some((member) => {
+      if (tierOf(member, heroKey) <= tier) return false;
+      const [pick] = memberSkins(member, heroKey, input, true).passing;
+      return pick !== undefined && pick.remoteId !== record.placedRemoteId;
+    });
+  };
 
   let kept: ProvenanceRecord | undefined;
-  for (const record of records) {
+  const byTier = [...records].sort(
+    (a, b) => tierOf(memberOf(b), heroKey) - tierOf(memberOf(a), heroKey),
+  );
+  for (const record of byTier) {
     const placed = isInstalled(record.placedRemoteId);
     const userOverride =
       !placed &&
@@ -204,7 +225,7 @@ const planHero = (
     }
 
     const offered = record.restoreOnly ? undefined : stillOffered(record);
-    if (!kept && offered) {
+    if (!kept && offered && !outranked(record)) {
       kept = record;
       if (record.swapPending) {
         plan.install({
@@ -232,7 +253,7 @@ const planHero = (
   }
   if (kept) return;
 
-  for (const member of input.members) {
+  for (const member of ranked) {
     const { passing, revision, blocked } = memberSkins(
       member,
       heroKey,

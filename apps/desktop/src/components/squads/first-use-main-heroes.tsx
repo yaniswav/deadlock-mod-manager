@@ -1,12 +1,13 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { MainHeroChips } from "./main-hero-chips";
+import type { MainRoster } from "@/lib/squads/main-priorities";
+import { MainHeroRoster } from "./main-hero-roster";
 import { MainHeroesPicker } from "./main-heroes-picker";
 
 type FirstUseMainHeroesProps = {
-  value: readonly string[];
-  onChange: (heroes: readonly string[]) => void;
+  value: MainRoster;
+  onChange: (roster: MainRoster) => void;
   steamId: string;
 };
 
@@ -35,12 +36,7 @@ export const FirstUseMainHeroes = ({
         />
       ) : (
         <div className='flex flex-wrap items-center gap-2'>
-          <MainHeroChips
-            heroes={value}
-            onRemove={(hero) =>
-              onChange(value.filter((picked) => picked !== hero))
-            }
-          />
+          <MainHeroRoster onChange={onChange} roster={value} />
           <Button onClick={() => setChoosing(true)} size='sm' variant='link'>
             {t("squads.firstUse.chooseOthers")}
           </Button>

@@ -1,5 +1,10 @@
 import { MAX_MAIN_HEROES, type NSFWSettings } from "@deadlock-mods/shared";
 import type { StateCreator } from "zustand";
+import {
+  type MainHeroPriority,
+  type MainPriorities,
+  pruneMainPriorities,
+} from "@/lib/squads/main-priorities";
 import { type ProvenanceRecord, sameRecord } from "@/lib/squads/provenance";
 
 export const RECEPTION_MODES = ["ignore", "ask", "auto"] as const;
@@ -30,6 +35,8 @@ export type SyncServerState = {
   dismissedFriendSkins: Record<string, true>;
   /** Hero keys the user plays; when any are set, only their skins are published. Empty means every hero. */
   mainHeroes: string[];
+  /** Raised tiers of `mainHeroes`; a main not listed is at the default tier. */
+  mainPriorities: Record<string, MainHeroPriority>;
   setSyncServerUrl: (url: string | null) => void;
   setShareSkins: (share: boolean) => void;
   setShowWhenInGame: (show: boolean) => void;
@@ -47,7 +54,11 @@ export type SyncServerState = {
   dropFriendSkinRecord: (record: ProvenanceRecord) => void;
   dismissFriendSkin: (key: string) => void;
   forgetFriendSkinDismissals: (keys: readonly string[]) => void;
-  setMainHeroes: (heroKeys: readonly string[]) => void;
+  /** Omitting `priorities` keeps the tiers of the heroes that stay. */
+  setMainHeroes: (
+    heroKeys: readonly string[],
+    priorities?: MainPriorities,
+  ) => void;
 };
 
 export const syncServerDeepMergeKeys =
@@ -92,6 +103,7 @@ export const createSyncServerSlice: StateCreator<
   friendSkinRecords: [],
   dismissedFriendSkins: {},
   mainHeroes: [],
+  mainPriorities: {},
 
   // Consent was given for one server operator, so neither sharing, NSFW
   // consent, receiving choices nor the name sent there carries over to another.
@@ -166,6 +178,15 @@ export const createSyncServerSlice: StateCreator<
       return { dismissedFriendSkins: kept };
     }),
 
-  setMainHeroes: (heroKeys) =>
-    set({ mainHeroes: [...new Set(heroKeys)].slice(0, MAX_MAIN_HEROES) }),
+  setMainHeroes: (heroKeys, priorities) =>
+    set((state) => {
+      const mainHeroes = [...new Set(heroKeys)].slice(0, MAX_MAIN_HEROES);
+      return {
+        mainHeroes,
+        mainPriorities: pruneMainPriorities(
+          mainHeroes,
+          priorities ?? state.mainPriorities,
+        ),
+      };
+    }),
 });
