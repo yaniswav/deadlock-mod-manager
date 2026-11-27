@@ -24,15 +24,32 @@ export const heroKeySchema = z.string().trim().min(1).max(64);
 /** The heroes a member plays most, chosen by the member; an empty list means no preference. */
 export const mainHeroesSchema = z.array(heroKeySchema).max(MAX_MAIN_HEROES);
 
-/** Send `displayName`, `mains`, or both; whatever is absent stays as it is. */
+export const MAIN_HERO_PRIORITIES = ["high", "top"] as const;
+export const mainHeroPrioritySchema = z.enum(MAIN_HERO_PRIORITIES);
+
+/**
+ * Raises some of the member's mains above the default tier; a main not listed is at the default,
+ * and a hero that is not one of the mains has no tier. Older clients ignore this field.
+ */
+export const mainPrioritiesSchema = z
+  .record(heroKeySchema, mainHeroPrioritySchema)
+  .refine((priorities) => Object.keys(priorities).length <= MAX_MAIN_HEROES, {
+    message: `At most ${MAX_MAIN_HEROES} priorities`,
+  });
+
+/** Send any of `displayName`, `mains`, `mainPriorities`; whatever is absent stays as it is. */
 export const updateProfileInputSchema = z
   .object({
     displayName: displayNameSchema.optional(),
     mains: mainHeroesSchema.optional(),
+    mainPriorities: mainPrioritiesSchema.optional(),
   })
   .refine(
-    (input) => input.displayName !== undefined || input.mains !== undefined,
-    { message: "Send a display name, mains, or both" },
+    (input) =>
+      input.displayName !== undefined ||
+      input.mains !== undefined ||
+      input.mainPriorities !== undefined,
+    { message: "Send a display name, mains, priorities, or a combination" },
   );
 
 export const GAME_ACTIVITY_PHASES = [
@@ -109,6 +126,8 @@ export const squadMemberSchema = z.object({
   displayName: z.string().nullable().optional(),
   /** Shown to every member of the squad, like the display name; absent from older servers. */
   mains: mainHeroesSchema.nullable().optional(),
+  /** Tiers of the member's mains; absent from older servers, null when none is raised. */
+  mainPriorities: mainPrioritiesSchema.nullable().optional(),
   /** True while the member's game runs; null unless the member shares skins or is the caller, absent from older servers. */
   inGame: z.boolean().nullable().optional(),
   /** Same visibility as `inGame`; null when the game does not report it. */
