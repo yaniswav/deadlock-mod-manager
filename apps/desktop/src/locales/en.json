@@ -5600,6 +5600,7 @@
   },
   "branding": {
     "nightlyBuild": "Nightly",
+    "customBuild": "Custom build",
     "fullBuildVersion": "Full build: {{version}}",
     "byAuthor": "by <author>{{author}} & team</author>",
     "teamTitle": "Stormix and the DMM team",

@@ -28,12 +28,14 @@
   "bundle": {
     "active": true,
     "createUpdaterArtifacts": true,
+    "copyright": "Custom build with squad skin sync (unofficial fork of Deadlock Mod Manager)",
     "targets": ["deb", "rpm"],
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico",
         "headerImage": "installer/header.bmp",
-        "sidebarImage": "installer/sidebar.bmp"
+        "sidebarImage": "installer/sidebar.bmp",
+        "installerHooks": "installer/hooks.nsh"
       }
     },
     "linux": {

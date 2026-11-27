@@ -83,7 +83,14 @@ jobs:
           args: "--bundles nsis,updater"
           tagName: ${{ env.RELEASE_TAG }}
           releaseName: "Deadlock Mod Manager ${{ env.RELEASE_TAG }}"
-          releaseBody: "Custom build with squad skin sync. Windows installer: download the -setup.exe below."
+          releaseBody: |
+            Custom build of Deadlock Mod Manager that adds Squads: share and receive hero skins with friends. This is not the official release; the official project is at https://github.com/deadlock-mod-manager/deadlock-mod-manager.
+
+            Install: close Deadlock Mod Manager, then run the `-setup.exe` below. It installs over an existing Deadlock Mod Manager and keeps your mods and settings.
+
+            Windows SmartScreen: the installer is not code-signed, so Windows may warn on first run. Click "More info", then "Run anyway".
+
+            Updates: installed custom builds update automatically from this fork's releases.
           releaseDraft: false
           prerelease: false
           uploadUpdaterJson: true

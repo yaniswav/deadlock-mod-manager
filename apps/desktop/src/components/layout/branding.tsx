@@ -147,6 +147,13 @@ export const BrandingHeader = ({
                 v{version}
               </span>
             ))}
+          {version?.includes("-sync.") && (
+            <Badge
+              className='h-4 px-1.5 py-0 font-medium text-[10px]'
+              variant='outline'>
+              {t("branding.customBuild")}
+            </Badge>
+          )}
           <Tooltip>
             <TooltipTrigger asChild>
               <span className='text-muted-foreground text-xs leading-none'>
