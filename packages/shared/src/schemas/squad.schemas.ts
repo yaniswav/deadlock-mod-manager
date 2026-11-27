@@ -16,9 +16,24 @@ export const displayNameSchema = z
   .min(1)
   .max(MAX_DISPLAY_NAME_LENGTH);
 
-export const updateProfileInputSchema = z.object({
-  displayName: displayNameSchema,
-});
+export const MAX_MAIN_HEROES = 12;
+
+/** A hero key as it appears in loadouts; the server does not check it against the hero list. */
+export const heroKeySchema = z.string().trim().min(1).max(64);
+
+/** The heroes a member plays most, chosen by the member; an empty list means no preference. */
+export const mainHeroesSchema = z.array(heroKeySchema).max(MAX_MAIN_HEROES);
+
+/** Send `displayName`, `mains`, or both; whatever is absent stays as it is. */
+export const updateProfileInputSchema = z
+  .object({
+    displayName: displayNameSchema.optional(),
+    mains: mainHeroesSchema.optional(),
+  })
+  .refine(
+    (input) => input.displayName !== undefined || input.mains !== undefined,
+    { message: "Send a display name, mains, or both" },
+  );
 
 export const GAME_ACTIVITY_PHASES = [
   "menu",
@@ -92,6 +107,8 @@ export const squadMemberSchema = z.object({
   loadout: ownLoadoutSchema.nullable(),
   lastSeenAt: z.string().nullable().optional(),
   displayName: z.string().nullable().optional(),
+  /** Shown to every member of the squad, like the display name; absent from older servers. */
+  mains: mainHeroesSchema.nullable().optional(),
   /** True while the member's game runs; null unless the member shares skins or is the caller, absent from older servers. */
   inGame: z.boolean().nullable().optional(),
   /** Same visibility as `inGame`; null when the game does not report it. */
