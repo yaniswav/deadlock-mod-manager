@@ -6,11 +6,11 @@ import {
 } from "@deadlock-mods/ui/components/collapsible";
 import { CaretDownIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
+import { AdvancedContent } from "./advanced-content";
 import { AdvancedDisplayName } from "./advanced-display-name";
 import { AdvancedPrivacy } from "./advanced-privacy";
 import { AdvancedReception } from "./advanced-reception";
 import { AdvancedServer } from "./advanced-server";
-import { RefusedSkins } from "./refused-skins";
 
 type SquadsAdvancedProps = {
   serverOrigin: string;
@@ -25,27 +25,31 @@ export const SquadsAdvanced = ({
   const { t } = useTranslation();
 
   return (
-    <Collapsible className='group rounded-lg border'>
-      <CollapsibleTrigger asChild>
-        <Button className='w-full justify-between' variant='ghost'>
-          {t("squads.advanced.title")}
-          <CaretDownIcon className='transition-transform group-data-[state=open]:rotate-180' />
-        </Button>
-      </CollapsibleTrigger>
-      <CollapsibleContent className='flex flex-col gap-6 border-t p-4'>
-        <AdvancedServer
-          serverOrigin={serverOrigin}
-          signedIn={steamId !== null}
-        />
-        {steamId !== null && (
-          <AdvancedDisplayName serverOrigin={serverOrigin} />
-        )}
-        <AdvancedReception
-          serverOrigin={serverOrigin}
-          signedIn={steamId !== null}
-        />
-        <RefusedSkins />
-        <AdvancedPrivacy serverOrigin={serverOrigin} steamId={steamId} />
+    <Collapsible className='group mt-2 flex flex-col gap-3'>
+      <h2>
+        <CollapsibleTrigger asChild>
+          <Button className='-ml-3 gap-2 font-semibold' variant='ghost'>
+            {t("squads.advanced.title")}
+            <CaretDownIcon className='transition-transform group-data-[state=open]:rotate-180' />
+          </Button>
+        </CollapsibleTrigger>
+      </h2>
+      <CollapsibleContent>
+        <div className='grid gap-4 xl:grid-cols-2'>
+          <AdvancedServer
+            serverOrigin={serverOrigin}
+            signedIn={steamId !== null}
+          />
+          {steamId !== null && (
+            <AdvancedDisplayName serverOrigin={serverOrigin} />
+          )}
+          <AdvancedReception
+            serverOrigin={serverOrigin}
+            signedIn={steamId !== null}
+          />
+          <AdvancedContent />
+          <AdvancedPrivacy serverOrigin={serverOrigin} steamId={steamId} />
+        </div>
       </CollapsibleContent>
     </Collapsible>
   );

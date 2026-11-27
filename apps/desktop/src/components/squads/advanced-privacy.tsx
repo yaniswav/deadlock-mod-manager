@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import Section from "@/components/settings/section";
 import { SettingToggleRow } from "@/components/settings/setting-row";
 import { usePersistedStore } from "@/lib/store";
 import { SquadSharingToggles } from "./squad-sharing-toggles";
@@ -26,8 +27,9 @@ export const AdvancedPrivacy = ({
   const setShareSkins = usePersistedStore((state) => state.setShareSkins);
 
   return (
-    <section className='flex flex-col gap-4'>
-      <h3 className='font-bold text-sm'>{t("squads.advanced.privacy")}</h3>
+    <Section
+      innerClassName='flex flex-col gap-4'
+      title={t("squads.advanced.privacy")}>
       <SettingToggleRow
         checked={shareSkins}
         description={t("settings.shareSkinsDescription")}
@@ -39,7 +41,7 @@ export const AdvancedPrivacy = ({
         <SquadSharingToggles serverOrigin={serverOrigin} steamId={steamId} />
       )}
       <div className='space-y-1'>
-        <p className='text-sm'>
+        <p className='font-bold text-sm'>
           {t("squads.advanced.serverKnows", {
             host: new URL(serverOrigin).host,
           })}
@@ -50,6 +52,6 @@ export const AdvancedPrivacy = ({
           ))}
         </ul>
       </div>
-    </section>
+    </Section>
   );
 };

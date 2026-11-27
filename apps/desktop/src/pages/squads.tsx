@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { JoinLinkDialog } from "@/components/squads/join-link-dialog";
 import { SquadsServer } from "@/components/squads/squads-server";
 import { SquadsSetup } from "@/components/squads/squads-setup";
+import { SquadsSteps } from "@/components/squads/squads-steps";
 import PageTitle from "@/components/shared/page-title";
 import { usePersistedStore } from "@/lib/store";
 import { syncServerHost } from "@/lib/sync/server-url";
@@ -11,14 +12,16 @@ const Squads = () => {
   const serverOrigin = usePersistedStore((state) => state.syncServerUrl);
 
   return (
-    <div className='flex h-full min-h-0 w-full flex-col overflow-y-auto px-4 pb-8'>
+    <div className='h-full w-full overflow-y-auto pr-2 pb-8 pl-4'>
       <PageTitle
         subtitle={t("squads.page.subtitle")}
         title={t("squads.page.title")}
       />
-      <div className='mt-4 flex max-w-3xl flex-col gap-4'>
+      <div className='mt-5 flex flex-col gap-4'>
         {serverOrigin === null || syncServerHost(serverOrigin) === null ? (
-          <SquadsSetup savedAddressInvalid={serverOrigin !== null} />
+          <SquadsSteps current='connect'>
+            <SquadsSetup savedAddressInvalid={serverOrigin !== null} />
+          </SquadsSteps>
         ) : (
           <SquadsServer key={serverOrigin} serverOrigin={serverOrigin} />
         )}

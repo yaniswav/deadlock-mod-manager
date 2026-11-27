@@ -8,6 +8,7 @@ import logger from "@/lib/logger";
 export type LaunchStep =
   | "randomizingSkins"
   | "randomizingMods"
+  | "checkingSquadSkins"
   | "disablingMods"
   | "verifyingMods"
   | "checkingCompatibility"
@@ -17,12 +18,19 @@ export type LaunchStep =
   | "openingSteam"
   | "waitingForGame";
 
+export type SquadSkinsOutcome =
+  | { kind: "placed"; count: number }
+  | { kind: "none" }
+  | { kind: "skipped" };
+
 type LaunchProgress = {
   steps: LaunchStep[];
   /** Null once every step has finished. */
   current: LaunchStep | null;
   modCount: number;
   hidden: boolean;
+  /** What the squad skins step found; null until it finishes. */
+  squadSkins: SquadSkinsOutcome | null;
 };
 
 type LaunchProgressState = {
@@ -39,6 +47,7 @@ type LaunchProgressState = {
   start: (steps: LaunchStep[], modCount: number) => void;
   /** The randomizer can change how many mods are on after the list started. */
   setModCount: (modCount: number) => void;
+  setSquadSkins: (outcome: SquadSkinsOutcome) => void;
   advance: (step: LaunchStep | null) => void;
   hide: () => void;
   cancel: () => Promise<void>;
@@ -60,11 +69,21 @@ export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
     })),
   start: (steps, modCount) =>
     set({
-      progress: { steps, current: steps[0] ?? null, modCount, hidden: false },
+      progress: {
+        steps,
+        current: steps[0] ?? null,
+        modCount,
+        hidden: false,
+        squadSkins: null,
+      },
     }),
   setModCount: (modCount) =>
     set(({ progress }) =>
       progress ? { progress: { ...progress, modCount } } : {},
+    ),
+  setSquadSkins: (squadSkins) =>
+    set(({ progress }) =>
+      progress ? { progress: { ...progress, squadSkins } } : {},
     ),
   advance: (step) =>
     set(({ progress }) => {

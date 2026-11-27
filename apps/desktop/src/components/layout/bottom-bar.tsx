@@ -25,6 +25,7 @@ import { DiscordPresenceIndicator } from "@/components/layout/bottom-bar/discord
 import { HeroParserIndicator } from "@/components/layout/bottom-bar/hero-parser-indicator";
 import { CatalogSyncIndicator } from "@/components/layout/bottom-bar/catalog-sync-indicator";
 import { RemoteInstallIndicator } from "@/components/layout/bottom-bar/remote-install-indicator";
+import { SquadStatusIndicator } from "@/components/squads/squad-status-indicator";
 import { BottomBarVolume } from "@/components/layout/bottom-bar/bottom-bar-volume";
 
 const apiStatusConfig = {
@@ -86,6 +87,7 @@ const fsStatusConfig = {
 export const BottomBar = () => {
   const { t } = useTranslation();
   const gamePath = usePersistedStore((s) => s.gamePath);
+  const syncServerUrl = usePersistedStore((s) => s.syncServerUrl);
   const {
     updateAvailable,
     checkForUpdates,
@@ -151,6 +153,9 @@ export const BottomBar = () => {
           <CatalogSyncIndicator />
           <RemoteInstallIndicator />
           <DiscordPresenceIndicator />
+          {syncServerUrl !== null && (
+            <SquadStatusIndicator serverUrl={syncServerUrl} />
+          )}
         </div>
 
         {/* After the status icons, so they don't jump under the cursor when a

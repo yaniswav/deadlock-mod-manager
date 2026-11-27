@@ -7,6 +7,7 @@ import { Input } from "@deadlock-mods/ui/components/input";
 import { Label } from "@deadlock-mods/ui/components/label";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import Section from "@/components/settings/section";
 import { useUpdateDisplayName } from "@/lib/squads/use-squads";
 import { usePersistedStore } from "@/lib/store";
 
@@ -26,7 +27,9 @@ export const AdvancedDisplayName = ({
   const name = displayNameSchema.safeParse(value);
 
   return (
-    <section className='flex flex-col gap-2'>
+    <Section
+      innerClassName='flex flex-col gap-2'
+      title={t("squads.advanced.profile")}>
       <Label className='font-bold text-sm' htmlFor={NAME_INPUT_ID}>
         {t("squads.advanced.displayName")}
       </Label>
@@ -55,6 +58,6 @@ export const AdvancedDisplayName = ({
           {t("squads.advanced.saveName")}
         </Button>
       </form>
-    </section>
+    </Section>
   );
 };

@@ -1,10 +1,16 @@
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { create } from "zustand";
 import i18n from "@/lib/i18n";
+import type { SquadSkinsOutcome } from "@/lib/launch-progress";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import type { ProfileId } from "@/types/profiles";
 import { dismissedKey } from "./reconcile";
+import {
+  latestActivityId,
+  placedSince,
+  useSquadActivity,
+} from "./squad-activity";
 
 const logger = createLogger("squad-reception");
 
@@ -106,15 +112,20 @@ const runCycle = async (
 ) => {
   if (!cycle) return;
   running = true;
+  const activity = useSquadActivity.getState();
+  activity.setSyncing(true);
   try {
     await cycle(trigger, signal);
+    activity.setCycleFailed(false);
   } catch (error) {
+    activity.setCycleFailed(true);
     logger
       .withMetadata({ trigger })
       .withError(error)
       .warn("Squad skin reception stopped; the next cycle picks it up");
   } finally {
     running = false;
+    activity.setSyncing(false);
   }
 };
 
@@ -169,17 +180,26 @@ export const launchReceptionBudget = (
     /** Lets a swap or restore in flight finish, before the randomizer rolls and before the game starts. */
     settle: fileChangesSettled,
     /** Puts squad skins on, after the randomizer and before the game starts. */
-    receive: async () => {
+    receive: async (): Promise<SquadSkinsOutcome> => {
       const { syncServerUrl } = usePersistedStore.getState();
+      const mark = latestActivityId();
+      let checked = false;
       if (syncServerUrl !== null && left > 0) {
         const deadline = new AbortController();
         try {
-          await spend(requestReception("launch", deadline.signal));
+          await spend(
+            requestReception("launch", deadline.signal).then(() => {
+              checked = !useSquadActivity.getState().cycleFailed;
+            }),
+          );
         } finally {
           deadline.abort();
         }
       }
       await fileChangesSettled();
+      const count = placedSince(mark);
+      if (count > 0) return { kind: "placed", count };
+      return { kind: syncServerUrl === null || checked ? "none" : "skipped" };
     },
   };
 };

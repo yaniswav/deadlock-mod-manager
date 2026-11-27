@@ -34,9 +34,8 @@ export const SyncConnect = ({ serverOrigin }: { serverOrigin: string }) => {
       : null;
 
   return (
-    <div className='flex flex-col gap-3 rounded-lg border p-4'>
-      <div className='space-y-1'>
-        <p className='font-bold text-sm'>{t("squads.connect.title")}</p>
+    <div className='flex flex-col items-start gap-3'>
+      <div className='max-w-prose space-y-1'>
         <p className='text-muted-foreground text-sm'>
           {t("squads.connect.description", {
             host: new URL(serverOrigin).host,
@@ -47,7 +46,6 @@ export const SyncConnect = ({ serverOrigin }: { serverOrigin: string }) => {
         )}
       </div>
       <Button
-        className='w-fit'
         disabled={login.isPending || !serverReady}
         onClick={() => setConsentChoice(true)}>
         {t("squads.connect.signIn")}

@@ -4300,6 +4300,48 @@
       "pending": "pending"
     }
   },
+  "squadStatus": {
+    "server": "Squad server: {{host}}",
+    "notSignedIn": "Not signed in. Open Squads to sign in.",
+    "signedIn": "Signed in",
+    "signedInAs": "Signed in as {{name}}",
+    "unreachable": "The squad server can't be reached right now",
+    "squads_one": "{{count}} squad",
+    "squads_other": "{{count}} squads",
+    "onlineFriends_one": "{{count}} friend online",
+    "onlineFriends_other": "{{count}} friends online",
+    "lastSync": "Last synced {{time}}",
+    "neverSynced": "Not synced yet",
+    "friendSkinsOn_one": "{{count}} friend skin on",
+    "friendSkinsOn_other": "{{count}} friend skins on",
+    "noFriendSkins": "No friend skins on",
+    "lastEvent": "Latest: {{event}}",
+    "events": {
+      "placed": "Placed {{name}}'s {{hero}} skin",
+      "restored": "Restored your {{hero}} skin",
+      "proposed": "{{name}} offered a {{hero}} skin",
+      "failed": "Couldn't place {{name}}'s {{hero}} skin",
+      "deferred": "{{hero}} skin change waits until the game closes",
+      "skipped": {
+        "not-in-catalog": "Left {{name}}'s {{hero}} skin off: not in the catalog",
+        "policy-blocked": "Left {{name}}'s {{hero}} skin off: blocked",
+        "nsfw-blocked": "Left {{name}}'s {{hero}} skin off: hidden by your NSFW settings",
+        "own-skin": "Left {{name}}'s {{hero}} skin off: your own skin is on",
+        "not_a_skin_for_hero": "Left {{name}}'s {{hero}} skin off: it isn't a {{hero}} skin",
+        "dismissed": "Left {{name}}'s {{hero}} skin off: you dismissed it",
+        "offline": "Left {{name}}'s {{hero}} skin off: {{name}} is offline"
+      }
+    },
+    "launch": {
+      "checking": "Checking squad skins",
+      "placed_one": "Placed {{count}} skin from your squads",
+      "placed_other": "Placed {{count}} skins from your squads",
+      "none": "No new squad skins",
+      "skipped": "Squad skins skipped",
+      "toast_one": "Put on {{count}} friend skin from your squads",
+      "toast_other": "Put on {{count}} friend skins from your squads"
+    }
+  },
   "common": {
     "loading": "Loading...",
     "error": "Error",
@@ -4368,8 +4410,28 @@
       "title": "Squads",
       "subtitle": "Wear your friends' skins in your game, and let them wear yours."
     },
+    "steps": {
+      "title": "Get started",
+      "done": "Done",
+      "connect": {
+        "title": "Connect",
+        "description": "Open an invite link, or a sync server you or a friend runs, then sign in with Steam."
+      },
+      "squad": {
+        "title": "Create or join a squad",
+        "description": "Start your own squad, or join a friend's with their invite link."
+      },
+      "invite": {
+        "title": "Invite friends",
+        "description": "Send your squad's invite link. Friends who share their skins show up here."
+      }
+    },
+    "header": {
+      "signedInAs": "Signed in as {{name}}",
+      "friendsOnline_one": "{{online}} of {{count}} friend online",
+      "friendsOnline_other": "{{online}} of {{count}} friends online"
+    },
     "setup": {
-      "description": "Squads let you and your friends see each other's skins and put them on in your own game. They run on a sync server that you or a friend hosts.",
       "label": "Paste an invite link or a sync server address",
       "continue": "Continue",
       "invalid": "That is not an invite link or a server address. It looks like https://sync.example.com/join/… or https://sync.example.com. Plain http works only for localhost.",
@@ -4377,20 +4439,19 @@
       "learnHosting": "Learn how to host one"
     },
     "server": {
-      "checking": "Checking the server…",
+      "checking": "Checking…",
       "connected": "Connected",
-      "protocol": "Protocol {{protocol}}",
-      "unreachable": "Cannot reach the server.",
-      "notASyncServer": "This address is not a sync server.",
-      "incompatibleProtocol": "Incompatible version. Update the app or the server.",
+      "signedOut": "Signed out",
+      "unreachable": "Unreachable",
+      "notASyncServer": "Not a sync server",
+      "incompatibleProtocol": "Version mismatch: update the app or the server",
       "recheck": "Check again"
     },
     "connect": {
-      "title": "Sign in",
       "description": "Sign in with Steam to create squads and join your friends' squads on {{host}}.",
       "joinAfterSignIn": "You join the squad from your invite as soon as you are signed in.",
       "signIn": "Sign in with Steam",
-      "serverNotReady": "Sign-in is available once the sync server above shows Connected.",
+      "serverNotReady": "Sign-in is available once the server can be reached.",
       "waiting": "Finish signing in in your browser, then come back here.",
       "failed": {
         "rejected": "The server did not accept the Steam sign-in. Try again, or ask the operator to add your account.",
@@ -4414,12 +4475,10 @@
       "signOut": "Sign out"
     },
     "list": {
-      "title": "Squads",
       "create": "Create squad",
       "join": "Join with a link or code",
-      "loading": "Loading squads...",
-      "joining": "Joining the squad...",
-      "empty": "You are not in a squad yet. Create one and send its invite link to your friends, or join a friend's squad with the link they sent you.",
+      "loading": "Loading squads…",
+      "joining": "Joining the squad…",
       "retry": "Try again"
     },
     "firstUse": {
@@ -4515,7 +4574,7 @@
       "receptionOptions": {
         "ignore": "Never",
         "ask": "Ask me",
-        "auto": "Apply automatically"
+        "auto": "Put on automatically"
       }
     },
     "reception": {
@@ -4552,9 +4611,11 @@
       "displayName": "Your name in squads",
       "displayNameDescription": "What your squads see next to your skins. It starts as your Steam profile name.",
       "saveName": "Save",
+      "profile": "Profile",
+      "content": "Content",
       "friendsSkins": "Friends' skins",
       "receptionDefault": "When a friend's skin is available",
-      "notChosen": "Not chosen yet (asks)",
+      "notChosen": "Ask me (not chosen yet)",
       "perFriend": "Choose differently for some friends:",
       "friendInSquad": "{{name}} in {{squad}}",
       "onlyWhenOnline": "Only from friends who are online",

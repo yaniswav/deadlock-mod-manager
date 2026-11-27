@@ -27,8 +27,8 @@ export const MemberLoadout = ({ loadout }: { loadout: Loadout }) => {
       {heroes.map((hero) => (
         <li className='flex items-center gap-1.5 text-sm' key={hero.heroKey}>
           <HeroIcon hero={hero.heroKey} />
-          <span className='font-medium'>{hero.heroKey}</span>
-          <span className='truncate text-muted-foreground'>
+          <span className='shrink-0 font-medium'>{hero.heroKey}</span>
+          <span className='min-w-0 truncate text-muted-foreground'>
             {hero.skins
               .map(
                 (mod) =>

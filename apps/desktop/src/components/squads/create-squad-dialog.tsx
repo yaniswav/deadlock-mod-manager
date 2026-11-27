@@ -100,7 +100,7 @@ export const CreateSquadDialog = ({
               {t("squads.create.duration")}
             </Label>
             <Select onValueChange={setDurationKey} value={durationKey}>
-              <SelectTrigger id={DURATION_SELECT_ID}>
+              <SelectTrigger className='normal-case' id={DURATION_SELECT_ID}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

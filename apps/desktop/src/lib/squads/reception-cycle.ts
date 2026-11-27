@@ -54,10 +54,16 @@ import {
   squadMembers,
   staleDismissals,
 } from "./reception-input";
-import { hasSquadWork } from "./provenance";
+import { hasSquadWork, sameRecord } from "./provenance";
 import { dismissedKey, planReconciliation } from "./reconcile";
-import type { ProposeAction, SkipAction } from "./reconcile.types";
+import type {
+  InstallAction,
+  ProposeAction,
+  ReconciliationPlan,
+  SkipAction,
+} from "./reconcile.types";
 import { memberLabel } from "./member-label";
+import { useSquadActivity } from "./squad-activity";
 import { listSquads } from "./squads-api";
 import { SQUADS_POLL_INTERVAL_MS, squadsKey } from "./use-squads";
 
@@ -154,6 +160,7 @@ type CycleContext = {
   catalog: ReadonlyMap<string, ModDto>;
   memberNames: ReadonlyMap<string, string>;
   proposals: SquadProposal[];
+  plan: ReconciliationPlan;
 };
 
 const findMod = (remoteId: string): LocalMod | undefined =>
@@ -173,7 +180,35 @@ const readManifest = (folder: string | null) =>
     });
 
 const executorDeps = (context: CycleContext): ExecutorDeps => {
-  const { trigger, signal, swap, profile, catalog } = context;
+  const { trigger, signal, swap, profile, catalog, plan } = context;
+  const memberName = (memberId: string) =>
+    context.memberNames.get(memberId) ?? memberId;
+  const recordActivity = useSquadActivity.getState().record;
+  const restores = plan.flatMap((action) =>
+    action.kind === "restore" ? [action.record] : [],
+  );
+  const installs = new Map<string, InstallAction>(
+    plan.flatMap((action) => {
+      const install =
+        action.kind === "propose"
+          ? action.install
+          : action.kind === "install"
+            ? action
+            : null;
+      return install
+        ? [
+            [
+              dismissedKey(
+                install.record.memberId,
+                install.record.heroKey,
+                install.mod.remoteId,
+              ),
+              install,
+            ],
+          ]
+        : [];
+    }),
+  );
   let manifest: Promise<VpkManifest | undefined> | undefined;
   const trees = new Map<string, ModFileTree | null>();
   // Read once the first time, with the user's own skins still installed, so
@@ -259,13 +294,19 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       key: action.key,
       profileId: profile.id,
       memberId: record.memberId,
-      memberName: context.memberNames.get(record.memberId) ?? record.memberId,
+      memberName: memberName(record.memberId),
       heroKey: record.heroKey,
       remoteId: mod.remoteId,
       modName: catalog.get(mod.remoteId)?.name ?? mod.remoteId,
       replacesOwnSkin: action.replacesOwnSkin,
     };
     context.proposals.push(proposal);
+    recordActivity({
+      kind: "proposed",
+      heroKey: record.heroKey,
+      memberName: proposal.memberName,
+      key: `proposed:${action.key}`,
+    });
     // A launch is no time for a question; the next cycle asks.
     if (
       trigger === "launch" ||
@@ -281,6 +322,13 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
   const notifySkip = (action: SkipAction) => {
     if (receptionSession.shown.has(action.key)) return;
     receptionSession.shown.add(action.key);
+    recordActivity({
+      kind: "skipped",
+      heroKey: action.heroKey,
+      memberName: memberName(action.memberId),
+      reason: action.reason,
+      key: `skipped:${action.key}`,
+    });
     logger
       .withMetadata({
         heroKey: action.heroKey,
@@ -345,17 +393,52 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
     },
     fileUnit: changingFiles,
     download: trigger === "launch" ? null : download,
-    saveRecord: (record) =>
-      usePersistedStore.getState().saveFriendSkinRecord(record),
-    dropRecord: (record) =>
-      usePersistedStore.getState().dropFriendSkinRecord(record),
+    saveRecord: (record) => {
+      usePersistedStore.getState().saveFriendSkinRecord(record);
+      if (!record.swapPending) {
+        recordActivity({
+          kind: "placed",
+          heroKey: record.heroKey,
+          memberName: memberName(record.memberId),
+        });
+      }
+    },
+    dropRecord: (record) => {
+      usePersistedStore.getState().dropFriendSkinRecord(record);
+      if (restores.some((restored) => sameRecord(restored, record))) {
+        recordActivity({ kind: "restored", heroKey: record.heroKey });
+      }
+    },
     persist: confirmPendingWrites,
     dismiss: (key) => usePersistedStore.getState().dismissFriendSkin(key),
-    fail: (key) => receptionSession.failed.add(key),
+    fail: (key) => {
+      receptionSession.failed.add(key);
+      const install = installs.get(key);
+      if (install) {
+        recordActivity({
+          kind: "failed",
+          heroKey: install.record.heroKey,
+          memberName: memberName(install.record.memberId),
+        });
+      }
+    },
     isAccepted,
     notify: (action) =>
       action.kind === "propose" ? notifyProposal(action) : notifySkip(action),
   };
+};
+
+const recordDeferred = ({ plan, memberNames }: CycleContext) => {
+  for (const action of plan) {
+    if (action.kind !== "defer") continue;
+    const { record } = action.action;
+    useSquadActivity.getState().record({
+      kind: "deferred",
+      heroKey: record.heroKey,
+      memberName: memberNames.get(record.memberId) ?? record.memberId,
+      key: `deferred:${record.profileId}:${record.heroKey}:${record.memberId}:${action.action.kind}`,
+    });
+  }
 };
 
 /** One plan and its execution; null when nothing may be planned now. */
@@ -457,7 +540,9 @@ const planAndApply = async (
       ),
     ),
     proposals: [],
+    plan,
   };
+  recordDeferred(context);
   const result = await executePlan(plan, executorDeps(context));
   if (signedIn) useSquadProposals.getState().setProposals(context.proposals);
   return result;

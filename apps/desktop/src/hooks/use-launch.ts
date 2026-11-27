@@ -63,6 +63,7 @@ export const useLaunch = () => {
     begin: beginLaunch,
     start: startProgress,
     setModCount,
+    setSquadSkins,
     advance,
     clear: clearProgress,
   } = useLaunchProgress();
@@ -172,17 +173,27 @@ export const useLaunch = () => {
       const randomizerStep = vanilla
         ? null
         : launchRandomizerStep(usePersistedStore.getState());
-      startProgress(
-        randomizerStep ? [randomizerStep, ...backendSteps] : backendSteps,
-        modCount,
-      );
+      const preparingSteps: LaunchStep[] = randomizerStep
+        ? [randomizerStep]
+        : [];
+      if (!vanilla && usePersistedStore.getState().syncServerUrl !== null) {
+        preparingSteps.push("checkingSquadSkins");
+      }
+      startProgress([...preparingSteps, ...backendSteps], modCount);
       const squadSkins = launchReceptionBudget();
       await squadSkins.settle();
       if (randomizerStep) {
         await randomize();
       }
       if (!vanilla) {
-        await squadSkins.receive();
+        advance("checkingSquadSkins");
+        const outcome = await squadSkins.receive();
+        setSquadSkins(outcome);
+        if (outcome.kind === "placed") {
+          toast.success(
+            t("squadStatus.launch.toast", { count: outcome.count }),
+          );
+        }
         modCount = usePersistedStore.getState().getEnabledModsCount();
         setModCount(modCount);
       }

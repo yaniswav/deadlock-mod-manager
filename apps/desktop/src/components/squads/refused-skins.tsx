@@ -17,8 +17,8 @@ export const RefusedSkins = () => {
   const modName = useModNames(refused.map((entry) => entry.remoteId));
 
   return (
-    <section className='flex flex-col gap-2'>
-      <h3 className='font-bold text-sm'>{t("squads.advanced.refused")}</h3>
+    <div className='flex flex-col gap-2'>
+      <p className='font-bold text-sm'>{t("squads.advanced.refused")}</p>
       {refused.length === 0 ? (
         <p className='text-muted-foreground text-sm'>
           {t("squads.advanced.refusedEmpty")}
@@ -29,7 +29,7 @@ export const RefusedSkins = () => {
             <li
               className='flex flex-wrap items-center justify-between gap-2 text-sm'
               key={entry.key}>
-              <span className='flex items-center gap-1.5'>
+              <span className='flex min-w-0 items-center gap-1.5'>
                 <HeroIcon hero={entry.heroKey} />
                 {t("squads.reception.offered", {
                   hero: entry.heroKey,
@@ -47,6 +47,6 @@ export const RefusedSkins = () => {
           ))}
         </ul>
       )}
-    </section>
+    </div>
   );
 };

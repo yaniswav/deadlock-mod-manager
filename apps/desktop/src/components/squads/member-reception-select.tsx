@@ -44,7 +44,7 @@ export const MemberReceptionSelect = ({
             setMemberReception(squadId, steamId, value);
         }}
         value={mode}>
-        <SelectTrigger className='h-8 w-44' id={id}>
+        <SelectTrigger className='h-8 w-44 normal-case' id={id}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

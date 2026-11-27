@@ -15,22 +15,34 @@ import { CreateSquadDialog } from "./create-squad-dialog";
 import { FirstUseDialog } from "./first-use-dialog";
 import { InviteCodeDialog } from "./invite-code-dialog";
 import { JoinSquadDialog } from "./join-squad-dialog";
+import { countOnlineFriends } from "./online-friends";
+import { RecheckServerButton } from "./recheck-server-button";
 import { SquadCard } from "./squad-card";
 import { SquadListError } from "./squad-list-error";
+import { type SquadsConnection, SquadsHeader } from "./squads-header";
+import { SquadsSteps } from "./squads-steps";
 
 type SquadListProps = {
   serverOrigin: string;
+  host: string;
+  connection: SquadsConnection;
   steamId: string;
 };
 
 type CreatedInvite = { squadName: string; invite: SquadInvite };
 
-export const SquadList = ({ serverOrigin, steamId }: SquadListProps) => {
+export const SquadList = ({
+  serverOrigin,
+  host,
+  connection,
+  steamId,
+}: SquadListProps) => {
   const { t } = useTranslation();
   const squads = useSquads(serverOrigin);
   const join = useJoinSquad(serverOrigin);
   const setSharing = useSetSquadSharing(serverOrigin);
   const receptionDefault = usePersistedStore((state) => state.receptionDefault);
+  const displayName = usePersistedStore((state) => state.syncDisplayName);
   const pending = usePendingJoin((state) => state.pending);
   const [createOpen, setCreateOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
@@ -59,21 +71,34 @@ export const SquadList = ({ serverOrigin, steamId }: SquadListProps) => {
     join.mutate({ code: invite.code }, { onSuccess: entered });
   }, [pending, serverOrigin]);
 
-  return (
-    <div className='flex flex-col gap-3'>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <h2 className='font-bold text-sm'>{t("squads.list.title")}</h2>
-        <div className='flex flex-wrap gap-2'>
-          <Button onClick={() => setJoinOpen(true)} size='sm' variant='outline'>
-            {t("squads.list.join")}
-          </Button>
-          <Button onClick={() => setCreateOpen(true)} size='sm'>
-            {t("squads.list.create")}
-          </Button>
-        </div>
-      </div>
+  const hasSquads = (squads.data?.length ?? 0) > 0;
+  const squadActions = (size: "sm" | "default") => (
+    <>
+      <Button onClick={() => setCreateOpen(true)} size={size}>
+        {t("squads.list.create")}
+      </Button>
+      <Button onClick={() => setJoinOpen(true)} size={size} variant='outline'>
+        {t("squads.list.join")}
+      </Button>
+    </>
+  );
 
-      {receptionDefault === null && (squads.data?.length ?? 0) > 0 && (
+  return (
+    <>
+      <SquadsHeader
+        connection={connection}
+        displayName={displayName}
+        host={host}
+        onlineFriends={
+          squads.data
+            ? countOnlineFriends(squads.data, steamId, Date.now())
+            : null
+        }>
+        <RecheckServerButton serverOrigin={serverOrigin} />
+        {hasSquads && squadActions("sm")}
+      </SquadsHeader>
+
+      {receptionDefault === null && hasSquads && (
         <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/40 p-3'>
           <p className='text-sm'>{t("squads.firstUse.reminder")}</p>
           <Button onClick={() => setSetupOpen(true)} size='sm'>
@@ -93,18 +118,22 @@ export const SquadList = ({ serverOrigin, steamId }: SquadListProps) => {
         />
       )}
       {squads.data?.length === 0 && !join.isPending && (
-        <p className='text-muted-foreground text-sm'>
-          {t("squads.list.empty")}
-        </p>
+        <SquadsSteps current='squad'>
+          <div className='flex flex-wrap gap-2'>{squadActions("default")}</div>
+        </SquadsSteps>
       )}
-      {squads.data?.map((squad) => (
-        <SquadCard
-          key={squad.id}
-          serverOrigin={serverOrigin}
-          squad={squad}
-          steamId={steamId}
-        />
-      ))}
+      {hasSquads && (
+        <div className='grid items-start gap-4 2xl:grid-cols-2'>
+          {squads.data?.map((squad) => (
+            <SquadCard
+              key={squad.id}
+              serverOrigin={serverOrigin}
+              squad={squad}
+              steamId={steamId}
+            />
+          ))}
+        </div>
+      )}
 
       <CreateSquadDialog
         onCreated={(squad, invite) => {
@@ -140,6 +169,6 @@ export const SquadList = ({ serverOrigin, steamId }: SquadListProps) => {
         }
         steamId={steamId}
       />
-    </div>
+    </>
   );
 };

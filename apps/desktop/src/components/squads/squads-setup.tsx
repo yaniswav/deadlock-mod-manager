@@ -38,10 +38,7 @@ export const SquadsSetup = ({
   };
 
   return (
-    <section className='flex flex-col gap-3 rounded-lg border p-4'>
-      <p className='text-muted-foreground text-sm'>
-        {t("squads.setup.description")}
-      </p>
+    <div className='flex max-w-2xl flex-col gap-3'>
       <form
         className='flex flex-col gap-2'
         onSubmit={(event) => {
@@ -84,6 +81,6 @@ export const SquadsSetup = ({
           {t("squads.setup.learnHosting")}
         </Button>
       </p>
-    </section>
+    </div>
   );
 };

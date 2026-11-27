@@ -4,7 +4,7 @@ import { cn } from "@deadlock-mods/ui/lib/utils";
 import { CheckCircleIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { useLaunchProgress } from "@/lib/launch-progress";
+import { type LaunchStep, useLaunchProgress } from "@/lib/launch-progress";
 import Logo from "./logo";
 
 /** Covers the sidebar and content while a launch is being prepared. */
@@ -26,8 +26,14 @@ export const LaunchOverlay = () => {
 
   if (!progress || progress.hidden) return null;
 
-  const { steps, current } = progress;
+  const { steps, current, squadSkins } = progress;
   const currentIndex = current === null ? steps.length : steps.indexOf(current);
+  const stepLabel = (step: LaunchStep) =>
+    step === "checkingSquadSkins"
+      ? t(`squadStatus.launch.${squadSkins?.kind ?? "checking"}`, {
+          count: squadSkins?.kind === "placed" ? squadSkins.count : 0,
+        })
+      : t(`launch.steps.${step}`, { count: progress.modCount });
 
   return (
     <div
@@ -74,9 +80,7 @@ export const LaunchOverlay = () => {
                     <span className='size-1.5 rounded-full bg-muted-foreground/50' />
                   )}
                 </span>
-                <span>
-                  {t(`launch.steps.${step}`, { count: progress.modCount })}
-                </span>
+                <span>{stepLabel(step)}</span>
                 <span className='sr-only'>
                   {done
                     ? t("launch.stepState.done")
