@@ -3,7 +3,7 @@ import { submissionTypeSchema } from "./profile.schemas";
 
 export const MAX_LOADOUT_HEROES = 64;
 export const MAX_LOADOUT_MODS_PER_HERO = 50;
-export const MAX_LOADOUT_BYTES = 128 * 1024;
+export const MAX_LOADOUT_BYTES = 12 * 1024;
 
 /** SteamID64 in the same 17-digit form the Steam sign-in stores in `account.account_id`. */
 export const steamId64Schema = z.string().regex(/^\d{17}$/);

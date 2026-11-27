@@ -18,8 +18,11 @@ import {
   syncRequest,
 } from "@/lib/sync/sync-client";
 import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
-import { ModStatus } from "@/types/mods";
-import { buildLoadout } from "./build-loadout";
+import { readProfileVpkManifest } from "@/lib/tauri-commands";
+import { type LocalMod, ModStatus } from "@/types/mods";
+import type { VpkManifest } from "@/types/profiles";
+import { buildLoadout, type LoadoutSourceMod } from "./build-loadout";
+import { installedArchives } from "./installed-archives";
 import { friendPlacedModIds, hasSquadWork } from "./provenance";
 import { EMPTY_LOADOUT, shouldPublish } from "./should-publish";
 
@@ -45,6 +48,55 @@ const friendSkinsOnProfile = (state: State) => {
     ),
   };
 };
+
+let manifestUnreadable = false;
+
+/**
+ * The manifest's VPK names, read only when a shared multi-file mod may need
+ * them: undefined when none does, null when it could not be read. A failing
+ * read is logged once, until a read succeeds again.
+ */
+const readVariantManifest = async (
+  state: State,
+  mods: readonly LocalMod[],
+): Promise<VpkManifest | undefined | null> => {
+  if (
+    !state.shareSkins ||
+    !mods.some((mod) => (mod.downloads?.length ?? 0) > 1)
+  ) {
+    return undefined;
+  }
+  const folder = state.getActiveProfile()?.folderName ?? null;
+  try {
+    const manifest = await readProfileVpkManifest(folder);
+    manifestUnreadable = false;
+    return manifest;
+  } catch (error) {
+    if (!manifestUnreadable) {
+      manifestUnreadable = true;
+      logger
+        .withMetadata({ profileFolder: folder })
+        .withError(error)
+        .warn(
+          "Publishing recorded file choices: the profile manifest is unreadable",
+        );
+    }
+    return null;
+  }
+};
+
+/** Publishes the archives a multi-file mod really has installed when its recorded selection is missing or out of date. */
+const withInstalledVariants =
+  (manifest: VpkManifest | undefined) =>
+  (mod: LocalMod): LoadoutSourceMod => {
+    const archives = installedArchives(
+      mod,
+      manifest?.mods[mod.remoteId]?.originalVpkNames,
+    );
+    return archives
+      ? { ...mod, selectedDownloads: archives.map((name) => ({ name })) }
+      : mod;
+  };
 
 const putLoadout = (origin: string, loadout: Loadout) =>
   syncRequest(origin, "PUT", "/v1/loadout", ownLoadoutSchema, { loadout });
@@ -91,6 +143,60 @@ export const isSignedIn = (origin: string): Promise<boolean> =>
       return false;
     });
 
+/** One publishing pass; `lastPublished` holds what each origin was last sent. */
+export const syncLoadout = async (
+  lastPublished: Map<string, Loadout>,
+  publish: (variables: PublishVariables) => Promise<void>,
+): Promise<void> => {
+  const state = usePersistedStore.getState();
+  const { syncServerUrl } = state;
+  // An origin published to earlier still needs its clear.
+  if (
+    !hasSquadWork(syncServerUrl, state.friendSkinRecords) &&
+    lastPublished.size === 0
+  ) {
+    return;
+  }
+  const signedIn =
+    syncServerUrl !== null &&
+    (state.shareSkins || !lastPublished.has(syncServerUrl))
+      ? await isSignedIn(syncServerUrl)
+      : false;
+  const onProfile = friendSkinsOnProfile(state);
+  const mods = getEnabledMods(state);
+  const manifest = await readVariantManifest(state, [
+    ...mods,
+    ...onProfile.displacedMods,
+  ]);
+  const withVariants =
+    manifest === null
+      ? (mod: LocalMod): LoadoutSourceMod => mod
+      : withInstalledVariants(manifest);
+  const { loadout } = buildLoadout({
+    mods: mods.map(withVariants),
+    friendPlacedModIds: onProfile.friendPlacedModIds,
+    displacedMods: onProfile.displacedMods.map(withVariants),
+    mainHeroes: state.mainHeroes,
+  });
+  const plan = shouldPublish({
+    syncServerUrl: state.syncServerUrl,
+    shareSkins: state.shareSkins,
+    signedIn,
+    builtLoadout: loadout,
+    lastPublished,
+    gameLaunchRandomizerPending: isRandomizerPending(
+      useLaunchProgress.getState(),
+    ),
+  });
+  for (const origin of plan.clear) {
+    if (await isSignedIn(origin)) {
+      await publish({ origin, loadout: EMPTY_LOADOUT });
+    }
+    lastPublished.set(origin, EMPTY_LOADOUT);
+  }
+  if (plan.publish) await publish(plan.publish);
+};
+
 /** Keeps the active profile's shared skins on the sync server up to date. */
 export const usePublishLoadout = () => {
   const lastPublished = useRef(new Map<string, Loadout>());
@@ -121,45 +227,6 @@ export const usePublishLoadout = () => {
       }
     };
 
-    const sync = async () => {
-      const state = usePersistedStore.getState();
-      const { syncServerUrl } = state;
-      // An origin published to earlier still needs its clear.
-      if (
-        !hasSquadWork(syncServerUrl, state.friendSkinRecords) &&
-        lastPublished.current.size === 0
-      ) {
-        return;
-      }
-      const signedIn =
-        syncServerUrl !== null &&
-        (state.shareSkins || !lastPublished.current.has(syncServerUrl))
-          ? await isSignedIn(syncServerUrl)
-          : false;
-      const { loadout } = buildLoadout({
-        mods: getEnabledMods(state),
-        ...friendSkinsOnProfile(state),
-        mainHeroes: state.mainHeroes,
-      });
-      const plan = shouldPublish({
-        syncServerUrl: state.syncServerUrl,
-        shareSkins: state.shareSkins,
-        signedIn,
-        builtLoadout: loadout,
-        lastPublished: lastPublished.current,
-        gameLaunchRandomizerPending: isRandomizerPending(
-          useLaunchProgress.getState(),
-        ),
-      });
-      for (const origin of plan.clear) {
-        if (await isSignedIn(origin)) {
-          await publish({ origin, loadout: EMPTY_LOADOUT });
-        }
-        lastPublished.current.set(origin, EMPTY_LOADOUT);
-      }
-      if (plan.publish) await publish(plan.publish);
-    };
-
     const run = async () => {
       if (running) {
         stale = true;
@@ -167,7 +234,7 @@ export const usePublishLoadout = () => {
       }
       running = true;
       try {
-        await sync();
+        await syncLoadout(lastPublished.current, publish);
       } catch (error) {
         logger.withError(error).error("Publishing the loadout failed");
       } finally {

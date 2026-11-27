@@ -35,7 +35,7 @@ export const Toolbar = () => {
   const cancelLaunch = useLaunchProgress((state) => state.cancel);
   const [vanillaAnimating, setVanillaAnimating] = useState(false);
   const [moddedAnimating, setModdedAnimating] = useState(false);
-  const [launching, setLaunching] = useState(false);
+  const launching = useLaunchProgress((state) => state.inFlight !== null);
   const { showBackButton, onBackClick } = useScrollBackButtonContext();
 
   // useHeroDetection already polls this key every 5s; a second interval here
@@ -100,7 +100,7 @@ export const Toolbar = () => {
           {!isRunning && (
             <Button
               className='relative h-7 gap-1.5 overflow-hidden px-2.5 text-xs'
-              disabled={!gamePath}
+              disabled={!gamePath || launching}
               onClick={() => {
                 setVanillaAnimating(true);
                 launch(true);
@@ -134,8 +134,7 @@ export const Toolbar = () => {
                       .finally(() => refetch());
                   } else {
                     setModdedAnimating(true);
-                    setLaunching(true);
-                    launch().finally(() => setLaunching(false));
+                    void launch();
                     setTimeout(() => setModdedAnimating(false), 500);
                   }
                 }}>

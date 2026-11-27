@@ -1,3 +1,4 @@
+import type { LoadoutMod, ModDto } from "@deadlock-mods/shared";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { create } from "zustand";
 import i18n from "@/lib/i18n";
@@ -39,6 +40,50 @@ export const receptionSession = {
   failed: new Set<string>(),
   /** Friend skins whose files cannot be picked without asking. */
   undownloadable: new Set<string>(),
+};
+
+let openModPage: (remoteId: string) => void = () => undefined;
+
+/** Registered by the renderer, which can reach the router. */
+export const setModPageOpener = (open: (remoteId: string) => void): void => {
+  openModPage = open;
+};
+
+/** Leaves the skin undownloaded this session and says so once. */
+export const markNeedsFileChoice = (
+  remoteId: string,
+  modName: string,
+): void => {
+  if (receptionSession.undownloadable.has(remoteId)) return;
+  receptionSession.undownloadable.add(remoteId);
+  logger
+    .withMetadata({ remoteId })
+    .info("A squad skin needs a file choice, so it is not downloaded");
+  toast.info(i18n.t("squads.reception.needsFileChoice"), {
+    description: i18n.t("squads.reception.needsFileChoiceBody", {
+      mod: modName,
+    }),
+    action: {
+      label: i18n.t("squads.reception.openMod"),
+      onClick: () => openModPage(remoteId),
+    },
+  });
+};
+
+/** A friend's skin the launch would put on, if only it were downloaded. */
+export type MissingSquadSkin = {
+  memberId: string;
+  memberName: string;
+  heroKey: string;
+  mod: LoadoutMod;
+  listed: ModDto;
+};
+
+let launchMissing: MissingSquadSkin[] = [];
+
+/** Set by the launch cycle before it applies its plan. */
+export const reportLaunchMissing = (skins: MissingSquadSkin[]): void => {
+  launchMissing = skins;
 };
 
 export type SquadProposal = {
@@ -148,13 +193,18 @@ export const requestReception = (
   return next;
 };
 
-const withinMs = async (work: Promise<void>, ms: number): Promise<void> => {
+const withinMs = async (
+  work: Promise<void>,
+  ms: number,
+  stop: AbortSignal,
+): Promise<void> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
       work,
       new Promise<void>((resolve) => {
         timer = setTimeout(resolve, ms);
+        stop.addEventListener("abort", () => resolve());
       }),
     ]);
   } finally {
@@ -163,36 +213,46 @@ const withinMs = async (work: Promise<void>, ms: number): Promise<void> => {
 };
 
 /**
- * One wait budget for the network waits squad skins add to a launch. Past it
- * no new swap starts, but the launch still waits for a swap already running.
- * Never rejects.
+ * One wait budget for the network waits squad skins add to a launch. Past it,
+ * or once `cancel` aborts, no new swap starts, but the launch still waits for
+ * a swap already running. Never rejects.
  */
 export const launchReceptionBudget = (
+  cancel: AbortSignal,
   totalMs = LAUNCH_RECEPTION_TIMEOUT_MS,
 ) => {
   let left = totalMs;
-  const spend = async (work: Promise<void>) => {
+  let missing: MissingSquadSkin[] = [];
+  const spend = async (work: Promise<void>, stop: AbortSignal) => {
     const started = Date.now();
-    await withinMs(work, left);
+    await withinMs(work, left, stop);
     left = Math.max(0, left - (Date.now() - started));
   };
   return {
     /** Lets a swap or restore in flight finish, before the randomizer rolls and before the game starts. */
     settle: fileChangesSettled,
+    /** Skins `receive` could not put on for want of a download; empty unless its cycle finished in time. */
+    missing: (): MissingSquadSkin[] => missing,
     /** Puts squad skins on, after the randomizer and before the game starts. */
     receive: async (): Promise<SquadSkinsOutcome> => {
       const { syncServerUrl } = usePersistedStore.getState();
       const mark = latestActivityId();
       let checked = false;
-      if (syncServerUrl !== null && left > 0) {
+      if (syncServerUrl !== null && left > 0 && !cancel.aborted) {
         const deadline = new AbortController();
+        const stop = () => deadline.abort();
+        cancel.addEventListener("abort", stop);
+        launchMissing = [];
         try {
           await spend(
             requestReception("launch", deadline.signal).then(() => {
               checked = !useSquadActivity.getState().cycleFailed;
+              missing = checked ? launchMissing : [];
             }),
+            deadline.signal,
           );
         } finally {
+          cancel.removeEventListener("abort", stop);
           deadline.abort();
         }
       }

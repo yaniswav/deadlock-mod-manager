@@ -23,9 +23,20 @@ export const heroTier = (
   hero: string,
 ): MainHeroTier => priorities?.[hero] ?? "default";
 
-/** The `data-tier` the flame styles read: only a raised priority burns. */
-export const flameTier = (tier: MainHeroTier): MainHeroPriority | undefined =>
-  tier === "default" ? undefined : tier;
+export type Flame = {
+  tier: MainHeroPriority;
+  tongues: number;
+  embers: number;
+};
+
+const FLAMES = {
+  high: { tier: "high", tongues: 3, embers: 0 },
+  top: { tier: "top", tongues: 6, embers: 4 },
+} satisfies Record<MainHeroPriority, Flame>;
+
+/** Only a raised priority burns, and top priority burns with more and taller tongues. */
+export const heroFlame = (tier: MainHeroTier): Flame | undefined =>
+  tier === "default" ? undefined : FLAMES[tier];
 
 /** Only mains carry a tier. */
 export const pruneMainPriorities = (
@@ -65,14 +76,15 @@ export const setHeroTier = (
   };
 };
 
-/** Top priority first, then priority, then the rest, each in pick order. */
+/** Top priority first, then priority, then the rest, each by name. */
 export const heroesByTier = (
   heroes: readonly string[],
   priorities: MainPriorities | undefined,
 ): string[] =>
   [...heroes].sort(
     (a, b) =>
-      TIER_RANK[heroTier(priorities, b)] - TIER_RANK[heroTier(priorities, a)],
+      TIER_RANK[heroTier(priorities, b)] - TIER_RANK[heroTier(priorities, a)] ||
+      a.localeCompare(b),
   );
 
 const SUGGESTED_TIERS: readonly MainHeroPriority[] = ["top", "high", "high"];

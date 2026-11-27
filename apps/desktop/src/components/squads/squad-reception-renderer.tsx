@@ -1,17 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { useNavigate } from "react-router";
 import { useUnattendedModSwap } from "@/hooks/use-unattended-mod-swap";
 import { didGameExit } from "@/lib/gameinfo-auto-reset";
 import { STALE_TIME_POLL } from "@/lib/query-constants";
 import {
   isReceptionRunning,
   requestReception,
+  setModPageOpener,
   setReceptionCycle,
 } from "@/lib/squads/reception";
 import { receptionCycle } from "@/lib/squads/reception-cycle";
 import { type State, usePersistedStore } from "@/lib/store";
 import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
 import { isGameRunning } from "@/lib/tauri-commands";
+import { MissingSkinsPrompt } from "./missing-skins-prompt";
 
 const POLL_INTERVAL_MS = 60_000;
 const CHANGE_DEBOUNCE_MS = 2000;
@@ -32,6 +35,7 @@ const RECEPTION_INPUTS = [
 /**
  * Runs squad skin reception once at startup, every minute, after a sign-in,
  * after the library or the sharing settings change, and when the game closes.
+ * Hosts the launch prompt for friends' skins that are not downloaded yet.
  * Mounted inside the dialog providers the install path needs.
  */
 export const SquadReceptionRenderer = () => {
@@ -46,9 +50,15 @@ export const SquadReceptionRenderer = () => {
     enabled: !!gamePath,
   });
 
+  const navigate = useNavigate();
+
   useEffect(() => {
     latestSwap.current = swap;
   });
+
+  useEffect(() => {
+    setModPageOpener((remoteId) => navigate(`/mods/${remoteId}`));
+  }, [navigate]);
 
   useEffect(() => {
     setReceptionCycle((trigger, signal) =>
@@ -93,5 +103,5 @@ export const SquadReceptionRenderer = () => {
     }
   }, [gameRunning]);
 
-  return null;
+  return <MissingSkinsPrompt />;
 };

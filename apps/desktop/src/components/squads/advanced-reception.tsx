@@ -13,20 +13,13 @@ import {
 } from "@/components/settings/setting-row";
 import { usePersistedStore } from "@/lib/store";
 import {
+  isLaunchMissingSkins,
   isReceptionMode,
+  LAUNCH_MISSING_SKINS,
   RECEPTION_MODES,
 } from "@/lib/store/slices/sync-server";
-import { FriendOverrides } from "./friend-overrides";
 
-type AdvancedReceptionProps = {
-  serverOrigin: string;
-  signedIn: boolean;
-};
-
-export const AdvancedReception = ({
-  serverOrigin,
-  signedIn,
-}: AdvancedReceptionProps) => {
+export const AdvancedReception = () => {
   const { t } = useTranslation();
   const receptionDefault = usePersistedStore((state) => state.receptionDefault);
   const setReceptionDefault = usePersistedStore(
@@ -36,9 +29,20 @@ export const AdvancedReception = ({
   const setOnlyWhenOnline = usePersistedStore(
     (state) => state.setOnlyWhenOnline,
   );
+  const allowNsfw = usePersistedStore((state) => state.allowNsfwFromSquads);
+  const setAllowNsfw = usePersistedStore(
+    (state) => state.setAllowNsfwFromSquads,
+  );
+  const launchMissingSkins = usePersistedStore(
+    (state) => state.launchMissingSkins,
+  );
+  const setLaunchMissingSkins = usePersistedStore(
+    (state) => state.setLaunchMissingSkins,
+  );
 
   return (
     <Section
+      description={t("squads.advanced.friendsSkinsDescription")}
       innerClassName='flex flex-col gap-4'
       title={t("squads.advanced.friendsSkins")}>
       <SettingRow title={t("squads.advanced.receptionDefault")}>
@@ -49,7 +53,8 @@ export const AdvancedReception = ({
           value={receptionDefault ?? ""}>
           <SelectTrigger
             aria-label={t("squads.advanced.receptionDefault")}
-            className='h-8 w-52 normal-case'>
+            className='h-8 w-52 normal-case'
+            id='select-squads-reception-default'>
             <SelectValue placeholder={t("squads.advanced.notChosen")} />
           </SelectTrigger>
           <SelectContent>
@@ -61,9 +66,6 @@ export const AdvancedReception = ({
           </SelectContent>
         </Select>
       </SettingRow>
-      {signedIn && receptionDefault !== null && (
-        <FriendOverrides serverOrigin={serverOrigin} />
-      )}
       <SettingToggleRow
         checked={onlyWhenOnline}
         description={t("squads.advanced.onlyWhenOnlineDescription")}
@@ -71,6 +73,34 @@ export const AdvancedReception = ({
         onCheckedChange={setOnlyWhenOnline}
         title={t("squads.advanced.onlyWhenOnline")}
       />
+      <SettingToggleRow
+        checked={allowNsfw}
+        description={t("settings.allowNsfwFromSquadsDescription")}
+        id='toggle-allow-nsfw-from-squads'
+        onCheckedChange={setAllowNsfw}
+        title={t("settings.allowNsfwFromSquads")}
+      />
+      <SettingRow title={t("squads.advanced.launchMissingSkins")}>
+        <Select
+          onValueChange={(value) => {
+            if (isLaunchMissingSkins(value)) setLaunchMissingSkins(value);
+          }}
+          value={launchMissingSkins}>
+          <SelectTrigger
+            aria-label={t("squads.advanced.launchMissingSkins")}
+            className='h-8 w-52 normal-case'
+            id='select-squads-launch-missing-skins'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {LAUNCH_MISSING_SKINS.map((choice) => (
+              <SelectItem key={choice} value={choice}>
+                {t(`squads.advanced.launchMissingOptions.${choice}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingRow>
     </Section>
   );
 };

@@ -6,12 +6,9 @@ import {
 } from "@deadlock-mods/ui/components/collapsible";
 import { CaretDownIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
-import { AdvancedContent } from "./advanced-content";
-import { AdvancedDisplayName } from "./advanced-display-name";
-import { AdvancedMainHeroes } from "./advanced-main-heroes";
-import { AdvancedPrivacy } from "./advanced-privacy";
-import { AdvancedReception } from "./advanced-reception";
-import { AdvancedServer } from "./advanced-server";
+import { AdvancedAccount } from "./advanced-account";
+import { AdvancedReceiving } from "./advanced-receiving";
+import { AdvancedSharing } from "./advanced-sharing";
 
 type SquadsAdvancedProps = {
   serverOrigin: string;
@@ -35,23 +32,16 @@ export const SquadsAdvanced = ({
           </Button>
         </CollapsibleTrigger>
       </h2>
-      <CollapsibleContent>
-        <div className='grid gap-4 xl:grid-cols-2'>
-          <AdvancedServer
-            serverOrigin={serverOrigin}
-            signedIn={steamId !== null}
-          />
-          {steamId !== null && (
-            <AdvancedDisplayName serverOrigin={serverOrigin} />
-          )}
-          <AdvancedMainHeroes steamId={steamId} />
-          <AdvancedReception
-            serverOrigin={serverOrigin}
-            signedIn={steamId !== null}
-          />
-          <AdvancedContent />
-          <AdvancedPrivacy serverOrigin={serverOrigin} steamId={steamId} />
-        </div>
+      <CollapsibleContent className='flex flex-col gap-8'>
+        <AdvancedSharing serverOrigin={serverOrigin} steamId={steamId} />
+        <AdvancedReceiving
+          serverOrigin={serverOrigin}
+          signedIn={steamId !== null}
+        />
+        <AdvancedAccount
+          serverOrigin={serverOrigin}
+          signedIn={steamId !== null}
+        />
       </CollapsibleContent>
     </Collapsible>
   );

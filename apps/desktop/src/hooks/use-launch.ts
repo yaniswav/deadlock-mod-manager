@@ -12,6 +12,7 @@ import { MOD_PATHS_KEY } from "@/hooks/use-game-config-alert";
 import { useCompatibilityReview } from "@/components/providers/compatibility-review";
 import { stopHeroDetection } from "@/hooks/use-hero-detection";
 import { useLaunchFixes } from "@/hooks/use-launch-fixes";
+import { useLaunchMissingSkins } from "@/hooks/use-launch-missing-skins";
 import {
   launchRandomizerStep,
   useLaunchRandomizer,
@@ -59,13 +60,15 @@ export const useLaunch = () => {
   const { randomize } = useLaunchRandomizer();
   const reviewCompatibility = useCompatibilityReview();
   const prepareModFixes = useLaunchFixes();
+  const offerMissingSkins = useLaunchMissingSkins();
   const {
     begin: beginLaunch,
+    finish: finishLaunch,
     start: startProgress,
     setModCount,
     setSquadSkins,
     advance,
-    clear: clearProgress,
+    clear,
   } = useLaunchProgress();
   const launchVanillaNoArgs =
     settings?.["launch-vanilla-no-args"]?.enabled ?? false;
@@ -147,11 +150,16 @@ export const useLaunch = () => {
     }
   };
 
-  const launch = async (vanilla = false) => {
+  const runLaunch = async (vanilla: boolean, launchId: number) => {
+    const clearProgress = () => clear(launchId);
+    const cancel = new AbortController();
+    const stopWatchingCancel = useLaunchProgress.subscribe((state) => {
+      if (state.isCancelled(launchId)) cancel.abort();
+    });
+    const isCancelled = () => cancel.signal.aborted;
     const attempt = analytics.start("game_launch", {
       launch_mode: vanilla ? "vanilla" : "modded",
     });
-    beginLaunch();
     const resumeAutoReset = pauseGameinfoAutoReset();
     try {
       await checkMapCommandInAutoexec();
@@ -180,7 +188,7 @@ export const useLaunch = () => {
         preparingSteps.push("checkingSquadSkins");
       }
       startProgress([...preparingSteps, ...backendSteps], modCount);
-      const squadSkins = launchReceptionBudget();
+      const squadSkins = launchReceptionBudget(cancel.signal);
       await squadSkins.settle();
       if (randomizerStep) {
         await randomize();
@@ -194,8 +202,27 @@ export const useLaunch = () => {
             t("squadStatus.launch.toast", { count: outcome.count }),
           );
         }
+        if (
+          !(await offerMissingSkins(
+            squadSkins.missing(),
+            backendSteps,
+            launchId,
+            cancel.signal,
+          ))
+        ) {
+          clearProgress();
+          logger.info("Launch cancelled at the missing squad skins prompt");
+          attempt.finish("cancelled");
+          return;
+        }
         modCount = usePersistedStore.getState().getEnabledModsCount();
         setModCount(modCount);
+      }
+      if (isCancelled()) {
+        clearProgress();
+        logger.info("Launch cancelled before the mod fix prompt");
+        attempt.finish("cancelled");
+        return;
       }
 
       const activeProfile = getActiveProfile();
@@ -232,14 +259,14 @@ export const useLaunch = () => {
         };
         launched = await launchWithCompatibilityReview(
           async () => {
-            if (useLaunchProgress.getState().cancelled) return false;
+            if (isCancelled()) return false;
             // Shows the checklist again when a launch resumes after review.
             if (!useLaunchProgress.getState().progress) {
               startProgress(backendSteps, modCount);
             }
-            // Dialogs clear the checklist, which lets a background squad swap start.
+            // A squad swap still running must finish before the game starts.
             await squadSkins.settle();
-            if (useLaunchProgress.getState().cancelled) return false;
+            if (isCancelled()) return false;
             return startGame(args);
           },
           () => {
@@ -305,7 +332,22 @@ export const useLaunch = () => {
         ),
       );
     } finally {
+      stopWatchingCancel();
       resumeAutoReset();
+    }
+  };
+
+  /** One launch at a time: a request while one runs does nothing, and server joins and crash-check relaunches refuse too. */
+  const launch = async (vanilla = false) => {
+    const launchId = beginLaunch();
+    if (launchId === null) {
+      logger.info("Launch ignored: another launch is in flight");
+      return;
+    }
+    try {
+      await runLaunch(vanilla, launchId);
+    } finally {
+      finishLaunch(launchId);
     }
   };
 

@@ -14,6 +14,7 @@ import {
   type CatalogEntry,
   filesToDownload,
   friendSkinHeroes,
+  isSettling,
   outdatedRecords,
   type ReceptionSettings,
   receiverVerdicts,
@@ -488,4 +489,22 @@ describe("outdatedRecords", () => {
       ],
     });
   });
+});
+
+describe("isSettling", () => {
+  it.each([
+    [ModStatus.Extracting, [], false],
+    [ModStatus.Downloading, [], false],
+    [ModStatus.Paused, [], false],
+    [ModStatus.Extracting, ["pak01_dir.vpk"], true],
+    [ModStatus.Downloading, ["pak01_dir.vpk"], true],
+    [ModStatus.Installing, [], true],
+    [ModStatus.Removing, [], true],
+    [ModStatus.Installed, ["pak01_dir.vpk"], false],
+  ])(
+    "a %p mod with VPKs %p is settling: %p",
+    (status, installedVpks, settling) => {
+      expect(isSettling({ status, installedVpks })).toBe(settling);
+    },
+  );
 });

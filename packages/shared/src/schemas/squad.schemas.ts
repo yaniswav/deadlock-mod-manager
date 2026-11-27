@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ownLoadoutSchema, steamId64Schema } from "./loadout.schemas";
 
 export const MAX_SQUAD_MEMBERS = 20;
-export const MAX_SQUADS_PER_USER = 20;
+export const MAX_SQUADS_PER_USER = 8;
 export const MAX_SQUAD_NAME_LENGTH = 40;
 export const MAX_SQUAD_DURATION_HOURS = 24 * 365;
 export const MAX_INVITE_EXPIRY_HOURS = 24 * 30;

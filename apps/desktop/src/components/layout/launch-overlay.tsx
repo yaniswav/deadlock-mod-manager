@@ -26,14 +26,19 @@ export const LaunchOverlay = () => {
 
   if (!progress || progress.hidden) return null;
 
-  const { steps, current, squadSkins } = progress;
+  const { steps, current, squadSkins, squadDownload } = progress;
   const currentIndex = current === null ? steps.length : steps.indexOf(current);
-  const stepLabel = (step: LaunchStep) =>
-    step === "checkingSquadSkins"
-      ? t(`squadStatus.launch.${squadSkins?.kind ?? "checking"}`, {
-          count: squadSkins?.kind === "placed" ? squadSkins.count : 0,
-        })
-      : t(`launch.steps.${step}`, { count: progress.modCount });
+  const stepLabel = (step: LaunchStep) => {
+    if (step === "checkingSquadSkins") {
+      return t(`squadStatus.launch.${squadSkins?.kind ?? "checking"}`, {
+        count: squadSkins?.kind === "placed" ? squadSkins.count : 0,
+      });
+    }
+    if (step === "downloadingSquadSkins") {
+      return t("launch.steps.downloadingSquadSkins", squadDownload);
+    }
+    return t(`launch.steps.${step}`, { count: progress.modCount });
+  };
 
   return (
     <div

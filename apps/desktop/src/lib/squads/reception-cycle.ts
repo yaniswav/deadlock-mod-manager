@@ -20,7 +20,7 @@ import {
   queryGameBananaCatalog,
 } from "@/lib/gamebanana-catalog";
 import i18n from "@/lib/i18n";
-import { useLaunchProgress } from "@/lib/launch-progress";
+import { launchHoldsReception, useLaunchProgress } from "@/lib/launch-progress";
 import { createLogger } from "@/lib/logger";
 import { type State, usePersistedStore } from "@/lib/store";
 import { selectAllowNsfwFromSquads } from "@/lib/store/slices/sync-server";
@@ -36,10 +36,18 @@ import {
   type Readiness,
 } from "./execute-plan";
 import {
+  awaitsDownload,
+  offeredAtLaunch,
+  skinsAwaitingDownload,
+} from "./launch-missing-skins";
+import {
   changingFiles,
   isProposalAccepted,
+  markNeedsFileChoice,
+  type MissingSquadSkin,
   type ReceptionTrigger,
   receptionSession,
+  reportLaunchMissing,
   type SquadProposal,
   showProposalToast,
   useSquadProposals,
@@ -135,7 +143,7 @@ const lookUpCatalog = async (
 const isBlocked = (state: State, trigger: ReceptionTrigger): boolean =>
   state.bisectSession !== null ||
   state.isSwitching ||
-  (trigger !== "launch" && useLaunchProgress.getState().progress !== null);
+  (trigger !== "launch" && launchHoldsReception(useLaunchProgress.getState()));
 
 /** Every uninstall and delete funnels into the store, so its state is where user overrides show. */
 const releaseOutdatedRecords = (state: State) => {
@@ -231,7 +239,9 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       return receptionSession.undownloadable.has(remoteId) ? "never" : "notYet";
     }
     if (mod.status === ModStatus.Installed) return "ready";
-    if (WAITING_STATUSES.has(mod.status)) return "notYet";
+    if (WAITING_STATUSES.has(mod.status) || awaitsDownload(mod.status)) {
+      return "notYet";
+    }
     if (
       mod.status !== ModStatus.Downloaded &&
       mod.status !== ModStatus.FailedToInstall
@@ -254,12 +264,11 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       const { downloads } = await getGameBananaCatalogDownloads(mod.remoteId);
       const files = filesToDownload(downloads, mod.selectedFiles);
       if (files.length === 0) {
-        receptionSession.undownloadable.add(mod.remoteId);
-        logger
-          .withMetadata({ remoteId: mod.remoteId })
-          .info("A squad skin needs a file choice, so it is not downloaded");
+        markNeedsFileChoice(mod.remoteId, listed.name);
         return;
       }
+      // A launch may have begun while the files were listed.
+      if (isBlocked(usePersistedStore.getState(), trigger)) return;
       queueModDownload(listed, files, {
         allFiles: downloads,
         profileFolder: profile.folder,
@@ -441,6 +450,32 @@ const recordDeferred = ({ plan, memberNames }: CycleContext) => {
   }
 };
 
+/** What the launch would put on but has to leave for a later cycle to download. */
+const missingAtLaunch = ({
+  plan,
+  catalog,
+  memberNames,
+}: CycleContext): MissingSquadSkin[] =>
+  skinsAwaitingDownload(plan).flatMap(({ memberId, heroKey, mod }) => {
+    const listed = catalog.get(mod.remoteId);
+    if (
+      !listed ||
+      receptionSession.undownloadable.has(mod.remoteId) ||
+      !offeredAtLaunch(findMod(mod.remoteId)?.status)
+    ) {
+      return [];
+    }
+    return [
+      {
+        memberId,
+        memberName: memberNames.get(memberId) ?? memberId,
+        heroKey,
+        mod,
+        listed,
+      },
+    ];
+  });
+
 /** One plan and its execution; null when nothing may be planned now. */
 const planAndApply = async (
   trigger: ReceptionTrigger,
@@ -543,6 +578,7 @@ const planAndApply = async (
     plan,
   };
   recordDeferred(context);
+  if (trigger === "launch") reportLaunchMissing(missingAtLaunch(context));
   const result = await executePlan(plan, executorDeps(context));
   if (signedIn) useSquadProposals.getState().setProposals(context.proposals);
   return result;

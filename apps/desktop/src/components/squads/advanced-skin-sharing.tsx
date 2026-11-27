@@ -4,24 +4,16 @@ import { SettingToggleRow } from "@/components/settings/setting-row";
 import { usePersistedStore } from "@/lib/store";
 import { SquadSharingToggles } from "./squad-sharing-toggles";
 
-type AdvancedPrivacyProps = {
+type AdvancedSkinSharingProps = {
   serverOrigin: string;
   /** Null while signed out. */
   steamId: string | null;
 };
 
-const SERVER_KNOWS = [
-  "steamId",
-  "name",
-  "skins",
-  "activity",
-  "squads",
-] as const;
-
-export const AdvancedPrivacy = ({
+export const AdvancedSkinSharing = ({
   serverOrigin,
   steamId,
-}: AdvancedPrivacyProps) => {
+}: AdvancedSkinSharingProps) => {
   const { t } = useTranslation();
   const shareSkins = usePersistedStore((state) => state.shareSkins);
   const setShareSkins = usePersistedStore((state) => state.setShareSkins);
@@ -32,8 +24,9 @@ export const AdvancedPrivacy = ({
 
   return (
     <Section
+      description={t("squads.advanced.yourSkinsDescription")}
       innerClassName='flex flex-col gap-4'
-      title={t("squads.advanced.privacy")}>
+      title={t("squads.advanced.yourSkins")}>
       <SettingToggleRow
         checked={shareSkins}
         description={t("settings.shareSkinsDescription")}
@@ -41,31 +34,21 @@ export const AdvancedPrivacy = ({
         onCheckedChange={setShareSkins}
         title={t("settings.shareSkins")}
       />
+      {steamId !== null && (
+        <SquadSharingToggles serverOrigin={serverOrigin} steamId={steamId} />
+      )}
       <SettingToggleRow
         checked={showWhenInGame}
         description={t("settings.showWhenInGameDescription")}
         id='toggle-show-when-in-game'
+        notes={
+          <p className='text-muted-foreground text-xs'>
+            {t("settings.showWhenInGameActivityHint")}
+          </p>
+        }
         onCheckedChange={setShowWhenInGame}
         title={t("settings.showWhenInGame")}
       />
-      <p className='text-muted-foreground text-sm'>
-        {t("settings.showWhenInGameActivityHint")}
-      </p>
-      {steamId !== null && (
-        <SquadSharingToggles serverOrigin={serverOrigin} steamId={steamId} />
-      )}
-      <div className='space-y-1'>
-        <p className='font-bold text-sm'>
-          {t("squads.advanced.serverKnows", {
-            host: new URL(serverOrigin).host,
-          })}
-        </p>
-        <ul className='list-disc space-y-1 pl-5 text-muted-foreground text-sm'>
-          {SERVER_KNOWS.map((item) => (
-            <li key={item}>{t(`squads.advanced.known.${item}`)}</li>
-          ))}
-        </ul>
-      </div>
     </Section>
   );
 };

@@ -30,6 +30,8 @@ const {
   setReceptionCycle,
 } = await import("./reception");
 
+const notCancelled = new AbortController().signal;
+
 describe("squad reception queue", () => {
   it("never runs two cycles at once and folds requests into the one waiting", async () => {
     const events: string[] = [];
@@ -75,14 +77,14 @@ describe("squad reception queue", () => {
     setReceptionCycle(() => fetching.promise);
     const background = requestReception("poll");
 
-    await launchReceptionBudget(60_000).settle();
+    await launchReceptionBudget(notCancelled, 60_000).settle();
 
     let swapped = false;
     void changingFiles(async () => {
       await swapping.promise;
       swapped = true;
     });
-    const settled = launchReceptionBudget(60_000).settle();
+    const settled = launchReceptionBudget(notCancelled, 60_000).settle();
     swapping.resolve();
     await settled;
     expect(swapped).toBe(true);
@@ -99,7 +101,7 @@ describe("squad reception queue", () => {
       );
     });
 
-    await launchReceptionBudget(1).receive();
+    await launchReceptionBudget(notCancelled, 1).receive();
 
     expect(deadline?.aborted).toBe(true);
   });
@@ -116,7 +118,7 @@ describe("squad reception queue", () => {
       }),
     );
 
-    const received = launchReceptionBudget(1)
+    const received = launchReceptionBudget(notCancelled, 1)
       .receive()
       .then(() => swapped);
     await deadlinePassed.promise;
@@ -126,6 +128,26 @@ describe("squad reception queue", () => {
     expect(await received).toBe(true);
   });
 
+  it("on launch cancel stops the cycle's new swaps and its own wait at once", async () => {
+    let deadline: AbortSignal | undefined;
+    const cycleStarted = Promise.withResolvers<void>();
+    const fetching = Promise.withResolvers<void>();
+    setReceptionCycle(async (_, signal) => {
+      deadline = signal;
+      cycleStarted.resolve();
+      await fetching.promise;
+    });
+    const cancel = new AbortController();
+
+    const received = launchReceptionBudget(cancel.signal, 60_000).receive();
+    await cycleStarted.promise;
+    cancel.abort();
+
+    expect(await received).toEqual({ kind: "skipped" });
+    expect(deadline?.aborted).toBe(true);
+    fetching.resolve();
+  });
+
   it("skips the launch step without a sync server", async () => {
     const ran: string[] = [];
     setReceptionCycle(async (trigger) => {
@@ -133,7 +155,7 @@ describe("squad reception queue", () => {
     });
     storeState.syncServerUrl = null;
 
-    await launchReceptionBudget(1).receive();
+    await launchReceptionBudget(notCancelled, 1).receive();
 
     expect(ran).toEqual([]);
   });

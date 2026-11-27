@@ -8,15 +8,16 @@ describe("memberMains", () => {
     [[], []],
     [
       ["haze", "Haze", "Wraith", "Someone New"],
-      ["Haze", "Wraith", "Someone New"],
+      ["Haze", "Someone New", "Wraith"],
     ],
   ])("turns %p into %p", (mains, names) => {
     expect(memberMains(mains).map(({ hero }) => hero)).toEqual(names);
   });
 
-  it("puts top priority first, then priority, ignoring tiers of heroes that are not mains", () => {
+  it("orders like the roster strip: top priority, then priority, then the rest, each by name", () => {
     expect(
-      memberMains(["Haze", "Wraith", "Abrams"], {
+      memberMains(["Wraith", "Haze", "Mirage", "Abrams", "Bebop"], {
+        Mirage: "high",
         Abrams: "high",
         Wraith: "top",
         Dynamo: "top",
@@ -24,6 +25,8 @@ describe("memberMains", () => {
     ).toEqual([
       { hero: "Wraith", tier: "top" },
       { hero: "Abrams", tier: "high" },
+      { hero: "Mirage", tier: "high" },
+      { hero: "Bebop", tier: "default" },
       { hero: "Haze", tier: "default" },
     ]);
   });

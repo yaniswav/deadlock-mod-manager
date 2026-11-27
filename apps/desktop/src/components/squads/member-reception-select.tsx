@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
 import {
   isReceptionMode,
+  memberReceptionKey,
   RECEPTION_MODES,
   selectMemberReception,
 } from "@/lib/store/slices/sync-server";
@@ -29,6 +30,9 @@ export const MemberReceptionSelect = ({
   const mode = usePersistedStore((state) =>
     selectMemberReception(state, squadId, steamId),
   );
+  const inherited = usePersistedStore(
+    (state) => !(memberReceptionKey(squadId, steamId) in state.memberReception),
+  );
   const setMemberReception = usePersistedStore(
     (state) => state.setMemberReception,
   );
@@ -44,13 +48,19 @@ export const MemberReceptionSelect = ({
             setMemberReception(squadId, steamId, value);
         }}
         value={mode}>
-        <SelectTrigger className='h-8 w-44 normal-case' id={id}>
-          <SelectValue />
+        <SelectTrigger className='h-8 w-72 max-w-full normal-case' id={id}>
+          <SelectValue>
+            {inherited
+              ? t("squads.member.receptionInherited", {
+                  mode: t(`squads.member.receptionModes.${mode}`),
+                })
+              : t(`squads.member.receptionModes.${mode}`)}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           {RECEPTION_MODES.map((option) => (
             <SelectItem key={option} value={option}>
-              {t(`squads.member.receptionOptions.${option}`)}
+              {t(`squads.member.receptionModes.${option}`)}
             </SelectItem>
           ))}
         </SelectContent>
