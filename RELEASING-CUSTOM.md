@@ -51,6 +51,12 @@ The app identifier is unchanged, so the custom installer upgrades an official in
    To rebuild an existing tag: `gh workflow run release-custom.yml -R yaniswav/deadlock-mod-manager --ref release/custom -f tag=v2.5.1-sync.1`
    (manual dispatch may require the workflow to exist on the fork's default branch).
 
+If the build compiles but publishing fails with `Resource not accessible by integration`, create the
+release yourself first (`gh release create vX --verify-tag --title ... --notes ...`) and re-run the
+failed job: the action then only uploads the assets. The installer is also kept as a workflow artifact
+(`windows-installer`) for 7 days, so a failed publish never needs a rebuild: download it and run
+`gh release upload`. `latest.json` is only produced by the successful publish step.
+
 The workflow publishes a normal (non-draft) release with the `-setup.exe`, its `.sig` and
 `latest.json`. Installed custom builds pick it up through the updater.
 
