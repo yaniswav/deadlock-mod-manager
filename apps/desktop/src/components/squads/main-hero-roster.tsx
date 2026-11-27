@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { HeroIcon } from "@/components/heroes/hero-icon";
 import {
+  flameTier,
   heroesByTier,
   heroTier,
   type MainRoster,
@@ -35,7 +36,8 @@ export const MainHeroRoster = ({ roster, onChange }: MainHeroRosterProps) => {
           <li key={hero}>
             <MainHeroTierMenu hero={hero} onChange={onChange} roster={roster}>
               <button
-                className='flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 py-0.5 pr-1.5 pl-0.5 text-sm transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:border-primary'
+                className='main-flame relative flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 py-0.5 pr-1.5 pl-0.5 text-sm transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:border-primary'
+                data-tier={flameTier(tier)}
                 type='button'>
                 <HeroIcon className='size-6' hero={hero} />
                 <span>{hero}</span>

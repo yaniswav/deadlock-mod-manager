@@ -1,7 +1,11 @@
 import { CheckIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { HeroIcon } from "@/components/heroes/hero-icon";
-import { heroTier, type MainRoster } from "@/lib/squads/main-priorities";
+import {
+  flameTier,
+  heroTier,
+  type MainRoster,
+} from "@/lib/squads/main-priorities";
 import { cn } from "@/lib/utils";
 import { MainHeroTierBadge } from "./main-hero-tier-badge";
 import { MainHeroTierMenu } from "./main-hero-tier-menu";
@@ -28,11 +32,12 @@ export const MainHeroCard = ({
     <MainHeroTierMenu hero={hero} onChange={onChange} roster={roster}>
       <button
         className={cn(
-          "group relative flex flex-col items-center gap-1 rounded-md border p-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 data-[state=open]:border-primary",
+          "main-flame group relative flex flex-col items-center gap-1 rounded-md border p-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 data-[state=open]:border-primary",
           picked
             ? "border-primary bg-primary/15 text-foreground"
             : "border-border/50 text-muted-foreground hover:border-primary/60 hover:text-foreground",
         )}
+        data-tier={flameTier(tier)}
         disabled={full}
         title={full ? t("squads.advanced.rosterFull") : undefined}
         type='button'>

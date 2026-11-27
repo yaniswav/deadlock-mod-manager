@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { HeroIcon } from "@/components/heroes/hero-icon";
-import type { MainPriorities } from "@/lib/squads/main-priorities";
+import { flameTier, type MainPriorities } from "@/lib/squads/main-priorities";
 import { memberMains } from "@/lib/squads/member-mains";
 import { cn } from "@/lib/utils";
 
@@ -38,9 +38,10 @@ export const MemberMains = ({ mains, priorities }: MemberMainsProps) => {
           {tier !== "default" && (
             <span
               className={cn(
-                "-top-1 -right-1 absolute size-1.5 rounded-full ring-1 ring-background",
+                "main-flame main-flame-mark -top-1 -right-1 absolute size-1.5 rounded-full ring-1 ring-background",
                 tier === "top" ? "bg-primary" : "bg-primary/50",
               )}
+              data-tier={flameTier(tier)}
             />
           )}
         </span>

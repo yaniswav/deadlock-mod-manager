@@ -16,7 +16,7 @@ export const MainHeroTierBadge = ({
   return (
     <span
       className={cn(
-        "whitespace-nowrap rounded-sm px-1 py-px font-bold text-[10px] uppercase leading-tight tracking-wide",
+        "whitespace-nowrap rounded-sm px-1 py-px font-bold text-[10px] uppercase leading-tight tracking-wide [text-shadow:none]",
         tier === "top"
           ? "bg-primary text-primary-foreground"
           : "border border-primary/60 bg-background/80 text-primary",

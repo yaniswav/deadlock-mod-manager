@@ -23,6 +23,10 @@ export const heroTier = (
   hero: string,
 ): MainHeroTier => priorities?.[hero] ?? "default";
 
+/** The `data-tier` the flame styles read: only a raised priority burns. */
+export const flameTier = (tier: MainHeroTier): MainHeroPriority | undefined =>
+  tier === "default" ? undefined : tier;
+
 /** Only mains carry a tier. */
 export const pruneMainPriorities = (
   heroes: readonly string[],
