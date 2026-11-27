@@ -1,28 +1,38 @@
+import type { GameActivity } from "@deadlock-mods/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import logger from "@/lib/logger";
 import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
-import { isGameRunning } from "@/lib/tauri-commands";
+import { getGameActivity, isGameRunning } from "@/lib/tauri-commands";
 import { updateGameStatus } from "./squads-api";
 import {
+  GAME_STATUS_DEBOUNCE_MS,
   GAME_STATUS_HEARTBEAT_MS,
+  knownActivity,
   type SentGameStatus,
   shouldSendGameStatus,
 } from "./should-send-game-status";
 import { isSignedIn } from "./use-publish-loadout";
 
+// Checked well inside the heartbeat, or a send stamped just after a tick waits a second period.
+const HEARTBEAT_CHECK_MS = GAME_STATUS_HEARTBEAT_MS / 4;
+
 /** One attempt, never rejects: a failure is logged and must not block the caller. */
 const sendGameStatus = async (
   origin: string,
   inGame: boolean,
+  activity: GameActivity | null,
 ): Promise<boolean> => {
   try {
-    await updateGameStatus(origin, { inGame });
+    await updateGameStatus(
+      origin,
+      activity ? { inGame, activity } : { inGame },
+    );
     return true;
   } catch (error) {
     logger
-      .withMetadata({ origin, inGame })
+      .withMetadata({ origin, inGame, phase: activity?.phase })
       .withError(error)
       .warn("Could not send the game status");
     return false;
@@ -30,10 +40,10 @@ const sendGameStatus = async (
 };
 
 export const clearRemoteGameStatus = async (origin: string): Promise<void> => {
-  await sendGameStatus(origin, false);
+  await sendGameStatus(origin, false, null);
 };
 
-/** Tells the sync server while the game runs, so squad members see a playing badge. */
+/** Tells the sync server while the game runs, and what the user is doing in it, so squad members see it. */
 export const usePublishGameStatus = () => {
   const gamePath = usePersistedStore((state) => state.gamePath);
   const syncServerUrl = usePersistedStore((state) => state.syncServerUrl);
@@ -44,11 +54,22 @@ export const usePublishGameStatus = () => {
     staleTime: STALE_TIME_POLL,
     enabled: !!gamePath,
   });
+  const { data: snapshot } = useQuery({
+    queryKey: ["game-activity"],
+    queryFn: getGameActivity,
+    refetchInterval: STALE_TIME_POLL,
+    // The app is usually minimized while the user plays.
+    refetchIntervalInBackground: true,
+    enabled: gameRunning && showWhenInGame && syncServerUrl !== null,
+  });
+  const phase = snapshot?.phase ?? "unknown";
+  const heroKey = snapshot?.heroKey ?? null;
   const lastSent = useRef<SentGameStatus | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     if (syncServerUrl === null && lastSent.current === null) return;
+    const activity = knownActivity({ phase, heroKey });
 
     const sync = async () => {
       try {
@@ -59,18 +80,23 @@ export const usePublishGameStatus = () => {
           showWhenInGame,
           signedIn,
           gameRunning,
+          activity,
           lastSent: lastSent.current,
           now: Date.now(),
         });
         if (plan.clear !== null) {
           if (await isSignedIn(plan.clear)) {
-            await sendGameStatus(plan.clear, false);
+            await sendGameStatus(plan.clear, false, null);
           }
           lastSent.current = null;
         }
         if (
           plan.send &&
-          (await sendGameStatus(plan.send.origin, plan.send.inGame))
+          (await sendGameStatus(
+            plan.send.origin,
+            plan.send.inGame,
+            plan.send.activity,
+          ))
         ) {
           lastSent.current = { ...plan.send, at: Date.now() };
         }
@@ -82,9 +108,14 @@ export const usePublishGameStatus = () => {
       queue.current = queue.current.then(sync);
     };
 
-    enqueue();
-    if (!gameRunning || !showWhenInGame) return;
-    const timer = setInterval(enqueue, GAME_STATUS_HEARTBEAT_MS);
-    return () => clearInterval(timer);
-  }, [syncServerUrl, showWhenInGame, gameRunning]);
+    const debounce = setTimeout(enqueue, GAME_STATUS_DEBOUNCE_MS);
+    const heartbeat =
+      gameRunning && showWhenInGame
+        ? setInterval(enqueue, HEARTBEAT_CHECK_MS)
+        : undefined;
+    return () => {
+      clearTimeout(debounce);
+      clearInterval(heartbeat);
+    };
+  }, [syncServerUrl, showWhenInGame, gameRunning, phase, heroKey]);
 };

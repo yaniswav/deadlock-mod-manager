@@ -1,7 +1,6 @@
 import type { Squad, SquadMember } from "@deadlock-mods/shared";
 import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Button } from "@deadlock-mods/ui/components/button";
-import { Gamepad2 } from "@deadlock-mods/ui/icons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { memberLabel } from "@/lib/squads/member-label";
@@ -9,6 +8,7 @@ import { memberStatus } from "@/lib/squads/presence";
 import { useKickMember } from "@/lib/squads/use-squads";
 import { cn } from "@/lib/utils";
 import { ConfirmSquadActionDialog } from "./confirm-squad-action-dialog";
+import { MemberActivity } from "./member-activity";
 import { MemberLoadout } from "./member-loadout";
 import { MemberReceptionStatus } from "./member-reception-status";
 
@@ -38,10 +38,7 @@ export const SquadMemberRow = ({
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <div className='flex min-w-0 items-center gap-2'>
           {status === "playing" && (
-            <span className='flex shrink-0 items-center gap-1 text-primary text-xs'>
-              <Gamepad2 aria-hidden='true' className='size-4' />
-              {t("squads.member.playing")}
-            </span>
+            <MemberActivity activity={member.activity} />
           )}
           {(status === "online" || status === "offline") && (
             <span

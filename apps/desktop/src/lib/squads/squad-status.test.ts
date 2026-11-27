@@ -143,6 +143,7 @@ describe("squadStatusView", () => {
       key: "squadStatus.onlineFriendsPlaying",
       params: { count: 2, playing: 1 },
     });
+    expect(view.playingFriends.map((member) => member.steamId)).toEqual([ANA]);
   });
 
   it("drops the name when none was sent and the counts while the squads are unknown", () => {
@@ -187,7 +188,7 @@ describe("squadHeadcount", () => {
     expect(squadHeadcount(squads, SELF, NOW)).toEqual({
       squads: 2,
       onlineFriends: 1,
-      playingFriends: 0,
+      playingFriends: [],
     });
   });
 
@@ -199,16 +200,16 @@ describe("squadHeadcount", () => {
         [BEN, seen(30), true],
       ]),
     ];
-    expect(squadHeadcount(squads, SELF, NOW)).toEqual({
-      squads: 1,
-      onlineFriends: 1,
-      playingFriends: 1,
-    });
+    const headcount = squadHeadcount(squads, SELF, NOW);
+    expect(headcount.onlineFriends).toBe(1);
+    expect(headcount.playingFriends.map((member) => member.steamId)).toEqual([
+      ANA,
+    ]);
   });
 
   it("counts nobody online when the server does not report presence", () => {
     expect(squadHeadcount([squad("a", [[ANA, undefined]])], SELF, NOW)).toEqual(
-      { squads: 1, onlineFriends: 0, playingFriends: 0 },
+      { squads: 1, onlineFriends: 0, playingFriends: [] },
     );
   });
 });
