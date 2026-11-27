@@ -4318,6 +4318,7 @@
     "friendSkinsOn_other": "{{count}} friend skins on",
     "noFriendSkins": "No friend skins on",
     "lastEvent": "Latest: {{event}}",
+    "friendActivity": "{{name}}: {{activity}}",
     "events": {
       "placed": "Placed {{name}}'s {{hero}} skin",
       "restored": "Restored your {{hero}} skin",
@@ -4563,6 +4564,13 @@
       "leave": "Leave",
       "delete": "Delete squad"
     },
+    "activity": {
+      "menu": "On the main menu",
+      "hideout": "In the hideout",
+      "queue": "In queue",
+      "match": "In a match",
+      "matchAs": "In a match as {{hero}}"
+    },
     "member": {
       "owner": "Owner",
       "you": "You",
@@ -4680,6 +4688,7 @@
     "shareSkinsDescription": "Your active skins are sent to the sync server so your squads can see and use them. Turn this off to stop sharing in every squad.",
     "showWhenInGame": "Show friends when I'm playing",
     "showWhenInGameDescription": "Your squads see a controller badge while your game is running. Off: you only appear as online.",
+    "showWhenInGameActivityHint": "Showing what you are playing needs Console Debug Log (launch option -condebug); without it friends only see that you are in game.",
     "allowNsfwFromSquads": "Allow NSFW skins from squads",
     "allowNsfwFromSquadsDescription": "Skins your squad members share are blocked when they are NSFW or not rated. Turning this on also needs NSFW content to be shown in the app settings.",
     "integrations": "Integrations",

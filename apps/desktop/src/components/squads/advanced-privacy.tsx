@@ -48,6 +48,9 @@ export const AdvancedPrivacy = ({
         onCheckedChange={setShowWhenInGame}
         title={t("settings.showWhenInGame")}
       />
+      <p className='text-muted-foreground text-sm'>
+        {t("settings.showWhenInGameActivityHint")}
+      </p>
       {steamId !== null && (
         <SquadSharingToggles serverOrigin={serverOrigin} steamId={steamId} />
       )}

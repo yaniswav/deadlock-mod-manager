@@ -5,6 +5,7 @@ export type OnlineFriends = {
   online: number;
   playing: number;
   total: number;
+  playingMembers: SquadMember[];
 };
 
 /** Friends across every squad, each counted once; null when there are none or the server does not report presence. */
@@ -21,14 +22,19 @@ export const countOnlineFriends = (
       }
     }
   }
-  const statuses = [...friends.values()].map((member) =>
+  const members = [...friends.values()];
+  const statuses = members.map((member) =>
     memberStatus(member.lastSeenAt, member.inGame, now),
   );
   if (statuses.every((status) => status === "unknown")) return null;
-  const playing = statuses.filter((status) => status === "playing").length;
+  const playingMembers = members.filter(
+    (_member, index) => statuses[index] === "playing",
+  );
+  const playing = playingMembers.length;
   return {
     online: statuses.filter((status) => status === "online").length + playing,
     playing,
     total: statuses.length,
+    playingMembers,
   };
 };

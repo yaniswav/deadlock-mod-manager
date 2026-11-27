@@ -6,6 +6,7 @@ import { UsersThreeIcon, WarningIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { StatusIndicator } from "@/components/layout/bottom-bar/status-indicator";
+import { activityLabel } from "@/lib/squads/activity-label";
 import { memberLabel } from "@/lib/squads/member-label";
 import { useSquadActivity } from "@/lib/squads/squad-activity";
 import { squadStatusView } from "@/lib/squads/squad-status";
@@ -76,6 +77,17 @@ export function SquadStatusIndicator({ serverUrl }: { serverUrl: string }) {
           {view.lines.map((line) => (
             <p key={line.key}>{t(line.key, line.params)}</p>
           ))}
+          {view.playingFriends.map((member) => {
+            const label = activityLabel(member.activity);
+            return (
+              <p key={member.steamId}>
+                {t("squadStatus.friendActivity", {
+                  name: memberLabel(member),
+                  activity: t(label.key, { hero: label.hero }),
+                })}
+              </p>
+            );
+          })}
           {view.lastEvent && (
             <p>
               {t("squadStatus.lastEvent", {

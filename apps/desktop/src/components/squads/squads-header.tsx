@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { memberLabel } from "@/lib/squads/member-label";
 import { cn } from "@/lib/utils";
 import type { SyncServerStatus } from "@/lib/sync/server-status";
+import { MemberActivity } from "./member-activity";
 import type { OnlineFriends } from "./online-friends";
 
 export type SquadsConnection = SyncServerStatus | "signedOut";
@@ -71,6 +73,12 @@ export const SquadsHeader = ({
             )}
           </p>
         )}
+        {onlineFriends?.playingMembers.map((member) => (
+          <p className='flex min-w-0 items-center gap-2' key={member.steamId}>
+            <span className='truncate'>{memberLabel(member)}</span>
+            <MemberActivity activity={member.activity} />
+          </p>
+        ))}
       </div>
       <div className='flex flex-wrap gap-2 empty:hidden'>{children}</div>
     </div>

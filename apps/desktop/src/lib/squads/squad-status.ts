@@ -1,4 +1,4 @@
-import type { Squad } from "@deadlock-mods/shared";
+import type { Squad, SquadMember } from "@deadlock-mods/shared";
 import { formatDistance } from "date-fns";
 import { memberStatus } from "./presence";
 import type { SquadActivityEvent } from "./squad-activity";
@@ -21,6 +21,7 @@ export type SquadStatusView = {
   tone: "muted" | "ok" | "busy" | "warning" | "accent";
   lines: SquadStatusLine[];
   lastEvent: SquadStatusLine | null;
+  playingFriends: SquadMember[];
 };
 
 export type SquadStatusInput = {
@@ -69,7 +70,7 @@ export const squadStatusState = ({
 type SquadHeadcount = {
   squads: number;
   onlineFriends: number;
-  playingFriends: number;
+  playingFriends: SquadMember[];
 };
 
 /** The user's squads, and the other members seen lately in any of them, each counted once. */
@@ -79,7 +80,7 @@ export const squadHeadcount = (
   now: number,
 ): SquadHeadcount => {
   const online = new Set<string>();
-  const playing = new Set<string>();
+  const playing = new Map<string, SquadMember>();
   for (const squad of squads) {
     for (const member of squad.members) {
       if (member.steamId === selfSteamId) continue;
@@ -87,13 +88,13 @@ export const squadHeadcount = (
       if (status === "online" || status === "playing") {
         online.add(member.steamId);
       }
-      if (status === "playing") playing.add(member.steamId);
+      if (status === "playing") playing.set(member.steamId, member);
     }
   }
   return {
     squads: squads.length,
     onlineFriends: online.size,
-    playingFriends: playing.size,
+    playingFriends: [...playing.values()],
   };
 };
 
@@ -123,6 +124,7 @@ export const squadStatusView = (input: SquadStatusInput): SquadStatusView => {
   ];
 
   const signedIn = input.signedIn === true;
+  let playingFriends: SquadMember[] = [];
   if (state === "notSignedIn") {
     lines.push({ key: "squadStatus.notSignedIn", params: {} });
   } else if (state === "error") {
@@ -137,14 +139,15 @@ export const squadStatusView = (input: SquadStatusInput): SquadStatusView => {
 
   if (signedIn && squads) {
     const headcount = squadHeadcount(squads, input.selfSteamId, now);
+    playingFriends = headcount.playingFriends;
     lines.push(
       { key: "squadStatus.squads", params: { count: headcount.squads } },
-      headcount.playingFriends > 0
+      playingFriends.length > 0
         ? {
             key: "squadStatus.onlineFriendsPlaying",
             params: {
               count: headcount.onlineFriends,
-              playing: headcount.playingFriends,
+              playing: playingFriends.length,
             },
           }
         : {
@@ -178,5 +181,6 @@ export const squadStatusView = (input: SquadStatusInput): SquadStatusView => {
     ...PRESENTATION[state],
     lines,
     lastEvent: input.lastEvent ? eventLine(input.lastEvent, now) : null,
+    playingFriends,
   };
 };

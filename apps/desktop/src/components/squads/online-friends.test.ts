@@ -44,13 +44,15 @@ describe("countOnlineFriends", () => {
       online: 1,
       playing: 0,
       total: 2,
+      playingMembers: [],
     });
   });
 
   it("counts a playing friend as online too, and ignores a stale or hidden in-game flag", () => {
+    const playingFriend = member("76561198000000002", RECENT, true);
     const squads = [
       squad("a", [
-        member("76561198000000002", RECENT, true),
+        playingFriend,
         member("76561198000000003", RECENT, null),
         member("76561198000000004", RECENT, false),
         member("76561198000000005", OLD, true),
@@ -61,6 +63,7 @@ describe("countOnlineFriends", () => {
       online: 3,
       playing: 1,
       total: 4,
+      playingMembers: [playingFriend],
     });
   });
 
