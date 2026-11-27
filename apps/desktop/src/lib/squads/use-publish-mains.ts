@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
+import { shouldSendMains } from "./should-send-mains";
 import { updateProfile } from "./squads-api";
 import { isSignedIn } from "./use-publish-loadout";
 
@@ -31,6 +32,7 @@ export const clearRemoteMains = async (origin: string): Promise<void> => {
 export const usePublishMains = () => {
   useEffect(() => {
     const lastSent = new Map<string, string[]>();
+    let clearedThisSession = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let queue = Promise.resolve();
 
@@ -38,13 +40,18 @@ export const usePublishMains = () => {
       const { syncServerUrl, mainHeroes } = usePersistedStore.getState();
       if (
         syncServerUrl === null ||
-        lastSent.get(syncServerUrl) === mainHeroes ||
+        !shouldSendMains(
+          mainHeroes,
+          lastSent.get(syncServerUrl),
+          clearedThisSession,
+        ) ||
         !(await isSignedIn(syncServerUrl))
       ) {
         return;
       }
       if (await sendMains(syncServerUrl, mainHeroes)) {
         lastSent.set(syncServerUrl, mainHeroes);
+        clearedThisSession = false;
       }
     };
 
@@ -56,6 +63,9 @@ export const usePublishMains = () => {
     };
 
     const unsubscribeStore = usePersistedStore.subscribe((state, previous) => {
+      if (state.mainHeroes.length === 0 && previous.mainHeroes.length > 0) {
+        clearedThisSession = true;
+      }
       if (
         state.mainHeroes !== previous.mainHeroes ||
         state.syncServerUrl !== previous.syncServerUrl

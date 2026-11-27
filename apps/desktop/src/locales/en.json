@@ -4503,7 +4503,11 @@
       "later": "Not now",
       "save": "Save",
       "reminder": "Choose whether to share your skins and how to get your friends'. Until then nothing of yours is shared and the app asks first.",
-      "choose": "Choose"
+      "choose": "Choose",
+      "mainsQuestion": "Your most played heroes",
+      "mainsDescription": "Only skins for these heroes are shared. You can change this any time.",
+      "chooseOthers": "Choose others",
+      "removeHero": "Remove {{hero}}"
     },
     "joinLink": {
       "title": "Join a squad on {{host}}?",
@@ -4584,6 +4588,8 @@
       "noSkins": "Shares no hero skins right now",
       "unknownSkin": "a skin this app does not know",
       "mains": "Mains: {{heroes}}",
+      "editHeroes": "Edit heroes",
+      "changeSkin": "Change skin",
       "reception": "Their skins",
       "receptionOptions": {
         "ignore": "Never",
@@ -4630,6 +4636,10 @@
       "mainHeroesDescription": "Pick the heroes you play. Your squads see them next to your name and get the skins you set on them. With heroes picked, only those heroes' skins are shared. Leave empty to share all your active skins.",
       "mainHeroesPicked": "{{picked}} of {{max}} picked",
       "mainHeroesClear": "Clear",
+      "mainHeroesSuggest": "Suggest from my games",
+      "mainHeroesSuggesting": "Checking your games…",
+      "mainHeroesNoHistory": "No match history found",
+      "mainHeroesDone": "Done",
       "content": "Content",
       "friendsSkins": "Friends' skins",
       "receptionDefault": "When a friend's skin is available",

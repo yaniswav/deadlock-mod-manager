@@ -203,20 +203,13 @@ describe("sync server slice", () => {
     ]);
   });
 
-  it("toggles main heroes up to the limit and keeps them across a server change", () => {
+  it("caps main heroes at the limit and keeps them across a server change", () => {
     const store = createTestStore();
     expect(store.getState().mainHeroes).toEqual([]);
     const heroes = Array.from(
       { length: MAX_MAIN_HEROES + 1 },
       (_, index) => `Hero ${index}`,
     );
-    for (const hero of heroes) store.getState().toggleMainHero(hero);
-    expect(store.getState().mainHeroes).toEqual(
-      heroes.slice(0, MAX_MAIN_HEROES),
-    );
-
-    store.getState().toggleMainHero("Hero 0");
-    expect(store.getState().mainHeroes).not.toContain("Hero 0");
 
     store.getState().setMainHeroes(["Haze", "Haze", "Wraith"]);
     store.getState().setSyncServerUrl("https://other.example.com");

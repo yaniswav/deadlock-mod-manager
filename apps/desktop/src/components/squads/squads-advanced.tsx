@@ -44,7 +44,7 @@ export const SquadsAdvanced = ({
           {steamId !== null && (
             <AdvancedDisplayName serverOrigin={serverOrigin} />
           )}
-          <AdvancedMainHeroes />
+          <AdvancedMainHeroes steamId={steamId} />
           <AdvancedReception
             serverOrigin={serverOrigin}
             signedIn={steamId !== null}

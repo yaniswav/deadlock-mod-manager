@@ -16,7 +16,9 @@ import {
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSetSquadSharing } from "@/lib/squads/use-squads";
+import { useSuggestedMainHeroes } from "@/lib/squads/use-suggested-main-heroes";
 import { usePersistedStore } from "@/lib/store";
+import { FirstUseMainHeroes } from "./first-use-main-heroes";
 
 type FirstUseDialogProps = {
   open: boolean;
@@ -49,14 +51,24 @@ export const FirstUseDialog = ({
     (state) => state.setReceptionDefault,
   );
   const setSharing = useSetSquadSharing(serverOrigin);
+  const mainHeroes = usePersistedStore((state) => state.mainHeroes);
+  const setMainHeroes = usePersistedStore((state) => state.setMainHeroes);
+  const offerMains = mainHeroes.length === 0;
+  const suggestion = useSuggestedMainHeroes(steamId, open && offerMains);
   const [share, setShare] = useState<ShareAnswer | "">("");
   const [receive, setReceive] = useState<ReceiveAnswer | "">("");
+  const [editedMains, setEditedMains] = useState<readonly string[] | null>(
+    null,
+  );
+  const showMains = offerMains && suggestion.heroes.length > 0;
+  const mains = editedMains ?? suggestion.heroes;
 
   const save = () => {
     if (share === "" || receive === "") return;
     const sharesSkins = share === "share";
     setShareSkins(sharesSkins);
     setReceptionDefault(receive);
+    if (showMains && mains.length > 0) setMainHeroes(mains);
     for (const squad of squads) {
       const me = squad.members.find((member) => member.steamId === steamId);
       if (me && me.sharesSkins !== sharesSkins) {
@@ -68,7 +80,7 @@ export const FirstUseDialog = ({
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent>
+      <DialogContent className='max-h-[90vh] overflow-y-auto'>
         <DialogHeader>
           <DialogTitle>{t("squads.firstUse.title")}</DialogTitle>
           <DialogDescription>
@@ -113,6 +125,13 @@ export const FirstUseDialog = ({
             ))}
           </RadioGroup>
         </fieldset>
+        {showMains && (
+          <FirstUseMainHeroes
+            onChange={setEditedMains}
+            steamId={steamId}
+            value={mains}
+          />
+        )}
         <p className='text-muted-foreground text-xs'>
           {t("squads.firstUse.changeLater")}
         </p>

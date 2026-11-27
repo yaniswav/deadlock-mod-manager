@@ -47,8 +47,6 @@ export type SyncServerState = {
   dropFriendSkinRecord: (record: ProvenanceRecord) => void;
   dismissFriendSkin: (key: string) => void;
   forgetFriendSkinDismissals: (keys: readonly string[]) => void;
-  /** Adds the hero, or removes it when already picked; adding past the limit does nothing. */
-  toggleMainHero: (heroKey: string) => void;
   setMainHeroes: (heroKeys: readonly string[]) => void;
 };
 
@@ -166,18 +164,6 @@ export const createSyncServerSlice: StateCreator<
       const kept = { ...state.dismissedFriendSkins };
       for (const key of keys) delete kept[key];
       return { dismissedFriendSkins: kept };
-    }),
-
-  toggleMainHero: (heroKey) =>
-    set((state) => {
-      if (state.mainHeroes.includes(heroKey)) {
-        return {
-          mainHeroes: state.mainHeroes.filter((hero) => hero !== heroKey),
-        };
-      }
-      return state.mainHeroes.length < MAX_MAIN_HEROES
-        ? { mainHeroes: [...state.mainHeroes, heroKey] }
-        : state;
     }),
 
   setMainHeroes: (heroKeys) =>
