@@ -20,9 +20,26 @@ export const updateProfileInputSchema = z.object({
   displayName: displayNameSchema,
 });
 
-/** The game process is running on the member's PC; refreshed about once a minute while it is. */
+export const GAME_ACTIVITY_PHASES = [
+  "menu",
+  "hideout",
+  "queue",
+  "match",
+] as const;
+
+/** What the member is doing in the game; `heroKey` is the game's own hero key, set while in a match. */
+export const gameActivitySchema = z.object({
+  phase: z.enum(GAME_ACTIVITY_PHASES),
+  heroKey: z.string().trim().min(1).max(64).nullable().optional(),
+});
+
+/**
+ * The game process is running on the member's PC; refreshed about once a minute while it is.
+ * `activity` is sent only when the game reports it, otherwise only `inGame`.
+ */
 export const updateStatusInputSchema = z.object({
   inGame: z.boolean(),
+  activity: gameActivitySchema.nullable().optional(),
 });
 
 export const squadNameSchema = z
@@ -77,6 +94,8 @@ export const squadMemberSchema = z.object({
   displayName: z.string().nullable().optional(),
   /** True while the member's game runs; null unless the member shares skins or is the caller, absent from older servers. */
   inGame: z.boolean().nullable().optional(),
+  /** Same visibility as `inGame`; null when the game does not report it. */
+  activity: gameActivitySchema.nullable().optional(),
 });
 
 export const squadSchema = z.object({
@@ -103,6 +122,7 @@ export type UpdateSquadMembershipInput = z.infer<
 >;
 export type UpdateProfileInput = z.infer<typeof updateProfileInputSchema>;
 export type UpdateStatusInput = z.infer<typeof updateStatusInputSchema>;
+export type GameActivity = z.infer<typeof gameActivitySchema>;
 export type SquadInvite = z.infer<typeof squadInviteSchema>;
 export type SquadMember = z.infer<typeof squadMemberSchema>;
 export type Squad = z.infer<typeof squadSchema>;
