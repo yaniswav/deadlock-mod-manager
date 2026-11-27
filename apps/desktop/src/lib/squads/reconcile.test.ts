@@ -551,7 +551,7 @@ describe("planReconciliation", () => {
       expect(actions).toEqual([]);
     });
 
-    it("puts the user's own skin back instead of replacing it in auto mode", () => {
+    it("keeps a placed skin that displaced the user's own when a higher tier could not replace it", () => {
       const start = scenario({
         ...alicePlaced(["mine"]),
         activeSkins: { haze: ["h1"] },
@@ -561,17 +561,11 @@ describe("planReconciliation", () => {
         ],
         verdicts: { h1: allowed(), h2: allowed(), mine: allowed() },
       });
-      const actions = plan(start);
 
-      expect(kinds(actions)).toEqual(["restore", "skip"]);
-      expect(findAction(actions, "skip")).toMatchObject({
-        memberId: "bob",
-        reason: "own-skin",
-      });
-      expect(apply(start, actions).activeSkins.haze).toEqual(["mine"]);
+      expect(plan(start)).toEqual([]);
     });
 
-    it("proposes a higher tier in ask mode on the freed hero", () => {
+    it("keeps a placed skin when the higher tier is only proposed", () => {
       const actions = plan(
         scenario({
           ...alicePlaced(),
@@ -583,11 +577,7 @@ describe("planReconciliation", () => {
         }),
       );
 
-      expect(kinds(actions)).toEqual(["restore", "propose"]);
-      expect(findAction(actions, "propose")).toMatchObject({
-        replacesOwnSkin: false,
-        install: { record: { memberId: "bob" } },
-      });
+      expect(actions).toEqual([]);
     });
   });
 

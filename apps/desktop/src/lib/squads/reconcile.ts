@@ -199,10 +199,15 @@ const planHero = (
         )
       : undefined;
   };
-  // A friend with a higher tier for the hero takes it over; an equal tier never does.
+  // A friend with a higher tier takes the hero over only if their skin will really go on:
+  // in auto mode, with none of the user's own skins left to block it. Otherwise the placed skin stays.
   const outranked = (record: ProvenanceRecord) => {
     const tier = tierOf(memberOf(record), heroKey);
+    const ownSkinWouldReturn =
+      record.displacedRemoteIds.length > 0 ||
+      [...active].some((id) => id !== record.placedRemoteId);
     return ranked.some((member) => {
+      if (member.mode !== "auto" || ownSkinWouldReturn) return false;
       if (tierOf(member, heroKey) <= tier) return false;
       const [pick] = memberSkins(member, heroKey, input, true).passing;
       return pick !== undefined && pick.remoteId !== record.placedRemoteId;
