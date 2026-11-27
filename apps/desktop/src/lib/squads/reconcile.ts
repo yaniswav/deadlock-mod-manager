@@ -295,8 +295,10 @@ const planHero = (
       return;
     }
 
+    const replacesOwnSkin = ownSkins.length > 0;
+    // Taking the user's own skin off is a new question: asked again, answered again.
     const key = noticeKey(
-      "propose",
+      replacesOwnSkin ? "propose-own" : "propose",
       member.memberId,
       heroKey,
       pick.remoteId,
@@ -308,7 +310,7 @@ const planHero = (
         key,
         install,
         needsDownload: plan.needsDownload(pick.remoteId),
-        replacesOwnSkin: ownSkins.length > 0,
+        replacesOwnSkin,
       });
     }
     return;

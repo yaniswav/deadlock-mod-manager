@@ -353,6 +353,28 @@ describe("planReconciliation", () => {
       expect(propose.needsDownload).toBe(true);
     });
 
+    it("asks again once the shown proposal starts replacing the own skin", () => {
+      const alice = member("alice", "ask", { haze: ["h1"] });
+      const shown = findAction(
+        plan(scenario({ members: [alice], verdicts: { h1: allowed() } })),
+        "propose",
+      );
+
+      const again = findAction(
+        plan(
+          scenario({
+            ...ownSkin,
+            members: [alice],
+            reportedKeys: [shown.key],
+          }),
+        ),
+        "propose",
+      );
+
+      expect(again.replacesOwnSkin).toBe(true);
+      expect(again.key).not.toBe(shown.key);
+    });
+
     it("leaves an already shown proposal as the hero's pick instead of falling through", () => {
       const actions = plan(
         scenario({

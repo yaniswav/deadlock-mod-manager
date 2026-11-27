@@ -53,9 +53,6 @@ export const MainHeroesPicker = ({
 
   return (
     <div className='flex flex-col gap-3'>
-      <p className='text-muted-foreground text-sm'>
-        {t("squads.advanced.mainHeroesHelp")}
-      </p>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <h3 className='flex items-baseline gap-2 font-semibold text-sm'>
           {t("squads.advanced.roster")}
