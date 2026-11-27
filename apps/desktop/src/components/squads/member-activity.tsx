@@ -13,7 +13,7 @@ export const MemberActivity = ({
   const label = activityLabel(activity);
 
   return (
-    <span className='flex shrink-0 items-center gap-1 text-primary text-xs'>
+    <span className='flex shrink-0 items-center gap-1 text-muted-foreground text-xs'>
       {label.hero ? (
         <HeroIcon className='size-4' hero={label.hero} />
       ) : (
