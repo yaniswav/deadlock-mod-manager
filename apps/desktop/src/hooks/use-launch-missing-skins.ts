@@ -40,11 +40,11 @@ export const useLaunchMissingSkins = () => {
     missing: readonly MissingSquadSkin[],
     nextSteps: LaunchStep[],
     launchId: number,
+    cancelled: AbortSignal,
   ): Promise<boolean> => {
     const state = usePersistedStore.getState();
     const progress = useLaunchProgress.getState();
-    const isCancelled = () =>
-      useLaunchProgress.getState().isCancelled(launchId);
+    const isCancelled = () => cancelled.aborted;
     const action = launchMissingAction(
       missing.length,
       state.launchMissingSkins,
@@ -82,22 +82,22 @@ export const useLaunchMissingSkins = () => {
     const budgetEnds = Date.now() + MISSING_SKINS_BUDGET_MS;
     const outcome = await downloadMissingSkins(skins, {
       queue: ({ listed, files, allFiles, mod }) => {
-        if (statusOf(mod.remoteId) !== undefined) return false;
         queueModDownload(listed, files, {
           allFiles,
           profileFolder,
           analyticsEntryPoint: "other",
         });
-        return true;
+        // A mod already in the library keeps its failed status until the download starts.
+        state.setModStatus(mod.remoteId, ModStatus.Downloading);
       },
       cancel: (remoteId) => downloadManager.cancelDownload(remoteId),
       statusOf,
       subscribe: (onChange) => {
         const stopMods = usePersistedStore.subscribe(onChange);
-        const stopLaunch = useLaunchProgress.subscribe(onChange);
+        cancelled.addEventListener("abort", onChange);
         return () => {
           stopMods();
-          stopLaunch();
+          cancelled.removeEventListener("abort", onChange);
         };
       },
       cancelled: isCancelled,
@@ -114,8 +114,10 @@ export const useLaunchMissingSkins = () => {
     progress.advance("checkingSquadSkins");
     if (outcome.downloaded > 0) {
       const placed = await launchReceptionBudget(
+        cancelled,
         Math.max(0, budgetEnds - Date.now()),
       ).receive();
+      if (isCancelled()) return false;
       progress.setSquadSkins(placed);
       if (placed.kind === "placed") {
         toast.success(t("squadStatus.launch.toast", { count: placed.count }));

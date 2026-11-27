@@ -4653,6 +4653,25 @@
     },
     "advanced": {
       "title": "Advanced",
+      "sharing": {
+        "title": "Sharing",
+        "description": "What your squads get from you."
+      },
+      "receiving": {
+        "title": "Receiving",
+        "description": "What happens to your friends' skins on your heroes."
+      },
+      "account": {
+        "title": "Account & server",
+        "description": "Your name in squads and the server they live on."
+      },
+      "yourSkins": "Your skins",
+      "yourSkinsDescription": "Who can use them, and whether friends see you playing.",
+      "mainHeroesSummary": "Squads see these next to your name and get their skins.",
+      "mainHeroesNone": "None picked, so your squads get all your active skins.",
+      "friendsSkinsDescription": "Applies to every friend unless you choose otherwise.",
+      "exceptions": "Exceptions",
+      "exceptionsDescription": "Friends and skins you handle differently.",
       "server": "Sync server",
       "changeServer": "Use another server",
       "changeServerTitle": "Leave {{host}}?",
@@ -4661,7 +4680,6 @@
       "displayName": "Your name in squads",
       "displayNameDescription": "What your squads see next to your skins. It starts as your Steam profile name.",
       "saveName": "Save",
-      "profile": "Profile",
       "mainHeroes": "Your main heroes",
       "mainHeroesIntro": "Your squads get your main heroes' skins, or all your active skins while the roster is empty. When two friends main the same hero, the higher priority wears it first.",
       "mainHeroesInfoLabel": "How main heroes work",
@@ -4686,11 +4704,10 @@
         "high": "Priority",
         "top": "Top priority"
       },
-      "content": "Content",
       "friendsSkins": "Friends' skins",
       "receptionDefault": "When a friend's skin is available",
       "notChosen": "Ask me (not chosen yet)",
-      "perFriend": "Choose differently for some friends:",
+      "perFriend": "Per friend",
       "friendInSquad": "{{name}} in {{squad}}",
       "onlyWhenOnline": "Only from friends who are online",
       "onlyWhenOnlineDescription": "A friend's skins go on only while their app is open. When they go offline, your own skin comes back the next time you launch the game.",
@@ -4703,7 +4720,6 @@
       "refused": "Skins you turned down",
       "refusedEmpty": "None. Skins you ignore or take off show up here.",
       "allowAgain": "Allow again",
-      "privacy": "Privacy",
       "serverKnows": "What {{host}} knows about you:",
       "known": {
         "steamId": "Your Steam ID",

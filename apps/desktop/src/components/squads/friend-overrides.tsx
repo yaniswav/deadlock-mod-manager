@@ -18,9 +18,7 @@ export const FriendOverrides = ({ serverOrigin }: { serverOrigin: string }) => {
 
   return (
     <div className='flex flex-col gap-2'>
-      <p className='text-muted-foreground text-sm'>
-        {t("squads.advanced.perFriend")}
-      </p>
+      <p className='font-bold text-sm'>{t("squads.advanced.perFriend")}</p>
       <ul className='flex flex-col gap-2'>
         {rows.map(({ squad, member }) => (
           <li

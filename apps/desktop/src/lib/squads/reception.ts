@@ -193,13 +193,18 @@ export const requestReception = (
   return next;
 };
 
-const withinMs = async (work: Promise<void>, ms: number): Promise<void> => {
+const withinMs = async (
+  work: Promise<void>,
+  ms: number,
+  stop: AbortSignal,
+): Promise<void> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
       work,
       new Promise<void>((resolve) => {
         timer = setTimeout(resolve, ms);
+        stop.addEventListener("abort", () => resolve());
       }),
     ]);
   } finally {
@@ -208,18 +213,19 @@ const withinMs = async (work: Promise<void>, ms: number): Promise<void> => {
 };
 
 /**
- * One wait budget for the network waits squad skins add to a launch. Past it
- * no new swap starts, but the launch still waits for a swap already running.
- * Never rejects.
+ * One wait budget for the network waits squad skins add to a launch. Past it,
+ * or once `cancel` aborts, no new swap starts, but the launch still waits for
+ * a swap already running. Never rejects.
  */
 export const launchReceptionBudget = (
+  cancel: AbortSignal,
   totalMs = LAUNCH_RECEPTION_TIMEOUT_MS,
 ) => {
   let left = totalMs;
   let missing: MissingSquadSkin[] = [];
-  const spend = async (work: Promise<void>) => {
+  const spend = async (work: Promise<void>, stop: AbortSignal) => {
     const started = Date.now();
-    await withinMs(work, left);
+    await withinMs(work, left, stop);
     left = Math.max(0, left - (Date.now() - started));
   };
   return {
@@ -232,8 +238,10 @@ export const launchReceptionBudget = (
       const { syncServerUrl } = usePersistedStore.getState();
       const mark = latestActivityId();
       let checked = false;
-      if (syncServerUrl !== null && left > 0) {
+      if (syncServerUrl !== null && left > 0 && !cancel.aborted) {
         const deadline = new AbortController();
+        const stop = () => deadline.abort();
+        cancel.addEventListener("abort", stop);
         launchMissing = [];
         try {
           await spend(
@@ -241,8 +249,10 @@ export const launchReceptionBudget = (
               checked = !useSquadActivity.getState().cycleFailed;
               missing = checked ? launchMissing : [];
             }),
+            deadline.signal,
           );
         } finally {
+          cancel.removeEventListener("abort", stop);
           deadline.abort();
         }
       }

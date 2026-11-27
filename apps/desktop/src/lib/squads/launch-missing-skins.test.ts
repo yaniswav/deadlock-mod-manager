@@ -22,6 +22,7 @@ const {
   downloadMissingSkins,
   groupByMember,
   launchMissingAction,
+  offeredAtLaunch,
   resolveMissingSkins,
   skinsAwaitingDownload,
 } = await import("./launch-missing-skins");
@@ -213,7 +214,6 @@ describe("launch missing skins", () => {
     const deps = (deadline: AbortSignal, cancelled = () => false) => ({
       queue: (skin: Resolved) => {
         statuses.set(skin.mod.remoteId, ModStatus.Downloading);
-        return true;
       },
       cancel: async () => undefined,
       statusOf: (remoteId: string) => statuses.get(remoteId),
@@ -272,11 +272,52 @@ describe("launch missing skins", () => {
     expect(listeners.size).toBe(0);
   });
 
+  it("offers and downloads again a skin whose download was cancelled, and waits for it", async () => {
+    const statuses = new Map<string, ModStatus>([
+      ["cancelled", ModStatus.FailedToDownload],
+      ["ready", ModStatus.Downloaded],
+    ]);
+    const listeners = new Set<() => void>();
+    const queued: string[] = [];
+    const skins = ["cancelled", "ready"].map((id) =>
+      resolved(missing("Alice", id, id), [file(`${id}.zip`)]),
+    );
+
+    expect(offeredAtLaunch(statuses.get("cancelled"))).toBe(true);
+    const outcome = downloadMissingSkins(skins, {
+      queue: ({ mod }) => {
+        queued.push(mod.remoteId);
+        statuses.set(mod.remoteId, ModStatus.Downloading);
+      },
+      cancel: async () => undefined,
+      statusOf: (remoteId) => statuses.get(remoteId),
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      cancelled: () => false,
+      onProgress: noop,
+      deadline: new AbortController().signal,
+    });
+    expect(
+      await Promise.race([outcome, setImmediate().then(() => "waiting")]),
+    ).toBe("waiting");
+    statuses.set("cancelled", ModStatus.Downloaded);
+    for (const listener of listeners) listener();
+
+    expect(await outcome).toEqual({
+      downloaded: 2,
+      missed: 0,
+      cancelled: false,
+    });
+    expect(queued).toEqual(["cancelled"]);
+  });
+
   it("leaves a paused download for later instead of waiting for it", async () => {
     const outcome = downloadMissingSkins(
       [resolved(missing("Alice", "1", "Haze"), [file("haze.zip")])],
       {
-        queue: () => false,
+        queue: noop,
         cancel: async () => undefined,
         statusOf: () => ModStatus.Paused,
         subscribe: () => noop,
@@ -304,9 +345,7 @@ describe("launch missing skins", () => {
 
     const outcome = downloadMissingSkins(skins, {
       queue: (skin) => {
-        if (statuses.has(skin.mod.remoteId)) return false;
         statuses.set(skin.mod.remoteId, ModStatus.Downloading);
-        return true;
       },
       cancel,
       statusOf: (remoteId) => statuses.get(remoteId),

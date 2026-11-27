@@ -36,7 +36,8 @@ import {
   type Readiness,
 } from "./execute-plan";
 import {
-  DOWNLOADING_STATUSES,
+  awaitsDownload,
+  offeredAtLaunch,
   skinsAwaitingDownload,
 } from "./launch-missing-skins";
 import {
@@ -238,7 +239,9 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       return receptionSession.undownloadable.has(remoteId) ? "never" : "notYet";
     }
     if (mod.status === ModStatus.Installed) return "ready";
-    if (WAITING_STATUSES.has(mod.status)) return "notYet";
+    if (WAITING_STATUSES.has(mod.status) || awaitsDownload(mod.status)) {
+      return "notYet";
+    }
     if (
       mod.status !== ModStatus.Downloaded &&
       mod.status !== ModStatus.FailedToInstall
@@ -455,11 +458,10 @@ const missingAtLaunch = ({
 }: CycleContext): MissingSquadSkin[] =>
   skinsAwaitingDownload(plan).flatMap(({ memberId, heroKey, mod }) => {
     const listed = catalog.get(mod.remoteId);
-    const local = findMod(mod.remoteId);
     if (
       !listed ||
       receptionSession.undownloadable.has(mod.remoteId) ||
-      (local && !DOWNLOADING_STATUSES.has(local.status))
+      !offeredAtLaunch(findMod(mod.remoteId)?.status)
     ) {
       return [];
     }

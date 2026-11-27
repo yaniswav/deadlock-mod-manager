@@ -152,8 +152,11 @@ export const useLaunch = () => {
 
   const runLaunch = async (vanilla: boolean, launchId: number) => {
     const clearProgress = () => clear(launchId);
-    const isCancelled = () =>
-      useLaunchProgress.getState().isCancelled(launchId);
+    const cancel = new AbortController();
+    const stopWatchingCancel = useLaunchProgress.subscribe((state) => {
+      if (state.isCancelled(launchId)) cancel.abort();
+    });
+    const isCancelled = () => cancel.signal.aborted;
     const attempt = analytics.start("game_launch", {
       launch_mode: vanilla ? "vanilla" : "modded",
     });
@@ -185,7 +188,7 @@ export const useLaunch = () => {
         preparingSteps.push("checkingSquadSkins");
       }
       startProgress([...preparingSteps, ...backendSteps], modCount);
-      const squadSkins = launchReceptionBudget();
+      const squadSkins = launchReceptionBudget(cancel.signal);
       await squadSkins.settle();
       if (randomizerStep) {
         await randomize();
@@ -204,6 +207,7 @@ export const useLaunch = () => {
             squadSkins.missing(),
             backendSteps,
             launchId,
+            cancel.signal,
           ))
         ) {
           clearProgress();
@@ -213,6 +217,12 @@ export const useLaunch = () => {
         }
         modCount = usePersistedStore.getState().getEnabledModsCount();
         setModCount(modCount);
+      }
+      if (isCancelled()) {
+        clearProgress();
+        logger.info("Launch cancelled before the mod fix prompt");
+        attempt.finish("cancelled");
+        return;
       }
 
       const activeProfile = getActiveProfile();
@@ -322,11 +332,12 @@ export const useLaunch = () => {
         ),
       );
     } finally {
+      stopWatchingCancel();
       resumeAutoReset();
     }
   };
 
-  /** Every entry point shares one launch at a time; a click while one runs does nothing. */
+  /** One launch at a time: a request while one runs does nothing, and server joins and crash-check relaunches refuse too. */
   const launch = async (vanilla = false) => {
     const launchId = beginLaunch();
     if (launchId === null) {

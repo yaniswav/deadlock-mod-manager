@@ -14,7 +14,7 @@ import { MainHeroesPicker } from "./main-heroes-picker";
 type EditMainHeroesDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  steamId: string;
+  steamId: string | null;
 };
 
 export const EditMainHeroesDialog = ({

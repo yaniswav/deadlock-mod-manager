@@ -147,14 +147,22 @@ const DONE_STATUSES: ReadonlySet<ModStatus> = new Set([
   ModStatus.FailedToInstall,
 ]);
 /** Nothing resumes a paused download, so the launch neither offers nor waits for it. */
-export const DOWNLOADING_STATUSES: ReadonlySet<ModStatus> = new Set([
+const DOWNLOADING_STATUSES: ReadonlySet<ModStatus> = new Set([
   ModStatus.Downloading,
   ModStatus.Extracting,
 ]);
 
+/** A cancelled or failed download leaves the mod in the library, so the launch downloads it again. */
+export const awaitsDownload = (status: ModStatus | undefined): boolean =>
+  status === undefined || status === ModStatus.FailedToDownload;
+
+export const offeredAtLaunch = (status: ModStatus | undefined): boolean =>
+  awaitsDownload(status) ||
+  (status !== undefined && DOWNLOADING_STATUSES.has(status));
+
 type DownloadDeps<T> = {
-  /** Starts the download unless the library already has the mod; true when it did. */
-  queue: (skin: T) => boolean;
+  /** Starts the download and marks the mod downloading at once, so the wait sees it. */
+  queue: (skin: T) => void;
   cancel: (remoteId: string) => Promise<void>;
   statusOf: (remoteId: string) => ModStatus | undefined;
   /** Calls back on every change that can settle a download or cancel the launch. */
@@ -190,9 +198,9 @@ const cancelRunning = (
   );
 
 /**
- * Queues every skin and waits until each one is downloaded or failed, the
- * deadline passes, or the launch is cancelled. A cancel stops the downloads
- * this call started that are still running.
+ * Queues every skin still to download and waits until each one is downloaded
+ * or failed, the deadline passes, or the launch is cancelled. A cancel stops
+ * the downloads this call started that are still running.
  */
 export const downloadMissingSkins = async <T extends SkinRef>(
   skins: readonly T[],
@@ -200,8 +208,10 @@ export const downloadMissingSkins = async <T extends SkinRef>(
 ): Promise<DownloadOutcome> => {
   const queued: string[] = [];
   for (const skin of skins) {
+    if (!awaitsDownload(deps.statusOf(skin.mod.remoteId))) continue;
     try {
-      if (deps.queue(skin)) queued.push(skin.mod.remoteId);
+      deps.queue(skin);
+      queued.push(skin.mod.remoteId);
     } catch (error) {
       logger
         .withMetadata({ remoteId: skin.mod.remoteId })
