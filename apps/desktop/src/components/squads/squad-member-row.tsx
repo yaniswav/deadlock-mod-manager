@@ -5,6 +5,7 @@ import { Gamepad2 } from "@deadlock-mods/ui/icons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { memberLabel } from "@/lib/squads/member-label";
+import { memberSkinsView } from "@/lib/squads/member-skins-view";
 import { memberStatus } from "@/lib/squads/presence";
 import { useKickMember } from "@/lib/squads/use-squads";
 import { usePersistedStore } from "@/lib/store";
@@ -15,6 +16,7 @@ import { MemberActivity } from "./member-activity";
 import { MemberLoadout } from "./member-loadout";
 import { MemberMains } from "./member-mains";
 import { MemberReceptionStatus } from "./member-reception-status";
+import { OwnSharingOff } from "./own-sharing-off";
 
 type SquadMemberRowProps = {
   serverOrigin: string;
@@ -37,9 +39,16 @@ export const SquadMemberRow = ({
   const [editHeroesOpen, setEditHeroesOpen] = useState(false);
   const localMains = usePersistedStore((state) => state.mainHeroes);
   const localPriorities = usePersistedStore((state) => state.mainPriorities);
+  const shareSkins = usePersistedStore((state) => state.shareSkins);
   const showLocalMains = isSelf && localMains.length > 0;
   const name = memberLabel(member);
   const status = memberStatus(member.lastSeenAt, member.inGame, Date.now());
+  const skinsView = memberSkinsView({
+    isSelf,
+    shareSkins,
+    sharesSkins: member.sharesSkins,
+    hasLoadout: member.loadout !== null,
+  });
 
   return (
     <li className='flex flex-col gap-2 py-3'>
@@ -100,16 +109,16 @@ export const SquadMemberRow = ({
           )}
         </div>
       </div>
-      {member.loadout && member.sharesSkins ? (
+      {skinsView === "ownSharingOff" && <OwnSharingOff />}
+      {skinsView === "loadout" && member.loadout && (
         <MemberLoadout
           canChangeSkins={isSelf}
           loadout={member.loadout.loadout}
         />
-      ) : (
+      )}
+      {(skinsView === "noLoadout" || skinsView === "notSharing") && (
         <p className='text-muted-foreground text-sm'>
-          {member.sharesSkins
-            ? t("squads.member.noLoadout")
-            : t("squads.member.notSharing")}
+          {t(`squads.member.${skinsView}`)}
         </p>
       )}
       {!isSelf && <MemberReceptionStatus steamId={member.steamId} />}

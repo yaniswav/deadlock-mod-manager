@@ -1,6 +1,7 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { useTranslation } from "react-i18next";
 import { HeroIcon } from "@/components/heroes/hero-icon";
+import { memberReception } from "@/lib/squads/member-reception";
 import {
   acceptProposal,
   ignoreProposal,
@@ -18,14 +19,12 @@ export const MemberReceptionStatus = ({ steamId }: { steamId: string }) => {
   const proposals = useSquadProposals((state) => state.proposals);
   const accepted = useSquadProposals((state) => state.accepted);
 
-  const placed = records.filter(
-    (record) =>
-      record.profileId === activeProfileId && record.memberId === steamId,
-  );
-  const offered = proposals.filter(
-    (proposal) =>
-      proposal.profileId === activeProfileId && proposal.memberId === steamId,
-  );
+  const { placed, offered } = memberReception({
+    profileId: activeProfileId,
+    memberId: steamId,
+    records,
+    proposals,
+  });
   if (placed.length === 0 && offered.length === 0) return null;
 
   const modName = (remoteId: string) =>

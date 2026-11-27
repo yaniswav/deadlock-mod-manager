@@ -2,7 +2,6 @@ import { useTranslation } from "react-i18next";
 import { HeroIcon } from "@/components/heroes/hero-icon";
 import { flameTier, type MainPriorities } from "@/lib/squads/main-priorities";
 import { memberMains } from "@/lib/squads/member-mains";
-import { cn } from "@/lib/utils";
 
 type MemberMainsProps = {
   mains: readonly string[] | null | undefined;
@@ -33,17 +32,11 @@ export const MemberMains = ({ mains, priorities }: MemberMainsProps) => {
       role='img'
       title={label}>
       {heroes.map(({ hero, tier }) => (
-        <span className='relative' key={hero}>
+        <span
+          className='main-flame main-flame-icon relative'
+          data-tier={flameTier(tier)}
+          key={hero}>
           <HeroIcon className='size-4' hero={hero} />
-          {tier !== "default" && (
-            <span
-              className={cn(
-                "main-flame main-flame-mark -top-1 -right-1 absolute size-1.5 rounded-full ring-1 ring-background",
-                tier === "top" ? "bg-primary" : "bg-primary/50",
-              )}
-              data-tier={flameTier(tier)}
-            />
-          )}
         </span>
       ))}
     </span>

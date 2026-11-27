@@ -264,7 +264,7 @@ const converge = async (w: World, members: SquadMemberState[]) => {
   throw new Error("Reception did not converge");
 };
 
-const ACCEPT_H1 = "propose:alice:haze:h1:1";
+const ACCEPT_H1 = "propose-own:alice:haze:h1:1";
 const alice = member("alice", "ask", { haze: ["h1"] });
 
 describe("executePlan", () => {

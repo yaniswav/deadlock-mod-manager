@@ -204,12 +204,16 @@ export const launchReceptionBudget = (
   };
 };
 
+/** One toast per pick, so asking again replaces the toast instead of stacking a second. */
+const proposalToastId = (proposal: SquadProposal) =>
+  `${proposal.profileId}:${dismissedKey(proposal.memberId, proposal.heroKey, proposal.remoteId)}`;
+
 /** The next cycle plans afresh and swaps only if the proposal still stands. */
 export const acceptProposal = (proposal: SquadProposal): void => {
   useSquadProposals.setState(({ accepted }) => ({
     accepted: new Set(accepted).add(acceptedKey(proposal)),
   }));
-  toast.dismiss(proposal.key);
+  toast.dismiss(proposalToastId(proposal));
   void requestReception("accept");
 };
 
@@ -219,7 +223,7 @@ export const ignoreProposal = (proposal: SquadProposal): void => {
     .dismissFriendSkin(
       dismissedKey(proposal.memberId, proposal.heroKey, proposal.remoteId),
     );
-  toast.dismiss(proposal.key);
+  toast.dismiss(proposalToastId(proposal));
   const { proposals, setProposals } = useSquadProposals.getState();
   setProposals(proposals.filter((entry) => entry.key !== proposal.key));
 };
@@ -230,7 +234,7 @@ export const showProposalToast = (proposal: SquadProposal): void => {
     mod: proposal.modName,
   });
   toast(i18n.t("squads.reception.proposalTitle", { hero: proposal.heroKey }), {
-    id: proposal.key,
+    id: proposalToastId(proposal),
     description: proposal.replacesOwnSkin
       ? `${body} ${i18n.t("squads.reception.replacesOwnSkin", { hero: proposal.heroKey })}`
       : body,
