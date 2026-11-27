@@ -1,0 +1,101 @@
+import { z } from "zod";
+import { ownLoadoutSchema, steamId64Schema } from "./loadout.schemas";
+
+export const MAX_SQUAD_MEMBERS = 20;
+export const MAX_SQUADS_PER_USER = 20;
+export const MAX_SQUAD_NAME_LENGTH = 40;
+export const MAX_SQUAD_DURATION_HOURS = 24 * 365;
+export const MAX_INVITE_EXPIRY_HOURS = 24 * 30;
+export const MIN_INVITE_CODE_LENGTH = 16;
+export const MAX_DISPLAY_NAME_LENGTH = 32;
+
+/** Chosen by the member and never verified: only the Steam ID proves who someone is. */
+export const displayNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_DISPLAY_NAME_LENGTH);
+
+export const updateProfileInputSchema = z.object({
+  displayName: displayNameSchema,
+});
+
+export const squadNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_SQUAD_NAME_LENGTH);
+
+/** `durationHours: null` keeps the squad until its owner deletes it. */
+export const createSquadInputSchema = z.object({
+  name: squadNameSchema,
+  durationHours: z
+    .number()
+    .int()
+    .positive()
+    .max(MAX_SQUAD_DURATION_HOURS)
+    .nullable(),
+});
+
+export const joinSquadInputSchema = z.object({
+  code: z.string().trim().min(MIN_INVITE_CODE_LENGTH).max(64),
+});
+
+/** `maxUses: null` lets the invite be used until it expires or the squad is full. */
+export const createInviteInputSchema = z.object({
+  expiresInHours: z.number().int().positive().max(MAX_INVITE_EXPIRY_HOURS),
+  maxUses: z.number().int().positive().max(MAX_SQUAD_MEMBERS).nullable(),
+});
+
+export const updateSquadMembershipInputSchema = z.object({
+  sharesSkins: z.boolean(),
+});
+
+export const squadInviteSchema = z.object({
+  code: z.string(),
+  expiresAt: z.string(),
+  maxUses: z.number().int().nullable(),
+  /** Shareable web link `<server>/join/<code>`; absent from older servers. */
+  link: z.string().optional(),
+});
+
+/**
+ * `loadout` is null when the member does not share skins or has never published.
+ * `lastSeenAt` is null unless the member shares skins or is the caller, and is absent from older servers.
+ */
+export const squadMemberSchema = z.object({
+  steamId: steamId64Schema,
+  sharesSkins: z.boolean(),
+  joinedAt: z.string(),
+  loadout: ownLoadoutSchema.nullable(),
+  lastSeenAt: z.string().nullable().optional(),
+  displayName: z.string().nullable().optional(),
+});
+
+export const squadSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  ownerSteamId: steamId64Schema,
+  expiresAt: z.string().nullable(),
+  createdAt: z.string(),
+  members: z.array(squadMemberSchema),
+});
+
+export const squadsResponseSchema = z.array(squadSchema);
+
+export const createSquadResponseSchema = z.object({
+  squad: squadSchema,
+  invite: squadInviteSchema,
+});
+
+export type CreateSquadInput = z.infer<typeof createSquadInputSchema>;
+export type JoinSquadInput = z.infer<typeof joinSquadInputSchema>;
+export type CreateInviteInput = z.infer<typeof createInviteInputSchema>;
+export type UpdateSquadMembershipInput = z.infer<
+  typeof updateSquadMembershipInputSchema
+>;
+export type UpdateProfileInput = z.infer<typeof updateProfileInputSchema>;
+export type SquadInvite = z.infer<typeof squadInviteSchema>;
+export type SquadMember = z.infer<typeof squadMemberSchema>;
+export type Squad = z.infer<typeof squadSchema>;
+export type CreateSquadResponse = z.infer<typeof createSquadResponseSchema>;
