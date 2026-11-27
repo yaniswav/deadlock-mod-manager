@@ -20,6 +20,11 @@ export const updateProfileInputSchema = z.object({
   displayName: displayNameSchema,
 });
 
+/** The game process is running on the member's PC; refreshed about once a minute while it is. */
+export const updateStatusInputSchema = z.object({
+  inGame: z.boolean(),
+});
+
 export const squadNameSchema = z
   .string()
   .trim()
@@ -70,6 +75,8 @@ export const squadMemberSchema = z.object({
   loadout: ownLoadoutSchema.nullable(),
   lastSeenAt: z.string().nullable().optional(),
   displayName: z.string().nullable().optional(),
+  /** True while the member's game runs; null unless the member shares skins or is the caller, absent from older servers. */
+  inGame: z.boolean().nullable().optional(),
 });
 
 export const squadSchema = z.object({
@@ -95,6 +102,7 @@ export type UpdateSquadMembershipInput = z.infer<
   typeof updateSquadMembershipInputSchema
 >;
 export type UpdateProfileInput = z.infer<typeof updateProfileInputSchema>;
+export type UpdateStatusInput = z.infer<typeof updateStatusInputSchema>;
 export type SquadInvite = z.infer<typeof squadInviteSchema>;
 export type SquadMember = z.infer<typeof squadMemberSchema>;
 export type Squad = z.infer<typeof squadSchema>;
