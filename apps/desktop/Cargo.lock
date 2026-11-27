@@ -1564,7 +1564,7 @@ dependencies = [
 
 [[package]]
 name = "deadlock-mod-manager"
-version = "2.4.1-sync.2"
+version = "2.4.1-sync.3"
 dependencies = [
  "base64 0.22.1",
  "bzip2",
