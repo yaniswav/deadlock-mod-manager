@@ -1,0 +1,97 @@
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { useUnattendedModSwap } from "@/hooks/use-unattended-mod-swap";
+import { didGameExit } from "@/lib/gameinfo-auto-reset";
+import { STALE_TIME_POLL } from "@/lib/query-constants";
+import {
+  isReceptionRunning,
+  requestReception,
+  setReceptionCycle,
+} from "@/lib/squads/reception";
+import { receptionCycle } from "@/lib/squads/reception-cycle";
+import { type State, usePersistedStore } from "@/lib/store";
+import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
+import { isGameRunning } from "@/lib/tauri-commands";
+
+const POLL_INTERVAL_MS = 60_000;
+const CHANGE_DEBOUNCE_MS = 2000;
+
+const RECEPTION_INPUTS = [
+  "localMods",
+  "profiles",
+  "activeProfileId",
+  "friendSkinRecords",
+  "syncServerUrl",
+  "memberReception",
+  "receptionDefault",
+  "onlyWhenOnline",
+  "nsfwSettings",
+  "allowNsfwFromSquads",
+] as const satisfies readonly (keyof State)[];
+
+/**
+ * Runs squad skin reception once at startup, every minute, after a sign-in,
+ * after the library or the sharing settings change, and when the game closes.
+ * Mounted inside the dialog providers the install path needs.
+ */
+export const SquadReceptionRenderer = () => {
+  const swap = useUnattendedModSwap({ refuseIfGameRunning: true });
+  const latestSwap = useRef(swap);
+  const gamePath = usePersistedStore((state) => state.gamePath);
+  const wasRunning = useRef<boolean | undefined>(undefined);
+  const { data: gameRunning } = useQuery({
+    queryKey: ["is-game-running"],
+    queryFn: isGameRunning,
+    staleTime: STALE_TIME_POLL,
+    enabled: !!gamePath,
+  });
+
+  useEffect(() => {
+    latestSwap.current = swap;
+  });
+
+  useEffect(() => {
+    setReceptionCycle((trigger, signal) =>
+      receptionCycle(trigger, signal, latestSwap.current),
+    );
+    void requestReception("startup");
+
+    let debounce: ReturnType<typeof setTimeout> | undefined;
+    const poll = setInterval(
+      () => void requestReception("poll"),
+      POLL_INTERVAL_MS,
+    );
+    const unsubscribeLogin = subscribeSyncLoginResults((result) => {
+      if (result.outcome === "completed") void requestReception("signIn");
+    });
+    const unsubscribeStore = usePersistedStore.subscribe((state, previous) => {
+      // A cycle's own swaps would otherwise schedule the next cycle.
+      if (isReceptionRunning()) return;
+      if (RECEPTION_INPUTS.some((key) => state[key] !== previous[key])) {
+        clearTimeout(debounce);
+        debounce = setTimeout(
+          () => void requestReception("change"),
+          CHANGE_DEBOUNCE_MS,
+        );
+      }
+    });
+
+    return () => {
+      setReceptionCycle(null);
+      clearTimeout(debounce);
+      clearInterval(poll);
+      unsubscribeLogin();
+      unsubscribeStore();
+    };
+  }, []);
+
+  useEffect(() => {
+    const previous = wasRunning.current;
+    wasRunning.current = gameRunning;
+    if (didGameExit(previous, gameRunning)) {
+      void requestReception("gameClosed");
+    }
+  }, [gameRunning]);
+
+  return null;
+};

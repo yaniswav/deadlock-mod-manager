@@ -1,0 +1,130 @@
+import type { Squad } from "@deadlock-mods/shared";
+import { Button } from "@deadlock-mods/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@deadlock-mods/ui/components/dialog";
+import { Label } from "@deadlock-mods/ui/components/label";
+import {
+  RadioGroup,
+  RadioGroupItem,
+} from "@deadlock-mods/ui/components/radio-group";
+import { useId, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useSetSquadSharing } from "@/lib/squads/use-squads";
+import { usePersistedStore } from "@/lib/store";
+
+type FirstUseDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  serverOrigin: string;
+  squads: readonly Squad[];
+  steamId: string;
+};
+
+type ShareAnswer = "share" | "keep";
+type ReceiveAnswer = "auto" | "ask";
+
+const isShareAnswer = (value: string): value is ShareAnswer =>
+  value === "share" || value === "keep";
+const isReceiveAnswer = (value: string): value is ReceiveAnswer =>
+  value === "auto" || value === "ask";
+
+/** Asked once, after the first squad: nothing is shared or applied by itself before the answer. */
+export const FirstUseDialog = ({
+  open,
+  onOpenChange,
+  serverOrigin,
+  squads,
+  steamId,
+}: FirstUseDialogProps) => {
+  const { t } = useTranslation();
+  const id = useId();
+  const setShareSkins = usePersistedStore((state) => state.setShareSkins);
+  const setReceptionDefault = usePersistedStore(
+    (state) => state.setReceptionDefault,
+  );
+  const setSharing = useSetSquadSharing(serverOrigin);
+  const [share, setShare] = useState<ShareAnswer | "">("");
+  const [receive, setReceive] = useState<ReceiveAnswer | "">("");
+
+  const save = () => {
+    if (share === "" || receive === "") return;
+    const sharesSkins = share === "share";
+    setShareSkins(sharesSkins);
+    setReceptionDefault(receive);
+    for (const squad of squads) {
+      const me = squad.members.find((member) => member.steamId === steamId);
+      if (me && me.sharesSkins !== sharesSkins) {
+        setSharing.mutate({ squadId: squad.id, sharesSkins });
+      }
+    }
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog onOpenChange={onOpenChange} open={open}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("squads.firstUse.title")}</DialogTitle>
+          <DialogDescription>
+            {t("squads.firstUse.description")}
+          </DialogDescription>
+        </DialogHeader>
+        <fieldset className='space-y-2'>
+          <legend className='mb-2 font-bold text-sm'>
+            {t("squads.firstUse.shareQuestion")}
+          </legend>
+          <RadioGroup
+            onValueChange={(value) => {
+              if (isShareAnswer(value)) setShare(value);
+            }}
+            value={share}>
+            {(["share", "keep"] as const).map((option) => (
+              <div className='flex items-center gap-2' key={option}>
+                <RadioGroupItem id={`${id}-${option}`} value={option} />
+                <Label htmlFor={`${id}-${option}`}>
+                  {t(`squads.firstUse.share.${option}`)}
+                </Label>
+              </div>
+            ))}
+          </RadioGroup>
+        </fieldset>
+        <fieldset className='space-y-2'>
+          <legend className='mb-2 font-bold text-sm'>
+            {t("squads.firstUse.receiveQuestion")}
+          </legend>
+          <RadioGroup
+            onValueChange={(value) => {
+              if (isReceiveAnswer(value)) setReceive(value);
+            }}
+            value={receive}>
+            {(["ask", "auto"] as const).map((option) => (
+              <div className='flex items-center gap-2' key={option}>
+                <RadioGroupItem id={`${id}-${option}`} value={option} />
+                <Label htmlFor={`${id}-${option}`}>
+                  {t(`squads.firstUse.receive.${option}`)}
+                </Label>
+              </div>
+            ))}
+          </RadioGroup>
+        </fieldset>
+        <p className='text-muted-foreground text-xs'>
+          {t("squads.firstUse.changeLater")}
+        </p>
+        <DialogFooter>
+          <Button onClick={() => onOpenChange(false)} variant='outline'>
+            {t("squads.firstUse.later")}
+          </Button>
+          <Button disabled={share === "" || receive === ""} onClick={save}>
+            {t("squads.firstUse.save")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};

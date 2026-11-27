@@ -1,0 +1,227 @@
+import { toast } from "@deadlock-mods/ui/components/sonner";
+import { create } from "zustand";
+import i18n from "@/lib/i18n";
+import { createLogger } from "@/lib/logger";
+import { usePersistedStore } from "@/lib/store";
+import type { ProfileId } from "@/types/profiles";
+import { dismissedKey } from "./reconcile";
+
+const logger = createLogger("squad-reception");
+
+export const LAUNCH_RECEPTION_TIMEOUT_MS = 4000;
+const PROPOSAL_TOAST_MS = 20_000;
+
+export type ReceptionTrigger =
+  | "startup"
+  | "poll"
+  | "signIn"
+  | "gameClosed"
+  | "change"
+  | "accept"
+  | "launch";
+
+export type ReceptionCycle = (
+  trigger: ReceptionTrigger,
+  signal: AbortSignal | undefined,
+) => Promise<void>;
+
+/** What this app session learned; a restart starts over and planning repairs the rest from disk. */
+export const receptionSession = {
+  /** Notice keys already shown or logged. */
+  shown: new Set<string>(),
+  /** `dismissedKey`s of friend skins that could not go on unattended. */
+  failed: new Set<string>(),
+  /** Friend skins whose files cannot be picked without asking. */
+  undownloadable: new Set<string>(),
+};
+
+export type SquadProposal = {
+  key: string;
+  profileId: ProfileId;
+  memberId: string;
+  memberName: string;
+  heroKey: string;
+  remoteId: string;
+  modName: string;
+  replacesOwnSkin: boolean;
+};
+
+/** An answer holds for the profile it was given in. */
+const acceptedKey = ({
+  profileId,
+  key,
+}: Pick<SquadProposal, "profileId" | "key">) => `${profileId}:${key}`;
+
+type SquadProposalsState = {
+  /** Ask-mode proposals of the latest cycle, for the squads panel. */
+  proposals: SquadProposal[];
+  /** `acceptedKey`s of proposals answered with Install this session. */
+  accepted: ReadonlySet<string>;
+  setProposals: (proposals: SquadProposal[]) => void;
+};
+
+export const useSquadProposals = create<SquadProposalsState>()((set) => ({
+  proposals: [],
+  accepted: new Set(),
+  setProposals: (proposals) => set({ proposals }),
+}));
+
+export const isProposalAccepted = (
+  accepted: ReadonlySet<string>,
+  proposal: Pick<SquadProposal, "profileId" | "key">,
+): boolean => accepted.has(acceptedKey(proposal));
+
+let cycle: ReceptionCycle | null = null;
+let tail: Promise<void> = Promise.resolve();
+let queued: Promise<void> | null = null;
+let running = false;
+let fileWork: Promise<void> = Promise.resolve();
+
+/** Runs one swap or restore, and lets a launch wait for the one in flight. */
+export const changingFiles = (unit: () => Promise<void>): Promise<void> => {
+  const done = unit();
+  fileWork = done.catch(() => undefined);
+  return done;
+};
+
+/** Resolves once no swap or restore is in flight, with no deadline: a file change once begun is never cut off. */
+const fileChangesSettled = async (): Promise<void> => {
+  let current: Promise<void>;
+  do {
+    current = fileWork;
+    await current;
+  } while (current !== fileWork);
+};
+
+/** Registered by the renderer mounted inside the install dialogs' providers. */
+export const setReceptionCycle = (next: ReceptionCycle | null): void => {
+  cycle = next;
+};
+
+export const isReceptionRunning = (): boolean => running;
+
+const runCycle = async (
+  trigger: ReceptionTrigger,
+  signal: AbortSignal | undefined,
+) => {
+  if (!cycle) return;
+  running = true;
+  try {
+    await cycle(trigger, signal);
+  } catch (error) {
+    logger
+      .withMetadata({ trigger })
+      .withError(error)
+      .warn("Squad skin reception stopped; the next cycle picks it up");
+  } finally {
+    running = false;
+  }
+};
+
+/**
+ * Runs one cycle after the current one, never two at once. A request while
+ * another waits joins it, since that one reads the latest state anyway; the
+ * launch always gets its own. Never rejects.
+ */
+export const requestReception = (
+  trigger: ReceptionTrigger,
+  signal?: AbortSignal,
+): Promise<void> => {
+  if (queued && trigger !== "launch") return queued;
+  const next = tail.then(() => {
+    if (queued === next) queued = null;
+    return runCycle(trigger, signal);
+  });
+  if (trigger !== "launch") queued = next;
+  tail = next;
+  return next;
+};
+
+const withinMs = async (work: Promise<void>, ms: number): Promise<void> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      work,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+/**
+ * One wait budget for the network waits squad skins add to a launch. Past it
+ * no new swap starts, but the launch still waits for a swap already running.
+ * Never rejects.
+ */
+export const launchReceptionBudget = (
+  totalMs = LAUNCH_RECEPTION_TIMEOUT_MS,
+) => {
+  let left = totalMs;
+  const spend = async (work: Promise<void>) => {
+    const started = Date.now();
+    await withinMs(work, left);
+    left = Math.max(0, left - (Date.now() - started));
+  };
+  return {
+    /** Lets a swap or restore in flight finish, before the randomizer rolls and before the game starts. */
+    settle: fileChangesSettled,
+    /** Puts squad skins on, after the randomizer and before the game starts. */
+    receive: async () => {
+      const { syncServerUrl } = usePersistedStore.getState();
+      if (syncServerUrl !== null && left > 0) {
+        const deadline = new AbortController();
+        try {
+          await spend(requestReception("launch", deadline.signal));
+        } finally {
+          deadline.abort();
+        }
+      }
+      await fileChangesSettled();
+    },
+  };
+};
+
+/** The next cycle plans afresh and swaps only if the proposal still stands. */
+export const acceptProposal = (proposal: SquadProposal): void => {
+  useSquadProposals.setState(({ accepted }) => ({
+    accepted: new Set(accepted).add(acceptedKey(proposal)),
+  }));
+  toast.dismiss(proposal.key);
+  void requestReception("accept");
+};
+
+export const ignoreProposal = (proposal: SquadProposal): void => {
+  usePersistedStore
+    .getState()
+    .dismissFriendSkin(
+      dismissedKey(proposal.memberId, proposal.heroKey, proposal.remoteId),
+    );
+  toast.dismiss(proposal.key);
+  const { proposals, setProposals } = useSquadProposals.getState();
+  setProposals(proposals.filter((entry) => entry.key !== proposal.key));
+};
+
+export const showProposalToast = (proposal: SquadProposal): void => {
+  const body = i18n.t("squads.reception.proposalBody", {
+    name: proposal.memberName,
+    mod: proposal.modName,
+  });
+  toast(i18n.t("squads.reception.proposalTitle", { hero: proposal.heroKey }), {
+    id: proposal.key,
+    description: proposal.replacesOwnSkin
+      ? `${body} ${i18n.t("squads.reception.replacesOwnSkin", { hero: proposal.heroKey })}`
+      : body,
+    duration: PROPOSAL_TOAST_MS,
+    action: {
+      label: i18n.t("squads.reception.install"),
+      onClick: () => acceptProposal(proposal),
+    },
+    cancel: {
+      label: i18n.t("squads.reception.ignore"),
+      onClick: () => ignoreProposal(proposal),
+    },
+  });
+};

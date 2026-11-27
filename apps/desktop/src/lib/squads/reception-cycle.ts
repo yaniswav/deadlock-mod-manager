@@ -1,0 +1,481 @@
+import {
+  ForbiddenError,
+  UnauthorizedError,
+} from "@deadlock-mods/common/client-errors";
+import type { LoadoutMod, ModDto, Squad } from "@deadlock-mods/shared";
+import { toast } from "@deadlock-mods/ui/components/sonner";
+import { queueModDownload } from "@/hooks/use-download";
+import {
+  dependentsOf,
+  type SwapAnalytics,
+  type SwapProfile,
+  silentFileTree,
+  type useUnattendedModSwap,
+} from "@/hooks/use-unattended-mod-swap";
+import { queryClient } from "@/lib/client";
+import {
+  CATALOG_QUERY_DEFAULTS,
+  getGameBananaCatalogDownloads,
+  inspectGameBananaCatalog,
+  queryGameBananaCatalog,
+} from "@/lib/gamebanana-catalog";
+import i18n from "@/lib/i18n";
+import { useLaunchProgress } from "@/lib/launch-progress";
+import { createLogger } from "@/lib/logger";
+import { type State, usePersistedStore } from "@/lib/store";
+import { selectAllowNsfwFromSquads } from "@/lib/store/slices/sync-server";
+import { confirmPendingWrites, storageReady } from "@/lib/store/storage";
+import { getSyncLoginStatus, syncLoginStatusKey } from "@/lib/sync/sync-client";
+import { getProfileVpkSnapshot, isGameRunning } from "@/lib/tauri-commands";
+import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
+import type { ProfileId, VpkManifest } from "@/types/profiles";
+import {
+  type ExecutionResult,
+  type ExecutorDeps,
+  executePlan,
+  type Readiness,
+} from "./execute-plan";
+import {
+  changingFiles,
+  isProposalAccepted,
+  type ReceptionTrigger,
+  receptionSession,
+  type SquadProposal,
+  showProposalToast,
+  useSquadProposals,
+} from "./reception";
+import {
+  activeSkinsByHero,
+  filesToDownload,
+  friendSkinHeroes,
+  isSettling,
+  outdatedRecords,
+  receiverVerdicts,
+  squadMembers,
+  staleDismissals,
+} from "./reception-input";
+import { hasSquadWork } from "./provenance";
+import { dismissedKey, planReconciliation } from "./reconcile";
+import type { ProposeAction, SkipAction } from "./reconcile.types";
+import { memberLabel } from "./member-label";
+import { listSquads } from "./squads-api";
+import { SQUADS_POLL_INTERVAL_MS, squadsKey } from "./use-squads";
+
+const logger = createLogger("squad-reception");
+
+const CATALOG_CHUNK = 500;
+const MAX_PASSES = 2;
+const SWAP_ANALYTICS: SwapAnalytics = {
+  analyticsEntryPoint: "other",
+  analyticsOperationKind: "enable",
+};
+const WAITING_STATUSES: ReadonlySet<ModStatus> = new Set([
+  ModStatus.Downloading,
+  ModStatus.Extracting,
+  ModStatus.Paused,
+  ModStatus.Installing,
+  ModStatus.Removing,
+]);
+
+type Swap = ReturnType<typeof useUnattendedModSwap>;
+type SignedInSquads = { steamId: string; squads: Squad[] };
+
+/** Null when the server says the user is signed out or not let in; throws when it cannot say. */
+const fetchSquads = async (origin: string): Promise<SignedInSquads | null> => {
+  const status = await queryClient.fetchQuery({
+    queryKey: syncLoginStatusKey(origin),
+    queryFn: () => getSyncLoginStatus(origin),
+    staleTime: SQUADS_POLL_INTERVAL_MS,
+    meta: { skipGlobalErrorHandler: true },
+  });
+  if (!status.signedIn || status.steamId === null) return null;
+  try {
+    const squads = await queryClient.fetchQuery({
+      queryKey: squadsKey(origin),
+      queryFn: () => listSquads(origin),
+      staleTime: SQUADS_POLL_INTERVAL_MS,
+      meta: { skipGlobalErrorHandler: true },
+    });
+    return { steamId: status.steamId, squads };
+  } catch (error) {
+    if (error instanceof UnauthorizedError || error instanceof ForbiddenError) {
+      return null;
+    }
+    throw error;
+  }
+};
+
+/**
+ * Null until the catalog has finished a full crawl: before that a missing mod
+ * proves nothing, and planning would take every friend skin back off.
+ */
+const lookUpCatalog = async (
+  remoteIds: readonly string[],
+): Promise<Map<string, ModDto> | null> => {
+  const status = await inspectGameBananaCatalog();
+  if (!status.available || status.lastFullSyncAt === null) return null;
+  const found = new Map<string, ModDto>();
+  // The favorites filter takes slugs; an empty one would match everything.
+  for (let start = 0; start < remoteIds.length; start += CATALOG_CHUNK) {
+    const page = await queryGameBananaCatalog({
+      ...CATALOG_QUERY_DEFAULTS,
+      favorites: remoteIds.slice(start, start + CATALOG_CHUNK),
+    });
+    for (const mod of page.items) found.set(mod.remoteId, mod);
+  }
+  return found;
+};
+
+const isBlocked = (state: State, trigger: ReceptionTrigger): boolean =>
+  state.bisectSession !== null ||
+  state.isSwitching ||
+  (trigger !== "launch" && useLaunchProgress.getState().progress !== null);
+
+/** Every uninstall and delete funnels into the store, so its state is where user overrides show. */
+const releaseOutdatedRecords = (state: State) => {
+  const { released, orphaned } = outdatedRecords(state.friendSkinRecords, {
+    ...state.profiles,
+    [state.activeProfileId]: { mods: state.localMods },
+  });
+  for (const record of released) {
+    state.dropFriendSkinRecord(record);
+    state.dismissFriendSkin(
+      dismissedKey(record.memberId, record.heroKey, record.placedRemoteId),
+    );
+  }
+  for (const record of orphaned) state.dropFriendSkinRecord(record);
+};
+
+type CycleContext = {
+  trigger: ReceptionTrigger;
+  signal: AbortSignal | undefined;
+  swap: Swap;
+  profile: SwapProfile;
+  catalog: ReadonlyMap<string, ModDto>;
+  memberNames: ReadonlyMap<string, string>;
+  proposals: SquadProposal[];
+};
+
+const findMod = (remoteId: string): LocalMod | undefined =>
+  usePersistedStore
+    .getState()
+    .localMods.find((mod) => mod.remoteId === remoteId);
+
+const readManifest = (folder: string | null) =>
+  getProfileVpkSnapshot(folder)
+    .then((snapshot) => snapshot.manifest)
+    .catch((error) => {
+      logger
+        .withMetadata({ profileFolder: folder })
+        .withError(error)
+        .warn("Picking squad skin files without the profile manifest");
+      return undefined;
+    });
+
+const executorDeps = (context: CycleContext): ExecutorDeps => {
+  const { trigger, signal, swap, profile, catalog } = context;
+  let manifest: Promise<VpkManifest | undefined> | undefined;
+  const trees = new Map<string, ModFileTree | null>();
+  // Read once the first time, with the user's own skins still installed, so
+  // their file choice can be reused when they go back on.
+  const installTree = async (mod: LocalMod) => {
+    if (!trees.has(mod.remoteId)) {
+      manifest ??= readManifest(profile.folder);
+      trees.set(
+        mod.remoteId,
+        mod.usesCriticalPaths
+          ? null
+          : await silentFileTree(mod, await manifest).catch(() => null),
+      );
+    }
+    return trees.get(mod.remoteId) ?? null;
+  };
+  const readinessOf = async (remoteId: string): Promise<Readiness> => {
+    const mod = findMod(remoteId);
+    if (!mod) {
+      return receptionSession.undownloadable.has(remoteId) ? "never" : "notYet";
+    }
+    if (mod.status === ModStatus.Installed) return "ready";
+    if (WAITING_STATUSES.has(mod.status)) return "notYet";
+    if (
+      mod.status !== ModStatus.Downloaded &&
+      mod.status !== ModStatus.FailedToInstall
+    ) {
+      return "never";
+    }
+    return (await installTree(mod)) ? "ready" : "never";
+  };
+
+  const download = async (mod: LoadoutMod) => {
+    const listed = catalog.get(mod.remoteId);
+    if (
+      !listed ||
+      findMod(mod.remoteId) ||
+      receptionSession.undownloadable.has(mod.remoteId)
+    ) {
+      return;
+    }
+    try {
+      const { downloads } = await getGameBananaCatalogDownloads(mod.remoteId);
+      const files = filesToDownload(downloads, mod.selectedFiles);
+      if (files.length === 0) {
+        receptionSession.undownloadable.add(mod.remoteId);
+        logger
+          .withMetadata({ remoteId: mod.remoteId })
+          .info("A squad skin needs a file choice, so it is not downloaded");
+        return;
+      }
+      queueModDownload(listed, files, {
+        allFiles: downloads,
+        profileFolder: profile.folder,
+        analyticsEntryPoint: "other",
+      });
+    } catch (error) {
+      logger
+        .withMetadata({ remoteId: mod.remoteId })
+        .withError(error)
+        .warn("Could not start a squad skin download");
+    }
+  };
+
+  const onPlanProfile = () => {
+    const state = usePersistedStore.getState();
+    return (
+      state.activeProfileId === profile.id &&
+      !state.isSwitching &&
+      state.bisectSession === null
+    );
+  };
+
+  const isAccepted = (key: string) =>
+    isProposalAccepted(useSquadProposals.getState().accepted, {
+      profileId: profile.id,
+      key,
+    });
+
+  const notifyProposal = (action: ProposeAction) => {
+    const { mod, record } = action.install;
+    const proposal: SquadProposal = {
+      key: action.key,
+      profileId: profile.id,
+      memberId: record.memberId,
+      memberName: context.memberNames.get(record.memberId) ?? record.memberId,
+      heroKey: record.heroKey,
+      remoteId: mod.remoteId,
+      modName: catalog.get(mod.remoteId)?.name ?? mod.remoteId,
+      replacesOwnSkin: action.replacesOwnSkin,
+    };
+    context.proposals.push(proposal);
+    // A launch is no time for a question; the next cycle asks.
+    if (
+      trigger === "launch" ||
+      isAccepted(action.key) ||
+      receptionSession.shown.has(action.key)
+    ) {
+      return;
+    }
+    receptionSession.shown.add(action.key);
+    showProposalToast(proposal);
+  };
+
+  const notifySkip = (action: SkipAction) => {
+    if (receptionSession.shown.has(action.key)) return;
+    receptionSession.shown.add(action.key);
+    logger
+      .withMetadata({
+        heroKey: action.heroKey,
+        memberId: action.memberId,
+        remoteId: action.remoteId,
+        reason: action.reason,
+      })
+      .info("Left a squad skin off");
+  };
+
+  return {
+    stopped: () => signal?.aborted === true,
+    canChangeFiles: async () => {
+      const state = usePersistedStore.getState();
+      return (
+        state.activeProfileId === profile.id &&
+        !isBlocked(state, trigger) &&
+        !(await isGameRunning().catch(() => true))
+      );
+    },
+    isInstalled: (remoteId) =>
+      findMod(remoteId)?.status === ModStatus.Installed,
+    readiness: async (remoteId, takesOff) => {
+      const readiness = await readinessOf(remoteId);
+      if (readiness !== "ready" || takesOff.length === 0) return readiness;
+      const { localMods } = usePersistedStore.getState();
+      const ownSkins = localMods.filter(
+        (mod) =>
+          takesOff.includes(mod.remoteId) && mod.status === ModStatus.Installed,
+      );
+      if (dependentsOf(ownSkins, localMods).length > 0) return "never";
+      // The user's own skin must be able to come back without asking.
+      for (const mod of ownSkins) {
+        if (!(await installTree(mod))) return "never";
+      }
+      return "ready";
+    },
+    uninstall: async (remoteId) => {
+      const mod = findMod(remoteId);
+      return mod ? swap.uninstallMod(mod, profile) : false;
+    },
+    install: async (remoteId) => {
+      const mod = findMod(remoteId);
+      const tree = mod ? await installTree(mod) : null;
+      // An install goes into whichever profile is active.
+      return mod && tree && onPlanProfile()
+        ? swap.installMod(mod, tree, SWAP_ANALYTICS, profile)
+        : false;
+    },
+    ownSkinStuckOff: (remoteId) => {
+      const key = `stuckOff:${profile.id}:${remoteId}`;
+      if (receptionSession.shown.has(key)) return;
+      receptionSession.shown.add(key);
+      logger
+        .withMetadata({ remoteId })
+        .warn("The user's own skin cannot go back on unattended");
+      toast.warning(
+        i18n.t("squads.reception.ownSkinStuckOff", {
+          mod: findMod(remoteId)?.name ?? remoteId,
+        }),
+      );
+    },
+    fileUnit: changingFiles,
+    download: trigger === "launch" ? null : download,
+    saveRecord: (record) =>
+      usePersistedStore.getState().saveFriendSkinRecord(record),
+    dropRecord: (record) =>
+      usePersistedStore.getState().dropFriendSkinRecord(record),
+    persist: confirmPendingWrites,
+    dismiss: (key) => usePersistedStore.getState().dismissFriendSkin(key),
+    fail: (key) => receptionSession.failed.add(key),
+    isAccepted,
+    notify: (action) =>
+      action.kind === "propose" ? notifyProposal(action) : notifySkip(action),
+  };
+};
+
+/** One plan and its execution; null when nothing may be planned now. */
+const planAndApply = async (
+  trigger: ReceptionTrigger,
+  signal: AbortSignal | undefined,
+  swap: Swap,
+): Promise<ExecutionResult | null> => {
+  const before = usePersistedStore.getState();
+  if (isBlocked(before, trigger)) return null;
+  releaseOutdatedRecords(before);
+  const { friendSkinRecords } = usePersistedStore.getState();
+  if (!hasSquadWork(before.syncServerUrl, friendSkinRecords)) {
+    if (useSquadProposals.getState().proposals.length > 0) {
+      useSquadProposals.getState().setProposals([]);
+    }
+    return null;
+  }
+  if (before.localMods.some(isSettling)) return null;
+
+  const profileId: ProfileId = before.activeProfileId;
+  const origin = before.syncServerUrl;
+  // Missing data must stop the cycle: planning without it restores everything.
+  const signedIn = origin === null ? null : await fetchSquads(origin);
+  const records = usePersistedStore
+    .getState()
+    .friendSkinRecords.filter((record) => record.profileId === profileId);
+  if (signedIn === null) {
+    useSquadProposals.getState().setProposals([]);
+    if (records.length === 0) return null;
+  }
+  const members = signedIn
+    ? squadMembers(
+        signedIn.squads,
+        signedIn.steamId,
+        usePersistedStore.getState(),
+        Date.now(),
+      )
+    : [];
+  if (signedIn) {
+    const stale = staleDismissals(
+      Object.keys(usePersistedStore.getState().dismissedFriendSkins),
+      members,
+    );
+    if (stale.length > 0) {
+      usePersistedStore.getState().forgetFriendSkinDismissals(stale);
+    }
+  }
+  const friendSkins = friendSkinHeroes(members, records);
+  const catalog =
+    members.length > 0
+      ? await lookUpCatalog([...friendSkins.keys()])
+      : new Map<string, ModDto>();
+  if (catalog === null) return null;
+  const gameRunning = await isGameRunning().catch(() => true);
+
+  const state = usePersistedStore.getState();
+  if (state.activeProfileId !== profileId || isBlocked(state, trigger)) {
+    return null;
+  }
+  const plan = planReconciliation({
+    profileId,
+    members,
+    activeSkins: activeSkinsByHero(state.localMods),
+    records: state.friendSkinRecords,
+    verdicts: receiverVerdicts(
+      friendSkins,
+      records.flatMap((record) => record.displacedRemoteIds),
+      state.localMods,
+      catalog,
+    ),
+    allowNsfw: selectAllowNsfwFromSquads(state),
+    gameRunning,
+    launching: trigger === "launch",
+    // Planned unreported every time, so the panel always lists open proposals.
+    reportedKeys: new Set(),
+    dismissed: new Set([
+      ...Object.keys(state.dismissedFriendSkins),
+      ...receptionSession.failed,
+    ]),
+  });
+  if (plan.length === 0) {
+    if (signedIn) useSquadProposals.getState().setProposals([]);
+    return null;
+  }
+
+  const context: CycleContext = {
+    trigger,
+    signal,
+    swap,
+    profile: {
+      id: profileId,
+      folder: state.getActiveProfile()?.folderName ?? null,
+    },
+    catalog,
+    memberNames: new Map(
+      signedIn?.squads.flatMap((squad) =>
+        squad.members.map((member) => [member.steamId, memberLabel(member)]),
+      ),
+    ),
+    proposals: [],
+  };
+  const result = await executePlan(plan, executorDeps(context));
+  if (signedIn) useSquadProposals.getState().setProposals(context.proposals);
+  return result;
+};
+
+/**
+ * Brings the active profile to the squad's skins: restores what friends no
+ * longer share, applies auto members' skins, and asks about ask members'.
+ * Receiving needs only a signed-in server; sharing one's own skins is separate.
+ */
+export const receptionCycle = async (
+  trigger: ReceptionTrigger,
+  signal: AbortSignal | undefined,
+  swap: Swap,
+): Promise<void> => {
+  if (!(await storageReady()).ok) return;
+  for (let pass = 0; pass < MAX_PASSES; pass++) {
+    const result = await planAndApply(trigger, signal, swap);
+    if (!result?.failed) return;
+  }
+};

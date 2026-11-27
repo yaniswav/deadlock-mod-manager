@@ -1,0 +1,130 @@
+import type { LoadoutMod, OwnLoadout } from "@deadlock-mods/shared";
+import type { ProfileId } from "@/types/profiles";
+import type { ProvenanceRecord } from "./provenance";
+
+export type MemberMode = "ignore" | "ask" | "auto";
+
+export interface SquadMemberState {
+  memberId: string;
+  mode: MemberMode;
+  /** Null when the member stopped sharing skins or never published. */
+  published: Pick<OwnLoadout, "revision" | "loadout"> | null;
+  /** False keeps the member's skins from going on; ones already on come off at the next launch. */
+  online: boolean;
+}
+
+export interface ModVerdict {
+  inCatalog: boolean;
+  /**
+   * `isSkinForHero` on the receiver's own catalog or library record, for the
+   * hero the friend filed it under; never taken from the friend's loadout. A
+   * mod filed under several heroes counts as a skin for none.
+   */
+  skinForHero: boolean;
+  /** Undefined when the catalog does not say. */
+  nsfw?: boolean;
+  policyBlocked: boolean;
+  /** Installed in the active profile, whichever hero local detection files it under. */
+  installed: boolean;
+  downloaded: boolean;
+}
+
+export interface ReconciliationInput {
+  profileId: ProfileId;
+  /** Squad join order: the first member whose mod passes the filters wins a hero. */
+  members: readonly SquadMemberState[];
+  /** Installed skins per hero in the active profile. */
+  activeSkins: ReadonlyMap<string, readonly string[]>;
+  records: readonly ProvenanceRecord[];
+  /** A mod without a verdict counts as unknown to the catalog. */
+  verdicts: ReadonlyMap<string, ModVerdict>;
+  allowNsfw: boolean;
+  gameRunning: boolean;
+  /**
+   * The cycle run just before the game starts: the only one that takes off
+   * skins of members who went offline, so presence never swaps files back and
+   * forth between launches.
+   */
+  launching: boolean;
+  /** Keys of skip and propose notices already shown; they are not repeated. */
+  reportedKeys: ReadonlySet<string>;
+  /**
+   * `dismissedKey`s of friend skins the user took off. The caller drops an
+   * entry once that member publishes another mod for the hero.
+   */
+  dismissed: ReadonlySet<string>;
+}
+
+export type SkipReason =
+  | "not-in-catalog"
+  | "policy-blocked"
+  | "nsfw-blocked"
+  | "own-skin"
+  | "not_a_skin_for_hero"
+  | "dismissed"
+  | "offline";
+
+export interface SkipAction {
+  kind: "skip";
+  key: string;
+  heroKey: string;
+  memberId: string;
+  remoteId: string;
+  reason: SkipReason;
+}
+
+export interface DownloadAction {
+  kind: "download";
+  mod: LoadoutMod;
+}
+
+/**
+ * Persist `record` (swapPending) first, uninstall `uninstall`, install `mod`,
+ * then persist the record settled. Steps already done after a crash are no-ops.
+ */
+export interface InstallAction {
+  kind: "install";
+  mod: LoadoutMod;
+  record: ProvenanceRecord;
+  uninstall: string[];
+}
+
+/** Accepting runs `install`, after a download when `needsDownload`. */
+export interface ProposeAction {
+  kind: "propose";
+  key: string;
+  install: InstallAction;
+  needsDownload: boolean;
+  replacesOwnSkin: boolean;
+}
+
+/** Persist `record` as swapPending, uninstall `uninstall`, install `reinstall`, and only then drop it. */
+export interface RestoreAction {
+  kind: "restore";
+  record: ProvenanceRecord;
+  uninstall: string[];
+  reinstall: string[];
+}
+
+/** Drop `record` without touching files: the user put their own skin on since. */
+export interface ReleaseAction {
+  kind: "release";
+  record: ProvenanceRecord;
+}
+
+/** A file change held until the game exits. */
+export interface DeferAction {
+  kind: "defer";
+  action: InstallAction | RestoreAction;
+}
+
+export type ReconcileAction =
+  | SkipAction
+  | DownloadAction
+  | InstallAction
+  | ProposeAction
+  | RestoreAction
+  | ReleaseAction
+  | DeferAction;
+
+export type ReconciliationPlan = ReconcileAction[];

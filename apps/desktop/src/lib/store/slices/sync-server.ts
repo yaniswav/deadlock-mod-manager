@@ -1,0 +1,156 @@
+import type { NSFWSettings } from "@deadlock-mods/shared";
+import type { StateCreator } from "zustand";
+import { type ProvenanceRecord, sameRecord } from "@/lib/squads/provenance";
+
+export const RECEPTION_MODES = ["ignore", "ask", "auto"] as const;
+export type ReceptionMode = (typeof RECEPTION_MODES)[number];
+
+export const DEFAULT_RECEPTION_MODE: ReceptionMode = "ask";
+
+export const isReceptionMode = (value: string): value is ReceptionMode =>
+  RECEPTION_MODES.some((mode) => mode === value);
+
+export type SyncServerState = {
+  syncServerUrl: string | null;
+  shareSkins: boolean;
+  allowNsfwFromSquads: boolean;
+  /** Null until the user answers the first-squad question; until then nothing goes on by itself. */
+  receptionDefault: ReceptionMode | null;
+  /** Skins of members the server has not seen lately are left off. */
+  onlyWhenOnline: boolean;
+  /** The name last sent to `syncServerUrl`; null until one is. */
+  syncDisplayName: string | null;
+  /** How skins from one squad member are received, keyed by `memberReceptionKey`. */
+  memberReception: Record<string, ReceptionMode>;
+  /** Friend skins placed in each profile, saved before their files change. */
+  friendSkinRecords: ProvenanceRecord[];
+  /** `dismissedKey`s of friend skins the user ignored or took off. */
+  dismissedFriendSkins: Record<string, true>;
+  setSyncServerUrl: (url: string | null) => void;
+  setShareSkins: (share: boolean) => void;
+  setAllowNsfwFromSquads: (allow: boolean) => void;
+  setReceptionDefault: (mode: ReceptionMode) => void;
+  setOnlyWhenOnline: (only: boolean) => void;
+  setSyncDisplayName: (name: string) => void;
+  setMemberReception: (
+    squadId: string,
+    steamId: string,
+    mode: ReceptionMode,
+  ) => void;
+  /** Adds the record or replaces the one with the same identity. */
+  saveFriendSkinRecord: (record: ProvenanceRecord) => void;
+  dropFriendSkinRecord: (record: ProvenanceRecord) => void;
+  dismissFriendSkin: (key: string) => void;
+  forgetFriendSkinDismissals: (keys: readonly string[]) => void;
+};
+
+export const syncServerDeepMergeKeys =
+  [] as const satisfies readonly (keyof SyncServerState)[];
+
+export const memberReceptionKey = (squadId: string, steamId: string): string =>
+  `${squadId}:${steamId}`;
+
+export const selectMemberReception = (
+  state: Pick<SyncServerState, "memberReception" | "receptionDefault">,
+  squadId: string,
+  steamId: string,
+): ReceptionMode => {
+  const mode =
+    state.memberReception[memberReceptionKey(squadId, steamId)] ??
+    state.receptionDefault ??
+    DEFAULT_RECEPTION_MODE;
+  return state.receptionDefault === null && mode === "auto" ? "ask" : mode;
+};
+
+/** Squad skins need the app to show NSFW and the user to have opted in for squads. */
+export const selectAllowNsfwFromSquads = (
+  state: Pick<SyncServerState, "allowNsfwFromSquads"> & {
+    nsfwSettings: Pick<NSFWSettings, "hideNSFW">;
+  },
+): boolean => state.allowNsfwFromSquads && !state.nsfwSettings.hideNSFW;
+
+export const createSyncServerSlice: StateCreator<
+  SyncServerState,
+  [],
+  [],
+  SyncServerState
+> = (set) => ({
+  syncServerUrl: null,
+  shareSkins: false,
+  allowNsfwFromSquads: false,
+  receptionDefault: null,
+  onlyWhenOnline: true,
+  syncDisplayName: null,
+  memberReception: {},
+  friendSkinRecords: [],
+  dismissedFriendSkins: {},
+
+  // Consent was given for one server operator, so neither sharing, NSFW
+  // consent, receiving choices nor the name sent there carries over to another.
+  // Records stay: they are how the skins friends placed get taken back off.
+  // A swap the old server's approval started is undone, not finished.
+  setSyncServerUrl: (url) =>
+    set((state) =>
+      url === state.syncServerUrl
+        ? state
+        : {
+            syncServerUrl: url,
+            shareSkins: false,
+            allowNsfwFromSquads: false,
+            receptionDefault: null,
+            onlyWhenOnline: true,
+            syncDisplayName: null,
+            memberReception: {},
+            friendSkinRecords: state.friendSkinRecords.map((record) =>
+              record.swapPending ? { ...record, restoreOnly: true } : record,
+            ),
+          },
+    ),
+
+  setShareSkins: (share) => set({ shareSkins: share }),
+
+  setAllowNsfwFromSquads: (allow) => set({ allowNsfwFromSquads: allow }),
+
+  setReceptionDefault: (mode) => set({ receptionDefault: mode }),
+
+  setOnlyWhenOnline: (only) => set({ onlyWhenOnline: only }),
+
+  setSyncDisplayName: (name) => set({ syncDisplayName: name }),
+
+  setMemberReception: (squadId, steamId, mode) =>
+    set((state) => ({
+      memberReception: {
+        ...state.memberReception,
+        [memberReceptionKey(squadId, steamId)]: mode,
+      },
+    })),
+
+  saveFriendSkinRecord: (record) =>
+    set((state) => ({
+      friendSkinRecords: [
+        ...state.friendSkinRecords.filter(
+          (existing) => !sameRecord(existing, record),
+        ),
+        record,
+      ],
+    })),
+
+  dropFriendSkinRecord: (record) =>
+    set((state) => ({
+      friendSkinRecords: state.friendSkinRecords.filter(
+        (existing) => !sameRecord(existing, record),
+      ),
+    })),
+
+  dismissFriendSkin: (key) =>
+    set((state) => ({
+      dismissedFriendSkins: { ...state.dismissedFriendSkins, [key]: true },
+    })),
+
+  forgetFriendSkinDismissals: (keys) =>
+    set((state) => {
+      const kept = { ...state.dismissedFriendSkins };
+      for (const key of keys) delete kept[key];
+      return { dismissedFriendSkins: kept };
+    }),
+});

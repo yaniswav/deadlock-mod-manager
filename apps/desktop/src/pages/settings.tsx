@@ -90,6 +90,7 @@ import { RemoteInstallSettings } from "@/components/settings/remote-install-sett
 import { GameBananaLogo } from "@/components/shared/gamebanana-logo";
 import BackgroundSettings from "@/components/settings/background-settings";
 import Section, { SectionSkeleton } from "@/components/settings/section";
+import { SkinSyncSettings } from "@/components/settings/skin-sync-settings";
 import SettingCard, {
   SettingCardSkeleton,
 } from "@/components/settings/setting-card";
@@ -898,6 +899,13 @@ const CustomSettings = ({ value }: { value?: string }) => {
                 </span>
               }>
               <RemoteInstallSettings />
+            </Section>
+
+            <Section
+              description={t("settings.skinSyncDescription")}
+              searchId='skin-sync'
+              title={t("settings.skinSync")}>
+              <SkinSyncSettings />
             </Section>
           </TabsContent>
 

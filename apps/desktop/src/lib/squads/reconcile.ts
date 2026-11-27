@@ -1,0 +1,332 @@
+import type { LoadoutMod } from "@deadlock-mods/shared";
+import type { ProvenanceRecord } from "./provenance";
+import type {
+  InstallAction,
+  ModVerdict,
+  ReconcileAction,
+  ReconciliationInput,
+  ReconciliationPlan,
+  SkipReason,
+  SquadMemberState,
+} from "./reconcile.types";
+
+type ActionKind = Exclude<ReconcileAction["kind"], "defer">;
+
+const PHASE = {
+  release: 0,
+  restore: 1,
+  download: 2,
+  install: 3,
+  propose: 4,
+  skip: 5,
+} satisfies Record<ActionKind, number>;
+
+const phaseOf = (action: ReconcileAction) =>
+  PHASE[action.kind === "defer" ? action.action.kind : action.kind];
+
+type PlanContext = ReconciliationInput & {
+  filedUnderSeveralHeroes: ReadonlySet<string>;
+};
+
+export const dismissedKey = (
+  memberId: string,
+  heroKey: string,
+  remoteId: string,
+) => [memberId, heroKey, remoteId].join(":");
+
+export const parseDismissedKey = (key: string) => {
+  const first = key.indexOf(":");
+  const last = key.lastIndexOf(":");
+  if (first === -1 || first === last) return null;
+  return {
+    memberId: key.slice(0, first),
+    heroKey: key.slice(first + 1, last),
+    remoteId: key.slice(last + 1),
+  };
+};
+
+const idsFiledUnderSeveralHeroes = (
+  members: readonly SquadMemberState[],
+): ReadonlySet<string> => {
+  const heroOf = new Map<string, string>();
+  const shared = new Set<string>();
+  for (const member of members) {
+    if (member.mode === "ignore") continue;
+    for (const hero of member.published?.loadout.heroes ?? []) {
+      for (const { remoteId } of hero.mods) {
+        const seen = heroOf.get(remoteId) ?? hero.heroKey;
+        heroOf.set(remoteId, seen);
+        if (seen !== hero.heroKey) shared.add(remoteId);
+      }
+    }
+  }
+  return shared;
+};
+
+const blockReason = (
+  verdict: ModVerdict | undefined,
+  skinForHero: boolean,
+  allowNsfw: boolean,
+): SkipReason | null => {
+  if (!verdict?.inCatalog) return "not-in-catalog";
+  if (!skinForHero) return "not_a_skin_for_hero";
+  if (verdict.policyBlocked) return "policy-blocked";
+  if (!allowNsfw && verdict.nsfw !== false) return "nsfw-blocked";
+  return null;
+};
+
+type MemberSkins = {
+  passing: LoadoutMod[];
+  revision: number;
+  blocked: { mod: LoadoutMod; reason: SkipReason }[];
+};
+
+/** The member's non-sound mods for the hero, split by the filters; the first passing one is their pick. */
+const memberSkins = (
+  member: SquadMemberState,
+  heroKey: string,
+  input: PlanContext,
+  countOffline: boolean,
+): MemberSkins => {
+  const skins: MemberSkins = {
+    passing: [],
+    revision: member.published?.revision ?? 0,
+    blocked: [],
+  };
+  if (member.mode === "ignore") return skins;
+  const mods =
+    member.published?.loadout.heroes.find((hero) => hero.heroKey === heroKey)
+      ?.mods ?? [];
+  for (const mod of mods) {
+    if (mod.submissionType === "sound") continue;
+    const verdict = input.verdicts.get(mod.remoteId);
+    const reason =
+      blockReason(
+        verdict,
+        verdict?.skinForHero === true &&
+          !input.filedUnderSeveralHeroes.has(mod.remoteId),
+        input.allowNsfw,
+      ) ??
+      (input.dismissed.has(dismissedKey(member.memberId, heroKey, mod.remoteId))
+        ? "dismissed"
+        : null) ??
+      (countOffline && !member.online ? "offline" : null);
+    if (reason) skins.blocked.push({ mod, reason });
+    else skins.passing.push(mod);
+  }
+  return skins;
+};
+
+const noticeKey = (
+  kind: string,
+  memberId: string,
+  heroKey: string,
+  remoteId: string,
+  revision: number,
+) => [kind, memberId, heroKey, remoteId, revision].join(":");
+
+class PlanBuilder {
+  readonly actions: ReconcileAction[] = [];
+  private readonly downloads = new Set<string>();
+
+  constructor(private readonly input: ReconciliationInput) {}
+
+  skip(
+    member: SquadMemberState,
+    heroKey: string,
+    remoteId: string,
+    revision: number,
+    reason: SkipReason,
+  ) {
+    const key = noticeKey(
+      `skip-${reason}`,
+      member.memberId,
+      heroKey,
+      remoteId,
+      revision,
+    );
+    if (this.input.reportedKeys.has(key)) return;
+    this.actions.push({
+      kind: "skip",
+      key,
+      heroKey,
+      memberId: member.memberId,
+      remoteId,
+      reason,
+    });
+  }
+
+  needsDownload(remoteId: string) {
+    return this.input.verdicts.get(remoteId)?.downloaded !== true;
+  }
+
+  install(action: InstallAction) {
+    const { remoteId } = action.mod;
+    if (this.needsDownload(remoteId) && !this.downloads.has(remoteId)) {
+      this.downloads.add(remoteId);
+      this.actions.push({ kind: "download", mod: action.mod });
+    }
+    this.actions.push(action);
+  }
+}
+
+const planHero = (
+  plan: PlanBuilder,
+  input: PlanContext,
+  heroKey: string,
+  records: readonly ProvenanceRecord[],
+) => {
+  const active = new Set(input.activeSkins.get(heroKey) ?? []);
+  const changed = new Map<string, boolean>();
+  const isInstalled = (remoteId: string) =>
+    changed.get(remoteId) ??
+    input.verdicts.get(remoteId)?.installed ??
+    active.has(remoteId);
+  const stillOffered = (record: ProvenanceRecord) => {
+    const member = input.members.find((m) => m.memberId === record.memberId);
+    return member
+      ? memberSkins(member, heroKey, input, input.launching).passing.find(
+          (mod) => mod.remoteId === record.placedRemoteId,
+        )
+      : undefined;
+  };
+
+  let kept: ProvenanceRecord | undefined;
+  for (const record of records) {
+    const placed = isInstalled(record.placedRemoteId);
+    const userOverride =
+      !placed &&
+      (!record.swapPending ||
+        [...active].some((id) => !record.displacedRemoteIds.includes(id)));
+    if (userOverride) {
+      plan.actions.push({ kind: "release", record });
+      continue;
+    }
+
+    const offered = record.restoreOnly ? undefined : stillOffered(record);
+    if (!kept && offered) {
+      kept = record;
+      if (record.swapPending) {
+        plan.install({
+          kind: "install",
+          mod: offered,
+          record,
+          uninstall: record.displacedRemoteIds.filter(isInstalled),
+        });
+      }
+      continue;
+    }
+
+    plan.actions.push({
+      kind: "restore",
+      record,
+      uninstall: placed ? [record.placedRemoteId] : [],
+      reinstall: record.displacedRemoteIds.filter((id) => !isInstalled(id)),
+    });
+    active.delete(record.placedRemoteId);
+    changed.set(record.placedRemoteId, false);
+    for (const id of record.displacedRemoteIds) {
+      active.add(id);
+      changed.set(id, true);
+    }
+  }
+  if (kept) return;
+
+  for (const member of input.members) {
+    const { passing, revision, blocked } = memberSkins(
+      member,
+      heroKey,
+      input,
+      true,
+    );
+    for (const { mod, reason } of blocked) {
+      plan.skip(member, heroKey, mod.remoteId, revision, reason);
+    }
+    const [pick] = passing;
+    if (!pick) continue;
+    if (isInstalled(pick.remoteId)) return;
+
+    const ownSkins = [...active].sort();
+    const install: InstallAction = {
+      kind: "install",
+      mod: pick,
+      record: {
+        profileId: input.profileId,
+        heroKey,
+        memberId: member.memberId,
+        placedRemoteId: pick.remoteId,
+        displacedRemoteIds: ownSkins,
+        swapPending: true,
+      },
+      uninstall: ownSkins,
+    };
+    if (member.mode === "auto") {
+      if (ownSkins.length > 0) {
+        plan.skip(member, heroKey, pick.remoteId, revision, "own-skin");
+      } else {
+        plan.install(install);
+      }
+      return;
+    }
+
+    const key = noticeKey(
+      "propose",
+      member.memberId,
+      heroKey,
+      pick.remoteId,
+      revision,
+    );
+    if (!input.reportedKeys.has(key)) {
+      plan.actions.push({
+        kind: "propose",
+        key,
+        install,
+        needsDownload: plan.needsDownload(pick.remoteId),
+        replacesOwnSkin: ownSkins.length > 0,
+      });
+    }
+    return;
+  }
+};
+
+/**
+ * The fewest actions that bring the active profile to the squad's skins. Pure:
+ * applying the plan and planning again yields an empty plan.
+ */
+export function planReconciliation(
+  input: ReconciliationInput,
+): ReconciliationPlan {
+  const records = input.records.filter(
+    (record) => record.profileId === input.profileId,
+  );
+  const heroKeys = new Set(records.map((record) => record.heroKey));
+  for (const member of input.members) {
+    for (const hero of member.published?.loadout.heroes ?? []) {
+      heroKeys.add(hero.heroKey);
+    }
+  }
+
+  const context: PlanContext = {
+    ...input,
+    filedUnderSeveralHeroes: idsFiledUnderSeveralHeroes(input.members),
+  };
+  const plan = new PlanBuilder(input);
+  for (const heroKey of [...heroKeys].sort()) {
+    planHero(
+      plan,
+      context,
+      heroKey,
+      records.filter((record) => record.heroKey === heroKey),
+    );
+  }
+
+  return plan.actions
+    .map(
+      (action): ReconcileAction =>
+        input.gameRunning &&
+        (action.kind === "install" || action.kind === "restore")
+          ? { kind: "defer", action }
+          : action,
+    )
+    .sort((a, b) => phaseOf(a) - phaseOf(b));
+}

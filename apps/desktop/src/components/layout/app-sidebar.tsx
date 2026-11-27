@@ -33,6 +33,7 @@ import {
   PuzzlePieceIcon,
   QuestionIcon,
   TShirtIcon,
+  UsersThreeIcon,
 } from "@phosphor-icons/react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useState } from "react";
@@ -193,6 +194,14 @@ const getSidebarItems = (
       tooltipLabel: t("navigation.skins"),
       url: "/skins",
       icon: TShirtIcon,
+      group: "customization",
+    },
+    {
+      id: "squads",
+      title: () => <span>{t("navigation.squads")}</span>,
+      tooltipLabel: t("navigation.squads"),
+      url: "/squads",
+      icon: UsersThreeIcon,
       group: "customization",
     },
     {

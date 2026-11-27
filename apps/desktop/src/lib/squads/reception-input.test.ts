@@ -1,0 +1,468 @@
+import { describe, expect, it } from "bun:test";
+import type { Squad, SquadMember } from "@deadlock-mods/shared";
+import { ModCategory } from "@/lib/constants";
+import type { HeroSelectableMod } from "@/lib/mods/hero-mods";
+import {
+  memberReceptionKey,
+  type ReceptionMode,
+  selectAllowNsfwFromSquads,
+} from "@/lib/store/slices/sync-server";
+import { ModStatus } from "@/types/mods";
+import { createProfileId } from "@/types/profiles";
+import type { ProvenanceRecord } from "./provenance";
+import {
+  type CatalogEntry,
+  filesToDownload,
+  friendSkinHeroes,
+  outdatedRecords,
+  type ReceptionSettings,
+  receiverVerdicts,
+  squadMembers,
+  staleDismissals,
+} from "./reception-input";
+import { dismissedKey, planReconciliation } from "./reconcile";
+import type { SquadMemberState } from "./reconcile.types";
+
+const SELF = "76561198000000000";
+const ALICE = "76561198000000001";
+const BOB = "76561198000000002";
+const CAROL = "76561198000000003";
+const NOW = Date.parse("2026-11-01T12:00:00.000Z");
+const minutesAgo = (minutes: number) =>
+  new Date(NOW - minutes * 60_000).toISOString();
+
+const reception = (
+  memberReception: Record<string, ReceptionMode> = {},
+  overrides: Partial<ReceptionSettings> = {},
+): ReceptionSettings => ({
+  memberReception,
+  receptionDefault: "ask",
+  onlyWhenOnline: true,
+  ...overrides,
+});
+
+const loadout = (heroKey: string, remoteId: string) => ({
+  revision: 3,
+  updatedAt: "2026-11-01T00:00:00.000Z",
+  loadout: {
+    version: "1" as const,
+    heroes: [{ heroKey, mods: [{ remoteId, submissionType: "mod" as const }] }],
+  },
+});
+
+const squadMember = (
+  steamId: string,
+  joinedAt: string,
+  overrides: Partial<SquadMember> = {},
+): SquadMember => ({
+  steamId,
+  sharesSkins: true,
+  joinedAt,
+  loadout: loadout("Haze", `${steamId}-skin`),
+  ...overrides,
+});
+
+const squad = (id: string, members: SquadMember[]): Squad => ({
+  id,
+  name: id,
+  ownerSteamId: SELF,
+  expiresAt: null,
+  createdAt: "2026-10-01T00:00:00.000Z",
+  members,
+});
+
+describe("squadMembers", () => {
+  it("lists everyone else once, in join order, with the strictest reception picked for them", () => {
+    const squads = [
+      squad("one", [
+        squadMember(SELF, "2026-10-01T00:00:00.000Z"),
+        squadMember(BOB, "2026-10-03T00:00:00.000Z", { sharesSkins: false }),
+        squadMember(ALICE, "2026-10-05T00:00:00.000Z"),
+      ]),
+      squad("two", [
+        squadMember(ALICE, "2026-10-04T00:00:00.000Z"),
+        squadMember(BOB, "2026-10-02T00:00:00.000Z"),
+      ]),
+    ];
+    const members = squadMembers(
+      squads,
+      SELF,
+      reception({
+        [memberReceptionKey("one", ALICE)]: "auto",
+        [memberReceptionKey("two", ALICE)]: "ignore",
+        [memberReceptionKey("one", BOB)]: "auto",
+        [memberReceptionKey("two", BOB)]: "auto",
+      }),
+      NOW,
+    );
+
+    expect(members).toEqual([
+      {
+        memberId: BOB,
+        mode: "auto",
+        published: loadout("Haze", `${BOB}-skin`),
+        online: true,
+      },
+      {
+        memberId: ALICE,
+        mode: "ignore",
+        published: loadout("Haze", `${ALICE}-skin`),
+        online: true,
+      },
+    ]);
+  });
+
+  it("asks by default and publishes nothing for a member who does not share", () => {
+    const members = squadMembers(
+      [
+        squad("one", [
+          squadMember(ALICE, "2026-10-05T00:00:00.000Z", {
+            sharesSkins: false,
+          }),
+        ]),
+      ],
+      SELF,
+      reception(),
+      NOW,
+    );
+
+    expect(members).toEqual([
+      { memberId: ALICE, mode: "ask", published: null, online: true },
+    ]);
+  });
+
+  it("asks, and never applies by itself, until the first-squad question is answered", () => {
+    const squads = [
+      squad("one", [
+        squadMember(ALICE, "2026-10-05T00:00:00.000Z"),
+        squadMember(BOB, "2026-10-06T00:00:00.000Z"),
+      ]),
+    ];
+    const modes = (overrides: Partial<ReceptionSettings>) =>
+      squadMembers(
+        squads,
+        SELF,
+        reception({ [memberReceptionKey("one", ALICE)]: "auto" }, overrides),
+        NOW,
+      ).map((member) => member.mode);
+
+    expect(modes({ receptionDefault: null })).toEqual(["ask", "ask"]);
+    expect(modes({ receptionDefault: "ask" })).toEqual(["auto", "ask"]);
+    expect(modes({ receptionDefault: "auto" })).toEqual(["auto", "auto"]);
+  });
+
+  it("counts members the server saw in the last three minutes as online", () => {
+    const squads = [
+      squad("one", [
+        squadMember(ALICE, "2026-10-01T00:00:00.000Z", {
+          lastSeenAt: minutesAgo(1),
+        }),
+        squadMember(BOB, "2026-10-02T00:00:00.000Z", {
+          lastSeenAt: minutesAgo(10),
+        }),
+        squadMember(CAROL, "2026-10-03T00:00:00.000Z", { lastSeenAt: null }),
+        squadMember(SELF, "2026-10-04T00:00:00.000Z"),
+      ]),
+      squad("two", [
+        squadMember(CAROL, "2026-10-03T00:00:00.000Z", {
+          lastSeenAt: minutesAgo(2),
+        }),
+      ]),
+      squad("three", [
+        squadMember("76561198000000004", "2026-10-05T00:00:00.000Z"),
+        squadMember("76561198000000005", "2026-10-06T00:00:00.000Z", {
+          lastSeenAt: null,
+        }),
+      ]),
+    ];
+    const online = (onlyWhenOnline: boolean) =>
+      squadMembers(squads, SELF, reception({}, { onlyWhenOnline }), NOW).map(
+        (member) => member.online,
+      );
+
+    expect(online(true)).toEqual([true, false, true, true, false]);
+    expect(online(false)).toEqual([true, true, true, true, true]);
+  });
+});
+
+const library = (
+  remoteId: string,
+  overrides: Partial<HeroSelectableMod> = {},
+): HeroSelectableMod => ({
+  remoteId,
+  name: "Some Cosmetic",
+  hero: "Haze",
+  category: ModCategory.SKINS,
+  status: ModStatus.Downloaded,
+  ...overrides,
+});
+
+const listed = (
+  remoteId: string,
+  overrides: Partial<CatalogEntry> = {},
+): [string, CatalogEntry] => [
+  remoteId,
+  {
+    remoteId,
+    name: "Some Cosmetic",
+    hero: "Haze",
+    category: ModCategory.SKINS,
+    isNSFW: false,
+    downloadable: true,
+    ...overrides,
+  },
+];
+
+const files = (...names: string[]) => names.map((name) => ({ name }));
+
+describe("receiverVerdicts", () => {
+  it("judges every friend skin by the receiver's own library and catalog", () => {
+    const verdicts = receiverVerdicts(
+      new Map([
+        ["relabelled", "Haze"],
+        ["catalog-only", "Haze"],
+        ["nsfw", "Haze"],
+        ["disabled", "Haze"],
+        ["unlisted", "Haze"],
+      ]),
+      ["mine"],
+      [
+        library("relabelled", { heroOverride: "Wraith" }),
+        library("unlisted", { status: ModStatus.Installed }),
+        library("mine", { status: ModStatus.Installed }),
+      ],
+      new Map([
+        listed("relabelled"),
+        listed("catalog-only"),
+        listed("nsfw", { isNSFW: true }),
+        listed("disabled", { downloadable: false }),
+      ]),
+    );
+
+    expect(Object.fromEntries(verdicts)).toEqual({
+      mine: {
+        inCatalog: false,
+        skinForHero: false,
+        nsfw: undefined,
+        policyBlocked: false,
+        installed: true,
+        downloaded: true,
+      },
+      relabelled: {
+        inCatalog: true,
+        skinForHero: false,
+        nsfw: false,
+        policyBlocked: false,
+        installed: false,
+        downloaded: true,
+      },
+      "catalog-only": {
+        inCatalog: true,
+        skinForHero: true,
+        nsfw: false,
+        policyBlocked: false,
+        installed: false,
+        downloaded: false,
+      },
+      nsfw: {
+        inCatalog: true,
+        skinForHero: true,
+        nsfw: true,
+        policyBlocked: false,
+        installed: false,
+        downloaded: false,
+      },
+      disabled: {
+        inCatalog: true,
+        skinForHero: true,
+        nsfw: false,
+        policyBlocked: true,
+        installed: false,
+        downloaded: false,
+      },
+      unlisted: {
+        inCatalog: false,
+        skinForHero: true,
+        nsfw: undefined,
+        policyBlocked: false,
+        installed: true,
+        downloaded: true,
+      },
+    });
+  });
+});
+
+describe("NSFW friend skins", () => {
+  const skinActions = (settings: {
+    allowNsfwFromSquads: boolean;
+    hideNSFW: boolean;
+  }) => {
+    const members = squadMembers(
+      [
+        squad("one", [
+          squadMember(ALICE, "2026-10-05T00:00:00.000Z", {
+            loadout: {
+              ...loadout("Haze", "nsfw"),
+              loadout: {
+                version: "1",
+                heroes: [
+                  {
+                    heroKey: "Haze",
+                    mods: [
+                      { remoteId: "nsfw", submissionType: "mod" },
+                      { remoteId: "unlisted", submissionType: "mod" },
+                    ],
+                  },
+                ],
+              },
+            },
+          }),
+        ]),
+      ],
+      SELF,
+      reception({ [memberReceptionKey("one", ALICE)]: "auto" }),
+      NOW,
+    );
+    const verdicts = receiverVerdicts(
+      friendSkinHeroes(members, []),
+      [],
+      [library("unlisted")],
+      new Map([listed("nsfw", { isNSFW: true })]),
+    );
+    return planReconciliation({
+      profileId: createProfileId("p"),
+      members,
+      activeSkins: new Map(),
+      records: [],
+      verdicts,
+      allowNsfw: selectAllowNsfwFromSquads({
+        allowNsfwFromSquads: settings.allowNsfwFromSquads,
+        nsfwSettings: { hideNSFW: settings.hideNSFW },
+      }),
+      gameRunning: false,
+      launching: false,
+      reportedKeys: new Set(),
+      dismissed: new Set(),
+    }).map(
+      (action) => `${action.kind}:${"reason" in action ? action.reason : ""}`,
+    );
+  };
+
+  it("blocks an NSFW skin unless squads are allowed it and the app shows NSFW", () => {
+    const blocked = ["skip:nsfw-blocked", "skip:not-in-catalog"];
+    for (const settings of [
+      { allowNsfwFromSquads: false, hideNSFW: false },
+      { allowNsfwFromSquads: false, hideNSFW: true },
+      { allowNsfwFromSquads: true, hideNSFW: true },
+    ]) {
+      expect(skinActions(settings).sort()).toEqual(blocked.sort());
+    }
+    expect(
+      skinActions({ allowNsfwFromSquads: true, hideNSFW: false }),
+    ).toContain("download:");
+  });
+});
+
+describe("staleDismissals", () => {
+  const publishing = (
+    memberId: string,
+    remoteId: string | null,
+  ): SquadMemberState => ({
+    memberId,
+    mode: "auto",
+    published: remoteId ? loadout("Haze", remoteId) : null,
+    online: true,
+  });
+
+  it("forgets a dismissal once its member publishes something else for the hero", () => {
+    const dismissed = [
+      dismissedKey(ALICE, "Haze", "old"),
+      dismissedKey(ALICE, "Haze", "current"),
+      dismissedKey(BOB, "Haze", "old"),
+      dismissedKey(SELF, "Haze", "old"),
+    ];
+
+    expect(
+      staleDismissals(dismissed, [
+        publishing(ALICE, "current"),
+        publishing(BOB, null),
+      ]),
+    ).toEqual([dismissedKey(ALICE, "Haze", "old")]);
+  });
+});
+
+describe("filesToDownload", () => {
+  it.each([
+    [
+      "the friend's picks the catalog still has",
+      files("a", "b", "c"),
+      ["b", "gone"],
+      files("b"),
+    ],
+    [
+      "the only file when the picks are gone",
+      files("new"),
+      ["old"],
+      files("new"),
+    ],
+    [
+      "the only file when nothing was picked",
+      files("a"),
+      undefined,
+      files("a"),
+    ],
+    [
+      "nothing when choosing would need the user",
+      files("a", "b"),
+      ["gone"],
+      [],
+    ],
+  ] satisfies [
+    string,
+    { name: string }[],
+    string[] | undefined,
+    { name: string }[],
+  ][])("downloads %s", (_, downloads, picked, expected) => {
+    expect(filesToDownload(downloads, picked)).toEqual(expected);
+  });
+});
+
+describe("outdatedRecords", () => {
+  const A = createProfileId("profile-a");
+  const record = (
+    placedRemoteId: string,
+    overrides: Partial<ProvenanceRecord> = {},
+  ): ProvenanceRecord => ({
+    profileId: A,
+    heroKey: "Haze",
+    memberId: ALICE,
+    placedRemoteId,
+    displacedRemoteIds: ["mine"],
+    swapPending: false,
+    ...overrides,
+  });
+
+  it("releases skins the user turned off or deleted and drops records of deleted profiles", () => {
+    const records = [
+      record("turned-off"),
+      record("deleted"),
+      record("on"),
+      record("updating"),
+      record("mid-swap", { swapPending: true }),
+      record("gone-profile", { profileId: createProfileId("deleted") }),
+    ];
+    const mods = [
+      { remoteId: "turned-off", status: ModStatus.Downloaded },
+      { remoteId: "on", status: ModStatus.Installed },
+      { remoteId: "updating", status: ModStatus.Downloading },
+      { remoteId: "mid-swap", status: ModStatus.Downloaded },
+    ];
+
+    expect(outdatedRecords(records, { [A]: { mods } })).toEqual({
+      released: [record("turned-off"), record("deleted")],
+      orphaned: [
+        record("gone-profile", { profileId: createProfileId("deleted") }),
+      ],
+    });
+  });
+});

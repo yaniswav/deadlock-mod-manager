@@ -22,6 +22,7 @@ import { getLaunchErrorMessage } from "@/lib/launch-error";
 import { type LaunchStep, useLaunchProgress } from "@/lib/launch-progress";
 import { launchWithCompatibilityReview } from "@/lib/launch-with-compatibility-review";
 import logger from "@/lib/logger";
+import { launchReceptionBudget } from "@/lib/squads/reception";
 import { usePersistedStore } from "@/lib/store";
 import { getAdditionalArgs } from "@/lib/launch-options";
 import { ModStatus } from "@/types/mods";
@@ -175,8 +176,13 @@ export const useLaunch = () => {
         randomizerStep ? [randomizerStep, ...backendSteps] : backendSteps,
         modCount,
       );
+      const squadSkins = launchReceptionBudget();
+      await squadSkins.settle();
       if (randomizerStep) {
         await randomize();
+      }
+      if (!vanilla) {
+        await squadSkins.receive();
         modCount = usePersistedStore.getState().getEnabledModsCount();
         setModCount(modCount);
       }
@@ -220,6 +226,9 @@ export const useLaunch = () => {
             if (!useLaunchProgress.getState().progress) {
               startProgress(backendSteps, modCount);
             }
+            // Dialogs clear the checklist, which lets a background squad swap start.
+            await squadSkins.settle();
+            if (useLaunchProgress.getState().cancelled) return false;
             return startGame(args);
           },
           () => {
