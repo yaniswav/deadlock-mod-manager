@@ -412,6 +412,7 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
     },
     fileUnit: changingFiles,
     download: trigger === "launch" ? null : download,
+    downloadAhead: usePersistedStore.getState().downloadInBackground,
     saveRecord: (record) => {
       usePersistedStore.getState().saveFriendSkinRecord(record);
       if (!record.swapPending) {

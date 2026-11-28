@@ -10,7 +10,9 @@ import type { VpkManifest } from "@/types/profiles";
  * `downloads` lists every file the mod offers, so it only stands in when no
  * selection was ever recorded.
  */
-export const getQueuedDownloads = (mod: LocalMod): ModDownloadItem[] =>
+export const getQueuedDownloads = (
+  mod: Pick<LocalMod, "downloads" | "selectedDownloads">,
+): ModDownloadItem[] =>
   mod.selectedDownloads?.length ? mod.selectedDownloads : (mod.downloads ?? []);
 
 export const previousInstallSelection = (

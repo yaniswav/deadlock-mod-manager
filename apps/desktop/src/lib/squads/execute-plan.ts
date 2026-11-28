@@ -36,6 +36,8 @@ export interface ExecutorDeps {
   fileUnit: (unit: () => Promise<void>) => Promise<void>;
   /** Null while downloads wait for a later cycle, as during a launch. */
   download: ((mod: LoadoutMod) => Promise<void>) | null;
+  /** Downloads a proposed skin before the answer, so Install puts it on at once. */
+  downloadAhead: boolean;
   saveRecord: (record: ProvenanceRecord) => void;
   dropRecord: (record: ProvenanceRecord) => void;
   /** Resolves true once every record saved so far is on disk. */
@@ -220,12 +222,16 @@ export async function executePlan(
       case "install":
         await deps.fileUnit(() => swap(action, deps, run));
         break;
-      case "propose":
+      case "propose": {
         deps.notify(action);
-        if (!deps.isAccepted(action.key)) break;
-        if (action.needsDownload) await deps.download?.(action.install.mod);
-        else await deps.fileUnit(() => swap(action.install, deps, run));
+        const accepted = deps.isAccepted(action.key);
+        if (action.needsDownload && (accepted || deps.downloadAhead)) {
+          await deps.download?.(action.install.mod);
+        } else if (accepted) {
+          await deps.fileUnit(() => swap(action.install, deps, run));
+        }
         break;
+      }
       case "skip":
         deps.notify(action);
         break;

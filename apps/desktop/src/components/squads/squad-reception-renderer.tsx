@@ -1,9 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
+import type { Squad } from "@deadlock-mods/shared";
+import { hashKey, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import { useUnattendedModSwap } from "@/hooks/use-unattended-mod-swap";
+import { queryClient } from "@/lib/client";
 import { didGameExit } from "@/lib/gameinfo-auto-reset";
 import { STALE_TIME_POLL } from "@/lib/query-constants";
+import { watchFriendLoadouts } from "@/lib/squads/friend-loadouts";
 import {
   isReceptionRunning,
   requestReception,
@@ -11,6 +14,7 @@ import {
   setReceptionCycle,
 } from "@/lib/squads/reception";
 import { receptionCycle } from "@/lib/squads/reception-cycle";
+import { squadsKey } from "@/lib/squads/use-squads";
 import { type State, usePersistedStore } from "@/lib/store";
 import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
 import { isGameRunning } from "@/lib/tauri-commands";
@@ -30,11 +34,13 @@ const RECEPTION_INPUTS = [
   "onlyWhenOnline",
   "nsfwSettings",
   "allowNsfwFromSquads",
+  "downloadInBackground",
 ] as const satisfies readonly (keyof State)[];
 
 /**
  * Runs squad skin reception once at startup, every minute, after a sign-in,
- * after the library or the sharing settings change, and when the game closes.
+ * after the library or the sharing settings change, when a friend publishes,
+ * changes or withdraws skins, and when the game closes.
  * Hosts the launch prompt for friends' skins that are not downloaded yet.
  * Mounted inside the dialog providers the install path needs.
  */
@@ -67,6 +73,13 @@ export const SquadReceptionRenderer = () => {
     void requestReception("startup");
 
     let debounce: ReturnType<typeof setTimeout> | undefined;
+    const receiveSoon = () => {
+      clearTimeout(debounce);
+      debounce = setTimeout(
+        () => void requestReception("change"),
+        CHANGE_DEBOUNCE_MS,
+      );
+    };
     const poll = setInterval(
       () => void requestReception("poll"),
       POLL_INTERVAL_MS,
@@ -78,12 +91,23 @@ export const SquadReceptionRenderer = () => {
       // A cycle's own swaps would otherwise schedule the next cycle.
       if (isReceptionRunning()) return;
       if (RECEPTION_INPUTS.some((key) => state[key] !== previous[key])) {
-        clearTimeout(debounce);
-        debounce = setTimeout(
-          () => void requestReception("change"),
-          CHANGE_DEBOUNCE_MS,
-        );
+        receiveSoon();
       }
+    });
+    // Any squads poll can bring a friend's new loadout, the bottom bar's included.
+    const seeLoadouts = watchFriendLoadouts(receiveSoon);
+    const unsubscribeSquads = queryClient.getQueryCache().subscribe((event) => {
+      const origin = usePersistedStore.getState().syncServerUrl;
+      if (
+        origin === null ||
+        event.type !== "updated" ||
+        event.action.type !== "success" ||
+        event.query.queryHash !== hashKey(squadsKey(origin))
+      ) {
+        return;
+      }
+      const squads = queryClient.getQueryData<Squad[]>(squadsKey(origin));
+      if (squads) seeLoadouts(squads);
     });
 
     return () => {
@@ -92,6 +116,7 @@ export const SquadReceptionRenderer = () => {
       clearInterval(poll);
       unsubscribeLogin();
       unsubscribeStore();
+      unsubscribeSquads();
     };
   }, []);
 

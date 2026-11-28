@@ -82,6 +82,14 @@ export const useLaunchMissingSkins = () => {
     );
     const profileFolder = state.getActiveProfile()?.folderName ?? null;
     const budgetEnds = Date.now() + MISSING_SKINS_BUDGET_MS;
+    const waitEnds = new AbortController();
+    const budget = setTimeout(
+      () => waitEnds.abort(),
+      MISSING_SKINS_BUDGET_MS - LAUNCH_RECEPTION_TIMEOUT_MS,
+    );
+    progress
+      .waitForSquadSkins(skins.map((skin) => skin.mod.remoteId))
+      .addEventListener("abort", () => waitEnds.abort());
     const outcome = await downloadMissingSkins(skins, {
       queue: ({ listed, files, allFiles, mod }) => {
         queueModDownload(listed, files, {
@@ -104,10 +112,8 @@ export const useLaunchMissingSkins = () => {
       },
       cancelled: isCancelled,
       onProgress: progress.setSquadDownload,
-      deadline: AbortSignal.timeout(
-        MISSING_SKINS_BUDGET_MS - LAUNCH_RECEPTION_TIMEOUT_MS,
-      ),
-    });
+      deadline: waitEnds.signal,
+    }).finally(() => clearTimeout(budget));
     if (outcome.cancelled) return false;
     logger
       .withMetadata(outcome)

@@ -171,6 +171,7 @@ type FakeOptions = {
   persistFails?: boolean;
   stopped?: boolean;
   downloads?: boolean;
+  downloadAhead?: boolean;
   neverReady?: string;
   stuckOff?: string[];
 };
@@ -211,6 +212,7 @@ const fakeDeps = (w: World, options: FakeOptions = {}): ExecutorDeps => {
     },
     ownSkinStuckOff: (id) => options.stuckOff?.push(id),
     fileUnit: (unit) => unit(),
+    downloadAhead: options.downloadAhead ?? false,
     download:
       options.downloads === false
         ? null
@@ -634,5 +636,49 @@ describe("executePlan", () => {
         assertOwnSkinsRecoverable(restarted);
       },
     );
+  });
+});
+
+describe("downloading friends' skins ahead", () => {
+  const withOwnSkin = () =>
+    world({
+      installed: { [A]: new Set(["mine"]), [B]: new Set() },
+      downloaded: new Set(OWN_SKINS),
+    });
+
+  it("downloads an ask friend's pick before the answer and puts it on only once answered", async () => {
+    const w = withOwnSkin();
+
+    await cycle(w, [alice], { downloadAhead: true });
+    expect(w.log).toEqual(["download h1"]);
+    expect([...here(w)]).toEqual(["mine"]);
+
+    w.log = [];
+    w.accepted.add(ACCEPT_H1);
+    await cycle(w, [alice], { downloadAhead: true });
+    expect(w.log).not.toContain("download h1");
+    expect([...here(w)]).toEqual(["h1"]);
+  });
+
+  it("downloads nothing new when off, for an ignored or dismissed skin, or over an auto friend's own-skin refusal", async () => {
+    const off = withOwnSkin();
+    await cycle(off, [alice]);
+    expect(off.log).toEqual([]);
+
+    const ignored = withOwnSkin();
+    await cycle(ignored, [{ ...alice, mode: "ignore" }], {
+      downloadAhead: true,
+    });
+    expect(ignored.log).toEqual([]);
+
+    const dismissed = withOwnSkin();
+    dismissed.dismissed.add(dismissedKey("alice", "haze", "h1"));
+    await cycle(dismissed, [alice], { downloadAhead: true });
+    expect(dismissed.log).toEqual([]);
+
+    const ownSkin = withOwnSkin();
+    await cycle(ownSkin, [{ ...alice, mode: "auto" }], { downloadAhead: true });
+    expect(ownSkin.log).toEqual([]);
+    expect([...here(ownSkin)]).toEqual(["mine"]);
   });
 });

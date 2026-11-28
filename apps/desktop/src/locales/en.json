@@ -4280,6 +4280,7 @@
     "title": "Launching Deadlock",
     "hide": "Hide (the launch keeps going)",
     "cancel": "Cancel launch",
+    "withoutSquadSkins": "Launch without them",
     "cancelFailed": "Couldn’t cancel the launch, so it’s still going. Try again.",
     "randomizerFailed": "The randomizer couldn’t put on every pick, so some randomized mods are off for this game.",
     "steps": {
@@ -4611,7 +4612,14 @@
         "ask": "Ask me before wearing their skins",
         "auto": "Wear their skins automatically"
       },
-      "receptionInherited": "{{mode}} (default)"
+      "receptionInherited": "{{mode}} (default)",
+      "download": {
+        "progress": "{{percent}}%, {{done}} of {{total}}",
+        "percent": "{{percent}}%",
+        "named": "Downloading {{name}} ({{progress}})",
+        "unnamed": "Downloading ({{progress}})",
+        "installing": "Installing"
+      }
     },
     "reception": {
       "proposalTitle": "Squad skin for {{hero}}",
@@ -4705,6 +4713,8 @@
       "notChosen": "Ask me (not chosen yet)",
       "onlyWhenOnline": "Only from friends who are online",
       "onlyWhenOnlineDescription": "A friend's skins go on only while their app is open. When they go offline, your own skin comes back the next time you launch the game.",
+      "downloadInBackground": "Download friends' skins in the background",
+      "downloadInBackgroundDescription": "Skins your friends share are downloaded as soon as they appear, so they are ready when you want them. Nothing is put on until you say so, or automatically if you chose that.",
       "launchMissingSkins": "When friends' skins are missing at launch",
       "launchMissingOptions": {
         "ask": "Ask me",

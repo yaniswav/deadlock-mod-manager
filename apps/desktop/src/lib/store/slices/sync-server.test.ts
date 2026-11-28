@@ -15,7 +15,7 @@ const STEAM_ID = "76561198000000001";
 const createTestStore = () => create<SyncServerState>()(createSyncServerSlice);
 
 describe("sync server slice", () => {
-  it("starts with the feature off, nothing shared and online members only", () => {
+  it("starts with the feature off, nothing shared, online members only and friends' skins downloaded ahead", () => {
     expect(createTestStore().getState()).toMatchObject({
       syncServerUrl: null,
       shareSkins: false,
@@ -23,18 +23,21 @@ describe("sync server slice", () => {
       receptionDefault: null,
       onlyWhenOnline: true,
       syncDisplayName: null,
-      launchMissingSkins: "ask",
+      launchMissingSkins: "download",
+      downloadInBackground: true,
     });
   });
 
-  it("remembers the answer for missing skins at launch across a server change", () => {
+  it("remembers the download choices across a server change", () => {
     const store = createTestStore();
-    store.getState().setLaunchMissingSkins("download");
-    store.getState().setSyncServerUrl("https://other.example.com");
-    expect(store.getState().launchMissingSkins).toBe("download");
-
     store.getState().setLaunchMissingSkins("ask");
+    store.getState().setDownloadInBackground(false);
+    store.getState().setSyncServerUrl("https://other.example.com");
     expect(store.getState().launchMissingSkins).toBe("ask");
+    expect(store.getState().downloadInBackground).toBe(false);
+
+    store.getState().setLaunchMissingSkins("download");
+    expect(store.getState().launchMissingSkins).toBe("download");
   });
 
   it("keeps sharing when the same server is saved again", () => {
