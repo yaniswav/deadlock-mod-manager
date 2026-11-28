@@ -203,6 +203,8 @@ struct ActiveDownload {
   pause: PauseHandle,
   status: String,
   profile_folder: Option<String>,
+  /// Its files are going into the game, so a cancel no longer stops it.
+  installing: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -369,6 +371,7 @@ impl DownloadManager {
                   pause: pause.clone(),
                   status: "downloading".to_string(),
                   profile_folder: queued.task.profile_folder.clone(),
+                  installing: false,
                 },
               );
               Some((queued, cancel_token, pause))
@@ -624,7 +627,12 @@ impl DownloadManager {
           )
           .await?;
           let installed_vpks = prepared.vpk_paths.len();
-          let result = {
+          let installing = Self::begin_install(
+            &mut *active_downloads.lock().await,
+            &task.mod_id,
+            &cancel_token,
+          );
+          let result = installing.and_then(|()| {
             let mut manager = crate::commands::state::MANAGER.lock().unwrap();
             manager.update_mod_from_prepared(
               &task.mod_id,
@@ -634,7 +642,7 @@ impl DownloadManager {
               task.profile_folder.clone(),
               false,
             )
-          };
+          });
           let cleanup = PreparedDownload {
             scratch_paths: vec![task.target_dir.join(format!("prepared-{operation_id}"))],
             ..prepared
@@ -674,7 +682,14 @@ impl DownloadManager {
             scratch_paths: Vec::new(),
           });
         }
-        Self::process_downloaded_files(task, &downloaded_files, &app_handle).await?;
+        Self::process_downloaded_files(
+          task,
+          &downloaded_files,
+          &app_handle,
+          &active_downloads,
+          &cancel_token,
+        )
+        .await?;
         Ok(PreparedDownload {
           vpk_paths: Vec::new(),
           file_tree: None,
@@ -683,10 +698,25 @@ impl DownloadManager {
         })
       }
       DownloadPurpose::PrepareUpdate => {
-        let prepared =
-          Self::prepare_downloaded_vpks(operation_id, task, &downloaded_files, &app_handle, None)
-            .await
-            .map(|(prepared, _)| prepared);
+        let prepared = match Self::prepare_downloaded_vpks(
+          operation_id,
+          task,
+          &downloaded_files,
+          &app_handle,
+          None,
+        )
+        .await
+        {
+          Ok((prepared, _)) => {
+            let installing = Self::begin_install(
+              &mut *active_downloads.lock().await,
+              &task.mod_id,
+              &cancel_token,
+            );
+            installing.map(|()| prepared)
+          }
+          Err(error) => Err(error),
+        };
         let mut scratch_paths = downloaded_files;
         scratch_paths.push(task.target_dir.join(format!("prepared-{operation_id}")));
         match prepared {
@@ -1617,6 +1647,8 @@ impl DownloadManager {
     task: &DownloadTask,
     downloaded_files: &[PathBuf],
     app_handle: &AppHandle,
+    active_downloads: &Mutex<HashMap<String, ActiveDownload>>,
+    cancel_token: &CancellationToken,
   ) -> Result<(), Error> {
     use crate::commands::archive::persist_prefixed_import;
     use crate::commands::state::MANAGER;
@@ -1644,11 +1676,6 @@ impl DownloadManager {
       task.profile_folder
     );
 
-    if !destination_path.exists() {
-      log::info!("Creating destination directory: {destination_path:?}");
-      std::fs::create_dir_all(&destination_path)?;
-    }
-
     use crate::mod_manager::file_tree::{FileTreeAnalyzer, ModFileTree};
 
     let vpk_manager = VpkManager::new();
@@ -1660,6 +1687,7 @@ impl DownloadManager {
     let mut collected_files = Vec::new();
     let mut needs_selection = false;
     let mut imported_archives = Vec::new();
+    let mut unanalyzed_archives = Vec::new();
     let extraction_root = task.target_dir.join("extracted");
     if extraction_root.exists() {
       std::fs::remove_dir_all(&extraction_root)?;
@@ -1687,6 +1715,9 @@ impl DownloadManager {
     };
 
     for file_path in downloaded_files {
+      if cancel_token.is_cancelled() {
+        break;
+      }
       if Self::is_vpk_path(file_path)
         && crate::providers::native_sources::validate_source_listing_slug(&task.mod_id)
       {
@@ -1847,16 +1878,36 @@ impl DownloadManager {
             task.mod_id,
             e
           );
-          vpk_manager.copy_vpks_with_prefix(&extracted_dir, &destination_path, &task.mod_id)?;
-          persist_prefixed_import(
-            &destination_path,
-            &task.mod_id,
-            vpk_manager.find_prefixed_vpks(&destination_path, &task.mod_id)?,
-          )?;
-
-          Self::cleanup_extracted(&extracted_dir, file_path);
+          unanalyzed_archives.push((extracted_dir, file_path));
         }
       }
+    }
+
+    let installing = Self::begin_install(
+      &mut *active_downloads.lock().await,
+      &task.mod_id,
+      cancel_token,
+    );
+    if let Err(error) = installing {
+      if let Err(cleanup) = std::fs::remove_dir_all(&extraction_root)
+        && extraction_root.exists()
+      {
+        log::warn!("Failed to remove the cancelled extraction {extraction_root:?}: {cleanup}");
+      }
+      return Err(error);
+    }
+    if !destination_path.exists() {
+      log::info!("Creating destination directory: {destination_path:?}");
+      std::fs::create_dir_all(&destination_path)?;
+    }
+    for (extracted_dir, file_path) in &unanalyzed_archives {
+      vpk_manager.copy_vpks_with_prefix(extracted_dir, &destination_path, &task.mod_id)?;
+      persist_prefixed_import(
+        &destination_path,
+        &task.mod_id,
+        vpk_manager.find_prefixed_vpks(&destination_path, &task.mod_id)?,
+      )?;
+      Self::cleanup_extracted(extracted_dir, file_path);
     }
 
     // The backend doesn't know the mod's display name; the frontend swaps in
@@ -2064,7 +2115,31 @@ impl DownloadManager {
     }
   }
 
+  /// Settles a cancel racing the end of a download, under the lock
+  /// `cancel_active` takes: either the cancel already stopped it, or from here
+  /// on its files go into the game and a cancel is refused, so the window never
+  /// reports a cancelled download whose files were installed.
+  fn begin_install(
+    active: &mut HashMap<String, ActiveDownload>,
+    mod_id: &str,
+    cancel_token: &CancellationToken,
+  ) -> Result<(), Error> {
+    if cancel_token.is_cancelled() {
+      return Err(Error::DownloadCancelled);
+    }
+    if let Some(download) = active.get_mut(mod_id) {
+      download.installing = true;
+    }
+    Ok(())
+  }
+
   fn cancel_active(active: &mut HashMap<String, ActiveDownload>, mod_id: &str) -> bool {
+    if active
+      .get(mod_id)
+      .is_none_or(|download| download.installing)
+    {
+      return false;
+    }
     let Some(download) = active.remove(mod_id) else {
       return false;
     };
@@ -2327,7 +2402,14 @@ impl DownloadManager {
     file_path: std::path::PathBuf,
     app_handle: AppHandle,
   ) -> Result<(), Error> {
-    Self::process_downloaded_files(&task, &[file_path], &app_handle).await
+    Self::process_downloaded_files(
+      &task,
+      &[file_path],
+      &app_handle,
+      &Mutex::new(HashMap::new()),
+      &CancellationToken::new(),
+    )
+    .await
   }
 }
 
@@ -2458,8 +2540,34 @@ mod tests {
         pause,
         status: if paused { "paused" } else { "downloading" }.to_string(),
         profile_folder: None,
+        installing: false,
       },
     )])
+  }
+
+  #[test]
+  fn a_cancel_between_extraction_and_install_stops_it_and_one_during_install_is_refused() {
+    let mut downloads = active("skin", false);
+    let token = downloads["skin"].cancel_token.clone();
+    assert!(DownloadManager::cancel_active(&mut downloads, "skin"));
+    assert!(matches!(
+      DownloadManager::begin_install(&mut downloads, "skin", &token),
+      Err(Error::DownloadCancelled)
+    ));
+    assert!(
+      !DownloadManager::cancel_active(&mut downloads, "skin"),
+      "a repeated cancel has nothing left to stop"
+    );
+
+    let mut retry = active("skin", false);
+    let token = retry["skin"].cancel_token.clone();
+    DownloadManager::begin_install(&mut retry, "skin", &token).unwrap();
+    assert!(
+      !DownloadManager::cancel_active(&mut retry, "skin"),
+      "a cancel during the install would leave its files behind a cancelled download"
+    );
+    assert!(!token.is_cancelled());
+    assert!(retry.contains_key("skin"));
   }
 
   #[test]
