@@ -680,6 +680,13 @@ export const createModsSlice: StateCreator<
   },
 
   keepSquadDownload: (remoteId) => {
+    if (
+      !get().localMods.some(
+        (mod) => mod.remoteId === remoteId && mod.downloadedForSquad,
+      )
+    ) {
+      return;
+    }
     get().bumpProfileSyncRevision(get().activeProfileId);
     set((state) =>
       applyToModsInProfile(state, state.activeProfileId, (mods) =>
@@ -1028,14 +1035,18 @@ export const createModsSlice: StateCreator<
   setSkinRandomizerEnabled: (enabled) =>
     set({ skinRandomizerEnabled: enabled }),
 
-  setRandomizerSkins: (remoteIds, included) =>
+  setRandomizerSkins: (remoteIds, included) => {
+    if (included) {
+      for (const remoteId of remoteIds) get().keepSquadDownload(remoteId);
+    }
     set((state) => ({
       randomizerSkins: toggleRecordKeys(
         state.randomizerSkins,
         remoteIds,
         included,
       ),
-    })),
+    }));
+  },
 
   setRandomizerDefaultHeroes: (heroes, included) =>
     set((state) => ({

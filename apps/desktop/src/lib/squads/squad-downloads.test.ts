@@ -5,9 +5,12 @@ import { dismissedKey } from "./reconcile";
 import type { SquadMemberState } from "./reconcile.types";
 import {
   mayQueueSquadDownload,
-  offeredSkins,
+  mayStartSquadDownload,
   unusedSquadDownloads,
 } from "./squad-downloads";
+
+const ACTIVE = createProfileId("active");
+const OTHER = createProfileId("other");
 
 const friend = (
   memberId: string,
@@ -29,74 +32,102 @@ const friend = (
   },
 });
 
+const squadDownload = (remoteId: string, status = ModStatus.Downloaded) => ({
+  remoteId,
+  status,
+  downloadedForSquad: true,
+});
+
+const enabled = (remoteId: string, on: boolean) => ({
+  [remoteId]: { remoteId, enabled: on },
+});
+
+const library: Parameters<typeof unusedSquadDownloads>[0]["library"] = {
+  activeProfileId: ACTIVE,
+  localMods: [
+    squadDownload("offered"),
+    squadDownload("withdrawn"),
+    squadDownload("ignored"),
+    squadDownload("dismissed"),
+    squadDownload("disabled-entry"),
+    squadDownload("accepted"),
+    squadDownload("placed"),
+    squadDownload("favorite"),
+    squadDownload("randomized"),
+    squadDownload("grouped-elsewhere"),
+    squadDownload("enabled-elsewhere"),
+    squadDownload("in-other-profile"),
+    squadDownload("installed", ModStatus.Installed),
+    squadDownload("downloading", ModStatus.Downloading),
+    { remoteId: "own", status: ModStatus.Downloaded },
+  ],
+  profiles: {
+    [ACTIVE]: {
+      mods: [],
+      enabledMods: enabled("disabled-entry", false),
+    },
+    [OTHER]: {
+      mods: [{ remoteId: "in-other-profile" }],
+      modGroups: [{ modIds: ["grouped-elsewhere"] }],
+      enabledMods: enabled("enabled-elsewhere", true),
+    },
+  },
+  friendSkinRecords: [{ placedRemoteId: "placed" }],
+  dismissedFriendSkins: { [dismissedKey("alice", "seven", "dismissed")]: true },
+  favorites: ["favorite"],
+  randomizerSkins: { randomized: true },
+};
+
+const members = [
+  friend("alice", "ask", { haze: "offered", seven: "dismissed" }),
+  friend("bob", "ignore", { haze: "ignored" }),
+];
+
 describe("squad downloads", () => {
-  it("lists the skins friends still offer, leaving out ignored friends and dismissed picks", () => {
-    const offered = offeredSkins(
-      [
-        friend("alice", "ask", { haze: "h1", vindicta: "v1" }),
-        friend("bob", "ignore", { seven: "s1" }),
-      ],
-      new Set([dismissedKey("alice", "vindicta", "v1")]),
-    );
-    expect([...offered]).toEqual(["h1"]);
-  });
-
-  it("removes only unanswered squad downloads that no friend offers and nothing keeps", () => {
-    const library = [
-      {
-        remoteId: "offered",
-        status: ModStatus.Downloaded,
-        downloadedForSquad: true,
-      },
-      {
-        remoteId: "withdrawn",
-        status: ModStatus.Downloaded,
-        downloadedForSquad: true,
-      },
-      {
-        remoteId: "accepted",
-        status: ModStatus.Downloaded,
-        downloadedForSquad: true,
-      },
-      {
-        remoteId: "installed",
-        status: ModStatus.Installed,
-        downloadedForSquad: true,
-      },
-      {
-        remoteId: "downloading",
-        status: ModStatus.Downloading,
-        downloadedForSquad: true,
-      },
-      { remoteId: "own", status: ModStatus.Downloaded },
-    ];
+  it("removes only unanswered squad downloads no friend offers that the user never touched", () => {
     expect(
-      unusedSquadDownloads(
+      unusedSquadDownloads({
+        squadCount: 1,
+        members,
         library,
-        new Set(["offered"]),
-        new Set(["accepted"]),
-      ),
-    ).toEqual(["withdrawn"]);
+        accepted: new Set(["accepted"]),
+      }).sort(),
+    ).toEqual(["disabled-entry", "dismissed", "ignored", "withdrawn"]);
   });
 
-  it("queues a download only into the profile it was planned for, outside a launch", () => {
-    const planned = createProfileId("a");
+  it("removes nothing while the account belongs to no squad", () => {
+    expect(
+      unusedSquadDownloads({
+        squadCount: 0,
+        members: [],
+        library,
+        accepted: new Set(),
+      }),
+    ).toEqual([]);
+  });
+
+  it("queues a download only into the profile it was planned for, outside a launch, for a mod not in the library", () => {
     const state = {
-      activeProfileId: planned,
+      activeProfileId: ACTIVE,
       isSwitching: false,
       bisectSession: null,
+      localMods: [{ remoteId: "placeholder" }],
     };
-    expect(mayQueueSquadDownload(state, planned, false)).toBe(true);
+    expect(mayQueueSquadDownload(state, ACTIVE, false)).toBe(true);
     expect(
       mayQueueSquadDownload(
-        { ...state, activeProfileId: createProfileId("b") },
-        planned,
+        { ...state, activeProfileId: OTHER },
+        ACTIVE,
         false,
       ),
     ).toBe(false);
     expect(
-      mayQueueSquadDownload({ ...state, isSwitching: true }, planned, false),
+      mayQueueSquadDownload({ ...state, isSwitching: true }, ACTIVE, false),
     ).toBe(false);
-    expect(mayQueueSquadDownload(state, planned, true)).toBe(false);
+    expect(mayQueueSquadDownload(state, ACTIVE, true)).toBe(false);
+    expect(mayStartSquadDownload(state, ACTIVE, false, "new")).toBe(true);
+    expect(mayStartSquadDownload(state, ACTIVE, false, "placeholder")).toBe(
+      false,
+    );
   });
 });

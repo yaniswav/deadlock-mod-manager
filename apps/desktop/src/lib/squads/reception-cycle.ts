@@ -88,7 +88,7 @@ import { memberLabel } from "./member-label";
 import { useSquadActivity } from "./squad-activity";
 import {
   mayQueueSquadDownload,
-  offeredSkins,
+  mayStartSquadDownload,
   unusedSquadDownloads,
 } from "./squad-downloads";
 import { listSquads } from "./squads-api";
@@ -285,12 +285,13 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
         return;
       }
       clearFileChoice(mod.remoteId);
-      // A launch may have begun, or the profile changed, while the files were listed.
+      // A launch may have begun, the profile changed or the mod been added while the files were listed.
       if (
-        !mayQueueSquadDownload(
+        !mayStartSquadDownload(
           usePersistedStore.getState(),
           profile.id,
           launchHoldsReception(useLaunchProgress.getState()),
+          mod.remoteId,
         )
       ) {
         return;
@@ -511,26 +512,21 @@ const missingAtLaunch = ({
 
 /** Takes squad downloads no friend offers any more back out of the library. */
 const removeUnusedSquadDownloads = async (
+  squadCount: number,
   members: readonly SquadMemberState[],
   profileId: ProfileId,
 ): Promise<void> => {
-  const state = usePersistedStore.getState();
   const { proposals, accepted } = useSquadProposals.getState();
-  const kept = new Set([
-    ...state.friendSkinRecords.map((record) => record.placedRemoteId),
-    ...proposals
-      .filter((proposal) => isProposalAccepted(accepted, proposal))
-      .map((proposal) => proposal.remoteId),
-    // Every profile shares the library folder a purge deletes.
-    ...Object.entries(state.profiles)
-      .filter(([id]) => id !== profileId)
-      .flatMap(([, profile]) => profile.mods.map((mod) => mod.remoteId)),
-  ]);
-  const unused = unusedSquadDownloads(
-    state.localMods,
-    offeredSkins(members, new Set(Object.keys(state.dismissedFriendSkins))),
-    kept,
-  );
+  const unused = unusedSquadDownloads({
+    squadCount,
+    members,
+    library: usePersistedStore.getState(),
+    accepted: new Set(
+      proposals
+        .filter((proposal) => isProposalAccepted(accepted, proposal))
+        .map((proposal) => proposal.remoteId),
+    ),
+  });
   for (const remoteId of unused) {
     const current = usePersistedStore.getState();
     if (
@@ -549,6 +545,8 @@ const removeUnusedSquadDownloads = async (
     ) {
       continue;
     }
+    // Removing keeps an install or a download from starting on it during the purge.
+    current.setModStatus(remoteId, ModStatus.Removing);
     try {
       // Unasked work opens no dialog: the backend's game guard refuses while the game runs.
       await invoke("purge_mod", {
@@ -561,6 +559,8 @@ const removeUnusedSquadDownloads = async (
         .withMetadata({ remoteId })
         .info("Removed an unused squad skin download");
     } catch (error) {
+      current.setModStatus(remoteId, ModStatus.FailedToRemove);
+      current.setModStatus(remoteId, ModStatus.Downloaded);
       logger
         .withMetadata({ remoteId })
         .withError(error)
@@ -630,7 +630,11 @@ const planAndApply = async (
   if (catalog === null) return null;
   const gameRunning = await isGameRunning().catch(() => true);
   if (signedIn && trigger !== "launch" && !gameRunning) {
-    await removeUnusedSquadDownloads(members, profileId);
+    await removeUnusedSquadDownloads(
+      signedIn.squads.length,
+      members,
+      profileId,
+    );
   }
 
   const state = usePersistedStore.getState();
