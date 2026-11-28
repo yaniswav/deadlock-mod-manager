@@ -2,14 +2,15 @@
 
 **Squads: wear your friends' skins in your own game.** This is a custom build of [Deadlock Mod Manager](https://github.com/deadlock-mod-manager/deadlock-mod-manager) with one added feature. You and your friends join a squad on a small sync server. Each member can share the hero skins they have on, and the app can put those skins on in your game too, so you see your friends the way they see themselves. Everything else is the regular Deadlock Mod Manager.
 
-![The Squads page with a squad of five members](../docs/squads/squads-overview.png)
+![The Squads page with a squad of four members](../docs/squads/squads-overview.png)
 
-> All screenshots use fictional sample data: the server `sync.example.com`, the squad "Friday night", its members and the skin names are made up.
+> All screenshots use fictional sample data: a local test server (`localhost:3011`), the squads "Friday crew" and "Weekend ranked", and the members Leo, Kai, Mara and Noor are made up. The skins are public catalog mods. The Advanced and status bar screenshots show the previous layout, with the earlier sample data (`sync.example.com`, "Friday night").
 
 ## What it does
 
 - Create a squad, or join a friend's squad with an invite link or code.
-- See each member's shared skins, hero by hero.
+- See each member's shared skins, hero by hero, and the heroes they main.
+- Pick your main heroes in a game-style roster and give them a tier. Your squads get those heroes' skins, and when two friends main the same hero, the higher tier wears it first.
 - See who is online, who is in game, and, when the game reports it, who is in a match and on which hero.
 - Choose how friends' skins are received: ask first, put them on automatically, or never. Set a default and override it for any friend.
 - Get an Install / Ignore prompt when a friend shares a new skin.
@@ -21,13 +22,13 @@
 | | |
 | --- | --- |
 | ![Get started](../docs/squads/get-started.png) | ![Invite link](../docs/squads/invite-link.png) |
-| **Get started.** Three steps: connect to a server, create or join a squad, invite friends. | **Invite link.** The squad owner sends a link that expires. Anyone who has it can join, so keep it private. |
+| **Get started.** Three steps: connect to a server, create or join a squad, invite friends. The Share my skins switch sits in the page bar. | **Invite link.** The squad owner sends a link that expires. Anyone who has it can join, so keep it private. |
 | ![First-use questions](../docs/squads/first-use.png) | ![Friend skin proposal](../docs/squads/skin-proposal.png) |
-| **First use.** Two questions, nothing preselected. Until you answer, nothing of yours is shared and the app asks before putting a friend's skin on. | **Proposal.** In Ask mode, a new skin from a friend shows up with Install and Ignore. |
+| **First use.** Two questions, nothing preselected. Until you answer, nothing of yours is shared and the app asks before putting a friend's skin on. | **Proposal.** In Ask mode, a new skin from a friend shows up as a notification and in their row, with Install and Ignore. When it would replace one of your own skins, it says so. |
 | ![Member states](../docs/squads/member-states.png) | ![Status bar tooltip](../docs/squads/status-bar.png) |
-| **Members.** In a match (with the hero), in the hideout, online, or offline, with each member's shared skins. | **Status bar.** The squad status at a glance, from any page. |
-| ![Advanced settings](../docs/squads/advanced-privacy.png) | |
-| **Advanced.** The server, how friends' skins are received, NSFW skins from squads (blocked by default), and exactly what the server knows about you. | |
+| **Members.** In a match (with the hero), in the hideout, in game, or offline, with each member's main heroes and shared skins. | **Status bar.** The squad status at a glance, from any page. |
+| ![Advanced settings](../docs/squads/advanced-privacy.png) | ![Main heroes roster](../docs/squads/main-heroes.png) |
+| **Advanced.** The server, how friends' skins are received, NSFW skins from squads (blocked by default), and exactly what the server knows about you. | **Main heroes.** Pick up to 12 heroes. One chevron marks Priority, two mark Top priority. |
 
 ## How it works
 
@@ -48,7 +49,7 @@ After that, the app updates itself from this fork's releases rather than the off
 
 ## Privacy and safety
 
-- **Opt-in.** Squads do nothing until you connect to a server and join a squad. Sharing your skins is off until you turn it on, and you can turn it off for all squads or for one.
+- **Opt-in.** Squads do nothing until you connect to a server and join a squad. Sharing your skins is off until you turn it on, and you can turn it off for all squads (the switch in the page bar) or for one.
 - **NSFW blocked by default.** Skins that are NSFW or not rated are blocked unless you allow them in Squads and also show NSFW content in the app settings.
 - **Your skins come first.** In automatic mode, a friend's skin never replaces a skin you put on yourself. It goes on only for heroes where you have no skin of your own. Replacing your own skin needs your choice in Ask mode, and the prompt says so.
 - **Nothing changes while the game runs.** Skin changes wait until the game closes or until the next launch.
