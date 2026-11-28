@@ -189,6 +189,7 @@ type CycleContext = {
   memberNames: ReadonlyMap<string, string>;
   proposals: SquadProposal[];
   plan: ReconciliationPlan;
+  gameRunning: boolean;
 };
 
 const findMod = (remoteId: string): LocalMod | undefined =>
@@ -208,7 +209,8 @@ const readManifest = (folder: string | null) =>
     });
 
 const executorDeps = (context: CycleContext): ExecutorDeps => {
-  const { trigger, signal, swap, profile, catalog, plan } = context;
+  const { trigger, signal, swap, profile, catalog, plan, gameRunning } =
+    context;
   const memberName = (memberId: string) =>
     context.memberNames.get(memberId) ?? memberId;
   const recordActivity = useSquadActivity.getState().record;
@@ -286,14 +288,13 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       }
       clearFileChoice(mod.remoteId);
       // A launch may have begun, the game started, the profile changed or the mod been added while the files were listed.
-      const gameRunning = await isGameRunning().catch(() => true);
       if (
         !mayStartSquadDownload(
           usePersistedStore.getState(),
           profile.id,
           launchHoldsReception(useLaunchProgress.getState()),
           mod.remoteId,
-          gameRunning,
+          await isGameRunning().catch(() => true),
         )
       ) {
         return;
@@ -430,7 +431,7 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       );
     },
     fileUnit: changingFiles,
-    download: trigger === "launch" ? null : download,
+    download: trigger === "launch" || gameRunning ? null : download,
     downloadAhead: usePersistedStore.getState().downloadInBackground,
     saveRecord: (record) => {
       usePersistedStore.getState().saveFriendSkinRecord(record);
@@ -685,6 +686,7 @@ const planAndApply = async (
     ),
     proposals: [],
     plan,
+    gameRunning,
   };
   recordDeferred(context);
   if (trigger === "launch") reportLaunchMissing(missingAtLaunch(context));
