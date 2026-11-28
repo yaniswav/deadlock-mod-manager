@@ -27,6 +27,8 @@ const state = {
   setAllowNsfwFromSquads: write("allowNsfwFromSquads"),
   launchMissingSkins: "ask",
   setLaunchMissingSkins: write("launchMissingSkins"),
+  downloadInBackground: true,
+  setDownloadInBackground: write("downloadInBackground"),
   dismissedFriendSkins: {},
   forgetFriendSkinDismissals: noop,
   syncDisplayName: "Me",
@@ -141,6 +143,7 @@ const PLACES = {
       'id="select-squads-reception-default"',
       'id="toggle-squads-only-when-online"',
       'id="toggle-allow-nsfw-from-squads"',
+      'id="toggle-squads-download-in-background"',
       'id="select-squads-launch-missing-skins"',
       en.squads.advanced.refused,
     ],
@@ -230,6 +233,7 @@ describe("squads page controls", () => {
     ["toggle-show-when-in-game", false, "showWhenInGame"],
     ["toggle-squads-only-when-online", true, "onlyWhenOnline"],
     ["toggle-allow-nsfw-from-squads", true, "allowNsfwFromSquads"],
+    ["toggle-squads-download-in-background", false, "downloadInBackground"],
   ] as const)("%s writes only %s", async (id, checked, key) => {
     await renderControls();
     reset();

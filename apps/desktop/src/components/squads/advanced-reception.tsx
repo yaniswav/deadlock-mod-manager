@@ -32,6 +32,12 @@ export const AdvancedReception = () => {
   const setAllowNsfw = usePersistedStore(
     (state) => state.setAllowNsfwFromSquads,
   );
+  const downloadInBackground = usePersistedStore(
+    (state) => state.downloadInBackground,
+  );
+  const setDownloadInBackground = usePersistedStore(
+    (state) => state.setDownloadInBackground,
+  );
   const launchMissingSkins = usePersistedStore(
     (state) => state.launchMissingSkins,
   );
@@ -75,6 +81,13 @@ export const AdvancedReception = () => {
         id='toggle-allow-nsfw-from-squads'
         onCheckedChange={setAllowNsfw}
         title={t("settings.allowNsfwFromSquads")}
+      />
+      <SettingToggleRow
+        checked={downloadInBackground}
+        description={t("squads.advanced.downloadInBackgroundDescription")}
+        id='toggle-squads-download-in-background'
+        onCheckedChange={setDownloadInBackground}
+        title={t("squads.advanced.downloadInBackground")}
       />
       <SettingRow title={t("squads.advanced.launchMissingSkins")}>
         <Select

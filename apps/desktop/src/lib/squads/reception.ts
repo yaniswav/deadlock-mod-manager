@@ -422,6 +422,7 @@ const proposalToastId = (proposal: SquadProposal) =>
 /** The next cycle plans afresh and swaps only if the proposal still stands. */
 export const acceptProposal = (proposal: SquadProposal): void => {
   announceProposal(proposal);
+  usePersistedStore.getState().keepSquadDownload(proposal.remoteId);
   useSquadProposals.setState(({ accepted }) => ({
     accepted: new Set(accepted).add(acceptedKey(proposal)),
   }));

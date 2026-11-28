@@ -7,6 +7,7 @@ import { skinsNeedingFileChoice } from "@/lib/squads/file-choice";
 import { useNeedsFileChoice } from "@/lib/squads/reception";
 import { useModNames } from "@/lib/squads/use-mod-names";
 import { usePersistedStore } from "@/lib/store";
+import { MemberSkinDownload } from "./member-skin-download";
 
 const LINK_CLASS =
   "shrink-0 text-muted-foreground text-xs underline-offset-4 hover:text-foreground hover:underline";
@@ -64,6 +65,9 @@ export const MemberLoadout = ({
               </Link>
             )}
           </div>
+          {hero.skins.map((mod) => (
+            <MemberSkinDownload key={mod.remoteId} remoteId={mod.remoteId} />
+          ))}
           {skinsNeedingFileChoice(hero.skins, needsFileChoice, inLibrary).map(
             (remoteId) => (
               <p

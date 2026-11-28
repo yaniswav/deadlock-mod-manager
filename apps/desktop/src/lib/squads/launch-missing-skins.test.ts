@@ -218,11 +218,12 @@ describe("launch missing skins", () => {
       notify();
     };
     const progress: Array<[number, number]> = [];
+    const cancel = mock(async (_remoteId: string) => undefined);
     const deps = (deadline: AbortSignal, cancelled = () => false) => ({
       queue: (skin: Resolved) => {
         statuses.set(skin.mod.remoteId, ModStatus.Downloading);
       },
-      cancel: async () => undefined,
+      cancel,
       statusOf: (remoteId: string) => statuses.get(remoteId),
       subscribe: (listener: () => void) => {
         listeners.add(listener);
@@ -258,6 +259,7 @@ describe("launch missing skins", () => {
     ]);
     expect(listeners.size).toBe(0);
 
+    // Past the deadline, or launching without them, the downloads go on for the next launch.
     const deadline = new AbortController();
     const timedOut = downloadMissingSkins(skins, deps(deadline.signal));
     change("1", ModStatus.Downloaded);
@@ -267,6 +269,8 @@ describe("launch missing skins", () => {
       missed: 1,
       cancelled: false,
     });
+    expect(cancel).not.toHaveBeenCalled();
+    expect(statuses.get("2")).toBe(ModStatus.Downloading);
 
     let cancelled = false;
     const stopped = downloadMissingSkins(

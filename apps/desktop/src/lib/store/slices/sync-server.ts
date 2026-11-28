@@ -47,6 +47,8 @@ export type SyncServerState = {
   mainPriorities: Record<string, MainHeroPriority>;
   /** What a modded launch does when friends' skins it would put on are not on this PC yet. */
   launchMissingSkins: LaunchMissingSkins;
+  /** Friends' skins that pass the filters download ahead of any answer; downloading puts nothing on. */
+  downloadInBackground: boolean;
   setSyncServerUrl: (url: string | null) => void;
   setShareSkins: (share: boolean) => void;
   setShowWhenInGame: (show: boolean) => void;
@@ -70,6 +72,7 @@ export type SyncServerState = {
     priorities?: MainPriorities,
   ) => void;
   setLaunchMissingSkins: (choice: LaunchMissingSkins) => void;
+  setDownloadInBackground: (download: boolean) => void;
 };
 
 export const syncServerDeepMergeKeys =
@@ -115,7 +118,8 @@ export const createSyncServerSlice: StateCreator<
   dismissedFriendSkins: {},
   mainHeroes: [],
   mainPriorities: {},
-  launchMissingSkins: "ask",
+  launchMissingSkins: "download",
+  downloadInBackground: true,
 
   // Consent was given for one server operator, so neither sharing, NSFW
   // consent, receiving choices nor the name sent there carries over to another.
@@ -154,6 +158,9 @@ export const createSyncServerSlice: StateCreator<
   setSyncDisplayName: (name) => set({ syncDisplayName: name }),
 
   setLaunchMissingSkins: (choice) => set({ launchMissingSkins: choice }),
+
+  setDownloadInBackground: (download) =>
+    set({ downloadInBackground: download }),
 
   setMemberReception: (squadId, steamId, mode) =>
     set((state) => ({

@@ -4,6 +4,7 @@ import {
 } from "@deadlock-mods/common/client-errors";
 import type { LoadoutMod, ModDto, Squad } from "@deadlock-mods/shared";
 import { toast } from "@deadlock-mods/ui/components/sonner";
+import { invoke } from "@tauri-apps/api/core";
 import { queueModDownload } from "@/hooks/use-download";
 import {
   dependentsOf,
@@ -81,9 +82,15 @@ import type {
   ProposeAction,
   ReconciliationPlan,
   SkipAction,
+  SquadMemberState,
 } from "./reconcile.types";
 import { memberLabel } from "./member-label";
 import { useSquadActivity } from "./squad-activity";
+import {
+  mayQueueSquadDownload,
+  mayStartSquadDownload,
+  unusedSquadDownloads,
+} from "./squad-downloads";
 import { listSquads } from "./squads-api";
 import { SQUADS_POLL_INTERVAL_MS, squadsKey } from "./use-squads";
 
@@ -278,12 +285,22 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
         return;
       }
       clearFileChoice(mod.remoteId);
-      // A launch may have begun while the files were listed.
-      if (isBlocked(usePersistedStore.getState(), trigger)) return;
+      // A launch may have begun, the profile changed or the mod been added while the files were listed.
+      if (
+        !mayStartSquadDownload(
+          usePersistedStore.getState(),
+          profile.id,
+          launchHoldsReception(useLaunchProgress.getState()),
+          mod.remoteId,
+        )
+      ) {
+        return;
+      }
       queueModDownload(listed, files, {
         allFiles: downloads,
         profileFolder: profile.folder,
         analyticsEntryPoint: "other",
+        forSquad: true,
       });
     } catch (error) {
       logger
@@ -412,6 +429,7 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
     },
     fileUnit: changingFiles,
     download: trigger === "launch" ? null : download,
+    downloadAhead: usePersistedStore.getState().downloadInBackground,
     saveRecord: (record) => {
       usePersistedStore.getState().saveFriendSkinRecord(record);
       if (!record.swapPending) {
@@ -492,6 +510,65 @@ const missingAtLaunch = ({
     ];
   });
 
+/** Takes squad downloads no friend offers any more back out of the library. */
+const removeUnusedSquadDownloads = async (
+  squadCount: number,
+  members: readonly SquadMemberState[],
+  profileId: ProfileId,
+): Promise<void> => {
+  const { proposals, accepted } = useSquadProposals.getState();
+  const unused = unusedSquadDownloads({
+    squadCount,
+    members,
+    library: usePersistedStore.getState(),
+    accepted: new Set(
+      proposals
+        .filter((proposal) => isProposalAccepted(accepted, proposal))
+        .map((proposal) => proposal.remoteId),
+    ),
+  });
+  for (const remoteId of unused) {
+    const current = usePersistedStore.getState();
+    if (
+      !mayQueueSquadDownload(
+        current,
+        profileId,
+        launchHoldsReception(useLaunchProgress.getState()),
+      )
+    ) {
+      return;
+    }
+    const mod = findMod(remoteId);
+    if (
+      mod?.downloadedForSquad !== true ||
+      mod.status !== ModStatus.Downloaded
+    ) {
+      continue;
+    }
+    // Removing keeps an install or a download from starting on it during the purge.
+    current.setModStatus(remoteId, ModStatus.Removing);
+    try {
+      // Unasked work opens no dialog: the backend's game guard refuses while the game runs.
+      await invoke("purge_mod", {
+        modId: remoteId,
+        vpks: [],
+        profileFolder: current.getActiveProfile()?.folderName ?? null,
+      });
+      current.removeMod(remoteId);
+      logger
+        .withMetadata({ remoteId })
+        .info("Removed an unused squad skin download");
+    } catch (error) {
+      current.setModStatus(remoteId, ModStatus.FailedToRemove);
+      current.setModStatus(remoteId, ModStatus.Downloaded);
+      logger
+        .withMetadata({ remoteId })
+        .withError(error)
+        .warn("Could not remove an unused squad skin download");
+    }
+  }
+};
+
 /** One plan and its execution; null when nothing may be planned now. */
 const planAndApply = async (
   trigger: ReceptionTrigger,
@@ -552,6 +629,13 @@ const planAndApply = async (
       : new Map<string, ModDto>();
   if (catalog === null) return null;
   const gameRunning = await isGameRunning().catch(() => true);
+  if (signedIn && trigger !== "launch" && !gameRunning) {
+    await removeUnusedSquadDownloads(
+      signedIn.squads.length,
+      members,
+      profileId,
+    );
+  }
 
   const state = usePersistedStore.getState();
   if (state.activeProfileId !== profileId || isBlocked(state, trigger)) {

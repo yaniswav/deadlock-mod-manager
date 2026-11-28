@@ -34,6 +34,8 @@ type LaunchProgress = {
   squadSkins: SquadSkinsOutcome | null;
   /** Friends' skins downloaded so far before the launch. */
   squadDownload: { done: number; total: number };
+  /** The friends' skins the launch waits for, and what ends the wait without ending the launch. */
+  squadWait: { remoteIds: readonly string[]; stop: AbortController } | null;
 };
 
 type LaunchProgressState = {
@@ -58,6 +60,9 @@ type LaunchProgressState = {
   setModCount: (modCount: number) => void;
   setSquadSkins: (outcome: SquadSkinsOutcome) => void;
   setSquadDownload: (done: number, total: number) => void;
+  /** Aborts once the player launches without the skins; they keep downloading. */
+  waitForSquadSkins: (remoteIds: readonly string[]) => AbortSignal;
+  launchWithoutSquadSkins: () => void;
   advance: (step: LaunchStep | null) => void;
   hide: () => void;
   cancel: () => Promise<void>;
@@ -103,6 +108,7 @@ export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
         hidden: false,
         squadSkins: null,
         squadDownload: { done: 0, total: 0 },
+        squadWait: null,
       },
     }),
   setModCount: (modCount) =>
@@ -119,6 +125,16 @@ export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
         ? { progress: { ...progress, squadDownload: { done, total } } }
         : {},
     ),
+  waitForSquadSkins: (remoteIds) => {
+    const stop = new AbortController();
+    set(({ progress }) =>
+      progress
+        ? { progress: { ...progress, squadWait: { remoteIds, stop } } }
+        : {},
+    );
+    return stop.signal;
+  },
+  launchWithoutSquadSkins: () => get().progress?.squadWait?.stop.abort(),
   advance: (step) =>
     set(({ progress }) => {
       if (!progress) return {};

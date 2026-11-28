@@ -6,13 +6,15 @@ import type { SquadProposal } from "./reception";
 import { dismissedKey } from "./reconcile";
 import type { SquadMemberState } from "./reconcile.types";
 
+const keepSquadDownload = mock((_remoteId: string) => undefined);
 const storeState: Pick<
   State,
-  "syncServerUrl" | "dismissFriendSkin" | "localMods"
+  "syncServerUrl" | "dismissFriendSkin" | "localMods" | "keepSquadDownload"
 > = {
   syncServerUrl: "https://sync.example.com",
   dismissFriendSkin: () => undefined,
   localMods: [],
+  keepSquadDownload,
 };
 
 const toastDescriptions: string[] = [];
@@ -227,6 +229,7 @@ describe("squad proposal notices", () => {
 
     expect(announceProposal(offer)).toBe(false);
     expect(accepted(offer)).toBe(true);
+    expect(keepSquadDownload).toHaveBeenCalledWith(offer.remoteId);
 
     settleProposal(offer);
 
