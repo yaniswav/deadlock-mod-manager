@@ -7,11 +7,10 @@ import {
   DropdownMenuTrigger,
 } from "@deadlock-mods/ui/components/dropdown-menu";
 import {
-  CrownSimpleIcon,
-  MinusCircleIcon,
+  CheckIcon,
+  CircleIcon,
+  MinusIcon,
   PlusIcon,
-  StarIcon,
-  XIcon,
 } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,6 +20,7 @@ import {
   type MainRoster,
   setHeroTier,
 } from "@/lib/squads/main-priorities";
+import { MainHeroTierBadge } from "./main-hero-tier-badge";
 
 type MainHeroTierMenuProps = {
   hero: string;
@@ -41,48 +41,60 @@ export const MainHeroTierMenu = ({
   const tier = heroTier(roster.priorities, hero);
   const choose = (next: MainHeroTier | null) =>
     onChange(setHeroTier(roster, hero, next));
+  const current = (
+    <span className='main-tier-menu-check'>
+      <CheckIcon aria-hidden className='size-3.5' weight='bold' />
+      <span className='sr-only'>{t("squads.advanced.currentTier")}</span>
+    </span>
+  );
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent align='start' className='min-w-44'>
-        <DropdownMenuLabel>{hero}</DropdownMenuLabel>
+      <DropdownMenuContent
+        align='start'
+        className='min-w-48 rounded border-[hsl(var(--main-tier-priority)/0.3)] bg-popover/95 shadow-[0_10px_24px_rgb(0_0_0/0.7)]'>
+        <DropdownMenuLabel className='px-2 pt-1 pb-1.5 font-normal text-[10.5px] text-muted-foreground uppercase tracking-[0.08em]'>
+          {hero}
+        </DropdownMenuLabel>
+        <DropdownMenuItem
+          className='main-tier-menu-item'
+          disabled={picked}
+          onSelect={() => choose("default")}>
+          <PlusIcon aria-hidden />
+          {t("squads.advanced.addToRoster")}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className='main-tier-menu-item'
+          disabled={!picked}
+          onSelect={() => choose(null)}>
+          <MinusIcon aria-hidden />
+          {t("squads.advanced.removeFromRoster")}
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
-        {!picked && (
-          <DropdownMenuItem onSelect={() => choose("default")}>
-            <PlusIcon />
-            {t("squads.advanced.addToRoster")}
-          </DropdownMenuItem>
-        )}
-        {tier !== "top" && (
-          <DropdownMenuItem onSelect={() => choose("top")}>
-            <CrownSimpleIcon weight='fill' />
-            {t("squads.advanced.setTopPriority")}
-          </DropdownMenuItem>
-        )}
-        {tier !== "high" && (
-          <DropdownMenuItem onSelect={() => choose("high")}>
-            <StarIcon weight='fill' />
-            {t("squads.advanced.setPriority")}
-          </DropdownMenuItem>
-        )}
-        {tier !== "default" && (
-          <DropdownMenuItem onSelect={() => choose("default")}>
-            <MinusCircleIcon />
-            {t("squads.advanced.removePriority")}
-          </DropdownMenuItem>
-        )}
-        {picked && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className='text-destructive focus:text-destructive'
-              onSelect={() => choose(null)}>
-              <XIcon />
-              {t("squads.advanced.removeFromRoster")}
-            </DropdownMenuItem>
-          </>
-        )}
+        <DropdownMenuItem
+          className='main-tier-menu-item'
+          data-current={tier === "high" || undefined}
+          onSelect={() => choose("high")}>
+          <MainHeroTierBadge size='menu' tier='high' />
+          {t("squads.advanced.setPriority")}
+          {tier === "high" && current}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className='main-tier-menu-item'
+          data-current={tier === "top" || undefined}
+          onSelect={() => choose("top")}>
+          <MainHeroTierBadge size='menu' tier='top' />
+          {t("squads.advanced.setTopPriority")}
+          {tier === "top" && current}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className='main-tier-menu-item'
+          disabled={tier === "default"}
+          onSelect={() => choose("default")}>
+          <CircleIcon aria-hidden />
+          {t("squads.advanced.removePriority")}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

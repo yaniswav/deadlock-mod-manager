@@ -13,13 +13,17 @@ export const AdvancedGroup = ({
   description,
   children,
 }: AdvancedGroupProps) => (
-  <section aria-labelledby={id} className='flex flex-col gap-3'>
-    <div className='flex flex-col gap-0.5'>
-      <h3 className='font-semibold text-xl' id={id}>
+  <section aria-labelledby={id} className='flex flex-col gap-1'>
+    <div className='flex flex-col gap-0.5 border-border/50 border-b pb-2'>
+      <h3
+        className='font-semibold text-muted-foreground text-xs uppercase tracking-wider'
+        id={id}>
         {title}
       </h3>
-      <p className='text-muted-foreground text-sm'>{description}</p>
+      <p className='text-muted-foreground text-xs'>{description}</p>
     </div>
-    <div className='grid gap-4 xl:grid-cols-2'>{children}</div>
+    <div className='flex flex-col divide-y divide-border/30 *:py-4'>
+      {children}
+    </div>
   </section>
 );

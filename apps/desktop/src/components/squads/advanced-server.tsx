@@ -1,11 +1,9 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import Section from "@/components/settings/section";
 import { useChangeSyncServer } from "@/lib/squads/use-change-sync-server";
 import { useSquadsSignOut } from "@/lib/squads/use-squads";
 import { syncServerHost } from "@/lib/sync/server-url";
-import { cn } from "@/lib/utils";
 import { ConfirmSquadActionDialog } from "./confirm-squad-action-dialog";
 
 type AdvancedServerProps = {
@@ -31,53 +29,56 @@ export const AdvancedServer = ({
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   return (
-    <Section
-      className={cn(!signedIn && "xl:col-span-2")}
-      description={<span className='break-all font-mono'>{serverOrigin}</span>}
-      innerClassName='flex flex-1 flex-col gap-4'
-      title={t("squads.advanced.server")}>
-      <div className='space-y-1'>
-        <p className='font-bold text-sm'>
-          {t("squads.advanced.serverKnows", {
-            host: new URL(serverOrigin).host,
-          })}
-        </p>
-        <ul className='list-disc space-y-1 pl-5 text-muted-foreground text-sm'>
-          {SERVER_KNOWS.map((item) => (
-            <li key={item}>{t(`squads.advanced.known.${item}`)}</li>
-          ))}
-        </ul>
+    <>
+      <div className='flex flex-col gap-3'>
+        <div className='space-y-1'>
+          <p className='font-bold text-sm'>{t("squads.advanced.server")}</p>
+          <p className='break-all font-mono text-muted-foreground text-sm'>
+            {serverOrigin}
+          </p>
+        </div>
+        <div className='w-fit max-w-full space-y-1 rounded-md border border-border/50 px-4 py-3'>
+          <p className='font-semibold text-sm'>
+            {t("squads.advanced.serverKnows", {
+              host: new URL(serverOrigin).host,
+            })}
+          </p>
+          <ul className='list-disc space-y-1 pl-5 text-muted-foreground text-sm'>
+            {SERVER_KNOWS.map((item) => (
+              <li key={item}>{t(`squads.advanced.known.${item}`)}</li>
+            ))}
+          </ul>
+        </div>
       </div>
-      <div className='mt-auto flex flex-wrap justify-end gap-2 border-border/30 border-t pt-4'>
+      <div className='flex flex-wrap justify-end gap-2'>
         {signedIn && (
           <Button
             id='squads-sign-out'
             onClick={() => void signOut(serverOrigin)}
             size='sm'
-            variant='outline'>
+            variant='destructiveOutline'>
             {t("squads.account.signOut")}
           </Button>
         )}
         <Button
-          className='text-muted-foreground'
           disabled={changeServer.isPending}
           id='squads-change-server'
           onClick={() => setConfirmOpen(true)}
           size='sm'
-          variant='ghost'>
+          variant='outline'>
           {t("squads.advanced.changeServer")}
         </Button>
+        <ConfirmSquadActionDialog
+          actionLabel={t("squads.advanced.changeServerAction")}
+          description={t("squads.advanced.changeServerDescription")}
+          onConfirm={() => changeServer.mutate(null)}
+          onOpenChange={setConfirmOpen}
+          open={confirmOpen}
+          title={t("squads.advanced.changeServerTitle", {
+            host: syncServerHost(serverOrigin) ?? serverOrigin,
+          })}
+        />
       </div>
-      <ConfirmSquadActionDialog
-        actionLabel={t("squads.advanced.changeServerAction")}
-        description={t("squads.advanced.changeServerDescription")}
-        onConfirm={() => changeServer.mutate(null)}
-        onOpenChange={setConfirmOpen}
-        open={confirmOpen}
-        title={t("squads.advanced.changeServerTitle", {
-          host: syncServerHost(serverOrigin) ?? serverOrigin,
-        })}
-      />
-    </Section>
+    </>
   );
 };

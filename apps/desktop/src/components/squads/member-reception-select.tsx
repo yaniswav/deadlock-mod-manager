@@ -48,7 +48,9 @@ export const MemberReceptionSelect = ({
             setMemberReception(squadId, steamId, value);
         }}
         value={mode}>
-        <SelectTrigger className='h-8 w-72 max-w-full normal-case' id={id}>
+        <SelectTrigger
+          className='h-8 w-auto max-w-full gap-2 normal-case'
+          id={id}>
           <SelectValue>
             {inherited
               ? t("squads.member.receptionInherited", {

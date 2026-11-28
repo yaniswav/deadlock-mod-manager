@@ -90,7 +90,13 @@ export const SquadMemberRow = ({
             <MemberActivity activity={member.activity} />
           )}
         </div>
-        <div className='flex flex-wrap items-center gap-2'>
+        <div className='ml-auto flex flex-wrap items-center justify-end gap-2'>
+          {!isSelf && (
+            <MemberReceptionSelect
+              squadId={squad.id}
+              steamId={member.steamId}
+            />
+          )}
           {isSelf && (
             <Button
               onClick={() => setEditHeroesOpen(true)}
@@ -121,9 +127,6 @@ export const SquadMemberRow = ({
         <p className='text-muted-foreground text-sm'>
           {t(`squads.member.${skinsView}`)}
         </p>
-      )}
-      {!isSelf && (
-        <MemberReceptionSelect squadId={squad.id} steamId={member.steamId} />
       )}
       {!isSelf && <MemberReceptionStatus steamId={member.steamId} />}
       <ConfirmSquadActionDialog

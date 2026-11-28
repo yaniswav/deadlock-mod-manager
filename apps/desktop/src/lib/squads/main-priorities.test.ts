@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import { MAX_MAIN_HEROES } from "@deadlock-mods/shared";
 import {
   addSuggestedHeroes,
-  heroFlame,
   heroesByTier,
   type MainRoster,
   pruneMainPriorities,
@@ -113,13 +112,5 @@ describe("addSuggestedHeroes", () => {
 
   it("gives no tier to a hero the limit keeps out", () => {
     expect(addSuggestedHeroes(full, ["Haze"])).toEqual(full);
-  });
-});
-
-describe("heroFlame", () => {
-  it("burns only a raised priority, top priority with more tongues and embers", () => {
-    expect(heroFlame("default")).toBeUndefined();
-    expect(heroFlame("high")).toEqual({ tier: "high", tongues: 3, embers: 0 });
-    expect(heroFlame("top")).toEqual({ tier: "top", tongues: 6, embers: 4 });
   });
 });

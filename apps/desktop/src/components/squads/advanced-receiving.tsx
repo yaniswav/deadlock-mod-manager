@@ -1,17 +1,9 @@
 import { useTranslation } from "react-i18next";
-import { AdvancedExceptions } from "./advanced-exceptions";
 import { AdvancedGroup } from "./advanced-group";
 import { AdvancedReception } from "./advanced-reception";
+import { RefusedSkins } from "./refused-skins";
 
-type AdvancedReceivingProps = {
-  serverOrigin: string;
-  signedIn: boolean;
-};
-
-export const AdvancedReceiving = ({
-  serverOrigin,
-  signedIn,
-}: AdvancedReceivingProps) => {
+export const AdvancedReceiving = () => {
   const { t } = useTranslation();
 
   return (
@@ -20,7 +12,7 @@ export const AdvancedReceiving = ({
       id='squads-advanced-receiving'
       title={t("squads.advanced.receiving.title")}>
       <AdvancedReception />
-      <AdvancedExceptions serverOrigin={serverOrigin} signedIn={signedIn} />
+      <RefusedSkins />
     </AdvancedGroup>
   );
 };
