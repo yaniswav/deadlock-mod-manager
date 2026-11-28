@@ -72,7 +72,7 @@ export const MissingSkinsDialog = ({
             {t("squads.launchMissing.dontAskAgain")}
           </Label>
         </div>
-        <DialogFooter>
+        <DialogFooter className='flex-col gap-2 sm:flex-col sm:space-x-0'>
           <Button variant='ghost' onClick={cancel}>
             {t("squads.launchMissing.cancel")}
           </Button>

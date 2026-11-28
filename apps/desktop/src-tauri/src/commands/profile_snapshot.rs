@@ -75,18 +75,6 @@ pub async fn get_profile_vpk_snapshot(
   ProfileVpkSnapshot::read(&base, mods_store.as_deref())
 }
 
-/// The profile's manifest as it is on disk. Unlike the snapshot it neither
-/// repairs nor migrates the profile, so it is safe to read while the game runs.
-#[tauri::command]
-pub async fn read_profile_vpk_manifest(
-  profile_folder: Option<String>,
-) -> Result<ProfileVpkManifest, Error> {
-  let manager = MANAGER
-    .lock()
-    .map_err(|_| Error::BackgroundTaskFailed("Mod manager lock poisoned".to_string()))?;
-  manager.get_profile_vpk_manifest(profile_folder)
-}
-
 /// Forget mods whose every VPK was deleted outside DMM. Only mods that are
 /// still orphaned under the manager lock are dropped; their ids are returned.
 #[tauri::command]

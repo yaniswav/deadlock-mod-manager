@@ -7,7 +7,13 @@ import type { MissingSkinsAnswer } from "@/lib/squads/missing-skins-prompt";
 import en from "@/locales/en.json";
 
 const clicks = new Map<string, () => void>();
-const Plain = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
+const Plain = ({
+  children,
+  className,
+}: {
+  children?: ReactNode;
+  className?: string;
+}) => <div className={className}>{children}</div>;
 
 mock.module("@deadlock-mods/ui/components/dialog", () => ({
   Dialog: Plain,
@@ -74,6 +80,9 @@ describe("missing skins dialog", () => {
     expect(html).toContain("Alice: Haze, Monochrome Haze");
     expect(html).toContain("(44.00 MB)");
     expect(html).toContain("Bob: Vindicta</li>");
+    expect(html).toContain(
+      `<div class="flex-col gap-2 sm:flex-col sm:space-x-0"><button type="button">${en.squads.launchMissing.cancel}</button><button type="button">${en.squads.launchMissing.skip}</button><button type="button">${en.squads.launchMissing.download}</button></div>`,
+    );
     expect(answers).toEqual([
       { choice: "cancel", remember: false },
       { choice: "skip", remember: false },
