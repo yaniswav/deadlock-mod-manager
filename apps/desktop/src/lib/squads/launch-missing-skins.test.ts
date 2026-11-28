@@ -152,6 +152,7 @@ describe("launch missing skins", () => {
 
   it("keeps the friend's files and drops a skin that needs a choice or cannot be listed", async () => {
     const needsFileChoice = mock(noop);
+    const filesFound = mock((_remoteId: string) => undefined);
     const files = new Map([
       ["1", [file("haze.zip", 10), file("haze_alt.zip", 20)]],
       ["2", [file("mono.zip", 30)]],
@@ -173,6 +174,7 @@ describe("launch missing skins", () => {
           return listedFiles;
         },
         needsFileChoice,
+        filesFound,
         timeoutMs: 1000,
       },
     );
@@ -183,6 +185,11 @@ describe("launch missing skins", () => {
       ["wraith.zip"],
     ]);
     expect(needsFileChoice).toHaveBeenCalledWith("3", "Vindicta", undefined);
+    expect(filesFound.mock.calls.map(([remoteId]) => remoteId)).toEqual([
+      "1",
+      "2",
+      "5",
+    ]);
     expect(unlisted).toBe(1);
     expect(groupByMember(skins)).toEqual([
       {

@@ -1,4 +1,4 @@
-export const CLEAR_TIMEOUT_MS = 3000;
+const CLEAR_TIMEOUT_MS = 3000;
 
 type LeaveSyncServerDeps = {
   clearLoadout: (origin: string) => Promise<void>;

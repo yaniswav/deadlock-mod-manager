@@ -10,7 +10,7 @@ import { type ProvenanceRecord, sameRecord } from "@/lib/squads/provenance";
 export const RECEPTION_MODES = ["ignore", "ask", "auto"] as const;
 export type ReceptionMode = (typeof RECEPTION_MODES)[number];
 
-export const DEFAULT_RECEPTION_MODE: ReceptionMode = "ask";
+const DEFAULT_RECEPTION_MODE: ReceptionMode = "ask";
 
 export const isReceptionMode = (value: string): value is ReceptionMode =>
   RECEPTION_MODES.some((mode) => mode === value);

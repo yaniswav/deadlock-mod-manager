@@ -12,6 +12,7 @@ import {
   withTriedSelection,
 } from "./file-choice";
 import type { PublishedOffers } from "./reception-input";
+import type { Readiness } from "./execute-plan";
 import { dismissedKey } from "./reconcile";
 import type { SquadMemberState } from "./reconcile.types";
 import {
@@ -50,6 +51,8 @@ export const receptionSession = {
   announced: new Map<string, FriendSkin & Pick<SquadProposal, "key">>(),
   /** `dismissedKey`s of friend skins that could not go on unattended. */
   failed: new Set<string>(),
+  /** Skins a friend now shares with a file selection not tried yet. */
+  retrying: new Set<string>(),
 };
 
 let openModPage: (remoteId: string) => void = () => undefined;
@@ -84,24 +87,40 @@ export const clearFileChoice = (remoteId: string): void => {
   useNeedsFileChoice.setState({ mods });
 };
 
-/** A friend now sharing an untried file selection gets another try at a skin that failed for want of files. */
+/**
+ * A friend now sharing an untried file selection gets another try at a skin
+ * that failed for want of files. A skin already in the library needs no choice
+ * any more, and a failure to put it on stands.
+ */
 export const retrySharedFileChoices = (
   members: readonly SquadMemberState[],
+  inLibrary: ReadonlySet<string>,
 ): void => {
   const { mods } = useNeedsFileChoice.getState();
+  receptionSession.retrying.clear();
   for (const member of members) {
     for (const hero of member.published?.loadout.heroes ?? []) {
       for (const mod of hero.mods) {
         const choice = mods.get(mod.remoteId);
-        if (choice && !awaitsFileChoice(choice, mod.selectedFiles)) {
-          receptionSession.failed.delete(
-            dismissedKey(member.memberId, hero.heroKey, mod.remoteId),
-          );
+        if (!choice) continue;
+        if (inLibrary.has(mod.remoteId)) {
+          clearFileChoice(mod.remoteId);
+          continue;
         }
+        if (awaitsFileChoice(choice, mod.selectedFiles)) continue;
+        receptionSession.retrying.add(mod.remoteId);
+        receptionSession.failed.delete(
+          dismissedKey(member.memberId, hero.heroKey, mod.remoteId),
+        );
       }
     }
   }
 };
+
+/** A skin not in the library: it never goes on only while its shared selection is known to give no files. */
+export const undownloadedReadiness = (
+  shared: LoadoutMod | undefined,
+): Readiness => (shared && awaitsSharedFileChoice(shared) ? "never" : "notYet");
 
 /** Leaves the skin undownloaded this session; one toast, replaced as more are found, names them all. */
 export const markNeedsFileChoice = (
@@ -116,13 +135,16 @@ export const markNeedsFileChoice = (
     withTriedSelection(current.get(remoteId), modName, selectedFiles),
   );
   useNeedsFileChoice.setState({ mods });
+  receptionSession.retrying.delete(remoteId);
   logger
     .withMetadata({ remoteId })
     .info("A squad skin needs a file choice, so it is not downloaded");
   const inLibrary = new Set(
     usePersistedStore.getState().localMods.map((mod) => mod.remoteId),
   );
-  const pending = [...mods].filter(([id]) => !inLibrary.has(id));
+  const pending = [...mods].filter(
+    ([id]) => !inLibrary.has(id) && !receptionSession.retrying.has(id),
+  );
   const [only, ...others] = pending;
   toast.info(
     i18n.t("squads.reception.needsFileChoice", { count: pending.length }),
