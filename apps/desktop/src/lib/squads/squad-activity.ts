@@ -3,7 +3,7 @@ import type { SkipReason } from "./reconcile.types";
 
 export const MAX_SQUAD_ACTIVITY = 20;
 
-export type SquadActivityKind =
+type SquadActivityKind =
   | "placed"
   | "restored"
   | "proposed"
@@ -23,7 +23,7 @@ export type SquadActivityEvent = {
   key: string | null;
 };
 
-export type SquadActivityInput = Pick<SquadActivityEvent, "kind" | "heroKey"> &
+type SquadActivityInput = Pick<SquadActivityEvent, "kind" | "heroKey"> &
   Partial<Pick<SquadActivityEvent, "memberName" | "reason" | "key">>;
 
 type SquadActivityState = {

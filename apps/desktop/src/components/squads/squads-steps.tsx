@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 const STEPS = ["connect", "squad", "invite"] as const;
 
-export type SquadsStep = (typeof STEPS)[number];
+type SquadsStep = (typeof STEPS)[number];
 
 type SquadsStepsProps = {
   current: SquadsStep;

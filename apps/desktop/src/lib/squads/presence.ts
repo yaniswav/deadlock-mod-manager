@@ -1,4 +1,4 @@
-export const ONLINE_WINDOW_MS = 3 * 60_000;
+const ONLINE_WINDOW_MS = 3 * 60_000;
 
 export type Presence = "online" | "offline" | "unknown";
 export type MemberStatus = Presence | "playing";

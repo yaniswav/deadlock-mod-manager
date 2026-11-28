@@ -3,14 +3,9 @@ import { formatDistance } from "date-fns";
 import { memberStatus } from "./presence";
 import type { SquadActivityEvent } from "./squad-activity";
 
-export type SquadStatusState =
-  | "notSignedIn"
-  | "idle"
-  | "syncing"
-  | "error"
-  | "active";
+type SquadStatusState = "notSignedIn" | "idle" | "syncing" | "error" | "active";
 
-export type SquadStatusLine = {
+type SquadStatusLine = {
   key: string;
   params: Record<string, string | number>;
 };
@@ -51,7 +46,7 @@ const PRESENTATION = {
   Pick<SquadStatusView, "icon" | "tone">
 >;
 
-export const squadStatusState = ({
+const squadStatusState = ({
   signedIn,
   failed,
   syncing,
