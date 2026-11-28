@@ -15,16 +15,24 @@ const storeState: Pick<
   localMods: [],
 };
 
+const toastDescriptions: string[] = [];
+
 mock.module("@/lib/store", () => ({
   usePersistedStore: { getState: () => storeState },
 }));
 mock.module("@deadlock-mods/ui/components/sonner", () => ({
   toast: Object.assign(() => undefined, {
     dismiss: () => undefined,
-    info: () => undefined,
+    info: (_title: string, { description }: { description: string }) => {
+      toastDescriptions.push(description);
+    },
   }),
 }));
-mock.module("@/lib/i18n", () => ({ default: { t: (key: string) => key } }));
+mock.module("@/lib/i18n", () => ({
+  default: {
+    t: (key: string, params?: { mod?: string }) => params?.mod ?? key,
+  },
+}));
 mock.module("@/lib/logger", () => {
   const log = {
     withMetadata: () => log,
@@ -43,12 +51,14 @@ const {
   isProposalAccepted,
   launchReceptionBudget,
   markNeedsFileChoice,
+  needsFileChoice,
   receptionSession,
   requestReception,
   retrySharedFileChoices,
   setReceptionCycle,
   settleProposal,
   settleWithdrawnProposals,
+  undownloadedReadiness,
   useSquadProposals,
 } = await import("./reception");
 
@@ -316,15 +326,56 @@ describe("friend skins that need a file choice", () => {
     markNeedsFileChoice("multi", "Multi", undefined);
     receptionSession.failed.add(failedKey);
 
-    retrySharedFileChoices([sharing("multi")]);
+    retrySharedFileChoices([sharing("multi")], new Set());
     expect(receptionSession.failed.has(failedKey)).toBe(true);
 
-    retrySharedFileChoices([sharing("multi", ["b.zip", "a.zip"])]);
+    retrySharedFileChoices([sharing("multi", ["b.zip", "a.zip"])], new Set());
     expect(receptionSession.failed.has(failedKey)).toBe(false);
 
     markNeedsFileChoice("multi", "Multi", ["a.zip", "b.zip"]);
     receptionSession.failed.add(failedKey);
-    retrySharedFileChoices([sharing("multi", ["b.zip", "a.zip"])]);
+    retrySharedFileChoices([sharing("multi", ["b.zip", "a.zip"])], new Set());
     expect(receptionSession.failed.has(failedKey)).toBe(true);
+  });
+
+  it("stops retrying a skin once it is in the library and drops its stale entry, pass after pass", () => {
+    const ownedKey = dismissedKey("ivy", "haze", "owned");
+    markNeedsFileChoice("owned", "Owned", undefined);
+    receptionSession.failed.add(ownedKey);
+
+    for (let pass = 0; pass < 3; pass++) {
+      retrySharedFileChoices(
+        [sharing("owned", ["new.zip"])],
+        new Set(["owned"]),
+      );
+    }
+
+    expect(receptionSession.failed.has(ownedKey)).toBe(true);
+    expect(needsFileChoice("owned")).toBe(false);
+  });
+
+  it("waits instead of failing while an untried selection has not been downloaded yet", () => {
+    markNeedsFileChoice("waiting", "Waiting", undefined);
+
+    expect(
+      undownloadedReadiness({ remoteId: "waiting", submissionType: "mod" }),
+    ).toBe("never");
+    expect(
+      undownloadedReadiness({
+        remoteId: "waiting",
+        submissionType: "mod",
+        selectedFiles: ["new.zip"],
+      }),
+    ).toBe("notYet");
+    expect(undownloadedReadiness(undefined)).toBe("notYet");
+  });
+
+  it("leaves skins being retried with a new selection out of the toast", () => {
+    markNeedsFileChoice("first", "First", undefined);
+    retrySharedFileChoices([sharing("first", ["new.zip"])], new Set());
+    markNeedsFileChoice("second", "Second", undefined);
+
+    expect(toastDescriptions.at(-1)).not.toContain("First");
+    expect(toastDescriptions.at(-1)).toContain("Second");
   });
 });

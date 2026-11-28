@@ -48,7 +48,6 @@ import {
   isProposalAccepted,
   markNeedsFileChoice,
   type MissingSquadSkin,
-  needsFileChoice,
   type ReceptionTrigger,
   receptionSession,
   reportLaunchMissing,
@@ -56,6 +55,7 @@ import {
   type SquadProposal,
   settleProposal,
   settleWithdrawnProposals,
+  undownloadedReadiness,
   showProposalToast,
   useSquadProposals,
 } from "./reception";
@@ -230,6 +230,9 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
         : [];
     }),
   );
+  const sharedMods = new Map(
+    [...installs.values()].map(({ mod }) => [mod.remoteId, mod]),
+  );
   let manifest: Promise<VpkManifest | undefined> | undefined;
   const trees = new Map<string, ModFileTree | null>();
   // Read once the first time, with the user's own skins still installed, so
@@ -248,9 +251,7 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
   };
   const readinessOf = async (remoteId: string): Promise<Readiness> => {
     const mod = findMod(remoteId);
-    if (!mod) {
-      return needsFileChoice(remoteId) ? "never" : "notYet";
-    }
+    if (!mod) return undownloadedReadiness(sharedMods.get(remoteId));
     if (mod.status === ModStatus.Installed) return "ready";
     if (WAITING_STATUSES.has(mod.status) || awaitsDownload(mod.status)) {
       return "notYet";
@@ -535,7 +536,12 @@ const planAndApply = async (
       usePersistedStore.getState().forgetFriendSkinDismissals(stale);
     }
     settleWithdrawnProposals(publishedOffers(members));
-    retrySharedFileChoices(members);
+    retrySharedFileChoices(
+      members,
+      new Set(
+        usePersistedStore.getState().localMods.map((mod) => mod.remoteId),
+      ),
+    );
   }
   const friendSkins = friendSkinHeroes(members, records);
   const catalog =
