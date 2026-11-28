@@ -1,6 +1,6 @@
 # Releasing the custom build
 
-Fork-only runbook for the `release/custom` branch. Releases are signed Windows NSIS
+Fork-only runbook for the `squads` branch. Releases are signed Windows NSIS
 installers published on https://github.com/yaniswav/deadlock-mod-manager with their own
 updater channel (`latest.json` on the fork's latest release, signed with the fork's key).
 The app identifier is unchanged, so the custom installer upgrades an official install in place.
@@ -40,15 +40,15 @@ The app identifier is unchanged, so the custom installer upgrades an official in
 2. Set the version in `apps/desktop/package.json`, `apps/desktop/src-tauri/Cargo.toml`
    (`[package] version`) and the `deadlock-mod-manager` entry of `apps/desktop/Cargo.lock`
    (CI checks with `--locked`).
-3. Commit on `release/custom`, then tag and push:
+3. Commit on `squads`, then tag and push:
 
    ```sh
    git tag v2.5.1-sync.1
-   git push origin release/custom v2.5.1-sync.1
+   git push origin squads v2.5.1-sync.1
    ```
 
    The tag must equal `v` + the `package.json` version, or the workflow stops.
-   To rebuild an existing tag: `gh workflow run release-custom.yml -R yaniswav/deadlock-mod-manager --ref release/custom -f tag=v2.5.1-sync.1`
+   To rebuild an existing tag: `gh workflow run release-custom.yml -R yaniswav/deadlock-mod-manager --ref squads -f tag=v2.5.1-sync.1`
    (manual dispatch may require the workflow to exist on the fork's default branch).
 
 If the build compiles but publishing fails with `Resource not accessible by integration`, create the
@@ -63,7 +63,7 @@ The workflow publishes a normal (non-draft) release with the `-setup.exe`, its `
 ## Only the release workflow runs on the fork
 
 GitHub disabled Actions on this fork because the upstream workflows (schedules, deploys, nightly
-builds) waste compute here. `release/custom` keeps only `release-custom.yml`, and `release/custom` is
+builds) waste compute here. `squads` keeps only `release-custom.yml`, and `squads` is
 the fork's default branch so scheduled upstream workflows on `main` are never picked up. When
 merging upstream, keep deleting the other workflow files (`git rm .github/workflows/<other>.yml`).
 
@@ -83,10 +83,10 @@ git checkout main && git merge --ff-only upstream/main && git push origin main
 git checkout feature/friend-skin-sync && git rebase main   # resolve conflicts
 pnpm install && pnpm check-types && pnpm lint && cargo test   # cargo test from apps/desktop
 git push --force-with-lease origin feature/friend-skin-sync
-git checkout release/custom && git merge feature/friend-skin-sync
+git checkout squads && git merge feature/friend-skin-sync
 ```
 
-Keep the fork-specific values on `release/custom` when resolving conflicts (updater
+Keep the fork-specific values on `squads` when resolving conflicts (updater
 `pubkey` and `endpoints` in `tauri.conf.json`, the version), then bump the version per the
 rule above, commit, tag and push the tag.
 
