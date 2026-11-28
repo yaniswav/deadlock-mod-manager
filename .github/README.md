@@ -1,71 +1,169 @@
 # Deadlock Mod Manager, Squads build
 
-**Squads: wear your friends' skins in your own game.** This is a custom build of [Deadlock Mod Manager](https://github.com/deadlock-mod-manager/deadlock-mod-manager) with one added feature. You and your friends join a squad on a small sync server. Each member can share the hero skins they have on, and the app can put those skins on in your game too, so you see your friends the way they see themselves. Everything else is the regular Deadlock Mod Manager.
+**See your friends' skins in your game, and let them see yours.**
 
-![The Squads page with a squad of four members](../docs/squads/squads-overview.png)
+[![Latest release](https://img.shields.io/github/v/release/yaniswav/deadlock-mod-manager?label=latest%20release)](https://github.com/yaniswav/deadlock-mod-manager/releases/latest)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](../LICENSE.md)
+![Platform: Windows](https://img.shields.io/badge/platform-Windows-lightgrey)
 
-> All screenshots use fictional sample data: a local test server (`localhost:3011`), the squads "Friday crew" and "Weekend ranked", and the members Leo, Kai, Mara and Noor are made up. The skins are public catalog mods. The Advanced and status bar screenshots show the previous layout, with the earlier sample data (`sync.example.com`, "Friday night").
+This is an unofficial fork of [Deadlock Mod Manager](https://github.com/deadlock-mod-manager/deadlock-mod-manager), used by a small group of friends. It adds one opt-in feature, **Squads**. Everything else is the regular Deadlock Mod Manager. It is not endorsed by the Deadlock Mod Manager project or by Valve.
 
-## What it does
+![The Squads page: a squad of four, one friend in a match, one in the hideout, one offline](../docs/squads/squads-overview.png)
 
-- Create a squad, or join a friend's squad with an invite link or code.
-- See each member's shared skins, hero by hero, and the heroes they main.
-- Pick your main heroes in a game-style roster and give them a tier. Your squads get those heroes' skins, and when two friends main the same hero, the higher tier wears it first.
-- See who is online, who is in game, and, when the game reports it, who is in a match and on which hero.
-- Choose how friends' skins are received: ask first, put them on automatically, or never. Set a default and override it for any friend.
-- Get an Install / Ignore prompt when a friend shares a new skin.
-- Check the squad status from the status bar: server, squads, online friends, the last sync and the latest skin change.
-- Host the sync server yourself. It is a single container with one SQLite file.
+> The screenshots use made-up sample data: a local test server (`localhost:3011`), the squad "Friday crew" and the members Leo, Kai, Mara and Noor. The skins are public catalog mods.
 
-## Screenshots
+## What you get
 
-| | |
-| --- | --- |
-| ![Get started](../docs/squads/get-started.png) | ![Invite link](../docs/squads/invite-link.png) |
-| **Get started.** Three steps: connect to a server, create or join a squad, invite friends. The Share my skins switch sits in the page bar. | **Invite link.** The squad owner sends a link that expires. Anyone who has it can join, so keep it private. |
-| ![First-use questions](../docs/squads/first-use.png) | ![Friend skin proposal](../docs/squads/skin-proposal.png) |
-| **First use.** Two questions, nothing preselected. Until you answer, nothing of yours is shared and the app asks before putting a friend's skin on. | **Proposal.** In Ask mode, a new skin from a friend shows up as a notification and in their row, with Install and Ignore. When it would replace one of your own skins, it says so. |
-| ![Member states](../docs/squads/member-states.png) | ![Status bar tooltip](../docs/squads/status-bar.png) |
-| **Members.** In a match (with the hero), in the hideout, in game, or offline, with each member's main heroes and shared skins. | **Status bar.** The squad status at a glance, from any page. |
-| ![Advanced settings](../docs/squads/advanced-privacy.png) | ![Main heroes roster](../docs/squads/main-heroes.png) |
-| **Advanced.** The server, how friends' skins are received, NSFW skins from squads (blocked by default), and exactly what the server knows about you. | **Main heroes.** Pick up to 12 heroes. One chevron marks Priority, two mark Top priority. |
+### Your friends' skins, in your game
+
+When a friend shares the Haze skin they play with, your app can download that same skin from the mod catalog. You can have it ask you first (Install or Ignore) or put it on automatically. Each proposal tells you when it would replace a skin you already use.
+
+![A friend's skins offered in Ask mode, with Install and Ignore](../docs/squads/skin-proposal.png)
+
+### A main heroes roster, like the game's own
+
+Pick up to 12 heroes in a roster that looks like Deadlock's hero select screen, and mark them Priority or Top priority. Your squads get those heroes' skins. When two friends main the same hero, the higher priority wears it first.
+
+![The main heroes roster with Top priority and Priority badges](../docs/squads/main-heroes.png)
+
+Squad members show their mains next to their names. Gold chevrons mean Top priority and teal chevrons mean Priority.
+
+![Member names with their main heroes and priority badges](../docs/squads/hero-badges.png)
+
+### Who is online, in a match or in the hideout
+
+The page bar and each member row show who is online, who is in the hideout, and who is in a match and on which hero. You can hide your own activity and appear only as online.
+
+![Member rows: online, in a match as Haze, in the hideout, offline](../docs/squads/member-states.png)
+
+### A clear prompt when skins are missing at launch
+
+If you launch the game while friends' skins are not on your PC yet, the app tells you what is missing and how big it is. You can download them and launch, launch without them, or cancel.
+
+![The "Friends' skins are missing" dialog with sizes and three choices](../docs/squads/missing-skins.png)
+
+When a friend's skin has several files and they did not share which one they use, the app does not guess. It shows the skin in their row with a link to pick the file yourself.
+
+![A friend's skin that needs a file choice, with Open](../docs/squads/file-choice.png)
+
+### Invite links and squads you control
+
+Create a squad and send its invite link. The link expires, and a squad can last until you delete it or for a few hours. Owners can remove members, and anyone can leave at any time.
+
+![The invite dialog with a one-line link](../docs/squads/invite-link.png)
+
+### Privacy and safety built in
+
+- **Opt-in.** Nothing happens until you sign in to a server and join a squad. Your skins are shared only after you say yes.
+- **NSFW blocked by default.** Skins that are NSFW or not rated are blocked unless you allow them for squads and also show NSFW content in the app settings.
+- **Nothing changes while the game runs.** Skin changes wait until the game closes or until your next launch.
+- **Your skin comes first.** In automatic mode, a friend's skin never replaces a skin you put on yourself. Replacing one needs your choice in Ask mode.
+
+![First use: two questions, nothing preselected](../docs/squads/first-use.png)
 
 ## How it works
 
-1. **Connect.** Open an invite link from a friend, or enter the address of a sync server (yours or a friend's), then sign in with Steam.
-2. **Join a squad.** Create one and send the invite link, or join a friend's with their link or code.
-3. **Answer two questions once.** Share your skins with your squads or keep them to yourself. When a friend's skin is available, ask each time or put it on automatically.
-4. **Skins are exchanged as catalog references.** Each member's app publishes which catalog mods are active for each hero. Your app downloads the same mods from the catalog, like any other install.
-5. **Skins go on between games.** The app applies changes before launch or after the game closes, never while it runs. With "Only from friends who are online" on (the default), a friend's skin stays on only while their app is open. When they go offline, your own skin comes back the next time you launch the game.
+```mermaid
+flowchart LR
+  A[Your Mod Manager] <-- "skin ids, mains, online status" --> S[(Small sync server)]
+  S <-- "skin ids, mains, online status" --> B[Friends' Mod Managers]
+  C[Mod catalog] -- "mod files" --> A
+  C -- "mod files" --> B
+```
 
-## Install over your existing Deadlock Mod Manager
+Each app tells the sync server which catalog skins are active for each hero. Your app then downloads the same skins from the mod catalog, like any other install. The server never stores or sends mod files.
 
-1. Close Deadlock Mod Manager.
-2. Download the `-setup.exe` installer from the [Releases page of this fork](https://github.com/yaniswav/deadlock-mod-manager/releases).
-3. Run it. It upgrades the installed app in place, and your mods, profiles and settings are kept.
-4. Windows SmartScreen may warn you, because the installer is not Authenticode-signed. Click **More info**, then **Run anyway**.
+## Install
 
-After that, the app updates itself from this fork's releases rather than the official channel. Each release is based on an official version, with Squads added.
+1. Close Deadlock Mod Manager if it is running.
+2. Download the latest `-setup.exe` installer from the [Releases page](https://github.com/yaniswav/deadlock-mod-manager/releases/latest).
+3. Run it. It installs over your existing Deadlock Mod Manager and keeps your mods, profiles and settings.
+4. Windows SmartScreen may warn you, because the installer is not code-signed. Click **More info**, then **Run anyway**.
 
-## Privacy and safety
+After that, the app updates itself from this fork's releases. Each release is based on an official version, with Squads added.
 
-- **Opt-in.** Squads do nothing until you connect to a server and join a squad. Sharing your skins is off until you turn it on, and you can turn it off for all squads (the switch in the page bar) or for one.
-- **NSFW blocked by default.** Skins that are NSFW or not rated are blocked unless you allow them in Squads and also show NSFW content in the app settings.
-- **Your skins come first.** In automatic mode, a friend's skin never replaces a skin you put on yourself. It goes on only for heroes where you have no skin of your own. Replacing your own skin needs your choice in Ask mode, and the prompt says so.
-- **Nothing changes while the game runs.** Skin changes wait until the game closes or until the next launch.
-- **The server never sees mod files.** It stores catalog mod ids and file names only. The Advanced panel lists what it knows: your Steam ID, your name in squads, your active skins while you share them, when your app last talked to it, and your squads and their members.
-- **You can hide what you play.** Turn off "Show friends when I'm playing" and you appear only as online.
+**Going back to the official release:** download the official installer from the [official Releases page](https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases) and run it over this build (installing this build over the official one is tested; this direction should work the same way). Before you do, click **Use another server** under Advanced on the Squads page, so your shared skins are cleared from the server.
 
-## Host your own server
+## Get started in 3 steps
 
-The sync server is a single Docker container with one SQLite file, and it uses Steam sign-in. You need a domain and HTTPS. Access modes let you limit sign-in or squad creation to listed Steam accounts. See the [sync server hosting guide](../apps/sync-server/README.md).
+1. **Open Squads** in the sidebar.
+2. **Sign in with Steam.** Open an invite link from a friend, or enter the server address your squad uses.
+3. **Create or join a squad.** Create one and send the invite link, or join with a friend's link or code.
 
-## Status
+![The Get started guide on the Squads page](../docs/squads/get-started.png)
 
-This is a prototype. It has not been tested with many players or many squads yet. Windows is the only platform with release builds. Expect rough edges, and do not report problems with Squads to the official project.
+## Settings you control
 
-## This is a fork
+All of these live under **Advanced** on the Squads page.
 
-This is not the official Deadlock Mod Manager release, and its maintainers do not support it. The official project is at [deadlock-mod-manager/deadlock-mod-manager](https://github.com/deadlock-mod-manager/deadlock-mod-manager). The upstream README is unchanged in [README.md](../README.md).
+| Setting | Default |
+| --- | --- |
+| Share my skins with my squads (all squads, or one squad) | Off until you answer the first-use question |
+| When a friend's skin is available | Ask me, until you choose. Can be set per friend: ask, wear automatically, or do not use their skins |
+| Only from friends who are online | On |
+| Allow NSFW skins from squads | Off |
+| When friends' skins are missing at launch | Ask me |
+| Show friends when I'm playing | On |
+| Your main heroes | None: your squads get all your active skins until you pick some |
+| Your name in squads | Your Steam profile name |
 
-**AI assistance.** This feature was built with Claude Code (Anthropic) and reviewed by the maintainer of this fork.
+![The Advanced area: Sharing, Receiving, Account and server](../docs/squads/settings.png)
+
+## What the server knows
+
+The Account and server section lists it in the app. The server stores:
+
+- your Steam ID and your name in squads,
+- your main heroes and their priority,
+- the catalog ids and file names of the skins you share, while you share them,
+- when your app last talked to it, and whether your game is running (and, if you allow it, whether you are in a match or the hideout, and on which hero),
+- the squads you are in and who else is in them.
+
+It never receives mod files. The server for this group is hosted by the fork's author for friends. You enter the server address your squad uses. Self-hosting is possible, and a standalone server repository is coming.
+
+## FAQ
+
+**Is this official?**
+No. It is a fork maintained for a small group of friends. It is not endorsed by the Deadlock Mod Manager project or by Valve. Please do not report Squads problems to the official project.
+
+**Is it safe?**
+Skins come from the same mod catalog the app always uses, not from the server or from your friends' PCs. NSFW skins are blocked by default, and nothing is changed while the game runs. The installer is not code-signed, which is why SmartScreen warns you.
+
+**Does it work with the official app?**
+No. Everyone in a squad needs this build. Friends on the official app simply do not appear.
+
+**What if my friend has no skin for a hero?**
+Then nothing changes for that hero. You keep your own skin, or the default one.
+
+**What about NSFW skins?**
+They are blocked unless you turn on "Allow NSFW skins from squads" and also show NSFW content in the app settings. Skins without a rating are treated as NSFW.
+
+**What happens while the game runs?**
+Nothing changes in your game files. Skins go on or come off before your next launch or after the game closes.
+
+**How do I leave?**
+Leave a squad from its card, or turn off sharing for one squad or for all of them. To leave the server entirely, use **Use another server** under Advanced.
+
+**How do I remove my data?**
+**Use another server** clears your shared skins, your main heroes and your game status on the server, then signs you out. **Sign out** alone only ends your session. Leaving your squads removes you from them. To have your account record (Steam ID and name) deleted as well, ask the person who runs the server.
+
+## Status and roadmap
+
+**Done:** squads with invite links, sharing and receiving skins (Ask or Auto, per friend), the main heroes roster with priorities, online, hideout and in-match status, the launch prompt for missing skins, file-choice notices, and automatic updates from this fork.
+
+**Next:**
+
+- Keep my own skin on a hero, whatever friends share.
+- A warning for friends' skins outside my roster.
+- File choices inside a mod archive.
+- Faster background download of friends' skins, with a progress bar.
+- A discussion with the official project about integrating Squads.
+
+This is still a young feature, tested by a small group. Windows is the only platform with release builds.
+
+## Credits, license and disclaimers
+
+- Deadlock Mod Manager is made by the [official project](https://github.com/deadlock-mod-manager/deadlock-mod-manager) and its contributors. This fork only adds Squads. The upstream README is unchanged in [README.md](../README.md).
+- Licensed under the [GPL-3.0](../LICENSE.md), like the official project.
+- Deadlock is a trademark of Valve Corporation. This project is not affiliated with or endorsed by Valve.
+- Skins are made by their authors and come from the public mod catalog.
