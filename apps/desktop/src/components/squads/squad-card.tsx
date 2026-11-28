@@ -10,6 +10,7 @@ import {
 import { ConfirmSquadActionDialog } from "./confirm-squad-action-dialog";
 import { formatSquadDate } from "./format-squad-date";
 import { InviteCodeDialog } from "./invite-code-dialog";
+import { SquadSharingSwitch } from "./squad-sharing-switch";
 import { SquadMemberRow } from "./squad-member-row";
 
 const INVITE_EXPIRY_HOURS = 24;
@@ -77,7 +78,16 @@ export const SquadCard = ({ serverOrigin, squad, steamId }: SquadCardProps) => {
         </div>
       </div>
 
-      <ul className='divide-y'>
+      <SquadSharingSwitch
+        serverOrigin={serverOrigin}
+        sharesSkins={
+          squad.members.find((member) => member.steamId === steamId)
+            ?.sharesSkins
+        }
+        squadId={squad.id}
+      />
+
+      <ul className='divide-y border-t'>
         {squad.members.map((member) => (
           <SquadMemberRow
             canKick={isOwner && member.steamId !== steamId}

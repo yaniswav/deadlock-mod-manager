@@ -6,7 +6,6 @@ import {
   SelectValue,
 } from "@deadlock-mods/ui/components/select";
 import { useTranslation } from "react-i18next";
-import Section from "@/components/settings/section";
 import {
   SettingRow,
   SettingToggleRow,
@@ -41,10 +40,7 @@ export const AdvancedReception = () => {
   );
 
   return (
-    <Section
-      description={t("squads.advanced.friendsSkinsDescription")}
-      innerClassName='flex flex-col gap-4'
-      title={t("squads.advanced.friendsSkins")}>
+    <>
       <SettingRow title={t("squads.advanced.receptionDefault")}>
         <Select
           onValueChange={(value) => {
@@ -53,14 +49,14 @@ export const AdvancedReception = () => {
           value={receptionDefault ?? ""}>
           <SelectTrigger
             aria-label={t("squads.advanced.receptionDefault")}
-            className='h-8 w-52 normal-case'
+            className='h-8 w-auto min-w-52 gap-2 normal-case'
             id='select-squads-reception-default'>
             <SelectValue placeholder={t("squads.advanced.notChosen")} />
           </SelectTrigger>
           <SelectContent>
             {RECEPTION_MODES.map((mode) => (
               <SelectItem key={mode} value={mode}>
-                {t(`squads.member.receptionOptions.${mode}`)}
+                {t(`squads.member.receptionModes.${mode}`)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -88,7 +84,7 @@ export const AdvancedReception = () => {
           value={launchMissingSkins}>
           <SelectTrigger
             aria-label={t("squads.advanced.launchMissingSkins")}
-            className='h-8 w-52 normal-case'
+            className='h-8 w-auto min-w-52 gap-2 normal-case'
             id='select-squads-launch-missing-skins'>
             <SelectValue />
           </SelectTrigger>
@@ -101,6 +97,6 @@ export const AdvancedReception = () => {
           </SelectContent>
         </Select>
       </SettingRow>
-    </Section>
+    </>
   );
 };

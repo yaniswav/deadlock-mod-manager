@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import type { SyncServerStatus } from "@/lib/sync/server-status";
 import { MemberActivity } from "./member-activity";
 import type { OnlineFriends } from "./online-friends";
+import { ShareSkinsSwitch } from "./share-skins-switch";
 
 export type SquadsConnection = SyncServerStatus | "signedOut";
 
@@ -80,7 +81,10 @@ export const SquadsHeader = ({
           </p>
         ))}
       </div>
-      <div className='flex flex-wrap gap-2 empty:hidden'>{children}</div>
+      <div className='ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-2'>
+        <ShareSkinsSwitch />
+        <div className='flex flex-wrap gap-2 empty:hidden'>{children}</div>
+      </div>
     </div>
   );
 };

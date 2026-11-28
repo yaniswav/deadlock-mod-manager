@@ -6,7 +6,7 @@ import { Button } from "@deadlock-mods/ui/components/button";
 import { Input } from "@deadlock-mods/ui/components/input";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import Section from "@/components/settings/section";
+import { SettingRow } from "@/components/settings/setting-row";
 import { useUpdateDisplayName } from "@/lib/squads/use-squads";
 import { usePersistedStore } from "@/lib/store";
 
@@ -26,12 +26,9 @@ export const AdvancedDisplayName = ({
   const name = displayNameSchema.safeParse(value);
 
   return (
-    <Section
-      description={
-        <span id={NAME_DESCRIPTION_ID}>
-          {t("squads.advanced.displayNameDescription")}
-        </span>
-      }
+    <SettingRow
+      description={t("squads.advanced.displayNameDescription")}
+      descriptionId={NAME_DESCRIPTION_ID}
       title={t("squads.advanced.displayName")}>
       <form
         className='flex gap-2'
@@ -44,6 +41,7 @@ export const AdvancedDisplayName = ({
           aria-describedby={NAME_DESCRIPTION_ID}
           aria-label={t("squads.advanced.displayName")}
           autoComplete='off'
+          className='h-8 w-56'
           id={NAME_INPUT_ID}
           maxLength={MAX_DISPLAY_NAME_LENGTH}
           onChange={(event) => setDraft(event.target.value)}
@@ -51,11 +49,12 @@ export const AdvancedDisplayName = ({
         />
         <Button
           disabled={!name.success || name.data === sent || update.isPending}
+          size='sm'
           type='submit'
           variant='outline'>
           {t("squads.advanced.saveName")}
         </Button>
       </form>
-    </Section>
+    </SettingRow>
   );
 };

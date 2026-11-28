@@ -123,7 +123,7 @@ export const SquadList = ({
         </SquadsSteps>
       )}
       {hasSquads && (
-        <div className='grid items-start gap-4 2xl:grid-cols-2'>
+        <div className='flex flex-col gap-4'>
           {squads.data?.map((squad) => (
             <SquadCard
               key={squad.id}

@@ -33,11 +33,8 @@ export const SquadsAdvanced = ({
         </CollapsibleTrigger>
       </h2>
       <CollapsibleContent className='flex flex-col gap-8'>
-        <AdvancedSharing serverOrigin={serverOrigin} steamId={steamId} />
-        <AdvancedReceiving
-          serverOrigin={serverOrigin}
-          signedIn={steamId !== null}
-        />
+        <AdvancedSharing steamId={steamId} />
+        <AdvancedReceiving />
         <AdvancedAccount
           serverOrigin={serverOrigin}
           signedIn={steamId !== null}

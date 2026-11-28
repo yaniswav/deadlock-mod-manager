@@ -4436,6 +4436,8 @@
     },
     "header": {
       "signedInAs": "Signed in as {{name}}",
+      "shareSkins": "Share my skins with my squads",
+      "shareSkinsDescription": "Your active skins are sent to the sync server so your squads can see and use them. Turn this off to stop sharing in every squad.",
       "friendsOnline_one": "{{online}} of {{count}} friend online",
       "friendsOnline_other": "{{online}} of {{count}} friends online",
       "friendsOnlinePlaying_one": "{{online}} of {{count}} friend online, {{playing}} playing",
@@ -4493,7 +4495,7 @@
     },
     "firstUse": {
       "title": "How should squads handle skins?",
-      "description": "Answer once: it applies to every squad, and you can change it any time under Advanced.",
+      "description": "Answer once: it applies to every squad, and you can change it any time on the Squads page.",
       "shareQuestion": "Share your skins with your squads?",
       "share": {
         "share": "Yes, my squads can see and use my active skins",
@@ -4568,8 +4570,8 @@
       "members_other": "{{count}} members",
       "endsOn": "Ends {{date}}",
       "noExpiry": "Stays until its owner deletes it",
-      "shareHere": "Share my skins in {{name}}",
-      "shareHereDescription": "Members of this squad can see and use your active skins.",
+      "shareInThisSquad": "Share my skins in this squad",
+      "shareMasterOff": "Turn on Share my skins with my squads at the top of the page to share here.",
       "leave": "Leave",
       "delete": "Delete squad"
     },
@@ -4603,11 +4605,6 @@
       "editHeroes": "Edit heroes",
       "changeSkin": "Change skin",
       "reception": "Their skins",
-      "receptionOptions": {
-        "ignore": "Never",
-        "ask": "Ask me",
-        "auto": "Put on automatically"
-      },
       "receptionModes": {
         "ignore": "Do not use their skins",
         "ask": "Ask me before wearing their skins",
@@ -4666,13 +4663,8 @@
         "title": "Account & server",
         "description": "Your name in squads and the server they live on."
       },
-      "yourSkins": "Your skins",
-      "yourSkinsDescription": "Who can use them, and whether friends see you playing.",
       "mainHeroesSummary": "Squads see these next to your name and get their skins.",
       "mainHeroesNone": "None picked, so your squads get all your active skins.",
-      "friendsSkinsDescription": "Applies to every friend unless you choose otherwise.",
-      "exceptions": "Exceptions",
-      "exceptionsDescription": "Friends and skins you handle differently.",
       "server": "Sync server",
       "changeServer": "Use another server",
       "changeServerTitle": "Leave {{host}}?",
@@ -4705,11 +4697,8 @@
         "high": "Priority",
         "top": "Top priority"
       },
-      "friendsSkins": "Friends' skins",
       "receptionDefault": "When a friend's skin is available",
       "notChosen": "Ask me (not chosen yet)",
-      "perFriend": "Per friend",
-      "friendInSquad": "{{name}} in {{squad}}",
       "onlyWhenOnline": "Only from friends who are online",
       "onlyWhenOnlineDescription": "A friend's skins go on only while their app is open. When they go offline, your own skin comes back the next time you launch the game.",
       "launchMissingSkins": "When friends' skins are missing at launch",
@@ -4768,8 +4757,6 @@
     "skinSync": "Squads",
     "skinSyncDescription": "Share skins with your friends in squads. Everything about squads is on the Squads page.",
     "skinSyncOpenSquads": "Open Squads",
-    "shareSkins": "Share my skins with my squads",
-    "shareSkinsDescription": "Your active skins are sent to the sync server so your squads can see and use them. Turn this off to stop sharing in every squad.",
     "showWhenInGame": "Show friends when I'm playing",
     "showWhenInGameDescription": "Your squads see a controller badge while your game is running. Off: you only appear as online.",
     "showWhenInGameActivityHint": "Showing what you are playing needs Console Debug Log (launch option -condebug); without it friends only see that you are in game.",
