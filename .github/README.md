@@ -102,7 +102,8 @@ All of these live under **Advanced** on the Squads page.
 | When a friend's skin is available | Ask me, until you choose. Can be set per friend: ask, wear automatically, or do not use their skins |
 | Only from friends who are online | On |
 | Allow NSFW skins from squads | Off |
-| When friends' skins are missing at launch | Ask me |
+| Download friends' skins in the background | On. Skins your friends share are downloaded as soon as they appear, so Install is instant. Nothing is put on until you say so, or automatically if you chose that. Turn it off on a metered connection |
+| When friends' skins are missing at launch | Download them (with a progress bar and a Launch without them button). Existing installs keep the choice they already made |
 | Show friends when I'm playing | On |
 | Your main heroes | None: your squads get all your active skins until you pick some |
 | Your name in squads | Your Steam profile name |
@@ -119,7 +120,11 @@ The Account and server section lists it in the app. The server stores:
 - when your app last talked to it, and whether your game is running (and, if you allow it, whether you are in a match or the hideout, and on which hero),
 - the squads you are in and who else is in them.
 
-It never receives mod files. The server for this group is hosted by the fork's author for friends. You enter the server address your squad uses. Self-hosting is possible, and a standalone server repository is coming.
+It never receives mod files. The server for this group is hosted by the fork's author for friends. You enter the server address your squad uses. Self-hosting is possible: the server is a separate open source project, [deadlock-squads-server](https://github.com/yaniswav/deadlock-squads-server), with a deploy guide.
+
+## Self-hosting
+
+You can run your own server for your group: [deadlock-squads-server](https://github.com/yaniswav/deadlock-squads-server) is one small Bun process with one SQLite file, a Docker image and a step-by-step deploy guide. Then enter your server's address in the app instead of ours.
 
 ## FAQ
 
@@ -149,14 +154,13 @@ Leave a squad from its card, or turn off sharing for one squad or for all of the
 
 ## Status and roadmap
 
-**Done:** squads with invite links, sharing and receiving skins (Ask or Auto, per friend), the main heroes roster with priorities, online, hideout and in-match status, the launch prompt for missing skins, file-choice notices, and automatic updates from this fork.
+**Done:** squads with invite links, sharing and receiving skins (Ask or Auto, per friend), the main heroes roster with priorities, online, hideout and in-match status, background download of friends' skins with a progress bar, the launch step for missing skins, file-choice notices, and automatic updates from this fork.
 
 **Next:**
 
 - Keep my own skin on a hero, whatever friends share.
 - A warning for friends' skins outside my roster.
 - File choices inside a mod archive.
-- Faster background download of friends' skins, with a progress bar.
 - A discussion with the official project about integrating Squads.
 
 This is still a young feature, tested by a small group. Windows is the only platform with release builds.
