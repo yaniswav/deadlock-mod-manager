@@ -97,6 +97,17 @@ jobs:
           uploadUpdaterSignatures: true
           updaterJsonPreferNsis: true
 
+      - name: Publish a copy with a stable name
+        if: success()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $setup = Get-ChildItem "apps/desktop/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          Copy-Item $setup.FullName "Deadlock-Mod-Manager-Squads-setup.exe"
+          gh release upload $env:RELEASE_TAG "Deadlock-Mod-Manager-Squads-setup.exe" --clobber
+
       - name: Keep the installer if publishing failed
         if: always()
         uses: actions/upload-artifact@v4

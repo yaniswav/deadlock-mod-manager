@@ -67,6 +67,14 @@ builds) waste compute here. `release/custom` keeps only `release-custom.yml`, an
 the fork's default branch so scheduled upstream workflows on `main` are never picked up. When
 merging upstream, keep deleting the other workflow files (`git rm .github/workflows/<other>.yml`).
 
+## Stable download link
+
+Each release also gets a copy of the installer named `Deadlock-Mod-Manager-Squads-setup.exe`.
+`https://github.com/<owner>/<repo>/releases/latest/download/Deadlock-Mod-Manager-Squads-setup.exe`
+therefore always serves the latest published (non-prerelease) installer, and a short link on a
+web server can simply redirect to it. For a release built before this step existed, upload the
+copy by hand: download the `-setup.exe`, rename it, then `gh release upload <tag> <file> --clobber`.
+
 ## Integrating a new official release
 
 ```sh
