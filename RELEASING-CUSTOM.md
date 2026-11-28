@@ -60,6 +60,13 @@ failed job: the action then only uploads the assets. The installer is also kept 
 The workflow publishes a normal (non-draft) release with the `-setup.exe`, its `.sig` and
 `latest.json`. Installed custom builds pick it up through the updater.
 
+## Only the release workflow runs on the fork
+
+GitHub disabled Actions on this fork because the upstream workflows (schedules, deploys, nightly
+builds) waste compute here. `release/custom` keeps only `release-custom.yml`, and `release/custom` is
+the fork's default branch so scheduled upstream workflows on `main` are never picked up. When
+merging upstream, keep deleting the other workflow files (`git rm .github/workflows/<other>.yml`).
+
 ## Integrating a new official release
 
 ```sh
