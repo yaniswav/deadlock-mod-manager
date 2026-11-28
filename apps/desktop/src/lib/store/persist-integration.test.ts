@@ -572,3 +572,23 @@ describe("NSFW choice reset", () => {
     expect(usePersistedStore.getState().perItemNSFWOverrides).toEqual({});
   });
 });
+
+describe("hot reload", () => {
+  it("keeps the state file when a store instance that never hydrated changes", async () => {
+    seedFromVersion(15, seededState);
+    const { usePersistedStore } = await importStoreFreshly();
+    await usePersistedStore.persist.rehydrate();
+    const { flushPendingWrites } = await import("./storage");
+    await flushPendingWrites();
+    const onDisk = memory.get("local-config");
+
+    // Vite re-runs the store module on a hot update but keeps storage.ts.
+    const reloadedPath = "./index.ts?hot-update";
+    const reloaded: typeof import("./index") = await import(reloadedPath);
+    expect(reloaded.usePersistedStore).not.toBe(usePersistedStore);
+    reloaded.usePersistedStore.getState().setShowModUpdateBadges(false);
+    await flushPendingWrites();
+
+    expect(memory.get("local-config")).toBe(onDisk);
+  });
+});
