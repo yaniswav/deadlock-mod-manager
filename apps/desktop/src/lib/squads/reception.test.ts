@@ -1,16 +1,28 @@
 import { describe, expect, it, mock } from "bun:test";
 import { setImmediate } from "node:timers/promises";
-import type { SyncServerState } from "@/lib/store/slices/sync-server";
+import type { State } from "@/lib/store";
+import { createProfileId } from "@/types/profiles";
+import type { SquadProposal } from "./reception";
+import { dismissedKey } from "./reconcile";
+import type { SquadMemberState } from "./reconcile.types";
 
-const storeState: Pick<SyncServerState, "syncServerUrl"> = {
+const storeState: Pick<
+  State,
+  "syncServerUrl" | "dismissFriendSkin" | "localMods"
+> = {
   syncServerUrl: "https://sync.example.com",
+  dismissFriendSkin: () => undefined,
+  localMods: [],
 };
 
 mock.module("@/lib/store", () => ({
   usePersistedStore: { getState: () => storeState },
 }));
 mock.module("@deadlock-mods/ui/components/sonner", () => ({
-  toast: Object.assign(() => undefined, { dismiss: () => undefined }),
+  toast: Object.assign(() => undefined, {
+    dismiss: () => undefined,
+    info: () => undefined,
+  }),
 }));
 mock.module("@/lib/i18n", () => ({ default: { t: (key: string) => key } }));
 mock.module("@/lib/logger", () => {
@@ -24,10 +36,20 @@ mock.module("@/lib/logger", () => {
 });
 
 const {
+  acceptProposal,
+  announceProposal,
   changingFiles,
+  ignoreProposal,
+  isProposalAccepted,
   launchReceptionBudget,
+  markNeedsFileChoice,
+  receptionSession,
   requestReception,
+  retrySharedFileChoices,
   setReceptionCycle,
+  settleProposal,
+  settleWithdrawnProposals,
+  useSquadProposals,
 } = await import("./reception");
 
 const notCancelled = new AbortController().signal;
@@ -158,5 +180,151 @@ describe("squad reception queue", () => {
     await launchReceptionBudget(notCancelled, 1).receive();
 
     expect(ran).toEqual([]);
+  });
+});
+
+const proposal = (
+  memberId: string,
+  remoteId: string,
+  replacesOwnSkin = false,
+): SquadProposal => ({
+  key: `${replacesOwnSkin ? "propose-own" : "propose"}:${memberId}:haze:${remoteId}`,
+  profileId: createProfileId("profile-a"),
+  memberId,
+  memberName: memberId,
+  heroKey: "haze",
+  remoteId,
+  modName: remoteId,
+  replacesOwnSkin,
+});
+const accepted = (entry: SquadProposal) =>
+  isProposalAccepted(useSquadProposals.getState().accepted, entry);
+
+describe("squad proposal notices", () => {
+  it("announces a proposal once, and again when the pick or the question changes", () => {
+    expect(announceProposal(proposal("alice", "h1"))).toBe(true);
+    expect(announceProposal(proposal("alice", "h1"))).toBe(false);
+    expect(announceProposal(proposal("alice", "h2"))).toBe(true);
+    expect(announceProposal(proposal("alice", "h1"))).toBe(true);
+    expect(announceProposal(proposal("alice", "h1", true))).toBe(true);
+    expect(announceProposal(proposal("bob", "h1"))).toBe(true);
+  });
+
+  it("keeps an answer until the skin is refused, then asks again if it is offered again", () => {
+    setReceptionCycle(null);
+    const offer = proposal("carol", "h1");
+    acceptProposal(offer);
+
+    expect(announceProposal(offer)).toBe(false);
+    expect(accepted(offer)).toBe(true);
+
+    settleProposal(offer);
+
+    expect(accepted(offer)).toBe(false);
+    expect(announceProposal(offer)).toBe(true);
+  });
+
+  it("asks again about an ignored skin offered later", () => {
+    const offer = proposal("dave", "h1");
+    announceProposal(offer);
+    ignoreProposal(offer);
+
+    expect(announceProposal(offer)).toBe(true);
+  });
+
+  it("drops the answer to a pick the friend replaced", () => {
+    setReceptionCycle(null);
+    const first = proposal("erin", "h1");
+    acceptProposal(first);
+    announceProposal(proposal("erin", "h2"));
+
+    expect(accepted(first)).toBe(false);
+    expect(announceProposal(first)).toBe(true);
+  });
+
+  it("voids an Install answer once the friend stops listing the skin, installed or still downloading, so listing it again asks again", () => {
+    setReceptionCycle(null);
+    const offer = proposal("frank", "h1");
+    const otherProfile = { ...offer, profileId: createProfileId("profile-b") };
+    acceptProposal(offer);
+    acceptProposal(otherProfile);
+
+    settleWithdrawnProposals({
+      publishing: new Set(["frank"]),
+      offered: new Set([dismissedKey("frank", "haze", "h2")]),
+    });
+
+    expect(accepted(offer)).toBe(false);
+    expect(accepted(otherProfile)).toBe(false);
+    expect(announceProposal(offer)).toBe(true);
+  });
+
+  it("keeps the answer while the friend still lists the skin, even unpublished for a while", () => {
+    setReceptionCycle(null);
+    const offer = proposal("gina", "h1");
+    acceptProposal(offer);
+
+    settleWithdrawnProposals({
+      publishing: new Set(["gina"]),
+      offered: new Set([dismissedKey("gina", "haze", "h1")]),
+    });
+    settleWithdrawnProposals({ publishing: new Set(), offered: new Set() });
+
+    expect(accepted(offer)).toBe(true);
+    expect(announceProposal(offer)).toBe(false);
+  });
+
+  it("announces an unanswered proposal again, once, after the friend removes and re-adds it", () => {
+    const offer = proposal("hugo", "h1");
+    announceProposal(offer);
+
+    settleWithdrawnProposals({
+      publishing: new Set(["hugo"]),
+      offered: new Set(),
+    });
+
+    expect(announceProposal(offer)).toBe(true);
+    expect(announceProposal(offer)).toBe(false);
+  });
+});
+
+const sharing = (
+  remoteId: string,
+  selectedFiles?: string[],
+): SquadMemberState => ({
+  memberId: "ivy",
+  mode: "auto",
+  online: true,
+  published: {
+    revision: 1,
+    loadout: {
+      version: "1",
+      heroes: [
+        {
+          heroKey: "haze",
+          mods: [{ remoteId, submissionType: "mod", selectedFiles }],
+        },
+      ],
+    },
+  },
+});
+
+describe("friend skins that need a file choice", () => {
+  const failedKey = dismissedKey("ivy", "haze", "multi");
+
+  it("tries again once the friend shares a new file choice, and only once per choice", () => {
+    markNeedsFileChoice("multi", "Multi", undefined);
+    receptionSession.failed.add(failedKey);
+
+    retrySharedFileChoices([sharing("multi")]);
+    expect(receptionSession.failed.has(failedKey)).toBe(true);
+
+    retrySharedFileChoices([sharing("multi", ["b.zip", "a.zip"])]);
+    expect(receptionSession.failed.has(failedKey)).toBe(false);
+
+    markNeedsFileChoice("multi", "Multi", ["a.zip", "b.zip"]);
+    receptionSession.failed.add(failedKey);
+    retrySharedFileChoices([sharing("multi", ["b.zip", "a.zip"])]);
+    expect(receptionSession.failed.has(failedKey)).toBe(true);
   });
 });

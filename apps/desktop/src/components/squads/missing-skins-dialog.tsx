@@ -52,7 +52,7 @@ export const MissingSkinsDialog = ({
                 mods: group.modNames.join(", "),
               })}
               {group.bytes > 0 && (
-                <span className='text-muted-foreground'>
+                <span className='whitespace-nowrap text-muted-foreground tabular-nums'>
                   {" "}
                   {t("squads.launchMissing.size", {
                     size: formatSize(group.bytes),

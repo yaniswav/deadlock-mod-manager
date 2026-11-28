@@ -236,7 +236,7 @@ describe("planReconciliation", () => {
         ).toEqual([
           {
             kind: "skip",
-            key: "skip-offline:alice:haze:h1:1",
+            key: "skip-offline:alice:haze:h1",
             heroKey: "haze",
             memberId: "alice",
             remoteId: "h1",
@@ -267,7 +267,7 @@ describe("planReconciliation", () => {
         },
         {
           kind: "skip",
-          key: "skip-offline:alice:haze:h1:1",
+          key: "skip-offline:alice:haze:h1",
           heroKey: "haze",
           memberId: "alice",
           remoteId: "h1",
@@ -311,7 +311,7 @@ describe("planReconciliation", () => {
       expect(actions).toEqual([
         {
           kind: "skip",
-          key: "skip-own-skin:alice:haze:h1:1",
+          key: "skip-own-skin:alice:haze:h1",
           heroKey: "haze",
           memberId: "alice",
           remoteId: "h1",
@@ -383,11 +383,55 @@ describe("planReconciliation", () => {
             member("bob", "auto", { haze: ["h2"] }),
           ],
           verdicts: { h1: allowed(), h2: allowed() },
-          reportedKeys: ["propose:alice:haze:h1:1"],
+          reportedKeys: ["propose:alice:haze:h1"],
         }),
       );
 
       expect(actions).toEqual([]);
+    });
+
+    it("stays silent about unchanged proposals and skips after the friend changes another skin", () => {
+      const before = scenario({
+        members: [
+          member("alice", "ask", { haze: ["h1"], vindicta: ["v1"] }, 1),
+          member("bob", "auto", { paradox: ["p1"] }, 1),
+        ],
+        activeSkins: { paradox: ["mine"] },
+        verdicts: { h1: allowed(), v1: allowed(), p1: allowed() },
+      });
+      const shown = apply(before, plan(before));
+
+      const actions = plan({
+        ...shown,
+        members: [
+          member("alice", "ask", { haze: ["h1"], vindicta: ["v2"] }, 2),
+          member("bob", "auto", { paradox: ["p1"] }, 2),
+        ],
+        verdicts: { ...shown.verdicts, v2: allowed() },
+      });
+
+      expect(
+        actions.map((action) =>
+          action.kind === "propose" ? action.install.mod.remoteId : action.kind,
+        ),
+      ).toEqual(["v2"]);
+    });
+
+    it("announces a changed pick once", () => {
+      const start = scenario({
+        members: [member("alice", "ask", { haze: ["h1"] }, 1)],
+        verdicts: { h1: allowed(), h2: allowed() },
+      });
+      const first = findAction(plan(start), "propose");
+      const changed = {
+        ...apply(start, [first]),
+        members: [member("alice", "ask", { haze: ["h2"] }, 2)],
+      };
+
+      const again = plan(changed);
+
+      expect(findAction(again, "propose").install.mod.remoteId).toBe("h2");
+      expect(plan(apply(changed, again))).toEqual([]);
     });
 
     it("does nothing when the friend's skin is already the user's own", () => {
@@ -625,7 +669,7 @@ describe("planReconciliation", () => {
       expect(actions).toEqual([
         {
           kind: "skip",
-          key: `skip-${reason}:alice:haze:h1:1`,
+          key: `skip-${reason}:alice:haze:h1`,
           heroKey: "haze",
           memberId: "alice",
           remoteId: "h1",
@@ -753,7 +797,7 @@ describe("planReconciliation", () => {
         expect(plan(dismissedH1(mode))).toEqual([
           {
             kind: "skip",
-            key: "skip-dismissed:alice:haze:h1:1",
+            key: "skip-dismissed:alice:haze:h1",
             heroKey: "haze",
             memberId: "alice",
             remoteId: "h1",
@@ -1002,7 +1046,7 @@ describe("planReconciliation", () => {
         { kind: "release", record: stale },
         {
           kind: "skip",
-          key: "skip-own-skin:alice:haze:h1:1",
+          key: "skip-own-skin:alice:haze:h1",
           heroKey: "haze",
           memberId: "alice",
           remoteId: "h1",

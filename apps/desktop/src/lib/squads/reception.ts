@@ -6,7 +6,14 @@ import type { SquadSkinsOutcome } from "@/lib/launch-progress";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import type { ProfileId } from "@/types/profiles";
+import {
+  awaitsFileChoice,
+  type FileChoice,
+  withTriedSelection,
+} from "./file-choice";
+import type { PublishedOffers } from "./reception-input";
 import { dismissedKey } from "./reconcile";
+import type { SquadMemberState } from "./reconcile.types";
 import {
   latestActivityId,
   placedSince,
@@ -17,6 +24,9 @@ const logger = createLogger("squad-reception");
 
 export const LAUNCH_RECEPTION_TIMEOUT_MS = 4000;
 const PROPOSAL_TOAST_MS = 20_000;
+const NEEDS_FILE_CHOICE_TOAST_ID = "squad-needs-file-choice";
+/** Clear of the page bar, where the Squads page keeps its controls. */
+const SQUAD_TOAST_POSITION = "bottom-right";
 
 export type ReceptionTrigger =
   | "startup"
@@ -36,10 +46,10 @@ export type ReceptionCycle = (
 export const receptionSession = {
   /** Notice keys already shown or logged. */
   shown: new Set<string>(),
+  /** The proposal last announced per profile, friend and hero. */
+  announced: new Map<string, FriendSkin & Pick<SquadProposal, "key">>(),
   /** `dismissedKey`s of friend skins that could not go on unattended. */
   failed: new Set<string>(),
-  /** Friend skins whose files cannot be picked without asking. */
-  undownloadable: new Set<string>(),
 };
 
 let openModPage: (remoteId: string) => void = () => undefined;
@@ -49,25 +59,89 @@ export const setModPageOpener = (open: (remoteId: string) => void): void => {
   openModPage = open;
 };
 
-/** Leaves the skin undownloaded this session and says so once. */
+/** Friend skins whose files cannot be picked without asking, by remote id. */
+export const useNeedsFileChoice = create<{
+  mods: ReadonlyMap<string, FileChoice>;
+}>()(() => ({ mods: new Map() }));
+
+export const needsFileChoice = (remoteId: string): boolean =>
+  useNeedsFileChoice.getState().mods.has(remoteId);
+
+/** True when this copy's file selection was already tried and gave no files. */
+export const awaitsSharedFileChoice = ({
+  remoteId,
+  selectedFiles,
+}: Pick<LoadoutMod, "remoteId" | "selectedFiles">): boolean =>
+  awaitsFileChoice(
+    useNeedsFileChoice.getState().mods.get(remoteId),
+    selectedFiles,
+  );
+
+export const clearFileChoice = (remoteId: string): void => {
+  if (!needsFileChoice(remoteId)) return;
+  const mods = new Map(useNeedsFileChoice.getState().mods);
+  mods.delete(remoteId);
+  useNeedsFileChoice.setState({ mods });
+};
+
+/** A friend now sharing an untried file selection gets another try at a skin that failed for want of files. */
+export const retrySharedFileChoices = (
+  members: readonly SquadMemberState[],
+): void => {
+  const { mods } = useNeedsFileChoice.getState();
+  for (const member of members) {
+    for (const hero of member.published?.loadout.heroes ?? []) {
+      for (const mod of hero.mods) {
+        const choice = mods.get(mod.remoteId);
+        if (choice && !awaitsFileChoice(choice, mod.selectedFiles)) {
+          receptionSession.failed.delete(
+            dismissedKey(member.memberId, hero.heroKey, mod.remoteId),
+          );
+        }
+      }
+    }
+  }
+};
+
+/** Leaves the skin undownloaded this session; one toast, replaced as more are found, names them all. */
 export const markNeedsFileChoice = (
   remoteId: string,
   modName: string,
+  selectedFiles: readonly string[] | undefined,
 ): void => {
-  if (receptionSession.undownloadable.has(remoteId)) return;
-  receptionSession.undownloadable.add(remoteId);
+  const current = useNeedsFileChoice.getState().mods;
+  if (awaitsFileChoice(current.get(remoteId), selectedFiles)) return;
+  const mods = new Map(current).set(
+    remoteId,
+    withTriedSelection(current.get(remoteId), modName, selectedFiles),
+  );
+  useNeedsFileChoice.setState({ mods });
   logger
     .withMetadata({ remoteId })
     .info("A squad skin needs a file choice, so it is not downloaded");
-  toast.info(i18n.t("squads.reception.needsFileChoice"), {
-    description: i18n.t("squads.reception.needsFileChoiceBody", {
-      mod: modName,
-    }),
-    action: {
-      label: i18n.t("squads.reception.openMod"),
-      onClick: () => openModPage(remoteId),
+  const inLibrary = new Set(
+    usePersistedStore.getState().localMods.map((mod) => mod.remoteId),
+  );
+  const pending = [...mods].filter(([id]) => !inLibrary.has(id));
+  const [only, ...others] = pending;
+  toast.info(
+    i18n.t("squads.reception.needsFileChoice", { count: pending.length }),
+    {
+      id: NEEDS_FILE_CHOICE_TOAST_ID,
+      position: SQUAD_TOAST_POSITION,
+      description: i18n.t("squads.reception.needsFileChoiceBody", {
+        count: pending.length,
+        mod: pending.map(([, choice]) => choice.name).join(", "),
+      }),
+      action:
+        only && others.length === 0
+          ? {
+              label: i18n.t("squads.reception.openMod"),
+              onClick: () => openModPage(only[0]),
+            }
+          : undefined,
     },
-  });
+  );
 };
 
 /** A friend's skin the launch would put on, if only it were downloaded. */
@@ -121,6 +195,61 @@ export const isProposalAccepted = (
   accepted: ReadonlySet<string>,
   proposal: Pick<SquadProposal, "profileId" | "key">,
 ): boolean => accepted.has(acceptedKey(proposal));
+
+type FriendSkin = Pick<
+  SquadProposal,
+  "profileId" | "memberId" | "heroKey" | "remoteId"
+>;
+
+const proposalSlot = ({ profileId, memberId, heroKey }: FriendSkin) =>
+  [profileId, memberId, heroKey].join(":");
+
+const dropAcceptance = (profileId: ProfileId, key: string) =>
+  useSquadProposals.setState(({ accepted }) => {
+    const next = new Set(accepted);
+    next.delete(acceptedKey({ profileId, key }));
+    return { accepted: next };
+  });
+
+/**
+ * True when the proposal differs from the one last announced for its friend
+ * and hero, whose answer then no longer holds. An unchanged proposal stays
+ * quiet whatever else the friend changes.
+ */
+export const announceProposal = (proposal: SquadProposal): boolean => {
+  const slot = proposalSlot(proposal);
+  const previous = receptionSession.announced.get(slot);
+  if (previous?.key === proposal.key) return false;
+  receptionSession.announced.set(slot, proposal);
+  if (previous) dropAcceptance(proposal.profileId, previous.key);
+  return true;
+};
+
+/** Answers about skins a friend still publishing no longer lists stop holding: listed again, they are asked again. */
+export const settleWithdrawnProposals = ({
+  publishing,
+  offered,
+}: PublishedOffers): void => {
+  for (const proposal of receptionSession.announced.values()) {
+    if (
+      publishing.has(proposal.memberId) &&
+      !offered.has(
+        dismissedKey(proposal.memberId, proposal.heroKey, proposal.remoteId),
+      )
+    ) {
+      settleProposal(proposal);
+    }
+  }
+};
+
+/** The skin was refused or taken off: offered again, it is a new question. */
+export const settleProposal = (skin: FriendSkin): void => {
+  const slot = proposalSlot(skin);
+  const announced = receptionSession.announced.get(slot);
+  if (announced?.remoteId !== skin.remoteId) return;
+  receptionSession.announced.delete(slot);
+  dropAcceptance(skin.profileId, announced.key);
+};
 
 let cycle: ReceptionCycle | null = null;
 let tail: Promise<void> = Promise.resolve();
@@ -270,6 +399,7 @@ const proposalToastId = (proposal: SquadProposal) =>
 
 /** The next cycle plans afresh and swaps only if the proposal still stands. */
 export const acceptProposal = (proposal: SquadProposal): void => {
+  announceProposal(proposal);
   useSquadProposals.setState(({ accepted }) => ({
     accepted: new Set(accepted).add(acceptedKey(proposal)),
   }));
@@ -283,6 +413,7 @@ export const ignoreProposal = (proposal: SquadProposal): void => {
     .dismissFriendSkin(
       dismissedKey(proposal.memberId, proposal.heroKey, proposal.remoteId),
     );
+  settleProposal(proposal);
   toast.dismiss(proposalToastId(proposal));
   const { proposals, setProposals } = useSquadProposals.getState();
   setProposals(proposals.filter((entry) => entry.key !== proposal.key));
@@ -295,6 +426,7 @@ export const showProposalToast = (proposal: SquadProposal): void => {
   });
   toast(i18n.t("squads.reception.proposalTitle", { hero: proposal.heroKey }), {
     id: proposalToastId(proposal),
+    position: SQUAD_TOAST_POSITION,
     description: proposal.replacesOwnSkin
       ? `${body} ${i18n.t("squads.reception.replacesOwnSkin", { hero: proposal.heroKey })}`
       : body,

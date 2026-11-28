@@ -78,7 +78,6 @@ const blockReason = (
 
 type MemberSkins = {
   passing: LoadoutMod[];
-  revision: number;
   blocked: { mod: LoadoutMod; reason: SkipReason }[];
 };
 
@@ -89,11 +88,7 @@ const memberSkins = (
   input: PlanContext,
   countOffline: boolean,
 ): MemberSkins => {
-  const skins: MemberSkins = {
-    passing: [],
-    revision: member.published?.revision ?? 0,
-    blocked: [],
-  };
+  const skins: MemberSkins = { passing: [], blocked: [] };
   if (member.mode === "ignore") return skins;
   const mods =
     member.published?.loadout.heroes.find((hero) => hero.heroKey === heroKey)
@@ -121,13 +116,13 @@ const memberSkins = (
 const tierOf = (member: SquadMemberState | undefined, heroKey: string) =>
   member ? TIER_RANK[heroTier(member.priorities, heroKey)] : -1;
 
+/** Not tied to the loadout revision: a friend changing another skin does not make this notice new. */
 const noticeKey = (
   kind: string,
   memberId: string,
   heroKey: string,
   remoteId: string,
-  revision: number,
-) => [kind, memberId, heroKey, remoteId, revision].join(":");
+) => [kind, dismissedKey(memberId, heroKey, remoteId)].join(":");
 
 class PlanBuilder {
   readonly actions: ReconcileAction[] = [];
@@ -139,16 +134,9 @@ class PlanBuilder {
     member: SquadMemberState,
     heroKey: string,
     remoteId: string,
-    revision: number,
     reason: SkipReason,
   ) {
-    const key = noticeKey(
-      `skip-${reason}`,
-      member.memberId,
-      heroKey,
-      remoteId,
-      revision,
-    );
+    const key = noticeKey(`skip-${reason}`, member.memberId, heroKey, remoteId);
     if (this.input.reportedKeys.has(key)) return;
     this.actions.push({
       kind: "skip",
@@ -259,14 +247,9 @@ const planHero = (
   if (kept) return;
 
   for (const member of ranked) {
-    const { passing, revision, blocked } = memberSkins(
-      member,
-      heroKey,
-      input,
-      true,
-    );
+    const { passing, blocked } = memberSkins(member, heroKey, input, true);
     for (const { mod, reason } of blocked) {
-      plan.skip(member, heroKey, mod.remoteId, revision, reason);
+      plan.skip(member, heroKey, mod.remoteId, reason);
     }
     const [pick] = passing;
     if (!pick) continue;
@@ -288,7 +271,7 @@ const planHero = (
     };
     if (member.mode === "auto") {
       if (ownSkins.length > 0) {
-        plan.skip(member, heroKey, pick.remoteId, revision, "own-skin");
+        plan.skip(member, heroKey, pick.remoteId, "own-skin");
       } else {
         plan.install(install);
       }
@@ -302,7 +285,6 @@ const planHero = (
       member.memberId,
       heroKey,
       pick.remoteId,
-      revision,
     );
     if (!input.reportedKeys.has(key)) {
       plan.actions.push({

@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { Loadout, LoadoutMod } from "@deadlock-mods/shared";
+import type { QueryKey } from "@tanstack/react-query";
 import { ModCategory } from "@/lib/constants";
 import { placeholderModFromManifest } from "@/lib/store/utils/manifest-install-state";
 import { type LocalMod, type ModDownloadItem, ModStatus } from "@/types/mods";
@@ -11,6 +12,7 @@ mock.module("@/hooks/use-install-with-collection", () => ({
 }));
 mock.module("@/lib/sync/use-sync-auth", () => ({
   subscribeSyncLoginResults: () => () => undefined,
+  useSyncLogout: () => undefined,
 }));
 mock.module("@deadlock-mods/ui/components/sonner", () => ({
   toast: Object.assign(() => undefined, {
@@ -22,9 +24,15 @@ mock.module("@deadlock-mods/ui/components/sonner", () => ({
   }),
 }));
 const actualClient = await import("@/lib/client");
+const invalidated: QueryKey[] = [];
 mock.module("@/lib/client", () => ({
   ...actualClient,
-  queryClient: { fetchQuery: async () => ({ signedIn: true }) },
+  queryClient: {
+    fetchQuery: async () => ({ signedIn: true }),
+    invalidateQueries: async ({ queryKey }: { queryKey: QueryKey }) => {
+      invalidated.push(queryKey);
+    },
+  },
 }));
 
 const installedVpks = [
@@ -109,6 +117,13 @@ describe("syncLoadout", () => {
         selectedFiles: ["minajaeflare_alt_makeup_60a3a.zip"],
       },
     ]);
+  });
+
+  it("refreshes the squads list once the loadout is published, so the own row shows it", async () => {
+    invalidated.length = 0;
+    await publishedMods(jiraiKei([]));
+
+    expect(invalidated).toEqual([["sync", "squads", "https://sync.example"]]);
   });
 
   it("publishes no file list when the user ticked none", async () => {

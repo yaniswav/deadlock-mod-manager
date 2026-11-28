@@ -104,26 +104,40 @@ export const squadMembers = (
     }));
 };
 
-/** Dismissals whose member now publishes something else for that hero. */
-export const staleDismissals = (
-  dismissed: Iterable<string>,
+export type PublishedOffers = {
+  /** Members who publish a loadout. */
+  publishing: ReadonlySet<string>;
+  /** Every skin they list, by `dismissedKey`. */
+  offered: ReadonlySet<string>;
+};
+
+export const publishedOffers = (
   members: readonly SquadMemberState[],
-): string[] => {
-  const publishing: string[] = [];
+): PublishedOffers => {
+  const publishing = new Set<string>();
   const offered = new Set<string>();
   for (const member of members) {
     if (!member.published) continue;
-    publishing.push(member.memberId);
+    publishing.add(member.memberId);
     for (const hero of member.published.loadout.heroes) {
       for (const mod of hero.mods) {
         offered.add(dismissedKey(member.memberId, hero.heroKey, mod.remoteId));
       }
     }
   }
+  return { publishing, offered };
+};
+
+/** Dismissals whose member now publishes something else for that hero. */
+export const staleDismissals = (
+  dismissed: Iterable<string>,
+  members: readonly SquadMemberState[],
+): string[] => {
+  const { publishing, offered } = publishedOffers(members);
   return [...dismissed].filter(
     (key) =>
       !offered.has(key) &&
-      publishing.some((memberId) => key.startsWith(`${memberId}:`)),
+      [...publishing].some((memberId) => key.startsWith(`${memberId}:`)),
   );
 };
 

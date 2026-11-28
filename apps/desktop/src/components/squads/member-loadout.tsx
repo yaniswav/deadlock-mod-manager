@@ -3,7 +3,13 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { HeroIcon } from "@/components/heroes/hero-icon";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
+import { skinsNeedingFileChoice } from "@/lib/squads/file-choice";
+import { useNeedsFileChoice } from "@/lib/squads/reception";
 import { useModNames } from "@/lib/squads/use-mod-names";
+import { usePersistedStore } from "@/lib/store";
+
+const LINK_CLASS =
+  "shrink-0 text-muted-foreground text-xs underline-offset-4 hover:text-foreground hover:underline";
 
 type MemberLoadoutProps = {
   loadout: Loadout;
@@ -17,6 +23,8 @@ export const MemberLoadout = ({
 }: MemberLoadoutProps) => {
   const { t } = useTranslation();
   const skinsEnabled = useFeatureEnabled("skins");
+  const needsFileChoice = useNeedsFileChoice((state) => state.mods);
+  const localMods = usePersistedStore((state) => state.localMods);
   const heroes = loadout.heroes
     .map((hero) => ({
       heroKey: hero.heroKey,
@@ -34,26 +42,43 @@ export const MemberLoadout = ({
       </p>
     );
   }
+  const inLibrary = new Set(localMods.map((mod) => mod.remoteId));
   return (
     <ul className='flex flex-col gap-1'>
       {heroes.map((hero) => (
-        <li className='flex items-center gap-1.5 text-sm' key={hero.heroKey}>
-          <HeroIcon hero={hero.heroKey} />
-          <span className='shrink-0 font-medium'>{hero.heroKey}</span>
-          <span className='min-w-0 truncate text-muted-foreground'>
-            {hero.skins
-              .map(
-                (mod) =>
-                  modName(mod.remoteId) ?? t("squads.member.unknownSkin"),
-              )
-              .join(", ")}
-          </span>
-          {canChangeSkins && skinsEnabled && (
-            <Link
-              className='ml-auto shrink-0 text-muted-foreground text-xs underline-offset-4 hover:text-foreground hover:underline'
-              to='/skins'>
-              {t("squads.member.changeSkin")}
-            </Link>
+        <li className='flex flex-col gap-0.5' key={hero.heroKey}>
+          <div className='flex items-center gap-1.5 text-sm'>
+            <HeroIcon hero={hero.heroKey} />
+            <span className='shrink-0 font-medium'>{hero.heroKey}</span>
+            <span className='min-w-0 truncate text-muted-foreground'>
+              {hero.skins
+                .map(
+                  (mod) =>
+                    modName(mod.remoteId) ?? t("squads.member.unknownSkin"),
+                )
+                .join(", ")}
+            </span>
+            {canChangeSkins && skinsEnabled && (
+              <Link className={`ml-auto ${LINK_CLASS}`} to='/skins'>
+                {t("squads.member.changeSkin")}
+              </Link>
+            )}
+          </div>
+          {skinsNeedingFileChoice(hero.skins, needsFileChoice, inLibrary).map(
+            (remoteId) => (
+              <p
+                className='flex items-center gap-2 pl-6 text-muted-foreground text-xs'
+                key={remoteId}>
+                <span className='min-w-0 truncate'>
+                  {t("squads.member.needsFileChoice", {
+                    mod: needsFileChoice.get(remoteId)?.name,
+                  })}
+                </span>
+                <Link className={LINK_CLASS} to={`/mods/${remoteId}`}>
+                  {t("squads.reception.openMod")}
+                </Link>
+              </p>
+            ),
           )}
         </li>
       ))}

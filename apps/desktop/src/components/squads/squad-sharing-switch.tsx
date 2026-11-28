@@ -23,9 +23,10 @@ export const SquadSharingSwitch = ({
   const id = `share-skins-${squadId}`;
   const pending =
     setSharing.isPending && setSharing.variables.squadId === squadId;
-  const checked = pending
-    ? setSharing.variables.sharesSkins
-    : (sharesSkins ?? false);
+  // With the master switch off nothing is shared, whatever this squad's setting holds.
+  const checked =
+    shareSkins &&
+    (pending ? setSharing.variables.sharesSkins : (sharesSkins ?? false));
 
   return (
     <div className='flex flex-wrap items-center gap-x-3 gap-y-1 text-sm'>

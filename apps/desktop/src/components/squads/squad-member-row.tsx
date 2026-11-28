@@ -1,12 +1,11 @@
 import type { Squad, SquadMember } from "@deadlock-mods/shared";
 import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Button } from "@deadlock-mods/ui/components/button";
-import { Gamepad2 } from "@deadlock-mods/ui/icons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { memberLabel } from "@/lib/squads/member-label";
 import { memberSkinsView } from "@/lib/squads/member-skins-view";
-import { memberStatus } from "@/lib/squads/presence";
+import { memberStatus, presenceDot } from "@/lib/squads/presence";
 import { useKickMember } from "@/lib/squads/use-squads";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -44,6 +43,7 @@ export const SquadMemberRow = ({
   const showLocalMains = isSelf && localMains.length > 0;
   const name = memberLabel(member);
   const status = memberStatus(member.lastSeenAt, member.inGame, Date.now());
+  const dot = presenceDot(status);
   const skinsView = memberSkinsView({
     isSelf,
     shareSkins,
@@ -55,22 +55,15 @@ export const SquadMemberRow = ({
     <li className='flex flex-col gap-2 py-3'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <div className='flex min-w-0 items-center gap-2'>
-          {status === "playing" && (
-            <Gamepad2
-              aria-label={t("squads.member.playing")}
-              className='size-4 shrink-0 text-primary'
-              role='img'
-            />
-          )}
-          {(status === "online" || status === "offline") && (
+          {dot && (
             <span
-              aria-label={t(`squads.member.${status}`)}
+              aria-label={t(`squads.member.${dot}`)}
               className={cn(
                 "size-2 shrink-0 rounded-full",
-                status === "online" ? "bg-green-500" : "bg-muted-foreground/40",
+                dot === "online" ? "bg-green-500" : "bg-muted-foreground/40",
               )}
               role='img'
-              title={t(`squads.member.${status}`)}
+              title={t(`squads.member.${dot}`)}
             />
           )}
           <span className='truncate font-bold text-sm' title={member.steamId}>

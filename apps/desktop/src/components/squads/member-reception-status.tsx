@@ -50,25 +50,27 @@ export const MemberReceptionStatus = ({ steamId }: { steamId: string }) => {
       {offered.map((proposal) => {
         const answered = isProposalAccepted(accepted, proposal);
         return (
-          <li className='flex flex-wrap items-center gap-2' key={proposal.key}>
+          <li className='flex items-center gap-2' key={proposal.key}>
             <HeroIcon hero={proposal.heroKey} />
-            <span>
-              {t(
-                answered
-                  ? "squads.reception.waiting"
-                  : "squads.reception.offered",
-                { hero: proposal.heroKey, mod: proposal.modName },
-              )}
-            </span>
-            {!answered && (
-              <>
-                {proposal.replacesOwnSkin && (
-                  <span className='text-muted-foreground text-xs'>
-                    {t("squads.reception.replacesOwnSkin", {
-                      hero: proposal.heroKey,
-                    })}
-                  </span>
+            <div className='flex min-w-0 flex-1 flex-col'>
+              <span>
+                {t(
+                  answered
+                    ? "squads.reception.waiting"
+                    : "squads.reception.offered",
+                  { hero: proposal.heroKey, mod: proposal.modName },
                 )}
+              </span>
+              {!answered && proposal.replacesOwnSkin && (
+                <span className='text-muted-foreground text-xs'>
+                  {t("squads.reception.replacesOwnSkin", {
+                    hero: proposal.heroKey,
+                  })}
+                </span>
+              )}
+            </div>
+            {!answered && (
+              <div className='flex shrink-0 gap-2'>
                 <Button
                   onClick={() => acceptProposal(proposal)}
                   size='sm'
@@ -81,7 +83,7 @@ export const MemberReceptionStatus = ({ steamId }: { steamId: string }) => {
                   variant='ghost'>
                   {t("squads.reception.ignore")}
                 </Button>
-              </>
+              </div>
             )}
           </li>
         );

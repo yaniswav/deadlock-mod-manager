@@ -68,7 +68,7 @@ export const InviteCodeDialog = ({
                 aria-label={t(
                   invite.link ? "squads.invite.link" : "squads.invite.code",
                 )}
-                className='min-w-0 flex-1 select-all break-all rounded-md border bg-muted px-3 py-2 font-mono text-sm'>
+                className='min-w-0 flex-1 select-all overflow-x-auto whitespace-nowrap rounded-md border bg-muted px-3 py-2 font-mono text-sm'>
                 {shared}
               </code>
               <Button
