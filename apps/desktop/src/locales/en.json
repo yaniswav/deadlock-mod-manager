@@ -4604,6 +4604,7 @@
       },
       "editHeroes": "Edit heroes",
       "changeSkin": "Change skin",
+      "needsFileChoice": "{{mod}} needs a file choice",
       "reception": "Their skins",
       "receptionModes": {
         "ignore": "Do not use their skins",
@@ -4623,8 +4624,10 @@
       "applied": "On your {{hero}}: {{mod}}",
       "finishing": "{{hero}}: {{mod}} finishes changing once the game is closed",
       "ownSkinStuckOff": "{{mod}} could not go back on by itself. Turn it back on in My Mods.",
-      "needsFileChoice": "A friend's skin has several files and no choice was shared",
-      "needsFileChoiceBody": "{{mod}} is not downloaded. Open it to pick its files yourself.",
+      "needsFileChoice_one": "A friend's skin has several files and no choice was shared",
+      "needsFileChoice_other": "{{count}} friends' skins have several files and no choice was shared",
+      "needsFileChoiceBody_one": "{{mod}} is not downloaded. Open it to pick its files yourself.",
+      "needsFileChoiceBody_other": "{{mod}} are not downloaded. Open each from your friend's row on the Squads page to pick its files.",
       "openMod": "Open"
     },
     "launchMissing": {

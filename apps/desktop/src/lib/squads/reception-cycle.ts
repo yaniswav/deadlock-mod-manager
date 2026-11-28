@@ -41,14 +41,17 @@ import {
   skinsAwaitingDownload,
 } from "./launch-missing-skins";
 import {
+  announceProposal,
   changingFiles,
   isProposalAccepted,
   markNeedsFileChoice,
   type MissingSquadSkin,
+  needsFileChoice,
   type ReceptionTrigger,
   receptionSession,
   reportLaunchMissing,
   type SquadProposal,
+  settleProposal,
   showProposalToast,
   useSquadProposals,
 } from "./reception";
@@ -63,7 +66,11 @@ import {
   staleDismissals,
 } from "./reception-input";
 import { hasSquadWork, sameRecord } from "./provenance";
-import { dismissedKey, planReconciliation } from "./reconcile";
+import {
+  dismissedKey,
+  parseDismissedKey,
+  planReconciliation,
+} from "./reconcile";
 import type {
   InstallAction,
   ProposeAction,
@@ -156,6 +163,7 @@ const releaseOutdatedRecords = (state: State) => {
     state.dismissFriendSkin(
       dismissedKey(record.memberId, record.heroKey, record.placedRemoteId),
     );
+    settleProposal({ ...record, remoteId: record.placedRemoteId });
   }
   for (const record of orphaned) state.dropFriendSkinRecord(record);
 };
@@ -236,7 +244,7 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
   const readinessOf = async (remoteId: string): Promise<Readiness> => {
     const mod = findMod(remoteId);
     if (!mod) {
-      return receptionSession.undownloadable.has(remoteId) ? "never" : "notYet";
+      return needsFileChoice(remoteId) ? "never" : "notYet";
     }
     if (mod.status === ModStatus.Installed) return "ready";
     if (WAITING_STATUSES.has(mod.status) || awaitsDownload(mod.status)) {
@@ -253,11 +261,7 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
 
   const download = async (mod: LoadoutMod) => {
     const listed = catalog.get(mod.remoteId);
-    if (
-      !listed ||
-      findMod(mod.remoteId) ||
-      receptionSession.undownloadable.has(mod.remoteId)
-    ) {
+    if (!listed || findMod(mod.remoteId) || needsFileChoice(mod.remoteId)) {
       return;
     }
     try {
@@ -320,11 +324,10 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
     if (
       trigger === "launch" ||
       isAccepted(action.key) ||
-      receptionSession.shown.has(action.key)
+      !announceProposal(proposal)
     ) {
       return;
     }
-    receptionSession.shown.add(action.key);
     showProposalToast(proposal);
   };
 
@@ -419,7 +422,11 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       }
     },
     persist: confirmPendingWrites,
-    dismiss: (key) => usePersistedStore.getState().dismissFriendSkin(key),
+    dismiss: (key) => {
+      usePersistedStore.getState().dismissFriendSkin(key);
+      const skin = parseDismissedKey(key);
+      if (skin) settleProposal({ ...skin, profileId: profile.id });
+    },
     fail: (key) => {
       receptionSession.failed.add(key);
       const install = installs.get(key);
@@ -460,7 +467,7 @@ const missingAtLaunch = ({
     const listed = catalog.get(mod.remoteId);
     if (
       !listed ||
-      receptionSession.undownloadable.has(mod.remoteId) ||
+      needsFileChoice(mod.remoteId) ||
       !offeredAtLaunch(findMod(mod.remoteId)?.status)
     ) {
       return [];

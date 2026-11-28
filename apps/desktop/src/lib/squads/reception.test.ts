@@ -1,10 +1,14 @@
 import { describe, expect, it, mock } from "bun:test";
 import { setImmediate } from "node:timers/promises";
 import type { SyncServerState } from "@/lib/store/slices/sync-server";
+import { createProfileId } from "@/types/profiles";
+import type { SquadProposal } from "./reception";
 
-const storeState: Pick<SyncServerState, "syncServerUrl"> = {
-  syncServerUrl: "https://sync.example.com",
-};
+const storeState: Pick<SyncServerState, "syncServerUrl" | "dismissFriendSkin"> =
+  {
+    syncServerUrl: "https://sync.example.com",
+    dismissFriendSkin: () => undefined,
+  };
 
 mock.module("@/lib/store", () => ({
   usePersistedStore: { getState: () => storeState },
@@ -24,10 +28,16 @@ mock.module("@/lib/logger", () => {
 });
 
 const {
+  acceptProposal,
+  announceProposal,
   changingFiles,
+  ignoreProposal,
+  isProposalAccepted,
   launchReceptionBudget,
   requestReception,
   setReceptionCycle,
+  settleProposal,
+  useSquadProposals,
 } = await import("./reception");
 
 const notCancelled = new AbortController().signal;
@@ -158,5 +168,65 @@ describe("squad reception queue", () => {
     await launchReceptionBudget(notCancelled, 1).receive();
 
     expect(ran).toEqual([]);
+  });
+});
+
+const proposal = (
+  memberId: string,
+  remoteId: string,
+  replacesOwnSkin = false,
+): SquadProposal => ({
+  key: `${replacesOwnSkin ? "propose-own" : "propose"}:${memberId}:haze:${remoteId}`,
+  profileId: createProfileId("profile-a"),
+  memberId,
+  memberName: memberId,
+  heroKey: "haze",
+  remoteId,
+  modName: remoteId,
+  replacesOwnSkin,
+});
+const accepted = (entry: SquadProposal) =>
+  isProposalAccepted(useSquadProposals.getState().accepted, entry);
+
+describe("squad proposal notices", () => {
+  it("announces a proposal once, and again when the pick or the question changes", () => {
+    expect(announceProposal(proposal("alice", "h1"))).toBe(true);
+    expect(announceProposal(proposal("alice", "h1"))).toBe(false);
+    expect(announceProposal(proposal("alice", "h2"))).toBe(true);
+    expect(announceProposal(proposal("alice", "h1"))).toBe(true);
+    expect(announceProposal(proposal("alice", "h1", true))).toBe(true);
+    expect(announceProposal(proposal("bob", "h1"))).toBe(true);
+  });
+
+  it("keeps an answer until the skin is refused, then asks again if it is offered again", () => {
+    setReceptionCycle(null);
+    const offer = proposal("carol", "h1");
+    acceptProposal(offer);
+
+    expect(announceProposal(offer)).toBe(false);
+    expect(accepted(offer)).toBe(true);
+
+    settleProposal(offer);
+
+    expect(accepted(offer)).toBe(false);
+    expect(announceProposal(offer)).toBe(true);
+  });
+
+  it("asks again about an ignored skin offered later", () => {
+    const offer = proposal("dave", "h1");
+    announceProposal(offer);
+    ignoreProposal(offer);
+
+    expect(announceProposal(offer)).toBe(true);
+  });
+
+  it("drops the answer to a pick the friend replaced", () => {
+    setReceptionCycle(null);
+    const first = proposal("erin", "h1");
+    acceptProposal(first);
+    announceProposal(proposal("erin", "h2"));
+
+    expect(accepted(first)).toBe(false);
+    expect(announceProposal(first)).toBe(true);
   });
 });

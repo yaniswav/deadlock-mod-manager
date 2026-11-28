@@ -22,6 +22,7 @@ import { ModStatus } from "@/types/mods";
 import { buildLoadout } from "./build-loadout";
 import { friendPlacedModIds, hasSquadWork } from "./provenance";
 import { EMPTY_LOADOUT, shouldPublish } from "./should-publish";
+import { squadsKey } from "./use-squads";
 
 const DEBOUNCE_MS = 5000;
 const MAX_RETRIES = 5;
@@ -133,7 +134,13 @@ export const syncLoadout = async (
     }
     lastPublished.set(origin, EMPTY_LOADOUT);
   }
-  if (plan.publish) await publish(plan.publish);
+  if (plan.publish) {
+    await publish(plan.publish);
+    // The user's own row reads the loadout back from the squads list.
+    void queryClient.invalidateQueries({
+      queryKey: squadsKey(plan.publish.origin),
+    });
+  }
 };
 
 /** Keeps the active profile's shared skins on the sync server up to date. */
