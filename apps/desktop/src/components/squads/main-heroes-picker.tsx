@@ -95,11 +95,11 @@ export const MainHeroesPicker = ({
       <div
         className={cn(
           "border-t pt-3",
-          scrollable && "max-h-[min(18rem,40vh)] overflow-y-auto pr-1",
+          scrollable && "max-h-[min(24rem,50vh)] overflow-y-auto",
         )}>
         <div
           aria-label={t("squads.advanced.mainHeroes")}
-          className='grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-1.5 p-1'
+          className='grid grid-cols-[repeat(auto-fill,72px)] justify-center gap-2 p-4'
           role='group'>
           {heroes.map((hero) => (
             <MainHeroCard

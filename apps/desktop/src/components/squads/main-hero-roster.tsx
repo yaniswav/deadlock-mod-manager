@@ -5,7 +5,7 @@ import {
   heroTier,
   type MainRoster,
 } from "@/lib/squads/main-priorities";
-import { MainHeroFlame } from "./main-hero-flame";
+import { cn } from "@/lib/utils";
 import { MainHeroTierBadge } from "./main-hero-tier-badge";
 import { MainHeroTierMenu } from "./main-hero-tier-menu";
 
@@ -14,7 +14,7 @@ type MainHeroRosterProps = {
   onChange: (roster: MainRoster) => void;
 };
 
-/** The picked heroes as squads see them, numbered in the order they claim a hero. */
+/** The picked heroes as squads see them, in the order they claim a hero. */
 export const MainHeroRoster = ({ roster, onChange }: MainHeroRosterProps) => {
   const { t } = useTranslation();
 
@@ -27,33 +27,33 @@ export const MainHeroRoster = ({ roster, onChange }: MainHeroRosterProps) => {
   }
 
   return (
-    <ol
+    <ul
       aria-label={t("squads.advanced.roster")}
       className='flex flex-wrap gap-1.5'>
-      {heroesByTier(roster.heroes, roster.priorities).map((hero, index) => {
+      {heroesByTier(roster.heroes, roster.priorities).map((hero) => {
         const tier = heroTier(roster.priorities, hero);
         return (
-          <li className='flex items-center gap-1' key={hero}>
-            <span
-              aria-hidden
-              className='min-w-3 text-right font-semibold text-muted-foreground text-xs tabular-nums'>
-              {index + 1}
-            </span>
+          <li key={hero}>
             <MainHeroTierMenu hero={hero} onChange={onChange} roster={roster}>
               <button
-                className='flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 py-0.5 pr-1.5 pl-0.5 text-sm transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:border-primary'
+                aria-label={t(`squads.advanced.heroState.${tier}`, { hero })}
+                className={cn(
+                  "flex items-center gap-[7px] rounded-md border border-primary/40 bg-primary/10 py-[3px] pr-2 pl-1 text-sm transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:border-primary",
+                  tier !== "default" && "pl-3",
+                )}
                 type='button'>
-                <span className='relative isolate'>
-                  <HeroIcon className='size-6' hero={hero} />
-                  <MainHeroFlame size='icon' tier={tier} />
+                <span className='relative shrink-0'>
+                  <HeroIcon className='size-8' hero={hero} />
+                  {tier !== "default" && (
+                    <MainHeroTierBadge size='chip' tier={tier} />
+                  )}
                 </span>
-                <span>{hero}</span>
-                {tier !== "default" && <MainHeroTierBadge tier={tier} />}
+                <span className='max-w-24 truncate'>{hero}</span>
               </button>
             </MainHeroTierMenu>
           </li>
         );
       })}
-    </ol>
+    </ul>
   );
 };

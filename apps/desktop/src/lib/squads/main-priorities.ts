@@ -23,21 +23,6 @@ export const heroTier = (
   hero: string,
 ): MainHeroTier => priorities?.[hero] ?? "default";
 
-export type Flame = {
-  tier: MainHeroPriority;
-  tongues: number;
-  embers: number;
-};
-
-const FLAMES = {
-  high: { tier: "high", tongues: 3, embers: 0 },
-  top: { tier: "top", tongues: 6, embers: 4 },
-} satisfies Record<MainHeroPriority, Flame>;
-
-/** Only a raised priority burns, and top priority burns with more and taller tongues. */
-export const heroFlame = (tier: MainHeroTier): Flame | undefined =>
-  tier === "default" ? undefined : FLAMES[tier];
-
 /** Only mains carry a tier. */
 export const pruneMainPriorities = (
   heroes: readonly string[],

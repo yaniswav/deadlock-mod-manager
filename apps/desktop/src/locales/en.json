@@ -4677,7 +4677,6 @@
       "mainHeroesIntro": "Your squads get your main heroes' skins, or all your active skins while the roster is empty. When two friends main the same hero, the higher priority wears it first.",
       "mainHeroesInfoLabel": "How main heroes work",
       "mainHeroesInfo": "Your squads see these heroes next to your name. Leave the roster empty to share all your active skins instead. Top priority beats priority, and priority beats a main without one. Click a hero to add it or change its priority.",
-      "clickToAdd": "Click to add",
       "mainHeroesPicked": "{{picked}} of {{max}} picked",
       "mainHeroesClear": "Clear",
       "mainHeroesSuggest": "Suggest from my games",
@@ -4686,17 +4685,19 @@
       "mainHeroesDone": "Done",
       "roster": "Your roster",
       "rosterEmpty": "No heroes yet. Pick one below or suggest from your games.",
-      "rosterFull": "Your roster is full. Remove a hero to add another.",
-      "inRoster": "In your roster",
+      "rosterFull": "{{hero}}. Your roster is full. Remove a hero to add another.",
       "addToRoster": "Add to roster",
       "removeFromRoster": "Remove from roster",
       "setPriority": "Set priority",
       "setTopPriority": "Set top priority",
       "removePriority": "Remove priority",
-      "tier": {
-        "high": "Priority",
-        "top": "Top priority"
+      "heroState": {
+        "out": "{{hero}}, not in your roster",
+        "default": "{{hero}}, in your roster without priority",
+        "high": "{{hero}}, priority",
+        "top": "{{hero}}, top priority"
       },
+      "currentTier": "(current)",
       "receptionDefault": "When a friend's skin is available",
       "notChosen": "Ask me (not chosen yet)",
       "onlyWhenOnline": "Only from friends who are online",
