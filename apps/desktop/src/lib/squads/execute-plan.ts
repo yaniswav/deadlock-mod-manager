@@ -43,6 +43,8 @@ export interface ExecutorDeps {
   dismiss: (key: string) => void;
   /** A friend skin that cannot go on this session; planning counts it as dismissed. */
   fail: (key: string) => void;
+  /** The friend's skin comes off without the user: offered again, it is asked again. */
+  forgetAnswer: (record: ProvenanceRecord) => void;
   isAccepted: (proposeKey: string) => boolean;
   notify: (action: SkipAction | ProposeAction) => void;
 }
@@ -183,6 +185,7 @@ const restore = async (
   deps: ExecutorDeps,
   run: ExecutionResult,
 ): Promise<void> => {
+  deps.forgetAnswer(record);
   if (!(await mayStartSwap(deps, run))) return;
   if (!(await saveBeforeFileChange(record, deps, run))) return;
   await putBack(record, uninstall, reinstall, deps, run);

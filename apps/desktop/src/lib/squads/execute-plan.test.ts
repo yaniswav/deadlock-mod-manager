@@ -234,6 +234,11 @@ const fakeDeps = (w: World, options: FakeOptions = {}): ExecutorDeps => {
     },
     dismiss: (key) => w.dismissed.add(key),
     fail: (key) => w.failed.add(key),
+    forgetAnswer: (r) => {
+      const skin = dismissedKey(r.memberId, r.heroKey, r.placedRemoteId);
+      w.accepted.delete(`propose:${skin}`);
+      w.accepted.delete(`propose-own:${skin}`);
+    },
     isAccepted: (key) => w.accepted.has(key),
     notify: () => undefined,
   };
@@ -407,6 +412,24 @@ describe("executePlan", () => {
     w.gameRunning = false;
     await converge(w, [alice]);
     expect([...here(w)]).toEqual(["h1"]);
+  });
+
+  it("asks again before taking the user's skin off once the friend stopped sharing and shares again", async () => {
+    const w = world({
+      installed: { [A]: new Set(["mine"]), [B]: new Set() },
+      accepted: new Set([ACCEPT_H1]),
+    });
+    await converge(w, [alice]);
+    expect([...here(w)]).toEqual(["h1"]);
+
+    await converge(w, [{ ...alice, published: null }]);
+    expect([...here(w)]).toEqual(["mine"]);
+
+    await converge(w, [alice]);
+    expect([...here(w)]).toEqual(["mine"]);
+    expect(
+      planReconciliation(inputOf(w, [alice])).map((action) => action.kind),
+    ).toEqual(["propose"]);
   });
 
   it("settles a pending swap whose friend skin is already on, even when blocked after the save", async () => {
