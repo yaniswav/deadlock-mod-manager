@@ -1,9 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import {
-  type MemberSkinsView,
-  memberSkinsView,
-  skinsNeedingFileChoice,
-} from "./member-skins-view";
+import { type MemberSkinsView, memberSkinsView } from "./member-skins-view";
 
 const rows: [boolean, boolean, boolean, boolean, MemberSkinsView][] = [
   [true, false, true, true, "ownSharingOff"],
@@ -22,16 +18,4 @@ describe("memberSkinsView", () => {
       ).toBe(view);
     },
   );
-});
-
-describe("skinsNeedingFileChoice", () => {
-  it("lists the shared skins left undownloaded for a file choice until they are in the library", () => {
-    expect(
-      skinsNeedingFileChoice(
-        ["a", "b", "c"],
-        new Set(["a", "c", "elsewhere"]),
-        new Set(["c"]),
-      ),
-    ).toEqual(["a"]);
-  });
 });

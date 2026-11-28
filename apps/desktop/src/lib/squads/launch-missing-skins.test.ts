@@ -182,7 +182,7 @@ describe("launch missing skins", () => {
       ["mono.zip"],
       ["wraith.zip"],
     ]);
-    expect(needsFileChoice).toHaveBeenCalledWith("3", "Vindicta");
+    expect(needsFileChoice).toHaveBeenCalledWith("3", "Vindicta", undefined);
     expect(unlisted).toBe(1);
     expect(groupByMember(skins)).toEqual([
       {

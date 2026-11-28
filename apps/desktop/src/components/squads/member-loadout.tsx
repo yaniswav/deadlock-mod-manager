@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { HeroIcon } from "@/components/heroes/hero-icon";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
-import { skinsNeedingFileChoice } from "@/lib/squads/member-skins-view";
+import { skinsNeedingFileChoice } from "@/lib/squads/file-choice";
 import { useNeedsFileChoice } from "@/lib/squads/reception";
 import { useModNames } from "@/lib/squads/use-mod-names";
 import { usePersistedStore } from "@/lib/store";
@@ -42,7 +42,6 @@ export const MemberLoadout = ({
       </p>
     );
   }
-  const flagged = new Set(needsFileChoice.keys());
   const inLibrary = new Set(localMods.map((mod) => mod.remoteId));
   return (
     <ul className='flex flex-col gap-1'>
@@ -65,24 +64,22 @@ export const MemberLoadout = ({
               </Link>
             )}
           </div>
-          {skinsNeedingFileChoice(
-            hero.skins.map((mod) => mod.remoteId),
-            flagged,
-            inLibrary,
-          ).map((remoteId) => (
-            <p
-              className='flex items-center gap-2 pl-6 text-muted-foreground text-xs'
-              key={remoteId}>
-              <span className='min-w-0 truncate'>
-                {t("squads.member.needsFileChoice", {
-                  mod: needsFileChoice.get(remoteId),
-                })}
-              </span>
-              <Link className={LINK_CLASS} to={`/mods/${remoteId}`}>
-                {t("squads.reception.openMod")}
-              </Link>
-            </p>
-          ))}
+          {skinsNeedingFileChoice(hero.skins, needsFileChoice, inLibrary).map(
+            (remoteId) => (
+              <p
+                className='flex items-center gap-2 pl-6 text-muted-foreground text-xs'
+                key={remoteId}>
+                <span className='min-w-0 truncate'>
+                  {t("squads.member.needsFileChoice", {
+                    mod: needsFileChoice.get(remoteId)?.name,
+                  })}
+                </span>
+                <Link className={LINK_CLASS} to={`/mods/${remoteId}`}>
+                  {t("squads.reception.openMod")}
+                </Link>
+              </p>
+            ),
+          )}
         </li>
       ))}
     </ul>

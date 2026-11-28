@@ -42,7 +42,9 @@ import {
 } from "./launch-missing-skins";
 import {
   announceProposal,
+  awaitsSharedFileChoice,
   changingFiles,
+  clearFileChoice,
   isProposalAccepted,
   markNeedsFileChoice,
   type MissingSquadSkin,
@@ -50,8 +52,10 @@ import {
   type ReceptionTrigger,
   receptionSession,
   reportLaunchMissing,
+  retrySharedFileChoices,
   type SquadProposal,
   settleProposal,
+  settleWithdrawnProposals,
   showProposalToast,
   useSquadProposals,
 } from "./reception";
@@ -61,6 +65,7 @@ import {
   friendSkinHeroes,
   isSettling,
   outdatedRecords,
+  publishedOffers,
   receiverVerdicts,
   squadMembers,
   staleDismissals,
@@ -261,16 +266,17 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
 
   const download = async (mod: LoadoutMod) => {
     const listed = catalog.get(mod.remoteId);
-    if (!listed || findMod(mod.remoteId) || needsFileChoice(mod.remoteId)) {
+    if (!listed || findMod(mod.remoteId) || awaitsSharedFileChoice(mod)) {
       return;
     }
     try {
       const { downloads } = await getGameBananaCatalogDownloads(mod.remoteId);
       const files = filesToDownload(downloads, mod.selectedFiles);
       if (files.length === 0) {
-        markNeedsFileChoice(mod.remoteId, listed.name);
+        markNeedsFileChoice(mod.remoteId, listed.name, mod.selectedFiles);
         return;
       }
+      clearFileChoice(mod.remoteId);
       // A launch may have begun while the files were listed.
       if (isBlocked(usePersistedStore.getState(), trigger)) return;
       queueModDownload(listed, files, {
@@ -467,7 +473,7 @@ const missingAtLaunch = ({
     const listed = catalog.get(mod.remoteId);
     if (
       !listed ||
-      needsFileChoice(mod.remoteId) ||
+      awaitsSharedFileChoice(mod) ||
       !offeredAtLaunch(findMod(mod.remoteId)?.status)
     ) {
       return [];
@@ -528,6 +534,8 @@ const planAndApply = async (
     if (stale.length > 0) {
       usePersistedStore.getState().forgetFriendSkinDismissals(stale);
     }
+    settleWithdrawnProposals(publishedOffers(members));
+    retrySharedFileChoices(members);
   }
   const friendSkins = friendSkinHeroes(members, records);
   const catalog =

@@ -65,7 +65,11 @@ export type WithFiles<T> = T & {
 
 type ResolveDeps = {
   fetchDownloads: (remoteId: string) => Promise<ModDownloadItem[]>;
-  needsFileChoice: (remoteId: string, modName: string) => void;
+  needsFileChoice: (
+    remoteId: string,
+    modName: string,
+    selectedFiles: readonly string[] | undefined,
+  ) => void;
   timeoutMs: number;
 };
 
@@ -106,7 +110,7 @@ export const resolveMissingSkins = async <T extends SkinRef>(
       }
       const files = filesToDownload(allFiles, skin.mod.selectedFiles);
       if (files.length === 0) {
-        needsFileChoice(remoteId, skin.listed.name);
+        needsFileChoice(remoteId, skin.listed.name, skin.mod.selectedFiles);
         return null;
       }
       return { ...skin, files, allFiles };
