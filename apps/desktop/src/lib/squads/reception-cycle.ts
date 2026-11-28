@@ -285,13 +285,15 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
         return;
       }
       clearFileChoice(mod.remoteId);
-      // A launch may have begun, the profile changed or the mod been added while the files were listed.
+      // A launch may have begun, the game started, the profile changed or the mod been added while the files were listed.
+      const gameRunning = await isGameRunning().catch(() => true);
       if (
         !mayStartSquadDownload(
           usePersistedStore.getState(),
           profile.id,
           launchHoldsReception(useLaunchProgress.getState()),
           mod.remoteId,
+          gameRunning,
         )
       ) {
         return;

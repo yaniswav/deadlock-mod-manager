@@ -115,7 +115,11 @@ export const mayQueueSquadDownload = (
   !state.isSwitching &&
   state.bisectSession === null;
 
-/** A mod added to the library meanwhile, even as a placeholder, is never marked as a squad download. */
+/**
+ * A download unpacks into the game's addons folder, so none starts while the
+ * game runs. A mod added to the library meanwhile, even as a placeholder, is
+ * never marked as a squad download.
+ */
 export const mayStartSquadDownload = (
   state: Pick<State, "activeProfileId" | "isSwitching" | "bisectSession"> & {
     localMods: readonly Pick<LocalMod, "remoteId">[];
@@ -123,6 +127,8 @@ export const mayStartSquadDownload = (
   profileId: ProfileId,
   launchHolds: boolean,
   remoteId: string,
+  gameRunning: boolean,
 ): boolean =>
+  !gameRunning &&
   mayQueueSquadDownload(state, profileId, launchHolds) &&
   !state.localMods.some((mod) => mod.remoteId === remoteId);
