@@ -445,6 +445,8 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
         });
       }
     },
+    forgetAnswer: (record) =>
+      settleProposal({ ...record, remoteId: record.placedRemoteId }),
     isAccepted,
     notify: (action) =>
       action.kind === "propose" ? notifyProposal(action) : notifySkip(action),
