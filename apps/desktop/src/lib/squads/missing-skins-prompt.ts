@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { MissingSkinsGroup } from "./launch-missing-skins";
 
-export type MissingSkinsChoice = "download" | "skip" | "cancel";
+type MissingSkinsChoice = "download" | "skip" | "cancel";
 
 export type MissingSkinsAnswer = {
   choice: MissingSkinsChoice;

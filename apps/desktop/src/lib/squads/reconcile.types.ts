@@ -79,7 +79,7 @@ export interface SkipAction {
   reason: SkipReason;
 }
 
-export interface DownloadAction {
+interface DownloadAction {
   kind: "download";
   mod: LoadoutMod;
 }
@@ -113,13 +113,13 @@ export interface RestoreAction {
 }
 
 /** Drop `record` without touching files: the user put their own skin on since. */
-export interface ReleaseAction {
+interface ReleaseAction {
   kind: "release";
   record: ProvenanceRecord;
 }
 
 /** A file change held until the game exits. */
-export interface DeferAction {
+interface DeferAction {
   kind: "defer";
   action: InstallAction | RestoreAction;
 }

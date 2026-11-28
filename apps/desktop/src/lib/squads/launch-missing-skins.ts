@@ -70,6 +70,7 @@ type ResolveDeps = {
     modName: string,
     selectedFiles: readonly string[] | undefined,
   ) => void;
+  filesFound: (remoteId: string) => void;
   timeoutMs: number;
 };
 
@@ -89,7 +90,7 @@ const within = <T>(work: Promise<T>, ms: number): Promise<T | null> => {
  */
 export const resolveMissingSkins = async <T extends SkinRef>(
   skins: readonly T[],
-  { fetchDownloads, needsFileChoice, timeoutMs }: ResolveDeps,
+  { fetchDownloads, needsFileChoice, filesFound, timeoutMs }: ResolveDeps,
 ): Promise<{ skins: WithFiles<T>[]; unlisted: number }> => {
   let unlisted = 0;
   const resolved = await Promise.all(
@@ -113,6 +114,7 @@ export const resolveMissingSkins = async <T extends SkinRef>(
         needsFileChoice(remoteId, skin.listed.name, skin.mod.selectedFiles);
         return null;
       }
+      filesFound(remoteId);
       return { ...skin, files, allFiles };
     }),
   );

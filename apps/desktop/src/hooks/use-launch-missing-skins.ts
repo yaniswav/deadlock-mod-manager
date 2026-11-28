@@ -13,6 +13,7 @@ import {
 } from "@/lib/squads/launch-missing-skins";
 import { askMissingSkins } from "@/lib/squads/missing-skins-prompt";
 import {
+  clearFileChoice,
   LAUNCH_RECEPTION_TIMEOUT_MS,
   launchReceptionBudget,
   markNeedsFileChoice,
@@ -54,6 +55,7 @@ export const useLaunchMissingSkins = () => {
       fetchDownloads: async (remoteId) =>
         (await getGameBananaCatalogDownloads(remoteId)).downloads,
       needsFileChoice: markNeedsFileChoice,
+      filesFound: clearFileChoice,
       timeoutMs: LAUNCH_RECEPTION_TIMEOUT_MS,
     });
     if (isCancelled()) return false;
