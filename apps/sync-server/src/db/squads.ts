@@ -5,7 +5,11 @@ import {
   ValidationError,
 } from "@deadlock-mods/common";
 import {
+  type AddSquadPickInput,
+  FRIEND_INVITATION_EXPIRY_HOURS,
+  type IncomingFriendInvitation,
   MAX_SQUAD_MEMBERS,
+  MAX_SQUAD_PICKS,
   MAX_SQUADS_PER_USER,
   type GameActivity,
   gameActivitySchema,
@@ -15,6 +19,7 @@ import {
   type Squad,
   type SquadMember,
   type UpdateProfileInput,
+  type UpdateSquadPickInput,
   type UpdateStatusInput,
 } from "@deadlock-mods/shared";
 import { LimitReachedError } from "../errors";
@@ -46,6 +51,35 @@ interface SharedLoadoutRow extends LoadoutRow {
   steam_id: string;
 }
 
+interface PickRow {
+  squad_id: string;
+  remote_id: string;
+  added_by: string;
+  note: string | null;
+  added_at: number;
+}
+
+interface PickUserRow {
+  squad_id: string;
+  remote_id: string;
+  steam_id: string;
+}
+
+interface FriendInvitationRow {
+  squad_id: string;
+  invitee_steam_id: string;
+  expires_at: number;
+}
+
+interface IncomingInvitationRow {
+  squad_id: string;
+  name: string;
+  inviter_steam_id: string;
+  display_name: string | null;
+  member_count: number;
+  expires_at: number;
+}
+
 interface NewInvite {
   codeHash: string;
   expiresAt: number;
@@ -54,7 +88,9 @@ interface NewInvite {
 
 const SEEN_WRITE_INTERVAL_MS = 30_000;
 const MAX_LIVE_INVITES_PER_SQUAD = 10;
+const MAX_INCOMING_INVITATIONS = 50;
 const IN_GAME_TTL_MS = 3 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 
 const toIso = (timestamp: number) => new Date(timestamp).toISOString();
 
@@ -109,12 +145,18 @@ const keepMains = (
 export const updateProfile = (
   db: Database,
   steamId: string,
-  { displayName, mains, mainPriorities }: UpdateProfileInput,
+  { displayName, mains, mainPriorities, discoverable }: UpdateProfileInput,
 ): void =>
   db.transaction(() => {
     if (displayName !== undefined) {
       db.run("UPDATE users SET display_name = ? WHERE steam_id = ?", [
         displayName,
+        steamId,
+      ]);
+    }
+    if (discoverable !== undefined) {
+      db.run("UPDATE users SET discoverable = ? WHERE steam_id = ?", [
+        discoverable ? 1 : 0,
         steamId,
       ]);
     }
@@ -146,6 +188,31 @@ export const updateProfile = (
     ]);
   })();
 
+/** A caller the middleware could not record reads as discoverable, the column default. */
+export const isDiscoverable = (db: Database, steamId: string): boolean =>
+  db
+    .query<{ discoverable: number }, [string]>(
+      "SELECT discoverable FROM users WHERE steam_id = ?",
+    )
+    .get(steamId)?.discoverable !== 0;
+
+/** The ids among `steamIds` with an account that lets friends see it, in the order given. */
+export const findSquadUsers = (
+  db: Database,
+  callerSteamId: string,
+  steamIds: readonly string[],
+): string[] => {
+  const found = new Set(
+    db
+      .query<{ steam_id: string }, [string, string]>(
+        "SELECT steam_id FROM users WHERE discoverable = 1 AND steam_id != ? AND steam_id IN (SELECT value FROM json_each(?))",
+      )
+      .all(callerSteamId, JSON.stringify(steamIds))
+      .map((row) => row.steam_id),
+  );
+  return steamIds.filter((steamId) => found.has(steamId));
+};
+
 export const setInGame = (
   db: Database,
   steamId: string,
@@ -171,6 +238,7 @@ export const touchUser = (db: Database, steamId: string, now: number): void => {
 export const deleteExpired = (db: Database, now: number): void => {
   db.run("DELETE FROM squads WHERE expires_at <= ?", [now]);
   db.run("DELETE FROM squad_invites WHERE expires_at <= ?", [now]);
+  db.run("DELETE FROM squad_friend_invitations WHERE expires_at <= ?", [now]);
 };
 
 /** Counts expired squads until `deleteExpired` runs, so callers purge first. */
@@ -216,6 +284,17 @@ const insertMember = (
   db.run(
     "INSERT INTO squad_members (squad_id, steam_id, joined_at) VALUES (?, ?, ?)",
     [squadId, steamId, now],
+  );
+};
+
+const deleteFriendInvitation = (
+  db: Database,
+  squadId: string,
+  steamId: string,
+): void => {
+  db.run(
+    "DELETE FROM squad_friend_invitations WHERE squad_id = ? AND invitee_steam_id = ?",
+    [squadId, steamId],
   );
 };
 
@@ -303,6 +382,7 @@ export const joinSquad = (
       .get(codeHash, now);
     if (!invite) return null;
 
+    deleteFriendInvitation(db, invite.squad_id, steamId);
     const alreadyMember = db
       .query<{ steam_id: string }, [string, string]>(
         "SELECT steam_id FROM squad_members WHERE squad_id = ? AND steam_id = ?",
@@ -339,6 +419,10 @@ export const leaveSquad = (
       squadId,
       steamId,
     ]);
+    db.run(
+      "DELETE FROM squad_friend_invitations WHERE squad_id = ? AND inviter_steam_id = ?",
+      [squadId, steamId],
+    );
     if (squad.owner_steam_id !== steamId) return;
 
     const heir = db
@@ -379,22 +463,285 @@ export const kickMember = (
       [squadId, memberSteamId],
     );
     if (changes === 0) throw new NotFoundError("Member not found");
+    deleteFriendInvitation(db, squadId, memberSteamId);
     // A kicked member may still hold a live code, so the owner re-invites with fresh ones
     db.run("DELETE FROM squad_invites WHERE squad_id = ?", [squadId]);
   })();
+
+/** Adding a mod already picked keeps the first pick, so it never counts against the cap. */
+export const addSquadPick = (
+  db: Database,
+  squadId: string,
+  steamId: string,
+  { remoteId, note }: AddSquadPickInput,
+  now: number,
+): boolean =>
+  db.transaction(() => {
+    requireMembership(db, squadId, steamId);
+    const exists = db
+      .query<{ remote_id: string }, [string, string]>(
+        "SELECT remote_id FROM squad_picks WHERE squad_id = ? AND remote_id = ?",
+      )
+      .get(squadId, remoteId);
+    if (exists) return false;
+    const row = db
+      .query<{ count: number }, [string]>(
+        "SELECT COUNT(*) AS count FROM squad_picks WHERE squad_id = ?",
+      )
+      .get(squadId);
+    if ((row?.count ?? 0) >= MAX_SQUAD_PICKS) {
+      throw new LimitReachedError(
+        `A squad can have at most ${MAX_SQUAD_PICKS} picks`,
+      );
+    }
+    db.run(
+      "INSERT INTO squad_picks (squad_id, remote_id, added_by, note, added_at) VALUES (?, ?, ?, ?, ?)",
+      [squadId, remoteId, steamId, note || null, now],
+    );
+    return true;
+  })();
+
+const requirePickManager = (
+  db: Database,
+  squadId: string,
+  steamId: string,
+  remoteId: string,
+): void => {
+  const squad = requireMembership(db, squadId, steamId);
+  const pick = db
+    .query<{ added_by: string }, [string, string]>(
+      "SELECT added_by FROM squad_picks WHERE squad_id = ? AND remote_id = ?",
+    )
+    .get(squadId, remoteId);
+  if (!pick) throw new NotFoundError("Pick not found");
+  if (pick.added_by !== steamId && squad.owner_steam_id !== steamId) {
+    throw new ForbiddenError(
+      "Only the member who added it or the owner can change a pick",
+    );
+  }
+};
+
+export const removeSquadPick = (
+  db: Database,
+  squadId: string,
+  steamId: string,
+  remoteId: string,
+): void =>
+  db.transaction(() => {
+    requirePickManager(db, squadId, steamId, remoteId);
+    db.run("DELETE FROM squad_picks WHERE squad_id = ? AND remote_id = ?", [
+      squadId,
+      remoteId,
+    ]);
+  })();
+
+export const updateSquadPickNote = (
+  db: Database,
+  squadId: string,
+  steamId: string,
+  remoteId: string,
+  { note }: UpdateSquadPickInput,
+): void =>
+  db.transaction(() => {
+    requirePickManager(db, squadId, steamId, remoteId);
+    db.run(
+      "UPDATE squad_picks SET note = ? WHERE squad_id = ? AND remote_id = ?",
+      [note || null, squadId, remoteId],
+    );
+  })();
+
+/**
+ * Replaces the picks of the squad the caller uses; ids that are not picks of the squad are skipped,
+ * and nothing is kept while the caller does not share skins in it.
+ */
+export const setPickUses = (
+  db: Database,
+  squadId: string,
+  steamId: string,
+  remoteIds: readonly string[],
+  now: number,
+): void =>
+  db.transaction(() => {
+    requireMembership(db, squadId, steamId);
+    db.run("DELETE FROM squad_pick_users WHERE squad_id = ? AND steam_id = ?", [
+      squadId,
+      steamId,
+    ]);
+    for (const remoteId of new Set(remoteIds)) {
+      db.run(
+        `INSERT INTO squad_pick_users (squad_id, remote_id, steam_id, updated_at)
+         SELECT p.squad_id, p.remote_id, m.steam_id, ?
+         FROM squad_picks p
+         JOIN squad_members m ON m.squad_id = p.squad_id AND m.steam_id = ? AND m.shares_skins = 1
+         WHERE p.squad_id = ? AND p.remote_id = ?`,
+        [now, steamId, squadId, remoteId],
+      );
+    }
+  })();
+
+/**
+ * Members and the owner are skipped. A re-sent invitation keeps its expiry and any decline;
+ * only one the owner revoked starts over, with the decline still kept, so the owner's view
+ * never shows whether an invitee declined.
+ */
+export const inviteFriends = (
+  db: Database,
+  squadId: string,
+  ownerSteamId: string,
+  steamIds: readonly string[],
+  now: number,
+): void =>
+  db.transaction(() => {
+    requireOwnership(db, squadId, ownerSteamId);
+    db.run(
+      "DELETE FROM squad_friend_invitations WHERE squad_id = ? AND expires_at <= ?",
+      [squadId, now],
+    );
+    const members = new Set(
+      db
+        .query<{ steam_id: string }, [string]>(
+          "SELECT steam_id FROM squad_members WHERE squad_id = ?",
+        )
+        .all(squadId)
+        .map((member) => member.steam_id),
+    );
+    const visible = new Set(
+      db
+        .query<{ invitee_steam_id: string }, [string]>(
+          "SELECT invitee_steam_id FROM squad_friend_invitations WHERE squad_id = ? AND revoked_at IS NULL",
+        )
+        .all(squadId)
+        .map((invitation) => invitation.invitee_steam_id),
+    );
+    const invitees = [...new Set(steamIds)].filter((id) => !members.has(id));
+    const added = invitees.filter((id) => !visible.has(id)).length;
+    if (visible.size + added > MAX_SQUAD_MEMBERS) {
+      throw new LimitReachedError(
+        `A squad can have at most ${MAX_SQUAD_MEMBERS} invitations`,
+      );
+    }
+    const expiresAt = now + FRIEND_INVITATION_EXPIRY_HOURS * HOUR_MS;
+    for (const invitee of invitees) {
+      db.run(
+        `INSERT INTO squad_friend_invitations (squad_id, invitee_steam_id, inviter_steam_id, expires_at, created_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (squad_id, invitee_steam_id) DO UPDATE SET
+           inviter_steam_id = excluded.inviter_steam_id,
+           expires_at = CASE WHEN revoked_at IS NULL THEN expires_at ELSE excluded.expires_at END,
+           created_at = CASE WHEN revoked_at IS NULL THEN created_at ELSE excluded.created_at END,
+           revoked_at = NULL`,
+        [squadId, invitee, ownerSteamId, expiresAt, now],
+      );
+    }
+  })();
+
+/** A declined invitation is kept, hidden, so that sending it again does not show it to the invitee. */
+export const revokeFriendInvitation = (
+  db: Database,
+  squadId: string,
+  ownerSteamId: string,
+  inviteeSteamId: string,
+  now: number,
+): void =>
+  db.transaction(() => {
+    requireOwnership(db, squadId, ownerSteamId);
+    db.run(
+      "DELETE FROM squad_friend_invitations WHERE squad_id = ? AND invitee_steam_id = ? AND declined_at IS NULL",
+      [squadId, inviteeSteamId],
+    );
+    db.run(
+      "UPDATE squad_friend_invitations SET revoked_at = ? WHERE squad_id = ? AND invitee_steam_id = ?",
+      [now, squadId, inviteeSteamId],
+    );
+  })();
+
+/** Skips squads the caller already belongs to, which an invitation left by an older server can point at. */
+export const listIncomingInvitations = (
+  db: Database,
+  steamId: string,
+  now: number,
+): IncomingFriendInvitation[] =>
+  db
+    .query<IncomingInvitationRow, [string, number]>(
+      `SELECT i.squad_id, s.name, i.inviter_steam_id, u.display_name, i.expires_at,
+         (SELECT COUNT(*) FROM squad_members m WHERE m.squad_id = i.squad_id) AS member_count
+       FROM squad_friend_invitations i
+       JOIN squads s ON s.id = i.squad_id
+       LEFT JOIN users u ON u.steam_id = i.inviter_steam_id
+       WHERE i.invitee_steam_id = ?1 AND i.declined_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > ?2
+         AND NOT EXISTS (SELECT 1 FROM squad_members m WHERE m.squad_id = i.squad_id AND m.steam_id = ?1)
+       ORDER BY i.created_at, i.squad_id
+       LIMIT ${MAX_INCOMING_INVITATIONS}`,
+    )
+    .all(steamId, now)
+    .map((row) => ({
+      squadId: row.squad_id,
+      squadName: row.name,
+      inviterSteamId: row.inviter_steam_id,
+      inviterDisplayName: row.display_name,
+      memberCount: row.member_count,
+      expiresAt: toIso(row.expires_at),
+    }));
+
+/** Accepting as a member already succeeds, so a retried or stale accept is harmless. */
+export const acceptFriendInvitation = (
+  db: Database,
+  squadId: string,
+  steamId: string,
+  now: number,
+): void =>
+  db.transaction(() => {
+    const alreadyMember = db
+      .query<{ steam_id: string }, [string, string]>(
+        "SELECT steam_id FROM squad_members WHERE squad_id = ? AND steam_id = ?",
+      )
+      .get(squadId, steamId);
+    if (!alreadyMember) {
+      const invitation = db
+        .query<{ squad_id: string }, [string, string, number]>(
+          `SELECT squad_id FROM squad_friend_invitations
+           WHERE squad_id = ? AND invitee_steam_id = ? AND declined_at IS NULL AND revoked_at IS NULL AND expires_at > ?`,
+        )
+        .get(squadId, steamId, now);
+      if (!invitation) throw new NotFoundError("Invitation not found");
+      assertSquadHasRoom(db, squadId);
+      assertCanJoinAnotherSquad(db, steamId);
+      insertMember(db, squadId, steamId, now);
+    }
+    deleteFriendInvitation(db, squadId, steamId);
+  })();
+
+export const declineFriendInvitation = (
+  db: Database,
+  squadId: string,
+  steamId: string,
+  now: number,
+): void => {
+  db.run(
+    "UPDATE squad_friend_invitations SET declined_at = ? WHERE squad_id = ? AND invitee_steam_id = ? AND declined_at IS NULL",
+    [now, squadId, steamId],
+  );
+};
 
 export const setSharesSkins = (
   db: Database,
   squadId: string,
   steamId: string,
   sharesSkins: boolean,
-): void => {
-  requireMembership(db, squadId, steamId);
-  db.run(
-    "UPDATE squad_members SET shares_skins = ? WHERE squad_id = ? AND steam_id = ?",
-    [sharesSkins ? 1 : 0, squadId, steamId],
-  );
-};
+): void =>
+  db.transaction(() => {
+    requireMembership(db, squadId, steamId);
+    db.run(
+      "UPDATE squad_members SET shares_skins = ? WHERE squad_id = ? AND steam_id = ?",
+      [sharesSkins ? 1 : 0, squadId, steamId],
+    );
+    if (!sharesSkins) {
+      db.run(
+        "DELETE FROM squad_pick_users WHERE squad_id = ? AND steam_id = ?",
+        [squadId, steamId],
+      );
+    }
+  })();
 
 /**
  * The only path to another user's loadout and last-seen time: both are returned
@@ -457,6 +804,43 @@ export const listSquads = (
       .all(params)
       .map((row) => [`${row.squad_id}:${row.steam_id}`, toOwnLoadout(row)]),
   );
+  const picks = Map.groupBy(
+    db
+      .query<PickRow, typeof params>(
+        `SELECT p.squad_id, p.remote_id, p.added_by, p.note, p.added_at
+         FROM squad_members me JOIN squad_picks p ON p.squad_id = me.squad_id
+         WHERE me.steam_id = $steamId AND ($squadId IS NULL OR me.squad_id = $squadId)
+         ORDER BY p.added_at, p.remote_id`,
+      )
+      .all(params),
+    (pick) => pick.squad_id,
+  );
+  // Members who stopped sharing skins in the squad are left out, like their loadouts.
+  const pickUsers = Map.groupBy(
+    db
+      .query<PickUserRow, typeof params>(
+        `SELECT u.squad_id, u.remote_id, u.steam_id
+         FROM squad_members me
+         JOIN squad_pick_users u ON u.squad_id = me.squad_id
+         JOIN squad_members m ON m.squad_id = u.squad_id AND m.steam_id = u.steam_id AND m.shares_skins = 1
+         WHERE me.steam_id = $steamId AND ($squadId IS NULL OR me.squad_id = $squadId)
+         ORDER BY u.steam_id`,
+      )
+      .all(params),
+    (user) => `${user.squad_id}:${user.remote_id}`,
+  );
+  const invitations = Map.groupBy(
+    db
+      .query<FriendInvitationRow, typeof params & { now: number }>(
+        `SELECT i.squad_id, i.invitee_steam_id, i.expires_at
+         FROM squads s JOIN squad_friend_invitations i ON i.squad_id = s.id
+         WHERE s.owner_steam_id = $steamId AND ($squadId IS NULL OR s.id = $squadId)
+           AND i.revoked_at IS NULL AND i.expires_at > $now
+         ORDER BY i.invitee_steam_id`,
+      )
+      .all({ ...params, now }),
+    (invitation) => invitation.squad_id,
+  );
 
   return squads.map((squad) => ({
     id: squad.id,
@@ -488,6 +872,22 @@ export const listSquads = (
         activity: inGame ? parseActivity(member.activity) : null,
       };
     }),
+    picks: (picks.get(squad.id) ?? []).map((pick) => ({
+      remoteId: pick.remote_id,
+      note: pick.note,
+      addedBy: pick.added_by,
+      addedAt: toIso(pick.added_at),
+      usedBy: (pickUsers.get(`${squad.id}:${pick.remote_id}`) ?? []).map(
+        (user) => user.steam_id,
+      ),
+    })),
+    invitations:
+      squad.owner_steam_id === steamId
+        ? (invitations.get(squad.id) ?? []).map((invitation) => ({
+            steamId: invitation.invitee_steam_id,
+            expiresAt: toIso(invitation.expires_at),
+          }))
+        : undefined,
   }));
 };
 

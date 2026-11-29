@@ -6,9 +6,10 @@ import {
   MAX_LOADOUT_MODS_PER_HERO,
 } from "@deadlock-mods/shared";
 import { ModCategory } from "@/lib/constants";
-import { ModStatus } from "@/types/mods";
+import { type ModFile, type ModFileTree, ModStatus } from "@/types/mods";
 import {
   buildLoadout,
+  heroesOutsideRoster,
   type LoadoutSourceMod,
   loadoutsEqual,
 } from "./build-loadout";
@@ -37,6 +38,20 @@ const build = (
 
 const downloads = (...names: string[]) =>
   names.map((name) => ({ name, url: `https://files.example/${name}` }));
+
+const vpk = (archive: string, path: string, isSelected: boolean): ModFile => ({
+  name: path.split(/[\\/]/).at(-1) ?? path,
+  path,
+  size: 1,
+  is_selected: isSelected,
+  archive_name: archive,
+});
+
+const tree = (...files: ModFile[]): ModFileTree => ({
+  files,
+  total_files: files.length,
+  has_multiple_files: files.length > 1,
+});
 
 describe("buildLoadout", () => {
   it("keeps catalog mods and drops local, native-source and wip ids", () => {
@@ -109,6 +124,49 @@ describe("buildLoadout", () => {
     expect(first?.selectedFiles).toEqual(["a.zip", "b.zip"]);
     expect(second).not.toHaveProperty("selectedFiles");
     expect(JSON.stringify(loadout)).not.toContain("https://");
+  });
+
+  it("lists the VPKs ticked in selected archives that hold several, by path inside the archive", () => {
+    const { loadout } = build([
+      makeMod("100", {
+        selectedDownloads: downloads("variants.zip", "single.zip"),
+        installedFileTree: tree(
+          vpk("variants.zip", "variants.zip/Red\\pak01_dir.vpk", true),
+          vpk("variants.zip", "variants.zip/Blue\\pak01_dir.vpk", false),
+          vpk("variants.zip", "variants.zip/Alt/pak02_dir.vpk", true),
+          vpk("single.zip", "single.zip/pak01_dir.vpk", true),
+          vpk("old.zip", "old.zip/a.vpk", true),
+          vpk("old.zip", "old.zip/b.vpk", true),
+        ),
+      }),
+    ]);
+    expect(loadout.heroes[0]?.mods[0]?.selectedVpks).toEqual([
+      { archive: "variants.zip", path: "Alt/pak02_dir.vpk" },
+      { archive: "variants.zip", path: "Red/pak01_dir.vpk" },
+    ]);
+    expect(loadoutSchema.safeParse(loadout).success).toBe(true);
+  });
+
+  it("leaves out a VPK choice the loadout limits would cut short", () => {
+    const many = Array.from({ length: 21 }, (_, i) =>
+      vpk("variants.zip", `${i}.vpk`, true),
+    );
+    const long = [
+      vpk("variants.zip", `${"x".repeat(252)}.vpk`, true),
+      vpk("variants.zip", "b.vpk", true),
+    ];
+    const { loadout } = build(
+      [many, long].map((files, i) =>
+        makeMod(`${100 + i}`, {
+          selectedDownloads: downloads("variants.zip"),
+          installedFileTree: tree(...files),
+        }),
+      ),
+    );
+    for (const mod of loadout.heroes[0]?.mods ?? []) {
+      expect(mod).not.toHaveProperty("selectedVpks");
+      expect(mod.selectedFiles).toEqual(["variants.zip"]);
+    }
   });
 
   it("is deterministic whatever the input order", () => {
@@ -198,6 +256,63 @@ describe("buildLoadout", () => {
       MAX_LOADOUT_MODS_PER_HERO,
     );
   });
+
+  it("drops VPK choices before dropping a mod to fit the byte cap", () => {
+    const files = Array.from({ length: 20 }, (_, i) =>
+      vpk("variants.zip", `Variant ${i}/${"x".repeat(40)}.vpk`, true),
+    );
+    const mods = Array.from({ length: 20 }, (_, i) =>
+      makeMod(`${1000 + i}`, {
+        selectedDownloads: downloads("variants.zip"),
+        installedFileTree: tree(...files),
+      }),
+    );
+    const { loadout, dropped } = build(mods);
+    expect(dropped).toEqual({ heroes: 0, mods: 0 });
+    expect(loadout.heroes[0]?.mods).toHaveLength(20);
+    for (const mod of loadout.heroes[0]?.mods ?? []) {
+      expect(mod).not.toHaveProperty("selectedVpks");
+    }
+    expect(loadoutSchema.safeParse(loadout).success).toBe(true);
+  });
+});
+
+const outside = (
+  mods: LoadoutSourceMod[],
+  mainHeroes: readonly string[],
+  friendPlacedModIds: ReadonlySet<string> = new Set(),
+  displacedMods: LoadoutSourceMod[] = [],
+) =>
+  heroesOutsideRoster({ mods, friendPlacedModIds, displacedMods, mainHeroes });
+
+describe("heroesOutsideRoster", () => {
+  it("lists the heroes whose skins the roster keeps from squads, none while the roster is empty", () => {
+    const mods = [makeMod("100"), makeMod("300", { heroOverride: "Wraith" })];
+    expect(outside(mods, [])).toEqual([]);
+    expect(outside(mods, ["Wraith"])).toEqual(["Haze"]);
+  });
+
+  it("counts only skins the user could share on a known hero, including one a friend's skin took off", () => {
+    expect(
+      outside(
+        [
+          makeMod("100", { heroOverride: "Abrams" }),
+          makeMod("200", { heroOverride: "Not A Hero" }),
+          makeMod("local-550e8400-e29b-41d4-a716-446655440000"),
+          makeMod("wip-300", { heroOverride: "Seven" }),
+          makeMod("400", { heroOverride: "Wraith" }),
+        ],
+        ["Wraith"],
+        new Set(["100"]),
+        [
+          makeMod("500", {
+            heroOverride: "Mina",
+            status: ModStatus.Downloaded,
+          }),
+        ],
+      ),
+    ).toEqual(["Mina"]);
+  });
 });
 
 describe("loadoutsEqual", () => {
@@ -216,5 +331,18 @@ describe("loadoutsEqual", () => {
       ),
     ).toBe(false);
     expect(loadoutsEqual(base, { version: "1", heroes: [] })).toBe(false);
+
+    const variant = (selected: boolean) =>
+      build([
+        makeMod("100", {
+          selectedDownloads: downloads("a.zip"),
+          installedFileTree: tree(
+            vpk("a.zip", "red.vpk", selected),
+            vpk("a.zip", "blue.vpk", !selected),
+          ),
+        }),
+      ]).loadout;
+    expect(loadoutsEqual(variant(true), variant(true))).toBe(true);
+    expect(loadoutsEqual(variant(true), variant(false))).toBe(false);
   });
 });

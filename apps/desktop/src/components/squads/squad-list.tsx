@@ -13,8 +13,10 @@ import {
 import { usePersistedStore } from "@/lib/store";
 import { CreateSquadDialog } from "./create-squad-dialog";
 import { FirstUseDialog } from "./first-use-dialog";
+import { IncomingInvitations } from "./incoming-invitations";
 import { InviteCodeDialog } from "./invite-code-dialog";
 import { JoinSquadDialog } from "./join-squad-dialog";
+import { OffRosterSkinsNotice } from "./off-roster-skins-notice";
 import { countOnlineFriends } from "./online-friends";
 import { RecheckServerButton } from "./recheck-server-button";
 import { SquadCard } from "./squad-card";
@@ -98,6 +100,11 @@ export const SquadList = ({
         {hasSquads && squadActions("sm")}
       </SquadsHeader>
 
+      <IncomingInvitations
+        onAccepted={entered}
+        serverOrigin={serverOrigin}
+        steamId={steamId}
+      />
       {receptionDefault === null && hasSquads && (
         <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/40 p-3'>
           <p className='text-sm'>{t("squads.firstUse.reminder")}</p>
@@ -106,6 +113,7 @@ export const SquadList = ({
           </Button>
         </div>
       )}
+      {hasSquads && <OffRosterSkinsNotice />}
       {(squads.isPending || join.isPending) && (
         <p className='text-muted-foreground text-sm'>
           {t(join.isPending ? "squads.list.joining" : "squads.list.loading")}

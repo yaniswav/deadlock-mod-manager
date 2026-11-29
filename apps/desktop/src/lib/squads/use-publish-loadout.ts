@@ -17,9 +17,10 @@ import {
   syncLoginStatusKey,
   syncRequest,
 } from "@/lib/sync/sync-client";
+import type { SyncLoginStatus } from "@/lib/sync/sync-schemas";
 import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
 import { ModStatus } from "@/types/mods";
-import { buildLoadout } from "./build-loadout";
+import { type BuildLoadoutInput, buildLoadout } from "./build-loadout";
 import { friendPlacedModIds, hasSquadWork } from "./provenance";
 import { EMPTY_LOADOUT, shouldPublish } from "./should-publish";
 import { squadsKey } from "./use-squads";
@@ -30,8 +31,8 @@ const MAX_RETRY_DELAY_MS = 30_000;
 
 type PublishVariables = { origin: string; loadout: Loadout };
 
-/** Friend skins on the active profile stay out of what is published; the skins they replaced stay in. */
-const friendSkinsOnProfile = (state: State) => {
+/** What the active profile publishes from: friend skins on it stay out, the skins they replaced stay in. */
+export const loadoutInput = (state: State): BuildLoadoutInput => {
   const records = state.friendSkinRecords.filter(
     (record) => record.profileId === state.activeProfileId,
   );
@@ -39,11 +40,13 @@ const friendSkinsOnProfile = (state: State) => {
     records.flatMap((record) => record.displacedRemoteIds),
   );
   return {
+    mods: getEnabledMods(state),
     friendPlacedModIds: friendPlacedModIds(records),
     displacedMods: state.localMods.filter(
       (mod) =>
         displaced.has(mod.remoteId) && mod.status !== ModStatus.Installed,
     ),
+    mainHeroes: state.mainHeroes,
   };
 };
 
@@ -76,21 +79,31 @@ const isRetryable = (error: Error): boolean =>
     error instanceof ValidationError
   );
 
-export const isSignedIn = (origin: string): Promise<boolean> =>
+const readLoginStatus = (origin: string): Promise<SyncLoginStatus | null> =>
   queryClient
     .fetchQuery({
       queryKey: syncLoginStatusKey(origin),
       queryFn: () => getSyncLoginStatus(origin),
       staleTime: 0,
     })
-    .then((status) => status.signedIn)
     .catch((error) => {
       logger
         .withMetadata({ origin })
         .withError(error)
         .warn("Could not read the sync login status");
-      return false;
+      return null;
     });
+
+export const isSignedIn = async (origin: string): Promise<boolean> =>
+  (await readLoginStatus(origin))?.signedIn === true;
+
+/** Null while signed out of `origin` or when the status cannot be read. */
+export const signedInSteamId = async (
+  origin: string,
+): Promise<string | null> => {
+  const status = await readLoginStatus(origin);
+  return status?.signedIn ? status.steamId : null;
+};
 
 /** One publishing pass; `lastPublished` holds what each origin was last sent. */
 export const syncLoadout = async (
@@ -111,13 +124,7 @@ export const syncLoadout = async (
     (state.shareSkins || !lastPublished.has(syncServerUrl))
       ? await isSignedIn(syncServerUrl)
       : false;
-  const onProfile = friendSkinsOnProfile(state);
-  const { loadout } = buildLoadout({
-    mods: getEnabledMods(state),
-    friendPlacedModIds: onProfile.friendPlacedModIds,
-    displacedMods: onProfile.displacedMods,
-    mainHeroes: state.mainHeroes,
-  });
+  const { loadout } = buildLoadout(loadoutInput(state));
   const plan = shouldPublish({
     syncServerUrl: state.syncServerUrl,
     shareSkins: state.shareSkins,

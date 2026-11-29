@@ -89,7 +89,9 @@ const memberSkins = (
   countOffline: boolean,
 ): MemberSkins => {
   const skins: MemberSkins = { passing: [], blocked: [] };
-  if (member.mode === "ignore") return skins;
+  if (member.mode === "ignore" || input.keepOwnSkinHeroes.has(heroKey)) {
+    return skins;
+  }
   const mods =
     member.published?.loadout.heroes.find((hero) => hero.heroKey === heroKey)
       ?.mods ?? [];

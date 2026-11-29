@@ -62,7 +62,7 @@ Everyone signs in with Steam. The mode decides what a signed-in account may do.
 
 Use `strict` for a private group of friends. Use `closed` when you create the squads and friends join by invite. Use `open` only if you accept strangers using your server.
 
-Limits in code: 20 members per squad, 8 squads per account, 10 live invites per squad and 12 KB per shared loadout. Together they keep the squad list the app downloads under its 4 MB response limit. A loadout stored under an earlier, larger limit is served as no loadout until its owner publishes again.
+Limits in code: 20 members per squad, 8 squads per account, 10 live invites and 20 friend invitations per squad, 30 picks per squad with notes of up to 140 characters, and 12 KB per shared loadout. Together they keep the squad list the app downloads under its 4 MB response limit. A loadout stored under an earlier, larger limit is served as no loadout until its owner publishes again.
 
 When the owner of a squad leaves, the longest-standing member who may create squads becomes the owner: in `closed` mode, only an account in `ALLOWED_STEAM_IDS`. If no remaining member qualifies, the squad is deleted.
 
@@ -111,7 +111,8 @@ Public:
 Authenticated with `Authorization: Bearer <token>`:
 
 - `/v1/me`: display name and online and in-game status.
-- `/v1/squads`: create, list, join, invite, leave, delete, remove members, and per-squad sharing.
+- `/v1/squads`: create, list, join, invite, leave, delete, remove members, per-squad sharing, squad picks (up to 30 recommended mods per squad), and invitations the owner sends to Steam accounts.
+- `/v1/invitations`: list, accept and decline the invitations sent to you. In `closed` mode an unlisted account may use these before it belongs to a squad. Every answer is the same whether or not the invited account exists, and the owner cannot tell a declined invitation from one not answered yet.
 - `/v1/loadout`: read and publish your own active skins.
 
 ## Data and backups

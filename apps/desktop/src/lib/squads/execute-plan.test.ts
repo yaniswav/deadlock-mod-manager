@@ -141,6 +141,7 @@ const inputOf = (
     allowNsfw: false,
     gameRunning: w.gameRunning,
     launching: false,
+    keepOwnSkinHeroes: new Set(),
     reportedKeys: new Set(),
     dismissed: new Set([...w.dismissed, ...w.failed]),
   };

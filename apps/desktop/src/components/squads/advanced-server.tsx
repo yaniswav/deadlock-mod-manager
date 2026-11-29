@@ -15,8 +15,12 @@ const SERVER_KNOWS = [
   "steamId",
   "name",
   "skins",
+  "mains",
   "activity",
   "squads",
+  "picks",
+  "invitations",
+  "visibility",
 ] as const;
 
 export const AdvancedServer = ({

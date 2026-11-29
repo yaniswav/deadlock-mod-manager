@@ -6,6 +6,7 @@ import {
   acceptProposal,
   ignoreProposal,
   isProposalAccepted,
+  keepOwnSkin,
   useSquadProposals,
 } from "@/lib/squads/reception";
 import { usePersistedStore } from "@/lib/store";
@@ -16,6 +17,7 @@ export const MemberReceptionStatus = ({ steamId }: { steamId: string }) => {
   const activeProfileId = usePersistedStore((state) => state.activeProfileId);
   const records = usePersistedStore((state) => state.friendSkinRecords);
   const localMods = usePersistedStore((state) => state.localMods);
+  const kept = usePersistedStore((state) => state.keepOwnSkinHeroes);
   const proposals = useSquadProposals((state) => state.proposals);
   const accepted = useSquadProposals((state) => state.accepted);
 
@@ -29,6 +31,16 @@ export const MemberReceptionStatus = ({ steamId }: { steamId: string }) => {
 
   const modName = (remoteId: string) =>
     localMods.find((mod) => mod.remoteId === remoteId)?.name ?? remoteId;
+  const keepMine = (hero: string) =>
+    kept.includes(hero) ? null : (
+      <Button
+        className='shrink-0'
+        onClick={() => keepOwnSkin(hero)}
+        size='sm'
+        variant='ghost'>
+        {t("squads.reception.keepMine", { hero })}
+      </Button>
+    );
 
   return (
     <ul className='flex flex-col gap-1.5 text-sm'>
@@ -37,7 +49,7 @@ export const MemberReceptionStatus = ({ steamId }: { steamId: string }) => {
           className='flex items-center gap-1.5'
           key={`${record.heroKey}:${record.placedRemoteId}`}>
           <HeroIcon hero={record.heroKey} />
-          <span>
+          <span className='min-w-0 flex-1'>
             {t(
               record.swapPending
                 ? "squads.reception.finishing"
@@ -45,6 +57,7 @@ export const MemberReceptionStatus = ({ steamId }: { steamId: string }) => {
               { hero: record.heroKey, mod: modName(record.placedRemoteId) },
             )}
           </span>
+          {keepMine(record.heroKey)}
         </li>
       ))}
       {offered.map((proposal) => {
@@ -69,22 +82,25 @@ export const MemberReceptionStatus = ({ steamId }: { steamId: string }) => {
                 </span>
               )}
             </div>
-            {!answered && (
-              <div className='flex shrink-0 gap-2'>
-                <Button
-                  onClick={() => acceptProposal(proposal)}
-                  size='sm'
-                  variant='outline'>
-                  {t("squads.reception.install")}
-                </Button>
-                <Button
-                  onClick={() => ignoreProposal(proposal)}
-                  size='sm'
-                  variant='ghost'>
-                  {t("squads.reception.ignore")}
-                </Button>
-              </div>
-            )}
+            <div className='flex shrink-0 gap-2'>
+              {!answered && (
+                <>
+                  <Button
+                    onClick={() => acceptProposal(proposal)}
+                    size='sm'
+                    variant='outline'>
+                    {t("squads.reception.install")}
+                  </Button>
+                  <Button
+                    onClick={() => ignoreProposal(proposal)}
+                    size='sm'
+                    variant='ghost'>
+                    {t("squads.reception.ignore")}
+                  </Button>
+                </>
+              )}
+              {keepMine(proposal.heroKey)}
+            </div>
           </li>
         );
       })}

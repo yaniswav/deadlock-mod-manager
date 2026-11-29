@@ -23,6 +23,7 @@ import {
 import i18n from "@/lib/i18n";
 import { launchHoldsReception, useLaunchProgress } from "@/lib/launch-progress";
 import { createLogger } from "@/lib/logger";
+import { readModFileTree } from "@/lib/mods/read-mod-file-tree";
 import { type State, usePersistedStore } from "@/lib/store";
 import { selectAllowNsfwFromSquads } from "@/lib/store/slices/sync-server";
 import { confirmPendingWrites, storageReady } from "@/lib/store/storage";
@@ -48,22 +49,26 @@ import {
   clearFileChoice,
   isProposalAccepted,
   markNeedsFileChoice,
+  markNeedsVariantChoice,
   type MissingSquadSkin,
   type ReceptionTrigger,
   receptionSession,
   reportLaunchMissing,
   retrySharedFileChoices,
   type SquadProposal,
+  settleKeptHeroProposals,
   settleProposal,
   settleWithdrawnProposals,
   undownloadedReadiness,
   showProposalToast,
+  useNeedsFileChoice,
   useSquadProposals,
 } from "./reception";
 import {
   activeSkinsByHero,
   filesToDownload,
   friendSkinHeroes,
+  friendSkinsToInstall,
   isSettling,
   outdatedRecords,
   publishedOffers,
@@ -242,6 +247,12 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
   const sharedMods = new Map(
     [...installs.values()].map(({ mod }) => [mod.remoteId, mod]),
   );
+  const friendSkins = friendSkinsToInstall(
+    plan,
+    usePersistedStore
+      .getState()
+      .friendSkinRecords.filter((record) => record.profileId === profile.id),
+  );
   let manifest: Promise<VpkManifest | undefined> | undefined;
   const trees = new Map<string, ModFileTree | null>();
   // Read once the first time, with the user's own skins still installed, so
@@ -249,14 +260,39 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
   const installTree = async (mod: LocalMod) => {
     if (!trees.has(mod.remoteId)) {
       manifest ??= readManifest(profile.folder);
+      const friend = friendSkins.get(mod.remoteId);
       trees.set(
         mod.remoteId,
         mod.usesCriticalPaths
           ? null
-          : await silentFileTree(mod, await manifest).catch(() => null),
+          : await silentFileTree(
+              mod,
+              await manifest,
+              friend && {
+                selectedFiles: friend.selectedFiles,
+                selectedVpks: friend.selectedVpks,
+                chosen: receptionSession.chosen.get(mod.remoteId),
+              },
+            ).catch(() => null),
       );
     }
     return trees.get(mod.remoteId) ?? null;
+  };
+  /** A friend's skin left off for want of a VPK pick is offered on the friend's row. */
+  const offerVariantChoice = async (mod: LocalMod, picked: boolean) => {
+    const friend = friendSkins.get(mod.remoteId);
+    if (!friend || mod.usesCriticalPaths) return;
+    if (picked) {
+      if (
+        useNeedsFileChoice.getState().mods.get(mod.remoteId)?.kind === "variant"
+      ) {
+        clearFileChoice(mod.remoteId);
+      }
+      return;
+    }
+    const tree =
+      mod.installedFileTree ?? (await readModFileTree(mod).catch(() => null));
+    if (tree) markNeedsVariantChoice(mod.remoteId, mod.name, tree, friend);
   };
   const readinessOf = async (remoteId: string): Promise<Readiness> => {
     const mod = findMod(remoteId);
@@ -271,7 +307,9 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
     ) {
       return "never";
     }
-    return (await installTree(mod)) ? "ready" : "never";
+    const picked = (await installTree(mod)) !== null;
+    await offerVariantChoice(mod, picked);
+    return picked ? "ready" : "never";
   };
 
   const download = async (mod: LoadoutMod) => {
@@ -618,6 +656,9 @@ const planAndApply = async (
       usePersistedStore.getState().forgetFriendSkinDismissals(stale);
     }
     settleWithdrawnProposals(publishedOffers(members));
+    settleKeptHeroProposals(
+      new Set(usePersistedStore.getState().keepOwnSkinHeroes),
+    );
     retrySharedFileChoices(
       members,
       new Set(
@@ -658,6 +699,7 @@ const planAndApply = async (
     allowNsfw: selectAllowNsfwFromSquads(state),
     gameRunning,
     launching: trigger === "launch",
+    keepOwnSkinHeroes: new Set(state.keepOwnSkinHeroes),
     // Planned unreported every time, so the panel always lists open proposals.
     reportedKeys: new Set(),
     dismissed: new Set([

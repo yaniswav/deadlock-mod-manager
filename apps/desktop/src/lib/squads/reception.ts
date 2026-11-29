@@ -6,14 +6,16 @@ import type { SquadSkinsOutcome } from "@/lib/launch-progress";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import type { ProfileId } from "@/types/profiles";
+import type { ModFileTree } from "@/types/mods";
 import {
   awaitsFileChoice,
   type FileChoice,
+  isStaleChoice,
   withTriedSelection,
 } from "./file-choice";
 import type { PublishedOffers } from "./reception-input";
 import type { Readiness } from "./execute-plan";
-import { dismissedKey } from "./reconcile";
+import { dismissedKey, parseDismissedKey } from "./reconcile";
 import type { SquadMemberState } from "./reconcile.types";
 import {
   latestActivityId,
@@ -53,6 +55,8 @@ export const receptionSession = {
   failed: new Set<string>(),
   /** Skins a friend now shares with a file selection not tried yet. */
   retrying: new Set<string>(),
+  /** Files the user picked on the Squads page for a friend's skin, by remote id. */
+  chosen: new Map<string, ModFileTree>(),
 };
 
 let openModPage: (remoteId: string) => void = () => undefined;
@@ -71,13 +75,12 @@ export const needsFileChoice = (remoteId: string): boolean =>
   useNeedsFileChoice.getState().mods.has(remoteId);
 
 /** True when this copy's file selection was already tried and gave no files. */
-export const awaitsSharedFileChoice = ({
-  remoteId,
-  selectedFiles,
-}: Pick<LoadoutMod, "remoteId" | "selectedFiles">): boolean =>
+export const awaitsSharedFileChoice = (
+  shared: Pick<LoadoutMod, "remoteId" | "selectedFiles" | "selectedVpks">,
+): boolean =>
   awaitsFileChoice(
-    useNeedsFileChoice.getState().mods.get(remoteId),
-    selectedFiles,
+    useNeedsFileChoice.getState().mods.get(shared.remoteId),
+    shared,
   );
 
 export const clearFileChoice = (remoteId: string): void => {
@@ -89,8 +92,8 @@ export const clearFileChoice = (remoteId: string): void => {
 
 /**
  * A friend now sharing an untried file selection gets another try at a skin
- * that failed for want of files. A skin already in the library needs no choice
- * any more, and a failure to put it on stands.
+ * that failed for want of files. A settled choice is dropped, and a failure to
+ * put a skin on stands.
  */
 export const retrySharedFileChoices = (
   members: readonly SquadMemberState[],
@@ -103,11 +106,11 @@ export const retrySharedFileChoices = (
       for (const mod of hero.mods) {
         const choice = mods.get(mod.remoteId);
         if (!choice) continue;
-        if (inLibrary.has(mod.remoteId)) {
+        if (isStaleChoice(choice, inLibrary.has(mod.remoteId))) {
           clearFileChoice(mod.remoteId);
           continue;
         }
-        if (awaitsFileChoice(choice, mod.selectedFiles)) continue;
+        if (awaitsFileChoice(choice, mod)) continue;
         receptionSession.retrying.add(mod.remoteId);
         receptionSession.failed.delete(
           dismissedKey(member.memberId, hero.heroKey, mod.remoteId),
@@ -129,10 +132,14 @@ export const markNeedsFileChoice = (
   selectedFiles: readonly string[] | undefined,
 ): void => {
   const current = useNeedsFileChoice.getState().mods;
-  if (awaitsFileChoice(current.get(remoteId), selectedFiles)) return;
+  if (awaitsFileChoice(current.get(remoteId), { selectedFiles })) return;
   const mods = new Map(current).set(
     remoteId,
-    withTriedSelection(current.get(remoteId), modName, selectedFiles),
+    withTriedSelection(
+      current.get(remoteId),
+      { kind: "files", name: modName },
+      { selectedFiles },
+    ),
   );
   useNeedsFileChoice.setState({ mods });
   receptionSession.retrying.delete(remoteId);
@@ -143,7 +150,10 @@ export const markNeedsFileChoice = (
     usePersistedStore.getState().localMods.map((mod) => mod.remoteId),
   );
   const pending = [...mods].filter(
-    ([id]) => !inLibrary.has(id) && !receptionSession.retrying.has(id),
+    ([id, choice]) =>
+      choice.kind === "files" &&
+      !inLibrary.has(id) &&
+      !receptionSession.retrying.has(id),
   );
   const [only, ...others] = pending;
   toast.info(
@@ -164,6 +174,49 @@ export const markNeedsFileChoice = (
           : undefined,
     },
   );
+};
+
+/** A downloaded friend's skin whose VPKs no shared pick settles; the friend's row offers the choice. */
+export const markNeedsVariantChoice = (
+  remoteId: string,
+  modName: string,
+  tree: ModFileTree,
+  shared: Pick<LoadoutMod, "selectedVpks">,
+): void => {
+  const current = useNeedsFileChoice.getState().mods;
+  if (awaitsFileChoice(current.get(remoteId), shared)) return;
+  useNeedsFileChoice.setState({
+    mods: new Map(current).set(
+      remoteId,
+      withTriedSelection(
+        current.get(remoteId),
+        { kind: "variant", name: modName, tree },
+        shared,
+      ),
+    ),
+  });
+  receptionSession.retrying.delete(remoteId);
+  logger
+    .withMetadata({ remoteId })
+    .info("A squad skin needs a choice between its VPKs, so it is left off");
+};
+
+/**
+ * Keeps the user's pick for the next cycle and lets it try the skin again.
+ * Not an answer: an ask member's skin still goes on only once accepted.
+ */
+export const chooseSharedVariant = (
+  remoteId: string,
+  tree: ModFileTree,
+): void => {
+  receptionSession.chosen.set(remoteId, tree);
+  clearFileChoice(remoteId);
+  for (const key of receptionSession.failed) {
+    if (parseDismissedKey(key)?.remoteId === remoteId) {
+      receptionSession.failed.delete(key);
+    }
+  }
+  void requestReception("change");
 };
 
 /** A friend's skin the launch would put on, if only it were downloaded. */
@@ -416,17 +469,40 @@ export const launchReceptionBudget = (
 };
 
 /** One toast per pick, so asking again replaces the toast instead of stacking a second. */
-const proposalToastId = (proposal: SquadProposal) =>
-  `${proposal.profileId}:${dismissedKey(proposal.memberId, proposal.heroKey, proposal.remoteId)}`;
+const proposalToastId = (skin: FriendSkin) =>
+  `${skin.profileId}:${dismissedKey(skin.memberId, skin.heroKey, skin.remoteId)}`;
+
+/** Questions about kept heroes close, and their answers stop holding, so allowing the hero again asks again. */
+export const settleKeptHeroProposals = (kept: ReadonlySet<string>): void => {
+  for (const proposal of receptionSession.announced.values()) {
+    if (!kept.has(proposal.heroKey)) continue;
+    toast.dismiss(proposalToastId(proposal));
+    settleProposal(proposal);
+  }
+};
+
+export const keepOwnSkin = (heroKey: string): void => {
+  usePersistedStore.getState().setKeepOwnSkin(heroKey, true);
+  settleKeptHeroProposals(new Set([heroKey]));
+  const { proposals, setProposals } = useSquadProposals.getState();
+  setProposals(proposals.filter((entry) => entry.heroKey !== heroKey));
+  // The store change made while a cycle runs schedules nothing.
+  void requestReception("change");
+};
 
 /** The next cycle plans afresh and swaps only if the proposal still stands. */
 export const acceptProposal = (proposal: SquadProposal): void => {
+  toast.dismiss(proposalToastId(proposal));
+  if (
+    usePersistedStore.getState().keepOwnSkinHeroes.includes(proposal.heroKey)
+  ) {
+    return;
+  }
   announceProposal(proposal);
   usePersistedStore.getState().keepSquadDownload(proposal.remoteId);
   useSquadProposals.setState(({ accepted }) => ({
     accepted: new Set(accepted).add(acceptedKey(proposal)),
   }));
-  toast.dismiss(proposalToastId(proposal));
   void requestReception("accept");
 };
 

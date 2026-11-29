@@ -27,17 +27,19 @@ type LibraryState = {
   dismissedFriendSkins: Readonly<Record<string, true>>;
   favorites: readonly string[];
   randomizerSkins: Readonly<Record<string, true>>;
+  keepOwnSkinHeroes: readonly string[];
 };
 
-/** Skins a friend still lists that the user neither ignores nor dismissed; an offline friend's count. */
+/** Skins a friend still lists that the user neither ignores, dismissed nor keeps off the hero; an offline friend's count. */
 const offeredSkins = (
   members: readonly SquadMemberState[],
-  dismissed: Readonly<Record<string, true>>,
+  { dismissedFriendSkins: dismissed, keepOwnSkinHeroes }: LibraryState,
 ): Set<string> => {
   const offered = new Set<string>();
   for (const member of members) {
     if (member.mode === "ignore") continue;
     for (const hero of member.published?.loadout.heroes ?? []) {
+      if (keepOwnSkinHeroes.includes(hero.heroKey)) continue;
       for (const { remoteId } of hero.mods) {
         if (!dismissed[dismissedKey(member.memberId, hero.heroKey, remoteId)]) {
           offered.add(remoteId);
@@ -76,7 +78,7 @@ const touchedByUser = (
 
 /**
  * Squad downloads the user never touched that no friend offers any more:
- * dismissed, ignored, withdrawn or replaced by another pick. An account in no
+ * dismissed, ignored, kept off the hero, withdrawn or replaced by another pick. An account in no
  * squad removes nothing, as just after a server switch.
  */
 export const unusedSquadDownloads = ({
@@ -91,7 +93,7 @@ export const unusedSquadDownloads = ({
   accepted: ReadonlySet<string>;
 }): string[] => {
   if (squadCount === 0) return [];
-  const offered = offeredSkins(members, library.dismissedFriendSkins);
+  const offered = offeredSkins(members, library);
   const kept = touchedByUser(library, accepted);
   return library.localMods
     .filter(

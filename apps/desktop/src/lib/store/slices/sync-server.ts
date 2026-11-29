@@ -37,6 +37,8 @@ export type SyncServerState = {
   syncDisplayName: string | null;
   /** How skins from one squad member are received, keyed by `memberReceptionKey`. */
   memberReception: Record<string, ReceptionMode>;
+  /** Squads joined through a stranger's invitation: a member without their own choice there is asked about, never auto. */
+  askOnlySquads: string[];
   /** Friend skins placed in each profile, saved before their files change. */
   friendSkinRecords: ProvenanceRecord[];
   /** `dismissedKey`s of friend skins the user ignored or took off. */
@@ -49,6 +51,12 @@ export type SyncServerState = {
   launchMissingSkins: LaunchMissingSkins;
   /** Friends' skins that pass the filters download ahead of any answer; downloading puts nothing on. */
   downloadInBackground: boolean;
+  /** Heroes where the user's own skin always stays on: friends' skins are never offered or put on there. */
+  keepOwnSkinHeroes: string[];
+  /** Heroes outside the roster the user was last warned about; a hero not listed brings the warning back. */
+  dismissedOffRosterHeroes: string[];
+  /** `squadPickKey`s of squad picks the user ignored. */
+  dismissedSquadPicks: Record<string, true>;
   setSyncServerUrl: (url: string | null) => void;
   setShareSkins: (share: boolean) => void;
   setShowWhenInGame: (show: boolean) => void;
@@ -61,6 +69,8 @@ export type SyncServerState = {
     steamId: string,
     mode: ReceptionMode,
   ) => void;
+  /** Marks the squad ask-only and turns its members already on auto to ask, so nothing there installs unasked. */
+  askBeforeReceiving: (squadId: string) => void;
   /** Adds the record or replaces the one with the same identity. */
   saveFriendSkinRecord: (record: ProvenanceRecord) => void;
   dropFriendSkinRecord: (record: ProvenanceRecord) => void;
@@ -73,6 +83,9 @@ export type SyncServerState = {
   ) => void;
   setLaunchMissingSkins: (choice: LaunchMissingSkins) => void;
   setDownloadInBackground: (download: boolean) => void;
+  setKeepOwnSkin: (heroKey: string, keep: boolean) => void;
+  dismissOffRosterHeroes: (heroKeys: readonly string[]) => void;
+  dismissSquadPick: (squadId: string, remoteId: string) => void;
 };
 
 export const syncServerDeepMergeKeys =
@@ -81,16 +94,23 @@ export const syncServerDeepMergeKeys =
 export const memberReceptionKey = (squadId: string, steamId: string): string =>
   `${squadId}:${steamId}`;
 
+export const squadPickKey = (squadId: string, remoteId: string): string =>
+  `${squadId}:${remoteId}`;
+
 export const selectMemberReception = (
-  state: Pick<SyncServerState, "memberReception" | "receptionDefault">,
+  state: Pick<
+    SyncServerState,
+    "memberReception" | "receptionDefault" | "askOnlySquads"
+  >,
   squadId: string,
   steamId: string,
 ): ReceptionMode => {
-  const mode =
-    state.memberReception[memberReceptionKey(squadId, steamId)] ??
-    state.receptionDefault ??
-    DEFAULT_RECEPTION_MODE;
-  return state.receptionDefault === null && mode === "auto" ? "ask" : mode;
+  const chosen = state.memberReception[memberReceptionKey(squadId, steamId)];
+  const mode = chosen ?? state.receptionDefault ?? DEFAULT_RECEPTION_MODE;
+  const askFirst =
+    state.receptionDefault === null ||
+    (chosen === undefined && state.askOnlySquads.includes(squadId));
+  return askFirst && mode === "auto" ? "ask" : mode;
 };
 
 /** Squad skins need the app to show NSFW and the user to have opted in for squads. */
@@ -114,17 +134,21 @@ export const createSyncServerSlice: StateCreator<
   onlyWhenOnline: true,
   syncDisplayName: null,
   memberReception: {},
+  askOnlySquads: [],
   friendSkinRecords: [],
   dismissedFriendSkins: {},
   mainHeroes: [],
   mainPriorities: {},
   launchMissingSkins: "download",
   downloadInBackground: true,
+  keepOwnSkinHeroes: [],
+  dismissedOffRosterHeroes: [],
+  dismissedSquadPicks: {},
 
   // Consent was given for one server operator, so neither sharing, NSFW
   // consent, receiving choices nor the name sent there carries over to another.
   // Records stay: they are how the skins friends placed get taken back off.
-  // Main heroes stay too: they are a preference, not consent.
+  // Main heroes and kept heroes stay too: they are preferences, not consent.
   // A swap the old server's approval started is undone, not finished.
   setSyncServerUrl: (url) =>
     set((state) =>
@@ -139,6 +163,7 @@ export const createSyncServerSlice: StateCreator<
             onlyWhenOnline: true,
             syncDisplayName: null,
             memberReception: {},
+            askOnlySquads: [],
             friendSkinRecords: state.friendSkinRecords.map((record) =>
               record.swapPending ? { ...record, restoreOnly: true } : record,
             ),
@@ -162,6 +187,25 @@ export const createSyncServerSlice: StateCreator<
   setDownloadInBackground: (download) =>
     set({ downloadInBackground: download }),
 
+  setKeepOwnSkin: (heroKey, keep) =>
+    set((state) => ({
+      keepOwnSkinHeroes: [
+        ...state.keepOwnSkinHeroes.filter((hero) => hero !== heroKey),
+        ...(keep ? [heroKey] : []),
+      ],
+    })),
+
+  dismissOffRosterHeroes: (heroKeys) =>
+    set({ dismissedOffRosterHeroes: [...heroKeys] }),
+
+  dismissSquadPick: (squadId, remoteId) =>
+    set((state) => ({
+      dismissedSquadPicks: {
+        ...state.dismissedSquadPicks,
+        [squadPickKey(squadId, remoteId)]: true,
+      },
+    })),
+
   setMemberReception: (squadId, steamId, mode) =>
     set((state) => ({
       memberReception: {
@@ -169,6 +213,24 @@ export const createSyncServerSlice: StateCreator<
         [memberReceptionKey(squadId, steamId)]: mode,
       },
     })),
+
+  askBeforeReceiving: (squadId) =>
+    set((state) => {
+      const memberReception = { ...state.memberReception };
+      const squadPrefix = memberReceptionKey(squadId, "");
+      for (const [key, mode] of Object.entries(memberReception)) {
+        if (mode === "auto" && key.startsWith(squadPrefix)) {
+          memberReception[key] = "ask";
+        }
+      }
+      return {
+        askOnlySquads: [
+          ...state.askOnlySquads.filter((id) => id !== squadId),
+          squadId,
+        ],
+        memberReception,
+      };
+    }),
 
   saveFriendSkinRecord: (record) =>
     set((state) => ({

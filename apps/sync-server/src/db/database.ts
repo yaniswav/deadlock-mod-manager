@@ -93,6 +93,44 @@ const migrations: readonly string[] = [
     written_at INTEGER NOT NULL
   ) STRICT;
   `,
+  `
+  CREATE TABLE IF NOT EXISTS squad_picks (
+    squad_id TEXT NOT NULL,
+    remote_id TEXT NOT NULL,
+    added_by TEXT NOT NULL,
+    note TEXT,
+    added_at INTEGER NOT NULL,
+    PRIMARY KEY (squad_id, remote_id),
+    FOREIGN KEY (squad_id, added_by) REFERENCES squad_members(squad_id, steam_id) ON DELETE CASCADE
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS squad_picks_added_by ON squad_picks(squad_id, added_by);
+
+  CREATE TABLE IF NOT EXISTS squad_friend_invitations (
+    squad_id TEXT NOT NULL REFERENCES squads(id) ON DELETE CASCADE,
+    invitee_steam_id TEXT NOT NULL,
+    inviter_steam_id TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    declined_at INTEGER,
+    revoked_at INTEGER,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (squad_id, invitee_steam_id)
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS squad_friend_invitations_invitee ON squad_friend_invitations(invitee_steam_id);
+  CREATE INDEX IF NOT EXISTS squad_friend_invitations_expires_at ON squad_friend_invitations(expires_at);
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS squad_pick_users (
+    squad_id TEXT NOT NULL,
+    remote_id TEXT NOT NULL,
+    steam_id TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (squad_id, remote_id, steam_id),
+    FOREIGN KEY (squad_id, remote_id) REFERENCES squad_picks(squad_id, remote_id) ON DELETE CASCADE,
+    FOREIGN KEY (squad_id, steam_id) REFERENCES squad_members(squad_id, steam_id) ON DELETE CASCADE
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS squad_pick_users_member ON squad_pick_users(squad_id, steam_id);
+  `,
+  "ALTER TABLE users ADD COLUMN discoverable INTEGER NOT NULL DEFAULT 1 CHECK (discoverable IN (0, 1));",
 ];
 
 export const migrate = (db: Database): void => {

@@ -89,6 +89,7 @@ type Scenario = World & {
   allowNsfw?: boolean;
   gameRunning?: boolean;
   launching?: boolean;
+  kept?: string[];
 };
 
 const toInput = (scenario: Scenario): ReconciliationInput => {
@@ -108,6 +109,7 @@ const toInput = (scenario: Scenario): ReconciliationInput => {
     allowNsfw: scenario.allowNsfw ?? false,
     gameRunning: scenario.gameRunning ?? false,
     launching: scenario.launching ?? false,
+    keepOwnSkinHeroes: new Set(scenario.kept),
     reportedKeys: new Set(scenario.reportedKeys),
     dismissed: new Set(
       (scenario.dismissed ?? []).map((entry) => dismissedKey(...entry)),
@@ -1053,6 +1055,71 @@ describe("planReconciliation", () => {
           reason: "own-skin",
         },
       ]);
+    });
+  });
+
+  describe("heroes the user keeps their own skin on", () => {
+    it("neither proposes nor downloads an ask member's skin", () => {
+      expect(
+        plan(
+          scenario({
+            members: [member("alice", "ask", { haze: ["h1"] })],
+            verdicts: { h1: allowed({ downloaded: false }) },
+            kept: ["haze"],
+          }),
+        ),
+      ).toEqual([]);
+    });
+
+    it("neither downloads nor installs an auto member's skin on a hero with no skin of the user's", () => {
+      expect(
+        plan(
+          scenario({
+            members: [member("alice", "auto", { haze: ["h1"] })],
+            verdicts: { h1: allowed({ downloaded: false }) },
+            kept: ["haze"],
+          }),
+        ),
+      ).toEqual([]);
+    });
+
+    it("puts the user's own skin back once the game is closed, then plans nothing", () => {
+      const placed = scenario({
+        members: [member("alice", "auto", { haze: ["h1"] })],
+        activeSkins: { haze: ["h1"] },
+        records: [record("haze", "alice", "h1", ["own"])],
+        verdicts: { h1: allowed(), own: allowed() },
+        kept: ["haze"],
+      });
+
+      expect(kinds(plan({ ...placed, gameRunning: true }))).toEqual([
+        "defer:restore",
+      ]);
+      const actions = plan(placed);
+      expect(actions).toEqual([
+        {
+          kind: "restore",
+          record: record("haze", "alice", "h1", ["own"]),
+          uninstall: ["h1"],
+          reinstall: ["own"],
+        },
+      ]);
+      expect(plan(apply(placed, actions))).toEqual([]);
+    });
+
+    it("still releases a friend skin the user already took off", () => {
+      const settled = record("haze", "alice", "h1", ["own"]);
+      expect(
+        plan(
+          scenario({
+            members: [member("alice", "auto", { haze: ["h1"] })],
+            activeSkins: { haze: ["own"] },
+            records: [settled],
+            verdicts: { h1: allowed(), own: allowed() },
+            kept: ["haze"],
+          }),
+        ),
+      ).toEqual([{ kind: "release", record: settled }]);
     });
   });
 

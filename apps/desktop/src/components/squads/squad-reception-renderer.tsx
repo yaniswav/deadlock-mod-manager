@@ -31,10 +31,12 @@ const RECEPTION_INPUTS = [
   "syncServerUrl",
   "memberReception",
   "receptionDefault",
+  "askOnlySquads",
   "onlyWhenOnline",
   "nsfwSettings",
   "allowNsfwFromSquads",
   "downloadInBackground",
+  "keepOwnSkinHeroes",
 ] as const satisfies readonly (keyof State)[];
 
 /**

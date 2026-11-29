@@ -52,6 +52,8 @@ export interface ReconciliationInput {
    * forth between launches.
    */
   launching: boolean;
+  /** Heroes whose friend skins are never offered or put on; one already on comes off. */
+  keepOwnSkinHeroes: ReadonlySet<string>;
   /** Keys of skip and propose notices already shown; they are not repeated. */
   reportedKeys: ReadonlySet<string>;
   /**

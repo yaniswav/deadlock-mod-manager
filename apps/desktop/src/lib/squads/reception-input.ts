@@ -1,4 +1,4 @@
-import type { ModDto, Squad } from "@deadlock-mods/shared";
+import type { LoadoutMod, ModDto, Squad } from "@deadlock-mods/shared";
 import { isDownloadInProgress } from "@/lib/download/status";
 import { groupModsByHero, type HeroSelectableMod } from "@/lib/mods/hero-mods";
 import {
@@ -11,8 +11,10 @@ import { memberPresence, type Presence } from "./presence";
 import type { ProvenanceRecord } from "./provenance";
 import { dismissedKey } from "./reconcile";
 import type {
+  InstallAction,
   MemberMode,
   ModVerdict,
+  ReconciliationPlan,
   SquadMemberState,
 } from "./reconcile.types";
 import { isSkinForHero } from "./skin-for-hero";
@@ -42,7 +44,7 @@ const memberPriorities = (
 
 export type ReceptionSettings = Pick<
   SyncServerState,
-  "memberReception" | "receptionDefault" | "onlyWhenOnline"
+  "memberReception" | "receptionDefault" | "askOnlySquads" | "onlyWhenOnline"
 >;
 
 type SeenMember = Omit<SquadMemberState, "online"> & {
@@ -275,4 +277,44 @@ export const outdatedRecords = (
     }
   }
   return { released, orphaned };
+};
+
+/**
+ * The friend skins a plan puts on, by remote id, with the copy their files are
+ * picked by. The user's own skins, taken off or put back, keep their own pick
+ * even when a friend shares the same mod.
+ */
+export const friendSkinsToInstall = (
+  plan: ReconciliationPlan,
+  records: readonly ProvenanceRecord[],
+): Map<string, LoadoutMod> => {
+  const own = new Set(records.flatMap((record) => record.displacedRemoteIds));
+  const installs: InstallAction[] = [];
+  for (const action of plan) {
+    if (action.kind === "restore") {
+      for (const remoteId of [
+        ...action.reinstall,
+        ...action.record.displacedRemoteIds,
+      ]) {
+        own.add(remoteId);
+      }
+    }
+    const install =
+      action.kind === "propose"
+        ? action.install
+        : action.kind === "install"
+          ? action
+          : null;
+    if (install) installs.push(install);
+  }
+  for (const { uninstall, record } of installs) {
+    for (const remoteId of [...uninstall, ...record.displacedRemoteIds]) {
+      own.add(remoteId);
+    }
+  }
+  return new Map(
+    installs
+      .filter(({ mod }) => !own.has(mod.remoteId))
+      .map(({ mod }) => [mod.remoteId, mod]),
+  );
 };

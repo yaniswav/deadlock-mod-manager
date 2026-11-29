@@ -13,7 +13,7 @@
     "@deadlock-mods/common": "workspace:*",
     "@deadlock-mods/logging": "workspace:*",
     "@deadlock-mods/shared": "workspace:*",
-    "hono": "^4.13.7",
+    "hono": "^4.13.16",
     "zod": "catalog:"
   },
   "devDependencies": {

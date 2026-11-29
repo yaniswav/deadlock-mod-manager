@@ -31,9 +31,13 @@ const state = {
   setDownloadInBackground: write("downloadInBackground"),
   dismissedFriendSkins: {},
   forgetFriendSkinDismissals: noop,
+  keepOwnSkinHeroes: [],
+  setKeepOwnSkin: noop,
   syncDisplayName: "Me",
 };
 const idle = { isPending: false, mutate: noop };
+let ownProfile: { discoverable: boolean } | undefined = { discoverable: true };
+const discoverableCalls: boolean[] = [];
 
 mock.module("@/lib/store", () => ({
   usePersistedStore: <T,>(select: (value: typeof state) => T): T =>
@@ -47,6 +51,11 @@ mock.module("@/lib/squads/use-squads", () => ({
   }),
   useSquadsSignOut: () => noop,
   useUpdateDisplayName: () => idle,
+  useOwnProfile: () => ({ data: ownProfile }),
+  useSetDiscoverable: () => ({
+    isPending: false,
+    mutate: (discoverable: boolean) => discoverableCalls.push(discoverable),
+  }),
 }));
 mock.module("@/lib/squads/use-change-sync-server", () => ({
   useChangeSyncServer: () => idle,
@@ -152,6 +161,7 @@ const PLACES = {
     element: <AdvancedAccount serverOrigin={ORIGIN} signedIn />,
     settings: [
       'id="squads-display-name"',
+      'id="toggle-squads-discoverable"',
       'id="squads-sign-out"',
       'id="squads-change-server"',
       "knows about you",
@@ -259,6 +269,18 @@ describe("squads page controls", () => {
       writes: { [key]: value },
       sharingCalls: [],
     });
+  });
+
+  it("sends the friends visibility to the server, and hides it from a server that cannot report it", async () => {
+    const account = <AdvancedAccount serverOrigin={ORIGIN} signedIn />;
+    await render(account);
+    switches.get("toggle-squads-discoverable")?.(false);
+    expect(discoverableCalls).toEqual([false]);
+
+    ownProfile = undefined;
+    const html = await render(account);
+    ownProfile = { discoverable: true };
+    expect(html).not.toContain('id="toggle-squads-discoverable"');
   });
 
   it("gives each squad its own switch and label", async () => {

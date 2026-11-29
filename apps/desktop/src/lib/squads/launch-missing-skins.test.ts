@@ -90,7 +90,7 @@ const notDownloaded = {
 };
 
 describe("launch missing skins", () => {
-  it("lists only skins an auto friend would put on, never an ask friend's or one over the user's own skin", () => {
+  it("lists only skins an auto friend would put on, never an ask friend's, one over the user's own skin or one on a hero the user keeps", () => {
     const plan = planReconciliation({
       profileId: createProfileId("profile-a"),
       members: [
@@ -118,6 +118,12 @@ describe("launch missing skins", () => {
           online: true,
           published: published({ vindicta: "4" }),
         },
+        {
+          memberId: "erin",
+          mode: "auto",
+          online: true,
+          published: published({ yamato: "5" }),
+        },
       ],
       activeSkins: new Map([["mina", ["own"]]]),
       records: [],
@@ -126,10 +132,12 @@ describe("launch missing skins", () => {
         ["2", notDownloaded],
         ["3", notDownloaded],
         ["4", notDownloaded],
+        ["5", notDownloaded],
       ]),
       allowNsfw: false,
       gameRunning: false,
       launching: true,
+      keepOwnSkinHeroes: new Set(["yamato"]),
       reportedKeys: new Set(),
       dismissed: new Set(["dave:vindicta:4"]),
     });

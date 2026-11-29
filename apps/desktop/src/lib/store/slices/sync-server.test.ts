@@ -167,6 +167,40 @@ describe("sync server slice", () => {
     );
   });
 
+  it("asks before receiving from a squad joined through a stranger, later joiners included, keeping ignored members ignored", () => {
+    const store = createTestStore();
+    const AUTO = "76561198000000002";
+    const IGNORED = "76561198000000003";
+    const LATER = "76561198000000004";
+    store.getState().setReceptionDefault("auto");
+    store.getState().setMemberReception("squad", AUTO, "auto");
+    store.getState().setMemberReception("squad", IGNORED, "ignore");
+    store.getState().setMemberReception("other", AUTO, "auto");
+
+    store.getState().askBeforeReceiving("squad");
+    const modeOf = (steamId: string) =>
+      selectMemberReception(store.getState(), "squad", steamId);
+    expect([
+      modeOf(STEAM_ID),
+      modeOf(AUTO),
+      modeOf(IGNORED),
+      modeOf(LATER),
+    ]).toEqual(["ask", "ask", "ignore", "ask"]);
+    expect(selectMemberReception(store.getState(), "other", AUTO)).toBe("auto");
+    expect(selectMemberReception(store.getState(), "other", LATER)).toBe(
+      "auto",
+    );
+
+    store.getState().setMemberReception("squad", LATER, "auto");
+    expect(modeOf(LATER)).toBe("auto");
+
+    store.getState().setReceptionDefault("ignore");
+    expect(modeOf(STEAM_ID)).toBe("ignore");
+
+    store.getState().setSyncServerUrl("https://other.example.com");
+    expect(store.getState().askOnlySquads).toEqual([]);
+  });
+
   it("keeps one record per profile, hero, member and mod, and keeps them across a server change", () => {
     const store = createTestStore();
     const pending: ProvenanceRecord = {
@@ -215,6 +249,20 @@ describe("sync server slice", () => {
       { ...pending, restoreOnly: true },
       settled,
     ]);
+  });
+
+  it("keeps each hero once in the kept-skin list and keeps the list across a server change", () => {
+    const store = createTestStore();
+    expect(store.getState().keepOwnSkinHeroes).toEqual([]);
+
+    store.getState().setKeepOwnSkin("Haze", true);
+    store.getState().setKeepOwnSkin("Haze", true);
+    store.getState().setKeepOwnSkin("Wraith", true);
+    store.getState().setSyncServerUrl("https://other.example.com");
+    expect(store.getState().keepOwnSkinHeroes).toEqual(["Haze", "Wraith"]);
+
+    store.getState().setKeepOwnSkin("Haze", false);
+    expect(store.getState().keepOwnSkinHeroes).toEqual(["Wraith"]);
   });
 
   it("caps main heroes at the limit and keeps them across a server change", () => {

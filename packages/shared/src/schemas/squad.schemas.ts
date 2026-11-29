@@ -37,20 +37,49 @@ export const mainPrioritiesSchema = z
     message: `At most ${MAX_MAIN_HEROES} priorities`,
   });
 
-/** Send any of `displayName`, `mains`, `mainPriorities`; whatever is absent stays as it is. */
+/**
+ * Send any of `displayName`, `mains`, `mainPriorities`, `discoverable`; whatever is absent stays as it is.
+ * A server older than `discoverable` drops it, and rejects a request that holds nothing else.
+ */
 export const updateProfileInputSchema = z
   .object({
     displayName: displayNameSchema.optional(),
     mains: mainHeroesSchema.optional(),
     mainPriorities: mainPrioritiesSchema.optional(),
+    discoverable: z.boolean().optional(),
   })
   .refine(
     (input) =>
       input.displayName !== undefined ||
       input.mains !== undefined ||
-      input.mainPriorities !== undefined,
-    { message: "Send a display name, mains, priorities, or a combination" },
+      input.mainPriorities !== undefined ||
+      input.discoverable !== undefined,
+    {
+      message:
+        "Send a display name, mains, priorities, discoverable, or a combination",
+    },
   );
+
+/** What the caller set on the server; `discoverable` lets friends who look them up see they use Squads. */
+export const ownProfileSchema = z.object({ discoverable: z.boolean() });
+
+export const MAX_USER_LOOKUP_BATCH = 100;
+/** Distinct ids one account may look up per window. */
+export const MAX_USER_LOOKUP_IDS = 300;
+export const USER_LOOKUP_WINDOW_MS = 60 * 60 * 1000;
+
+export const lookupUsersInputSchema = z.object({
+  steamIds: z
+    .array(steamId64Schema)
+    .min(1)
+    .max(MAX_USER_LOOKUP_BATCH)
+    .transform((steamIds) => [...new Set(steamIds)]),
+});
+
+/** The looked-up ids that use this server and let friends see it; a hidden account looks like no account. */
+export const lookupUsersResponseSchema = z.object({
+  squadUsers: z.array(steamId64Schema),
+});
 
 export const GAME_ACTIVITY_PHASES = [
   "menu",
@@ -134,6 +163,68 @@ export const squadMemberSchema = z.object({
   activity: gameActivitySchema.nullable().optional(),
 });
 
+export const MAX_SQUAD_PICKS = 30;
+export const MAX_PICK_NOTE_LENGTH = 140;
+
+/** A catalog mod id: `123` for mods, `snd-123` for sounds. */
+export const pickRemoteIdSchema = z.string().regex(/^(snd-)?[1-9]\d{0,11}$/);
+
+/** An empty note is stored as no note. */
+const pickNoteSchema = z.string().trim().max(MAX_PICK_NOTE_LENGTH).nullable();
+
+export const addSquadPickInputSchema = z.object({
+  remoteId: pickRemoteIdSchema,
+  note: pickNoteSchema,
+});
+
+export const updateSquadPickInputSchema = z.object({ note: pickNoteSchema });
+
+/** The caller uses exactly these picks of the squad; ids that are not picks of it are ignored. */
+export const setPickUsesInputSchema = z.object({
+  enabledRemoteIds: z.array(pickRemoteIdSchema).max(MAX_SQUAD_PICKS),
+});
+
+/** A mod a member recommends to the squad; installing it is always manual. */
+export const squadPickSchema = z.object({
+  remoteId: z.string().min(1).max(32),
+  note: z.string().nullable(),
+  addedBy: steamId64Schema,
+  addedAt: z.string(),
+  /** Members who share skins in the squad and have the mod enabled; absent from older servers. */
+  usedBy: z.array(steamId64Schema).optional(),
+});
+
+export const FRIEND_INVITATION_EXPIRY_HOURS = 24 * 7;
+export const MAX_FRIEND_INVITATION_BATCH = 20;
+
+export const createFriendInvitationsInputSchema = z.object({
+  steamIds: z.array(steamId64Schema).min(1).max(MAX_FRIEND_INVITATION_BATCH),
+});
+
+/** An invitation the owner sent; a declined one looks the same as one not answered yet. */
+export const friendInvitationSchema = z.object({
+  steamId: steamId64Schema,
+  expiresAt: z.string(),
+});
+
+/** An invitation sent to the caller; the squad name and inviter name are chosen by the inviter and never verified. */
+export const incomingFriendInvitationSchema = z.object({
+  squadId: z.string(),
+  squadName: z.string(),
+  inviterSteamId: steamId64Schema,
+  inviterDisplayName: z.string().nullable(),
+  memberCount: z.number().int(),
+  expiresAt: z.string(),
+});
+
+export const incomingFriendInvitationsResponseSchema = z.array(
+  incomingFriendInvitationSchema,
+);
+
+/**
+ * `picks` is absent from older servers.
+ * `invitations` is present, possibly empty, only for the owner on a server that supports them.
+ */
 export const squadSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -141,6 +232,8 @@ export const squadSchema = z.object({
   expiresAt: z.string().nullable(),
   createdAt: z.string(),
   members: z.array(squadMemberSchema),
+  picks: z.array(squadPickSchema).optional(),
+  invitations: z.array(friendInvitationSchema).optional(),
 });
 
 export const squadsResponseSchema = z.array(squadSchema);
@@ -157,9 +250,23 @@ export type UpdateSquadMembershipInput = z.infer<
   typeof updateSquadMembershipInputSchema
 >;
 export type UpdateProfileInput = z.infer<typeof updateProfileInputSchema>;
+export type OwnProfile = z.infer<typeof ownProfileSchema>;
+export type LookupUsersInput = z.input<typeof lookupUsersInputSchema>;
+export type LookupUsersResponse = z.infer<typeof lookupUsersResponseSchema>;
 export type UpdateStatusInput = z.infer<typeof updateStatusInputSchema>;
 export type GameActivity = z.infer<typeof gameActivitySchema>;
 export type SquadInvite = z.infer<typeof squadInviteSchema>;
 export type SquadMember = z.infer<typeof squadMemberSchema>;
+export type AddSquadPickInput = z.infer<typeof addSquadPickInputSchema>;
+export type UpdateSquadPickInput = z.infer<typeof updateSquadPickInputSchema>;
+export type SetPickUsesInput = z.infer<typeof setPickUsesInputSchema>;
+export type SquadPick = z.infer<typeof squadPickSchema>;
+export type CreateFriendInvitationsInput = z.infer<
+  typeof createFriendInvitationsInputSchema
+>;
+export type FriendInvitation = z.infer<typeof friendInvitationSchema>;
+export type IncomingFriendInvitation = z.infer<
+  typeof incomingFriendInvitationSchema
+>;
 export type Squad = z.infer<typeof squadSchema>;
 export type CreateSquadResponse = z.infer<typeof createSquadResponseSchema>;

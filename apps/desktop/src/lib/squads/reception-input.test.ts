@@ -14,6 +14,7 @@ import {
   type CatalogEntry,
   filesToDownload,
   friendSkinHeroes,
+  friendSkinsToInstall,
   isSettling,
   outdatedRecords,
   type ReceptionSettings,
@@ -22,7 +23,11 @@ import {
   staleDismissals,
 } from "./reception-input";
 import { dismissedKey, planReconciliation } from "./reconcile";
-import type { SquadMemberState } from "./reconcile.types";
+import type {
+  InstallAction,
+  ReconciliationPlan,
+  SquadMemberState,
+} from "./reconcile.types";
 
 const SELF = "76561198000000000";
 const ALICE = "76561198000000001";
@@ -38,6 +43,7 @@ const reception = (
 ): ReceptionSettings => ({
   memberReception,
   receptionDefault: "ask",
+  askOnlySquads: [],
   onlyWhenOnline: true,
   ...overrides,
 });
@@ -150,6 +156,46 @@ describe("squadMembers", () => {
     expect(modes({ receptionDefault: null })).toEqual(["ask", "ask"]);
     expect(modes({ receptionDefault: "ask" })).toEqual(["auto", "ask"]);
     expect(modes({ receptionDefault: "auto" })).toEqual(["auto", "auto"]);
+  });
+
+  it("asks about a member who joined a stranger's squad after the user, and proposes their skin instead of installing it", () => {
+    const squads = [
+      squad("one", [
+        squadMember(ALICE, "2026-10-05T00:00:00.000Z"),
+        squadMember(BOB, "2026-10-06T00:00:00.000Z"),
+      ]),
+    ];
+    const members = squadMembers(
+      squads,
+      SELF,
+      reception(
+        { [memberReceptionKey("one", ALICE)]: "auto" },
+        { receptionDefault: "auto", askOnlySquads: ["one"] },
+      ),
+      NOW,
+    );
+    expect(members.map((member) => member.mode)).toEqual(["auto", "ask"]);
+
+    const bob = members.filter((member) => member.memberId === BOB);
+    const plan = planReconciliation({
+      profileId: createProfileId("p"),
+      members: bob,
+      activeSkins: new Map(),
+      records: [],
+      verdicts: receiverVerdicts(
+        friendSkinHeroes(bob, []),
+        [],
+        [],
+        new Map([listed(`${BOB}-skin`)]),
+      ),
+      allowNsfw: false,
+      gameRunning: false,
+      launching: false,
+      keepOwnSkinHeroes: new Set(),
+      reportedKeys: new Set(),
+      dismissed: new Set(),
+    });
+    expect(plan.map((action) => action.kind)).toEqual(["propose"]);
   });
 
   it("counts members the server saw in the last three minutes as online", () => {
@@ -365,6 +411,7 @@ describe("NSFW friend skins", () => {
       }),
       gameRunning: false,
       launching: false,
+      keepOwnSkinHeroes: new Set(),
       reportedKeys: new Set(),
       dismissed: new Set(),
     }).map(
@@ -488,6 +535,64 @@ describe("outdatedRecords", () => {
         record("gone-profile", { profileId: createProfileId("deleted") }),
       ],
     });
+  });
+});
+
+describe("friendSkinsToInstall", () => {
+  const A = createProfileId("profile-a");
+  const record = (
+    heroKey: string,
+    placedRemoteId: string,
+    displacedRemoteIds: string[],
+  ): ProvenanceRecord => ({
+    profileId: A,
+    heroKey,
+    memberId: ALICE,
+    placedRemoteId,
+    displacedRemoteIds,
+    swapPending: false,
+  });
+  const install = (
+    heroKey: string,
+    remoteId: string,
+    uninstall: string[],
+  ): InstallAction => ({
+    kind: "install",
+    mod: {
+      remoteId,
+      submissionType: "mod",
+      selectedVpks: [{ archive: "a.zip", path: `${remoteId}.vpk` }],
+    },
+    record: record(heroKey, remoteId, uninstall),
+    uninstall,
+  });
+
+  it("picks files by the friend's copy only for friend skins, never for the user's own skins", () => {
+    const friendSkin = install("Haze", "friend", ["own-haze"]);
+    const plan: ReconciliationPlan = [
+      friendSkin,
+      install("Wraith", "own-haze", []),
+      {
+        kind: "propose",
+        key: "propose",
+        install: install("Mina", "displaced-earlier", []),
+        needsDownload: false,
+        replacesOwnSkin: false,
+      },
+      {
+        kind: "restore",
+        record: record("Seven", "gone", ["restored"]),
+        uninstall: ["gone"],
+        reinstall: ["restored"],
+      },
+      install("Abrams", "restored", []),
+    ];
+
+    expect([
+      ...friendSkinsToInstall(plan, [
+        record("Mina", "placed", ["displaced-earlier"]),
+      ]),
+    ]).toEqual([["friend", friendSkin.mod]]);
   });
 });
 
