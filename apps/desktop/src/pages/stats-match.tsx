@@ -10,6 +10,7 @@ import { UserRound } from "@deadlock-mods/ui/icons";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams, useSearchParams } from "react-router";
+import { AdviceSection } from "@/components/stats/match/advice-section";
 import { BuildTimeline } from "@/components/stats/match/build-timeline";
 import { FinalBuild } from "@/components/stats/match/final-build";
 import { SoulsSpent } from "@/components/stats/match/souls-spent";
@@ -134,6 +135,14 @@ const MatchBody = ({
           />
           <FinalBuild bought={bought} />
         </div>
+        <AdviceSection
+          bought={bought}
+          itemsById={itemsById}
+          key={match.match_id}
+          match={match}
+          me={me}
+          rankAssets={rankAssets}
+        />
       </div>
     );
   }
