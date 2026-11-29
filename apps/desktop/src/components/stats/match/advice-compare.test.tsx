@@ -195,12 +195,13 @@ describe("AdviceCompare", () => {
     expect(html).toContain("Build ID 608425");
   });
 
-  it("says so plainly when no item stands out, without rows or build", async () => {
-    result = ready({ keyItems: [] });
+  it("still gives the build and the stale note when no item stands out", async () => {
+    result = ready({ keyItems: [], isStale: true });
     const html = await render();
     expect(html).toContain(en.smartBuilds.items.none);
     expect(html).not.toContain("Not bought");
-    expect(html).not.toContain("Build ID");
+    expect(html).toContain("Build ID 608425");
+    expect(html).toContain("Offline: showing data from");
     expect(html).not.toContain('role="alert"');
   });
 

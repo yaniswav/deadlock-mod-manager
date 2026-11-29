@@ -64,6 +64,6 @@ export const applyPrefill = (
   const unchanged =
     heroId === selection.heroId &&
     enemyIds.length === selection.enemyIds.length &&
-    enemyIds.every((id, index) => id === selection.enemyIds[index]);
+    enemyIds.every((id) => selection.enemyIds.includes(id));
   return unchanged ? null : { heroId, enemyIds };
 };
