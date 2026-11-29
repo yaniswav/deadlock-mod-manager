@@ -111,7 +111,7 @@ Public:
 Authenticated with `Authorization: Bearer <token>`:
 
 - `/v1/me`: display name and online and in-game status.
-- `/v1/squads`: create, list, join, invite, leave, delete, remove members, and per-squad sharing.
+- `/v1/squads`: create, list, join, invite, leave, delete, remove members, per-squad sharing, and squad picks (up to 30 recommended mods per squad).
 - `/v1/loadout`: read and publish your own active skins.
 
 ## Data and backups
