@@ -23,7 +23,7 @@ export const SentFriendInvitations = ({
   if (invitations.length === 0) return null;
 
   return (
-    <ul className='divide-y rounded-md border'>
+    <ul className='max-h-28 shrink-0 divide-y overflow-y-auto rounded-md border'>
       {invitations.map((invitation) => (
         <li
           className='flex items-center justify-between gap-2 px-3 py-2'

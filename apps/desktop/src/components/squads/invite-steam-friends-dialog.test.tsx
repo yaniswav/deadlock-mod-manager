@@ -1,0 +1,132 @@
+import { beforeAll, describe, expect, it, mock } from "bun:test";
+import type { Squad } from "@deadlock-mods/shared";
+import { createInstance, type i18n as I18n } from "i18next";
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { I18nextProvider } from "react-i18next";
+import en from "@/locales/en.json";
+import type { SteamFriendDto } from "@/types/generated/SteamFriendDto";
+
+const Plain = ({
+  children,
+  className,
+}: {
+  children?: ReactNode;
+  className?: string;
+}) => <div className={className}>{children}</div>;
+
+let friends: SteamFriendDto[] = [];
+
+mock.module("@deadlock-mods/ui/components/dialog", () => ({
+  Dialog: Plain,
+  DialogContent: Plain,
+  DialogDescription: Plain,
+  DialogFooter: ({ children }: { children: ReactNode }) => (
+    <footer>{children}</footer>
+  ),
+  DialogHeader: Plain,
+  DialogTitle: Plain,
+}));
+mock.module("@deadlock-mods/ui/components/avatar", () => ({
+  Avatar: Plain,
+  AvatarImage: ({ src }: { src: string }) => <img alt='' src={src} />,
+  AvatarFallback: ({ children }: { children: ReactNode }) => <i>{children}</i>,
+}));
+mock.module("@deadlock-mods/ui/components/checkbox", () => ({
+  Checkbox: () => <input type='checkbox' />,
+}));
+mock.module("@deadlock-mods/ui/components/button", () => ({
+  Button: ({ children }: { children: ReactNode }) => (
+    <button type='button'>{children}</button>
+  ),
+}));
+mock.module("@deadlock-mods/ui/components/input", () => ({
+  Input: ({ id }: { id?: string }) => <input id={id} />,
+}));
+mock.module("@deadlock-mods/ui/components/search-input", () => ({
+  SearchInput: () => <input type='search' />,
+}));
+mock.module("@deadlock-mods/ui/components/label", () => ({
+  Label: ({ children, htmlFor }: { children: ReactNode; htmlFor: string }) => (
+    <label htmlFor={htmlFor}>{children}</label>
+  ),
+}));
+mock.module("@deadlock-mods/ui/components/badge", () => ({ Badge: Plain }));
+mock.module("@/hooks/use-steam-friends", () => ({
+  useSteamFriends: () => ({ data: friends }),
+}));
+mock.module("@/lib/squads/use-squads", () => ({
+  useInviteSteamFriends: () => ({ mutate: () => {}, isPending: false }),
+  useRevokeFriendInvitation: () => ({ mutate: () => {}, isPending: false }),
+}));
+
+const { InviteSteamFriendsDialog } =
+  await import("./invite-steam-friends-dialog");
+
+const squad: Squad = {
+  id: "squad-1",
+  name: "Night owls",
+  ownerSteamId: "76561198000000001",
+  expiresAt: null,
+  createdAt: "2026-11-01T00:00:00.000Z",
+  members: [],
+};
+
+let i18n: I18n;
+beforeAll(async () => {
+  i18n = createInstance();
+  await i18n.init({
+    lng: "en",
+    resources: { en: { translation: en } },
+    interpolation: { escapeValue: false },
+  });
+});
+
+const render = () =>
+  renderToStaticMarkup(
+    <I18nextProvider i18n={i18n}>
+      <InviteSteamFriendsDialog
+        invitations={[]}
+        onOpenChange={() => {}}
+        open
+        serverOrigin='https://sync.test'
+        squad={squad}
+        steamId='76561198000000001'
+      />
+    </I18nextProvider>,
+  );
+
+const between = (html: string, start: string, end: string) =>
+  html.slice(html.indexOf(start), html.indexOf(end, html.indexOf(start)));
+
+describe("invite steam friends dialog", () => {
+  it("keeps the paste field and the footer out of the scrolling friend list", () => {
+    friends = [{ steamId64: "76561198000000002", name: "amber" }];
+    const html = render();
+    const list = between(html, "<ul", "</ul>");
+    const paste = between(html, 'for="invite-steam-friend-id"', "<footer");
+
+    expect(list).toContain("overflow-y-auto");
+    expect(list).toContain("amber");
+    expect(list).not.toContain("invite-steam-friend-id");
+    expect(paste).toContain(`>${en.squads.inviteFriends.add}</button>`);
+    expect(paste).not.toContain(en.squads.inviteFriends.close);
+    expect(html.indexOf("<footer")).toBeGreaterThan(html.indexOf("</ul>"));
+  });
+
+  it("shows the cached Steam avatar and falls back to the name's first letter", () => {
+    friends = [
+      {
+        steamId64: "76561198000000002",
+        name: "amber",
+        avatarDataUrl: "data:image/png;base64,AAAA",
+      },
+      { steamId64: "76561198000000003", name: "zed" },
+    ];
+    const html = render();
+
+    expect(html).toContain('<img alt="" src="data:image/png;base64,AAAA"/>');
+    expect(html.match(/<img /g)).toHaveLength(1);
+    expect(html).toContain("<i>Z</i>");
+  });
+});
