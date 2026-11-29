@@ -29,6 +29,7 @@ mock.module("@/lib/client", () => ({
 }));
 
 const {
+  addSquadPick,
   classifySquadError,
   createSquad,
   createSquadInvite,
@@ -36,6 +37,7 @@ const {
   kickSquadMember,
   leaveSquad,
   listSquads,
+  removeSquadPick,
   setSquadSharesSkins,
 } = await import("./squads-api");
 
@@ -142,6 +144,26 @@ describe("squads api", () => {
     expect(lastCall()?.route).toBe("/v1/squads/a%2Fb/invites");
   });
 
+  test("adds a pick and returns the squad with it", async () => {
+    const pick = {
+      remoteId: "snd-42",
+      note: "Try it",
+      addedBy: FRIEND,
+      addedAt: "2026-01-02T00:00:00.000Z",
+    };
+    answer = { status: 201, body: { ...squad, picks: [pick] } };
+    const updated = await addSquadPick(SERVER, "squad-1", {
+      remoteId: "snd-42",
+      note: "Try it",
+    });
+    expect(lastCall()).toMatchObject({
+      method: "POST",
+      route: "/v1/squads/squad-1/picks",
+      body: { remoteId: "snd-42", note: "Try it" },
+    });
+    expect(updated.picks).toEqual([pick]);
+  });
+
   test("accepts the empty 204 body of the other mutations", async () => {
     answer = { status: 204, body: null };
     await leaveSquad(SERVER, "squad-1");
@@ -159,6 +181,11 @@ describe("squads api", () => {
       method: "PATCH",
       route: "/v1/squads/squad-1/me",
       body: { sharesSkins: false },
+    });
+    await removeSquadPick(SERVER, "squad-1", "snd-42");
+    expect(lastCall()).toMatchObject({
+      method: "DELETE",
+      route: "/v1/squads/squad-1/picks/snd-42",
     });
   });
 
