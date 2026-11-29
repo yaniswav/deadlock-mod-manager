@@ -6,10 +6,8 @@ import { HeroPicker } from "@/components/stats/party/hero-picker";
 import { RankRangePicker } from "@/components/stats/party/rank-range-picker";
 import { useHeroCatalog, useRankAssets } from "@/hooks/use-player-stats";
 import { useSmartBuild } from "@/hooks/use-smart-build";
+import { DEFAULT_RANK_RANGE } from "@/lib/smart-builds/match-advice";
 import { MAX_PARTY_SIZE, type RankRange } from "@/lib/stats/party";
-
-// Sentinel to Ritualist: the range the recommendation thresholds were measured on.
-const DEFAULT_RANK_RANGE: RankRange = { minTier: 4, maxTier: 6 };
 
 const Builds = () => {
   const { t } = useTranslation();
