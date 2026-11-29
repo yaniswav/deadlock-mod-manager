@@ -4566,6 +4566,29 @@
       "done": "Done",
       "invite": "Invite"
     },
+    "inviteFriends": {
+      "button": "Invite Steam friends",
+      "title": "Invite Steam friends to {{name}}",
+      "description": "They see your invitation on their Squads page and choose whether to join.",
+      "search": "Search friends",
+      "empty": "No Steam friends found on this PC. Paste a profile link instead.",
+      "invited": "Invited",
+      "cancel": "Cancel invitation",
+      "paste": "Steam profile link or SteamID64",
+      "invalidId": "Paste a steamcommunity.com/profiles/ link or a 17-digit SteamID64. Custom profile names do not work here.",
+      "full": "This squad has as many invitations out as it can hold.",
+      "close": "Close",
+      "submit_one": "Send {{count}} invitation",
+      "submit_other": "Send {{count}} invitations"
+    },
+    "invitations": {
+      "title": "Invitations",
+      "from": "From {{name}}",
+      "notFriend": "From {{steamId}}, who is not in your Steam friends on this PC. Skins from this squad will wait for your OK.",
+      "expires": "Expires {{date}}",
+      "accept": "Join",
+      "decline": "Decline"
+    },
     "squad": {
       "members_one": "{{count}} member",
       "members_other": "{{count}} members",

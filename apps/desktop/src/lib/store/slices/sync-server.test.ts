@@ -167,6 +167,32 @@ describe("sync server slice", () => {
     );
   });
 
+  it("asks before receiving from a squad joined through a stranger, keeping ignored members ignored", () => {
+    const store = createTestStore();
+    const AUTO = "76561198000000002";
+    const IGNORED = "76561198000000003";
+    store.getState().setReceptionDefault("auto");
+    store.getState().setMemberReception("squad", AUTO, "auto");
+    store.getState().setMemberReception("squad", IGNORED, "ignore");
+
+    store.getState().askBeforeReceiving("squad", [STEAM_ID, AUTO, IGNORED]);
+    const modeOf = (steamId: string) =>
+      selectMemberReception(store.getState(), "squad", steamId);
+    expect([modeOf(STEAM_ID), modeOf(AUTO), modeOf(IGNORED)]).toEqual([
+      "ask",
+      "ask",
+      "ignore",
+    ]);
+    expect(selectMemberReception(store.getState(), "other", AUTO)).toBe("auto");
+
+    store.getState().setReceptionDefault("ignore");
+    store.getState().askBeforeReceiving("next", [STEAM_ID]);
+    store.getState().setReceptionDefault("auto");
+    expect(selectMemberReception(store.getState(), "next", STEAM_ID)).toBe(
+      "ignore",
+    );
+  });
+
   it("keeps one record per profile, hero, member and mod, and keeps them across a server change", () => {
     const store = createTestStore();
     const pending: ProvenanceRecord = {

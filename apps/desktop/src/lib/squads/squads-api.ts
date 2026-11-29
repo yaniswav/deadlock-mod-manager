@@ -5,10 +5,13 @@ import {
 } from "@deadlock-mods/common/client-errors";
 import {
   type AddSquadPickInput,
+  type CreateFriendInvitationsInput,
   type CreateInviteInput,
   type CreateSquadInput,
   type CreateSquadResponse,
   createSquadResponseSchema,
+  type IncomingFriendInvitation,
+  incomingFriendInvitationsResponseSchema,
   type JoinSquadInput,
   type Squad,
   type SquadInvite,
@@ -22,6 +25,7 @@ import { z } from "zod";
 import { syncRequest } from "@/lib/sync/sync-client";
 
 const SQUADS_ROUTE = "/v1/squads";
+const INVITATIONS_ROUTE = "/v1/invitations";
 const noContent = z.null();
 
 const squadRoute = (squadId: string) =>
@@ -118,6 +122,61 @@ export const removeSquadPick = (
     `${squadRoute(squadId)}/picks/${encodeURIComponent(remoteId)}`,
     noContent,
   );
+
+export const inviteSteamFriends = (
+  serverOrigin: string,
+  squadId: string,
+  input: CreateFriendInvitationsInput,
+): Promise<null> =>
+  syncRequest(
+    serverOrigin,
+    "POST",
+    `${squadRoute(squadId)}/invitations`,
+    noContent,
+    input,
+  );
+
+export const revokeFriendInvitation = (
+  serverOrigin: string,
+  squadId: string,
+  steamId: string,
+): Promise<null> =>
+  syncRequest(
+    serverOrigin,
+    "DELETE",
+    `${squadRoute(squadId)}/invitations/${encodeURIComponent(steamId)}`,
+    noContent,
+  );
+
+const invitationRoute = (squadId: string) =>
+  `${INVITATIONS_ROUTE}/${encodeURIComponent(squadId)}`;
+
+export const listIncomingInvitations = (
+  serverOrigin: string,
+): Promise<IncomingFriendInvitation[]> =>
+  syncRequest(
+    serverOrigin,
+    "GET",
+    INVITATIONS_ROUTE,
+    incomingFriendInvitationsResponseSchema,
+  );
+
+export const acceptFriendInvitation = (
+  serverOrigin: string,
+  squadId: string,
+): Promise<Squad> =>
+  syncRequest(
+    serverOrigin,
+    "POST",
+    `${invitationRoute(squadId)}/accept`,
+    squadSchema,
+  );
+
+export const declineFriendInvitation = (
+  serverOrigin: string,
+  squadId: string,
+): Promise<null> =>
+  syncRequest(serverOrigin, "DELETE", invitationRoute(squadId), noContent);
 
 export const updateProfile = (
   serverOrigin: string,

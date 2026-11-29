@@ -67,6 +67,8 @@ export type SyncServerState = {
     steamId: string,
     mode: ReceptionMode,
   ) => void;
+  /** Pins each member to ask, or to ignore when that is their mode already, so nothing of theirs installs unasked. */
+  askBeforeReceiving: (squadId: string, steamIds: readonly string[]) => void;
   /** Adds the record or replaces the one with the same identity. */
   saveFriendSkinRecord: (record: ProvenanceRecord) => void;
   dropFriendSkinRecord: (record: ProvenanceRecord) => void;
@@ -203,6 +205,17 @@ export const createSyncServerSlice: StateCreator<
         [memberReceptionKey(squadId, steamId)]: mode,
       },
     })),
+
+  askBeforeReceiving: (squadId, steamIds) =>
+    set((state) => {
+      const memberReception = { ...state.memberReception };
+      for (const steamId of steamIds) {
+        const key = memberReceptionKey(squadId, steamId);
+        const mode = memberReception[key] ?? state.receptionDefault;
+        memberReception[key] = mode === "ignore" ? "ignore" : "ask";
+      }
+      return { memberReception };
+    }),
 
   saveFriendSkinRecord: (record) =>
     set((state) => ({

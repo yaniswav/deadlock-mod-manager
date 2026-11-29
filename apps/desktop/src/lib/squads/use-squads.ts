@@ -9,17 +9,22 @@ import i18n from "@/lib/i18n";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { useSyncLogout } from "@/lib/sync/use-sync-auth";
+import { acceptInvitation } from "./accept-invitation";
 import {
   addSquadPick,
   classifySquadError,
   createSquad,
   createSquadInvite,
+  declineFriendInvitation,
   deleteSquad,
+  inviteSteamFriends,
   joinSquad,
   kickSquadMember,
   leaveSquad,
+  listIncomingInvitations,
   listSquads,
   removeSquadPick,
+  revokeFriendInvitation,
   setSquadSharesSkins,
   updateProfile,
 } from "./squads-api";
@@ -105,6 +110,41 @@ export const useRemoveSquadPick = (serverOrigin: string, squadId: string) =>
   useSquadMutation(serverOrigin, (origin, remoteId: string) =>
     removeSquadPick(origin, squadId, remoteId),
   );
+
+export const useInviteSteamFriends = (serverOrigin: string, squadId: string) =>
+  useSquadMutation(serverOrigin, (origin, steamIds: string[]) =>
+    inviteSteamFriends(origin, squadId, { steamIds }),
+  );
+
+export const useRevokeFriendInvitation = (
+  serverOrigin: string,
+  squadId: string,
+) =>
+  useSquadMutation(serverOrigin, (origin, steamId: string) =>
+    revokeFriendInvitation(origin, squadId, steamId),
+  );
+
+/** Nested under `squadsKey`, so every squad change refetches it too. */
+const incomingInvitationsKey = (serverOrigin: string): QueryKey => [
+  ...squadsKey(serverOrigin),
+  "invitations",
+];
+
+/** Older servers have no such route; their error means no invitations. */
+export const useIncomingInvitations = (serverOrigin: string) =>
+  useQuery({
+    queryKey: incomingInvitationsKey(serverOrigin),
+    queryFn: () => listIncomingInvitations(serverOrigin),
+    refetchInterval: SQUADS_POLL_INTERVAL_MS,
+    retry: false,
+    meta: { skipGlobalErrorHandler: true },
+  });
+
+export const useAcceptFriendInvitation = (serverOrigin: string) =>
+  useSquadMutation(serverOrigin, acceptInvitation);
+
+export const useDeclineFriendInvitation = (serverOrigin: string) =>
+  useSquadMutation(serverOrigin, declineFriendInvitation);
 
 /** Sends the name squad members see, and remembers it was sent to this server. */
 export const sendDisplayName = async (

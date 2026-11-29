@@ -564,6 +564,7 @@ pub fn run() {
       #[cfg(feature = "match-sync")]
       commands::match_sync::resume_match_sync_monitoring,
       commands::steam_user::get_steam_accounts,
+      commands::steam_user::get_steam_friends,
       commands::live_match::get_live_match,
       commands::live_match::build_live_bridge,
       commands::live_match::live_bridge_status,
