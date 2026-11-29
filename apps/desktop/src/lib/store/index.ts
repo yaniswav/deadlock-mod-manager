@@ -1,5 +1,9 @@
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import {
+  createJSONStorage,
+  persist,
+  type StateStorage,
+} from "zustand/middleware";
 import logger from "@/lib/logger";
 import { buildPersistMerge } from "./merge";
 import { LATEST_VERSION, safeMigrate } from "./migrate";
@@ -129,69 +133,93 @@ const allDeepMergeKeys = new Set<string>([
 
 const persistMerge = buildPersistMerge(allDeepMergeKeys);
 
-export const usePersistedStore = create<State>()(
-  persist(
-    (...a) => ({
-      ...createModsSlice(...a),
-      ...createModGroupsSlice(...a),
-      ...createProfilesSlice(...a),
-      ...createServerProfilesSlice(...a),
-      ...createGameSlice(...a),
-      ...createSettingsSlice(...a),
-      ...createNetworkSlice(...a),
-      ...createUISlice(...a),
-      ...createScrollSlice(...a),
-      ...createCrosshairSlice(...a),
-      ...createFavoritesSlice(...a),
-      ...createFeatureHintsSlice(...a),
-      ...createStatsSlice(...a),
-      ...createPerformanceSlice(...a),
-      ...createLaunchHealthSlice(...a),
-      ...createBisectSlice(...a),
-      ...createCloudBackupsSlice(...a),
-      ...createSyncServerSlice(...a),
-    }),
-    {
-      name: "local-config",
-      version: LATEST_VERSION,
-      storage: createJSONStorage(() => storage),
-      skipHydration: true,
-      migrate: safeMigrate,
-      // Runs on every hydration, before the download manager scans for stale
-      // statuses that it can only clear through the active profile.
-      merge: (persisted, current) =>
-        repairMissingActiveProfile(persistMerge(persisted, current)),
-      onRehydrateStorage: () => (hydrated, error) => {
-        if (error) {
-          logger.withError(error).error("Persist rehydrate failed");
-          return;
-        }
-        logger
-          .withMetadata({
-            hydratedKeys: hydrated ? Object.keys(hydrated).length : 0,
-            version: LATEST_VERSION,
-          })
-          .debug("Persist rehydrate complete");
-      },
-      partialize: (state) => {
-        const {
-          modProgress: _modProgress,
-          batchUpdateProgress: _batchUpdateProgress,
-          isSwitching: _isSwitching,
-          profileSyncRevisions: _profileSyncRevisions,
-          showWhatsNew: _showWhatsNew,
-          lastSeenVersion: _lastSeenVersion,
-          forceShowWhatsNew: _forceShowWhatsNew,
-          markVersionAsSeen: _markVersionAsSeen,
-          setShowWhatsNew: _setShowWhatsNew,
-          analysisResult: _analysisResult,
-          analysisDialogOpen: _analysisDialogOpen,
-          analysisTarget: _analysisTarget,
-          heroDetection: _heroDetection,
-          ...rest
-        } = state;
-        return rest;
-      },
+// A hot update re-runs this module but not storage.ts, whose write gate is
+// already open, so a new store that never read would save its defaults.
+const writesAfterOwnRead = (): StateStorage => {
+  let read = false;
+  return {
+    ...storage,
+    getItem: async (key) => {
+      const value = await storage.getItem(key);
+      read = true;
+      return value;
     },
-  ),
-);
+    setItem: async (key, value) => {
+      if (read) await storage.setItem(key, value);
+    },
+  };
+};
+
+const createPersistedStore = () =>
+  create<State>()(
+    persist(
+      (...a) => ({
+        ...createModsSlice(...a),
+        ...createModGroupsSlice(...a),
+        ...createProfilesSlice(...a),
+        ...createServerProfilesSlice(...a),
+        ...createGameSlice(...a),
+        ...createSettingsSlice(...a),
+        ...createNetworkSlice(...a),
+        ...createUISlice(...a),
+        ...createScrollSlice(...a),
+        ...createCrosshairSlice(...a),
+        ...createFavoritesSlice(...a),
+        ...createFeatureHintsSlice(...a),
+        ...createStatsSlice(...a),
+        ...createPerformanceSlice(...a),
+        ...createLaunchHealthSlice(...a),
+        ...createBisectSlice(...a),
+        ...createCloudBackupsSlice(...a),
+        ...createSyncServerSlice(...a),
+      }),
+      {
+        name: "local-config",
+        version: LATEST_VERSION,
+        storage: createJSONStorage(writesAfterOwnRead),
+        skipHydration: true,
+        migrate: safeMigrate,
+        // Runs on every hydration, before the download manager scans for stale
+        // statuses that it can only clear through the active profile.
+        merge: (persisted, current) =>
+          repairMissingActiveProfile(persistMerge(persisted, current)),
+        onRehydrateStorage: () => (hydrated, error) => {
+          if (error) {
+            logger.withError(error).error("Persist rehydrate failed");
+            return;
+          }
+          logger
+            .withMetadata({
+              hydratedKeys: hydrated ? Object.keys(hydrated).length : 0,
+              version: LATEST_VERSION,
+            })
+            .debug("Persist rehydrate complete");
+        },
+        partialize: (state) => {
+          const {
+            modProgress: _modProgress,
+            batchUpdateProgress: _batchUpdateProgress,
+            isSwitching: _isSwitching,
+            profileSyncRevisions: _profileSyncRevisions,
+            showWhatsNew: _showWhatsNew,
+            lastSeenVersion: _lastSeenVersion,
+            forceShowWhatsNew: _forceShowWhatsNew,
+            markVersionAsSeen: _markVersionAsSeen,
+            setShowWhatsNew: _setShowWhatsNew,
+            analysisResult: _analysisResult,
+            analysisDialogOpen: _analysisDialogOpen,
+            analysisTarget: _analysisTarget,
+            heroDetection: _heroDetection,
+            ...rest
+          } = state;
+          return rest;
+        },
+      },
+    ),
+  );
+
+// Only bootstrap rehydrates, once, so a hot update keeps the hydrated store.
+const hotStore: ReturnType<typeof createPersistedStore> | undefined =
+  import.meta.hot?.data.store;
+export const usePersistedStore = hotStore ?? createPersistedStore();
+if (import.meta.hot) import.meta.hot.data.store = usePersistedStore;

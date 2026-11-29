@@ -4714,7 +4714,7 @@
       "onlyWhenOnline": "Only from friends who are online",
       "onlyWhenOnlineDescription": "A friend's skins go on only while their app is open. When they go offline, your own skin comes back the next time you launch the game.",
       "downloadInBackground": "Download friends' skins in the background",
-      "downloadInBackgroundDescription": "Skins your friends share are downloaded as soon as they appear, so they are ready when you want them. Nothing is put on until you say so, or automatically if you chose that. Uses disk space and bandwidth: turn it off on a metered connection.",
+      "downloadInBackgroundDescription": "Skins your friends share are downloaded as soon as they appear, except while the game is running, so they are ready when you want them. Nothing is put on until you say so, or automatically if you chose that. Uses disk space and bandwidth: turn it off on a metered connection.",
       "launchMissingSkins": "When friends' skins are missing at launch",
       "launchMissingOptions": {
         "ask": "Ask me",

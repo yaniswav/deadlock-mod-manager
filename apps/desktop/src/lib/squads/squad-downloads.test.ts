@@ -106,7 +106,7 @@ describe("squad downloads", () => {
     ).toEqual([]);
   });
 
-  it("queues a download only into the profile it was planned for, outside a launch, for a mod not in the library", () => {
+  it("queues a download only into the profile it was planned for, outside a launch and the game, for a mod not in the library", () => {
     const state = {
       activeProfileId: ACTIVE,
       isSwitching: false,
@@ -125,8 +125,13 @@ describe("squad downloads", () => {
       mayQueueSquadDownload({ ...state, isSwitching: true }, ACTIVE, false),
     ).toBe(false);
     expect(mayQueueSquadDownload(state, ACTIVE, true)).toBe(false);
-    expect(mayStartSquadDownload(state, ACTIVE, false, "new")).toBe(true);
-    expect(mayStartSquadDownload(state, ACTIVE, false, "placeholder")).toBe(
+    expect(mayStartSquadDownload(state, ACTIVE, false, "new", false)).toBe(
+      true,
+    );
+    expect(
+      mayStartSquadDownload(state, ACTIVE, false, "placeholder", false),
+    ).toBe(false);
+    expect(mayStartSquadDownload(state, ACTIVE, false, "new", true)).toBe(
       false,
     );
   });
