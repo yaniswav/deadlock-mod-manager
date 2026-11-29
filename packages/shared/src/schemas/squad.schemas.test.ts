@@ -4,13 +4,19 @@ import { steamId64Schema } from "./loadout.schemas";
 import {
   addSquadPickInputSchema,
   createFriendInvitationsInputSchema,
+  displayNameSchema,
+  lookupUsersInputSchema,
+  mainHeroesSchema,
+  mainPrioritiesSchema,
   MAX_FRIEND_INVITATION_BATCH,
   MAX_PICK_NOTE_LENGTH,
   MAX_SQUAD_PICKS,
+  MAX_USER_LOOKUP_BATCH,
   pickRemoteIdSchema,
   setPickUsesInputSchema,
   squadMemberSchema,
   squadSchema,
+  updateProfileInputSchema,
   updateSquadPickInputSchema,
 } from "./squad.schemas";
 
@@ -193,6 +199,63 @@ const steamIds = (count: number) =>
   Array.from({ length: count }, (_, index) =>
     `7656119${index}`.padEnd(17, "0"),
   );
+
+describe("updateProfileInputSchema", () => {
+  const sync10UpdateProfileSchema = z
+    .object({
+      displayName: displayNameSchema.optional(),
+      mains: mainHeroesSchema.optional(),
+      mainPriorities: mainPrioritiesSchema.optional(),
+    })
+    .refine(
+      (input) =>
+        input.displayName !== undefined ||
+        input.mains !== undefined ||
+        input.mainPriorities !== undefined,
+    );
+
+  it("takes discoverable alone and rejects a non-boolean one", () => {
+    expect(updateProfileInputSchema.parse({ discoverable: false })).toEqual({
+      discoverable: false,
+    });
+    expect(updateProfileInputSchema.safeParse({}).success).toBe(false);
+    expect(
+      updateProfileInputSchema.safeParse({ discoverable: "false" }).success,
+    ).toBe(false);
+  });
+
+  it("is stripped of discoverable by a sync.10 server, which refuses it alone", () => {
+    expect(
+      sync10UpdateProfileSchema.parse({
+        displayName: "Me",
+        discoverable: false,
+      }),
+    ).toEqual({ displayName: "Me" });
+    expect(
+      sync10UpdateProfileSchema.safeParse({ discoverable: false }).success,
+    ).toBe(false);
+  });
+});
+
+describe("lookupUsersInputSchema", () => {
+  it.each([
+    [MAX_USER_LOOKUP_BATCH, true],
+    [0, false],
+    [MAX_USER_LOOKUP_BATCH + 1, false],
+  ])("with %i ids gives success %s", (count, success) => {
+    expect(
+      lookupUsersInputSchema.safeParse({ steamIds: steamIds(count) }).success,
+    ).toBe(success);
+  });
+
+  it("drops repeated ids, keeping the first order", () => {
+    const [first, second] = steamIds(2);
+    expect(
+      lookupUsersInputSchema.parse({ steamIds: [second, first, second] })
+        .steamIds,
+    ).toEqual([second, first]);
+  });
+});
 
 describe("createFriendInvitationsInputSchema", () => {
   it.each([

@@ -1,11 +1,12 @@
 import type { Database } from "bun:sqlite";
 import {
+  type OwnProfile,
   updateProfileInputSchema,
   updateStatusInputSchema,
 } from "@deadlock-mods/shared";
 import { Hono } from "hono";
 import { createAttemptLimiter } from "../attempt-limiter";
-import { setInGame, updateProfile } from "../db/squads";
+import { isDiscoverable, setInGame, updateProfile } from "../db/squads";
 import { RateLimitError } from "../errors";
 import { type AppEnv, parseJsonBody } from "../http";
 
@@ -26,6 +27,12 @@ export const createMeRoutes = (db: Database, clock: () => number) => {
   );
 
   return new Hono<AppEnv>()
+    .get("/", (c) => {
+      const profile: OwnProfile = {
+        discoverable: isDiscoverable(db, c.get("steamId")),
+      };
+      return c.json(profile);
+    })
     .put("/", async (c) => {
       const steamId = c.get("steamId");
       const now = clock();

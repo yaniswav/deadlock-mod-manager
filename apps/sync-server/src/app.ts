@@ -30,6 +30,7 @@ import { createJoinRoutes } from "./routes/join";
 import { createLoadoutRoutes } from "./routes/loadout";
 import { createMeRoutes } from "./routes/me";
 import { createSquadRoutes } from "./routes/squads";
+import { createUserRoutes } from "./routes/users";
 import type { OpenIdFields } from "./steam-openid";
 
 /** Leaves room for the JSON envelope around a loadout at its byte cap. */
@@ -168,6 +169,7 @@ export const createApp = ({
       createSquadRoutes(db, clock, isFullyAdmitted, publicUrl),
     )
     .route("/v1/loadout", createLoadoutRoutes(db, clock))
+    .route("/v1/users", createUserRoutes(db, clock, isFullyAdmitted))
     .route(INVITATIONS_PATH, createInvitationRoutes(db, clock))
     .onError(errorResponse);
 };
