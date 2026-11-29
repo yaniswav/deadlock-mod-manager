@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   type LoadoutHero,
   loadoutSchema,
@@ -7,6 +8,56 @@ import {
   MAX_LOADOUT_MODS_PER_HERO,
   steamId64Schema,
 } from "./loadout.schemas";
+import { submissionTypeSchema } from "./profile.schemas";
+
+const sync10LoadoutSchema = z
+  .object({
+    version: z.literal("1"),
+    heroes: z
+      .array(
+        z.object({
+          heroKey: z.string().trim().min(1).max(64),
+          mods: z
+            .array(
+              z.object({
+                remoteId: z.string().min(1).max(32),
+                submissionType: submissionTypeSchema,
+                selectedFiles: z
+                  .array(z.string().min(1).max(255))
+                  .max(20)
+                  .optional(),
+              }),
+            )
+            .max(MAX_LOADOUT_MODS_PER_HERO),
+        }),
+      )
+      .max(MAX_LOADOUT_HEROES),
+  })
+  .refine(
+    (loadout) =>
+      new Set(loadout.heroes.map((hero) => hero.heroKey)).size ===
+      loadout.heroes.length,
+  )
+  .refine(
+    (loadout) =>
+      new TextEncoder().encode(JSON.stringify(loadout)).length <=
+      MAX_LOADOUT_BYTES,
+  );
+
+const variantMod = (vpkCount: number, pathLength = 12) => ({
+  remoteId: "1",
+  submissionType: "mod",
+  selectedFiles: ["variants.zip"],
+  selectedVpks: Array.from({ length: vpkCount }, (_, index) => ({
+    archive: "variants.zip",
+    path: `${index}`.padStart(pathLength, "v"),
+  })),
+});
+
+const withMods = (mods: object[]) => ({
+  version: "1",
+  heroes: [{ heroKey: "haze", mods }],
+});
 
 const hero = (heroKey: string, modCount = 1): LoadoutHero => ({
   heroKey,
@@ -56,6 +107,38 @@ describe("loadout caps", () => {
     });
     expect(result.success).toBe(false);
     expect(JSON.stringify(mods).length).toBeGreaterThan(MAX_LOADOUT_BYTES);
+  });
+});
+
+describe("selectedVpks", () => {
+  it("keeps the VPKs chosen inside an archive", () => {
+    const parsed = loadoutSchema.parse(withMods([variantMod(2)]));
+    expect(parsed.heroes[0]?.mods[0]?.selectedVpks).toEqual(
+      variantMod(2).selectedVpks,
+    );
+  });
+
+  it("rejects more than 20 VPKs on one mod", () => {
+    expect(loadoutSchema.safeParse(withMods([variantMod(21)])).success).toBe(
+      false,
+    );
+  });
+
+  it("still parses a sync.10 loadout without the field", () => {
+    const parsed = loadoutSchema.parse(withMods(hero("haze").mods));
+    expect(parsed.heroes[0]?.mods[0]).not.toHaveProperty("selectedVpks");
+  });
+
+  it("is stripped by the sync.10 schema, which then accepts the loadout", () => {
+    const parsed = sync10LoadoutSchema.parse(withMods([variantMod(2)]));
+    expect(parsed.heroes[0]?.mods[0]).not.toHaveProperty("selectedVpks");
+    expect(parsed.heroes[0]?.mods[0]?.selectedFiles).toEqual(["variants.zip"]);
+  });
+
+  it("counts toward the byte cap that the sync.10 schema checks after stripping", () => {
+    const mods = Array.from({ length: 10 }, () => variantMod(20, 100));
+    expect(loadoutSchema.safeParse(withMods(mods)).success).toBe(false);
+    expect(sync10LoadoutSchema.safeParse(withMods(mods)).success).toBe(true);
   });
 });
 
