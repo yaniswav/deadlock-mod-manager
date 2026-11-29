@@ -4809,8 +4809,12 @@
         "steamId": "Your Steam ID",
         "name": "Your name in squads",
         "skins": "Your active skins, while you share them",
-        "activity": "When your app last talked to it",
-        "squads": "The squads you are in and who else is in them"
+        "mains": "Your main heroes and their priority",
+        "activity": "When your app last talked to it, and whether you are in game and on which hero, if you show it",
+        "squads": "The squads you are in and who else is in them",
+        "picks": "The squad picks you suggest, their notes, and which picks you use while you share in that squad",
+        "invitations": "The Steam IDs of friends you invite, even if they never sign in",
+        "visibility": "Whether your Steam friends can see that you use Squads"
       }
     }
   },
