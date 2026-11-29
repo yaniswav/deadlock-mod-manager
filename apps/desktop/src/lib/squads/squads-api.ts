@@ -15,6 +15,7 @@ import {
   type JoinSquadInput,
   lookupUsersResponseSchema,
   MAX_USER_LOOKUP_BATCH,
+  MAX_USER_LOOKUP_IDS,
   type OwnProfile,
   ownProfileSchema,
   type SetPickUsesInput,
@@ -223,23 +224,24 @@ export const getOwnProfile = (serverOrigin: string): Promise<OwnProfile> =>
   syncRequest(serverOrigin, "GET", "/v1/me", ownProfileSchema);
 
 /**
- * Sends the ids in batches the server takes, one after another, and keeps what the batches before a
- * failure found, as the hourly id budget runs out on the last ones. A server without lookups answers
- * 404 and finds no one; any other failure of the first batch throws, so a cached result survives it.
+ * Sends the first ids the server's hourly budget covers, in batches one after another, and keeps what
+ * the batches before a failure found. A server without lookups answers 404 and finds no one; any other
+ * failure of the first batch throws, so a cached result survives it.
  */
 export const lookupSquadUsers = async (
   serverOrigin: string,
   steamIds: readonly string[],
 ): Promise<string[]> => {
   const found: string[] = [];
-  for (let start = 0; start < steamIds.length; start += MAX_USER_LOOKUP_BATCH) {
+  const ids = steamIds.slice(0, MAX_USER_LOOKUP_IDS);
+  for (let start = 0; start < ids.length; start += MAX_USER_LOOKUP_BATCH) {
     try {
       const { squadUsers } = await syncRequest(
         serverOrigin,
         "POST",
         "/v1/users/lookup",
         lookupUsersResponseSchema,
-        { steamIds: steamIds.slice(start, start + MAX_USER_LOOKUP_BATCH) },
+        { steamIds: ids.slice(start, start + MAX_USER_LOOKUP_BATCH) },
       );
       found.push(...squadUsers);
     } catch (error) {

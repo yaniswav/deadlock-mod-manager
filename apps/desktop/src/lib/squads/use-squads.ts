@@ -1,6 +1,9 @@
+import { NotFoundError } from "@deadlock-mods/common/client-errors";
+import { USER_LOOKUP_WINDOW_MS } from "@deadlock-mods/shared";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   type QueryKey,
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
@@ -171,23 +174,31 @@ export const sendDisplayName = async (
 export const useUpdateDisplayName = (serverOrigin: string) =>
   useSquadMutation(serverOrigin, sendDisplayName);
 
-/** Older servers answer 404, which leaves no data. */
-export const useOwnProfile = (serverOrigin: string) =>
-  useQuery({
+const MAX_OWN_PROFILE_RETRIES = 2;
+
+/** Older servers answer 404, which leaves no data; other failures are retried. */
+export const ownProfileQuery = (serverOrigin: string) =>
+  queryOptions({
     queryKey: [...squadsKey(serverOrigin), "me"],
     queryFn: () => getOwnProfile(serverOrigin),
-    retry: false,
+    retry: (failureCount, error) =>
+      failureCount < MAX_OWN_PROFILE_RETRIES &&
+      !(error instanceof NotFoundError),
     meta: { skipGlobalErrorHandler: true },
   });
+
+export const useOwnProfile = (serverOrigin: string) =>
+  useQuery(ownProfileQuery(serverOrigin));
 
 export const useSetDiscoverable = (serverOrigin: string) =>
   useSquadMutation(serverOrigin, (origin, discoverable: boolean) =>
     updateProfile(origin, { discoverable }),
   );
 
-const SQUAD_USERS_STALE_MS = 10 * 60 * 1000;
-
-/** Kept apart from `squadsKey`, whose invalidation after every squad change would spend the server's hourly lookup budget. */
+/**
+ * Kept apart from `squadsKey`, whose invalidation after every squad change would spend the server's hourly lookup budget.
+ * Held for the server's window, so a refetch finds the budget renewed instead of cutting the list short.
+ */
 export const useSquadUsers = (
   serverOrigin: string,
   steamIds: readonly string[],
@@ -197,7 +208,8 @@ export const useSquadUsers = (
     queryKey: ["sync", "squad-users", serverOrigin, steamIds],
     queryFn: () => lookupSquadUsers(serverOrigin, steamIds),
     enabled: enabled && steamIds.length > 0,
-    staleTime: SQUAD_USERS_STALE_MS,
+    staleTime: USER_LOOKUP_WINDOW_MS,
+    gcTime: USER_LOOKUP_WINDOW_MS,
     retry: false,
     refetchOnWindowFocus: false,
     meta: { skipGlobalErrorHandler: true },

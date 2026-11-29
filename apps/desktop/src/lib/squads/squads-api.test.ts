@@ -226,6 +226,16 @@ describe("squads api", () => {
       expect(sentBatches()).toEqual([100, 100, 30]);
     });
 
+    test("sends no more ids than the server's hourly budget", async () => {
+      const many = Array.from({ length: 350 }, (_, index) =>
+        String(76_561_198_000_000_000n + BigInt(index)),
+      );
+      queued = [found(), found(), found(many[299])];
+      expect(await lookupSquadUsers(SERVER, many)).toEqual([many[299]]);
+      expect(sentBatches()).toEqual([100, 100, 100]);
+      expect(warnings).toEqual([]);
+    });
+
     test("keeps what earlier batches found once one is refused, and sends no more", async () => {
       queued = [found(friends[3]), { status: 429, body: {} }];
       expect(await lookupSquadUsers(SERVER, friends)).toEqual([friends[3]]);
