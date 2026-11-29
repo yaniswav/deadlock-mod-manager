@@ -20,6 +20,8 @@ When a friend shares the Haze skin they play with, your app can download that sa
 
 ![A friend's skins offered in Ask mode, with Install and Ignore](../docs/squads/skin-proposal.png)
 
+On a hero where you always want your own skin, choose **Always keep mine** on the proposal. Friends' skins then never go on that hero, and you can allow them again under Advanced.
+
 ### A main heroes roster, like the game's own
 
 Pick up to 12 heroes in a roster that looks like Deadlock's hero select screen, and mark them Priority or Top priority. Your squads get those heroes' skins. When two friends main the same hero, the higher priority wears it first.
@@ -29,6 +31,8 @@ Pick up to 12 heroes in a roster that looks like Deadlock's hero select screen, 
 Squad members show their mains next to their names. Gold chevrons mean Top priority and teal chevrons mean Priority.
 
 ![Member names with their main heroes and priority badges](../docs/squads/hero-badges.png)
+
+Your squads only get skins for heroes in your roster. If you have a skin on a hero outside it, the Squads page tells you, so you can add that hero to the roster or dismiss the warning.
 
 ### Who is online, in a match or in the hideout
 
@@ -42,21 +46,31 @@ If you launch the game while friends' skins are not on your PC yet, the app tell
 
 ![The "Friends' skins are missing" dialog with sizes and three choices](../docs/squads/missing-skins.png)
 
-When a friend's skin has several files and they did not share which one they use, the app does not guess. It shows the skin in their row with a link to pick the file yourself.
+When a friend's skin is a download with several files, the app installs the exact file your friend uses, even inside a multi-file archive. If that choice was not shared (for example by a friend on an older build), the app does not guess and does not install every variant. It shows the skin in their row with a link to pick the file yourself.
 
 ![A friend's skin that needs a file choice, with Open](../docs/squads/file-choice.png)
 
-### Invite links and squads you control
+### Squad picks
+
+Any member can suggest a catalog mod to the squad, a skin or a gameplay mod, with an optional note. Use **Suggest to squad** on a mod page or from the right-click menu in My Mods, or search by name or paste a GameBanana link on the Squads page. Each pick shows its thumbnail, its hero, who suggested it and the note. The member who added a pick, or the squad owner, can edit its note.
+
+Installing a pick is always your own click. NSFW picks are hidden unless you allow NSFW skins from squads. **Used by** shows which members use a pick, counting only members who share their skins in that squad.
+
+### Invite links, Steam friends and squads you control
 
 Create a squad and send its invite link. The link expires, and a squad can last until you delete it or for a few hours. Owners can remove members, and anyone can leave at any time.
 
 ![The invite dialog with a one-line link](../docs/squads/invite-link.png)
 
+Owners can also invite Steam friends directly. The app reads your friend list from Steam's files on your PC (no Steam API key), or you can paste a SteamID64 or a profile link. The invited player sees the invitation on their Squads page and joins or declines. An invitation from someone who is not in your Steam friends shows their SteamID and a warning, and if you accept it, skins from that squad always wait for your OK.
+
+The invite list shows your friends' Steam avatars, loaded from Steam's image servers. On a server limited to an allow-list, invited friends must be on that list to sign in. Steam friends who use Squads get a badge, unless they turned off **Let my Steam friends see that I use Squads**.
+
 ### Privacy and safety built in
 
 - **Opt-in.** Nothing happens until you sign in to a server and join a squad. Your skins are shared only after you say yes.
 - **NSFW blocked by default.** Skins that are NSFW or not rated are blocked unless you allow them for squads and also show NSFW content in the app settings.
-- **Nothing changes while the game runs.** Skin changes wait until the game closes or until your next launch.
+- **Nothing changes while the game runs.** Skin changes and background downloads wait until the game closes or until your next launch.
 - **Your skin comes first.** In automatic mode, a friend's skin never replaces a skin you put on yourself. Replacing one needs your choice in Ask mode.
 
 ![First use: two questions, nothing preselected](../docs/squads/first-use.png)
@@ -65,8 +79,8 @@ Create a squad and send its invite link. The link expires, and a squad can last 
 
 ```mermaid
 flowchart LR
-  A[Your Mod Manager] <-- "skin ids, mains, online status" --> S[(Small sync server)]
-  S <-- "skin ids, mains, online status" --> B[Friends' Mod Managers]
+  A[Your Mod Manager] <-- "skin ids, mains, picks, online status" --> S[(Small sync server)]
+  S <-- "skin ids, mains, picks, online status" --> B[Friends' Mod Managers]
   C[Mod catalog] -- "mod files" --> A
   C -- "mod files" --> B
 ```
@@ -102,9 +116,11 @@ All of these live under **Advanced** on the Squads page.
 | When a friend's skin is available | Ask me, until you choose. Can be set per friend: ask, wear automatically, or do not use their skins |
 | Only from friends who are online | On |
 | Allow NSFW skins from squads | Off |
-| Download friends' skins in the background | On. Skins your friends share are downloaded as soon as they appear, so Install is instant. Nothing is put on until you say so, or automatically if you chose that. Turn it off on a metered connection |
+| Heroes where you keep your own skin | None. Add a hero with **Always keep mine** on a proposal, remove it with **Allow friends' skins** |
+| Download friends' skins in the background | On. Skins your friends share are downloaded as soon as they appear, except while the game is running, so Install is instant. Nothing is put on until you say so, or automatically if you chose that. Turn it off on a metered connection |
 | When friends' skins are missing at launch | Download them (with a progress bar and a Launch without them button). Existing installs keep the choice they already made |
 | Show friends when I'm playing | On |
+| Let my Steam friends see that I use Squads | On |
 | Your main heroes | None: your squads get all your active skins until you pick some |
 | Your name in squads | Your Steam profile name |
 
@@ -118,7 +134,12 @@ The Account and server section lists it in the app. The server stores:
 - your main heroes and their priority,
 - the catalog ids and file names of the skins you share, while you share them,
 - when your app last talked to it, and whether your game is running (and, if you allow it, whether you are in a match or the hideout, and on which hero),
-- the squads you are in and who else is in them.
+- the squads you are in and who else is in them,
+- the picks in your squads and their notes, and which picks you use (only while you share your skins in that squad),
+- whether Steam friends may see that you use Squads,
+- the SteamIDs of players invited to a squad, even if they never sign up.
+
+To show the Squads badge, your app sends your Steam friends' IDs to the server, which answers with those who are registered and left **Let my Steam friends see that I use Squads** on. So while that option is on, any signed-in user who knows your SteamID can learn that you use this server. Turn it off and you are not listed.
 
 It never receives mod files. The server for this group is hosted by the fork's author for friends. You enter the server address your squad uses. Self-hosting is possible: the server is a separate open source project, [deadlock-squads-server](https://github.com/yaniswav/deadlock-squads-server), with a deploy guide.
 
@@ -143,8 +164,11 @@ Then nothing changes for that hero. You keep your own skin, or the default one.
 **What about NSFW skins?**
 They are blocked unless you turn on "Allow NSFW skins from squads" and also show NSFW content in the app settings. Skins without a rating are treated as NSFW.
 
-**What happens while the game runs?**
-Nothing changes in your game files. Skins go on or come off before your next launch or after the game closes.
+**Can skins change mid-match?**
+No. We tested it in game: Deadlock ignores new VPK files until it restarts, and Windows locks the ones it has loaded. So the app does not touch your game files while the game runs. Skins go on or come off after the game closes or before your next launch, and background downloads wait too.
+
+**Can people see that I use Squads?**
+Your Steam friends see a badge if you use Squads, unless you turn off **Let my Steam friends see that I use Squads** under Advanced.
 
 **How do I leave?**
 Leave a squad from its card, or turn off sharing for one squad or for all of them. To leave the server entirely, use **Use another server** under Advanced.
@@ -154,13 +178,12 @@ Leave a squad from its card, or turn off sharing for one squad or for all of the
 
 ## Status and roadmap
 
-**Done:** squads with invite links, sharing and receiving skins (Ask or Auto, per friend), the main heroes roster with priorities, online, hideout and in-match status, background download of friends' skins with a progress bar, the launch step for missing skins, file-choice notices, and automatic updates from this fork.
+**Done:** squads with invite links, sharing and receiving skins (Ask or Auto, per friend), the main heroes roster with priorities, online, hideout and in-match status, background download of friends' skins with a progress bar, the launch step for missing skins, file-choice notices, and automatic updates from this fork. New in sync.11: keeping your own skin per hero, the warning for skins outside your roster, squad picks with notes and Used by, Steam friend invitations, the exact file choice inside multi-file archives, Steam avatars and the Squads badge.
 
 **Next:**
 
-- Keep my own skin on a hero, whatever friends share.
-- A warning for friends' skins outside my roster.
-- File choices inside a mod archive.
+- Sharing with Steam friends directly, without creating a squad.
+- Applying only the skins of friends in your Steam party.
 - A discussion with the official project about integrating Squads.
 
 This is still a young feature, tested by a small group. Windows is the only platform with release builds.
