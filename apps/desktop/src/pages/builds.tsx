@@ -1,0 +1,72 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { BuildResult } from "@/components/builds/build-result";
+import PageTitle from "@/components/shared/page-title";
+import { HeroPicker } from "@/components/stats/party/hero-picker";
+import { RankRangePicker } from "@/components/stats/party/rank-range-picker";
+import { useHeroCatalog, useRankAssets } from "@/hooks/use-player-stats";
+import { useSmartBuild } from "@/hooks/use-smart-build";
+import { MAX_PARTY_SIZE, type RankRange } from "@/lib/stats/party";
+
+// Sentinel to Ritualist: the range the recommendation thresholds were measured on.
+const DEFAULT_RANK_RANGE: RankRange = { minTier: 4, maxTier: 6 };
+
+const Builds = () => {
+  const { t } = useTranslation();
+  const { heroesById } = useHeroCatalog();
+  const rankAssets = useRankAssets();
+  const [heroId, setHeroId] = useState<number | null>(null);
+  const [enemyIds, setEnemyIds] = useState<number[]>([]);
+  const [rankRange, setRankRange] = useState<RankRange>(DEFAULT_RANK_RANGE);
+  const result = useSmartBuild({ heroId, enemyIds, rankRange });
+
+  const toggleEnemy = (id: number) => {
+    if (enemyIds.includes(id)) {
+      setEnemyIds(enemyIds.filter((enemyId) => enemyId !== id));
+    } else if (enemyIds.length < MAX_PARTY_SIZE) {
+      setEnemyIds([...enemyIds, id]);
+    }
+  };
+
+  return (
+    <div className='w-full overflow-y-auto px-5 pb-6'>
+      <div className='mb-6 flex flex-wrap items-end justify-between gap-3'>
+        <PageTitle
+          subtitle={t("smartBuilds.subtitle")}
+          title={t("smartBuilds.title")}
+        />
+        <RankRangePicker
+          onChange={setRankRange}
+          range={rankRange}
+          rankAssets={rankAssets.data?.data ?? []}
+        />
+      </div>
+      <div className='grid items-start gap-4 xl:grid-cols-[minmax(0,380px)_1fr]'>
+        <div className='flex flex-col gap-4'>
+          <HeroPicker
+            heroesById={heroesById}
+            hint={t("smartBuilds.yourHeroHint")}
+            max={1}
+            onToggle={(id) => setHeroId(id === heroId ? null : id)}
+            selected={heroId === null ? [] : [heroId]}
+            title={t("smartBuilds.yourHero")}
+          />
+          <HeroPicker
+            heroesById={heroesById}
+            hint={t("smartBuilds.enemiesHint", { max: MAX_PARTY_SIZE })}
+            max={MAX_PARTY_SIZE}
+            onToggle={toggleEnemy}
+            selected={enemyIds}
+            title={t("smartBuilds.enemies")}
+          />
+        </div>
+        <BuildResult
+          heroName={heroId === null ? "" : (heroesById.get(heroId)?.name ?? "")}
+          result={result}
+        />
+      </div>
+    </div>
+  );
+};
+
+export default Builds;

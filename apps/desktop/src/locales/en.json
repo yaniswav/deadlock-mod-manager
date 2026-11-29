@@ -209,6 +209,7 @@
     "crosshairs": "Crosshairs",
     "skins": "Hero Skins",
     "squads": "Squads",
+    "builds": "Builds",
     "stats": "Stats",
     "foundry": "Mod Foundry",
     "customization": "Customization",
@@ -9454,5 +9455,48 @@
     "compareHint": "Compare the original game assets and this source mod with the same camera and playback. This does not change enabled mods.",
     "noStock": "No matching stock model exists in the local game archives.",
     "comparisonFailed": "Stock comparison is unavailable. The mod preview is still shown."
+  },
+  "smartBuilds": {
+    "title": "Builds",
+    "subtitle": "Pick your hero and the enemy team to get a community build and the items players buy against them.",
+    "yourHero": "Your hero",
+    "yourHeroHint": "Click the hero you will play.",
+    "enemies": "Enemy team",
+    "enemiesHint": "Click up to {{max}} enemy heroes.",
+    "idle": "Pick your hero and at least one enemy to see a build.",
+    "loading": "Reading recent matches at this rank. The first load can take about 15 seconds.",
+    "error": "Couldn’t load build stats from deadlock-api.",
+    "retry": "Try again",
+    "updated": "Updated {{ago}}",
+    "stale": "Offline: showing data from {{ago}}",
+    "disclaimer": "Based on what {{hero}} players buy in matches at this rank over the last 30 days. It shows what players buy, not proof of what wins.",
+    "build": {
+      "heading": "Recommended build",
+      "by": "by {{author}}",
+      "unknownAuthor": "unknown author",
+      "id": "Build ID {{id}}",
+      "copy": "Copy ID",
+      "copied": "Copied",
+      "copyFailed": "Couldn’t copy the ID.",
+      "record": "{{winRate}} win rate over {{matches}} matches",
+      "covers": "Has {{count}} of the {{total}} key items",
+      "updated": "Version {{version}}, updated {{date}}",
+      "howTo": "In game, open the shop (B), choose Browse Builds and paste the ID.",
+      "noReservoir": "Not enough matches with a known build at this rank. Try a wider rank range.",
+      "noSignal": "No item stands out against this team, so this is the build with the best win rate among the 10 most played."
+    },
+    "items": {
+      "heading": "Key items",
+      "reason": "Bought {{factor}}× as often against {{enemy}}",
+      "inBuild": "In this build",
+      "toAdd": "Add to the build",
+      "none": "No item stands out against this team at this rank.",
+      "traits": {
+        "antiBullet": "Counters bullets",
+        "antiSpirit": "Counters spirit damage",
+        "antiHeal": "Cuts healing",
+        "antiDebuff": "Removes or shortens debuffs"
+      }
+    }
   }
 }
