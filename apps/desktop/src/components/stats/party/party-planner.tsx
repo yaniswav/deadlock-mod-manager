@@ -150,9 +150,13 @@ export const PartyPlanner = ({
         />
         <HeroPicker
           heroesById={heroesById}
+          hint={t("stats.party.picker.hint", { max: MAX_PICKS })}
+          max={MAX_PICKS}
           onToggle={togglePick}
-          playerLabel={memberLabel(activeMember)}
           selected={members[activeMember] ?? []}
+          title={t("stats.party.picker.title", {
+            player: memberLabel(activeMember),
+          })}
         />
       </div>
     </div>

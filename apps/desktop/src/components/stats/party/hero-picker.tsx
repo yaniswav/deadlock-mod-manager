@@ -5,23 +5,26 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HeroAvatar } from "@/components/stats/hero-avatar";
 import type { DeadlockHero } from "@/lib/deadlock-api";
-import { MAX_PICKS } from "@/lib/stats/party";
 import { cn } from "@/lib/utils";
 
 interface HeroPickerProps {
   heroesById: Map<number, DeadlockHero>;
-  /** The player the picker adds heroes for. */
-  playerLabel: string;
   selected: number[];
   onToggle: (heroId: number) => void;
+  /** With 1, other heroes stay clickable so the parent can swap the pick. */
+  max: number;
+  title: string;
+  hint: string;
 }
 
-/** The whole roster as portraits; a click adds or removes a hero for one player. */
+/** The whole roster as portraits; a click adds or removes a hero. */
 export const HeroPicker = ({
   heroesById,
-  playerLabel,
   selected,
   onToggle,
+  max,
+  title,
+  hint,
 }: HeroPickerProps) => {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -33,18 +36,16 @@ export const HeroPicker = ({
   const shown = needle
     ? heroes.filter((hero) => hero.name.toLowerCase().includes(needle))
     : heroes;
-  const isFull = selected.length >= MAX_PICKS;
+  const isFull = selected.length >= max;
 
   return (
     <Card className='stats-surface flex flex-col gap-3.5 p-5 shadow-none'>
       <div className='flex items-center justify-between'>
-        <h2 className='truncate font-semibold text-[15px]'>
-          {t("stats.party.picker.title", { player: playerLabel })}
-        </h2>
+        <h2 className='truncate font-semibold text-[15px]'>{title}</h2>
         <span className='shrink-0 font-mono text-[11.5px] text-muted-foreground'>
           {t("stats.party.picker.count", {
             size: selected.length,
-            max: MAX_PICKS,
+            max,
           })}
         </span>
       </div>
@@ -67,7 +68,7 @@ export const HeroPicker = ({
                 aria-label={hero.name}
                 aria-pressed={isPicked}
                 className='relative rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40'
-                disabled={isFull && !isPicked}
+                disabled={isFull && !isPicked && max > 1}
                 key={hero.id}
                 onClick={() => onToggle(hero.id)}
                 title={hero.name}
@@ -92,9 +93,7 @@ export const HeroPicker = ({
           })}
         </div>
       )}
-      <p className='text-[11.5px] text-muted-foreground'>
-        {t("stats.party.picker.hint", { max: MAX_PICKS })}
-      </p>
+      <p className='text-[11.5px] text-muted-foreground'>{hint}</p>
     </Card>
   );
 };
