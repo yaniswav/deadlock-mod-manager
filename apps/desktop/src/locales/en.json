@@ -4645,6 +4645,7 @@
       "editHeroes": "Edit heroes",
       "changeSkin": "Change skin",
       "needsFileChoice": "{{mod}} needs a file choice",
+      "chooseVariant": "Choose files",
       "reception": "Their skins",
       "receptionModes": {
         "ignore": "Do not use their skins",

@@ -1,3 +1,4 @@
+import type { LoadoutMod } from "@deadlock-mods/shared";
 import type {
   LocalMod,
   ModDownloadItem,
@@ -37,6 +38,52 @@ export const vpkPathInArchive = ({
   const slashed = path.replaceAll("\\", "/");
   const prefix = `${archive_name}/`;
   return slashed.startsWith(prefix) ? slashed.slice(prefix.length) : slashed;
+};
+
+export const vpksPerArchive = (
+  files: readonly ModFile[],
+): Map<string, number> => {
+  const counts = new Map<string, number>();
+  for (const file of files) {
+    counts.set(file.archive_name, (counts.get(file.archive_name) ?? 0) + 1);
+  }
+  return counts;
+};
+
+/**
+ * A friend's skin, picked only from what the friend recorded: their VPKs in
+ * the archives they name, and the lone VPK of any other archive. Null when an
+ * archive holds several VPKs and nothing recorded matches one.
+ */
+export const friendFileSelection = (
+  tree: ModFileTree,
+  selectedVpks: LoadoutMod["selectedVpks"] = [],
+): ModFileTree | null => {
+  const recorded = new Map<string, Set<string>>();
+  for (const vpk of selectedVpks) {
+    const paths = recorded.get(vpk.archive) ?? new Set<string>();
+    paths.add(
+      vpkPathInArchive({
+        path: vpk.path,
+        archive_name: vpk.archive,
+      }).toLowerCase(),
+    );
+    recorded.set(vpk.archive, paths);
+  }
+  const perArchive = vpksPerArchive(tree.files);
+  const files = tree.files.map((file) => {
+    const paths = recorded.get(file.archive_name);
+    return {
+      ...file,
+      is_selected: paths
+        ? paths.has(vpkPathInArchive(file).toLowerCase())
+        : perArchive.get(file.archive_name) === 1,
+    };
+  });
+  const everyArchivePicked = [...perArchive.keys()].every((archive) =>
+    files.some((file) => file.archive_name === archive && file.is_selected),
+  );
+  return everyArchivePicked ? { ...tree, files } : null;
 };
 
 /** Selected downloads with one VPK each need no further file choice. */

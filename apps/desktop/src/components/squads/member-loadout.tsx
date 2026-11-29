@@ -7,6 +7,7 @@ import { skinsNeedingFileChoice } from "@/lib/squads/file-choice";
 import { useNeedsFileChoice } from "@/lib/squads/reception";
 import { useModNames } from "@/lib/squads/use-mod-names";
 import { usePersistedStore } from "@/lib/store";
+import { ChooseSharedVariantButton } from "./choose-shared-variant-button";
 import { MemberSkinDownload } from "./member-skin-download";
 
 const LINK_CLASS =
@@ -69,20 +70,29 @@ export const MemberLoadout = ({
             <MemberSkinDownload key={mod.remoteId} remoteId={mod.remoteId} />
           ))}
           {skinsNeedingFileChoice(hero.skins, needsFileChoice, inLibrary).map(
-            (remoteId) => (
-              <p
-                className='flex items-center gap-2 pl-6 text-muted-foreground text-xs'
-                key={remoteId}>
-                <span className='min-w-0 truncate'>
-                  {t("squads.member.needsFileChoice", {
-                    mod: needsFileChoice.get(remoteId)?.name,
-                  })}
-                </span>
-                <Link className={LINK_CLASS} to={`/mods/${remoteId}`}>
-                  {t("squads.reception.openMod")}
-                </Link>
-              </p>
-            ),
+            (remoteId) => {
+              const choice = needsFileChoice.get(remoteId);
+              return (
+                <p
+                  className='flex items-center gap-2 pl-6 text-muted-foreground text-xs'
+                  key={remoteId}>
+                  <span className='min-w-0 truncate'>
+                    {t("squads.member.needsFileChoice", { mod: choice?.name })}
+                  </span>
+                  {choice?.kind === "variant" ? (
+                    <ChooseSharedVariantButton
+                      modName={choice.name}
+                      remoteId={remoteId}
+                      tree={choice.tree}
+                    />
+                  ) : (
+                    <Link className={LINK_CLASS} to={`/mods/${remoteId}`}>
+                      {t("squads.reception.openMod")}
+                    </Link>
+                  )}
+                </p>
+              );
+            },
           )}
         </li>
       ))}

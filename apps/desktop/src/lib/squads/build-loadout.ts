@@ -8,7 +8,7 @@ import {
   normalizeHero,
 } from "@deadlock-mods/shared";
 import { groupModsByHero, type HeroSelectableMod } from "@/lib/mods/hero-mods";
-import { vpkPathInArchive } from "@/lib/mods/mod-variants";
+import { vpkPathInArchive, vpksPerArchive } from "@/lib/mods/mod-variants";
 import { parseSubmissionSlug } from "@/lib/mods/submission-ref";
 import { type LocalMod, type ModDownloadItem, ModStatus } from "@/types/mods";
 
@@ -63,13 +63,7 @@ const selectedVpksOf = (
   selectedFiles: readonly string[],
 ): SelectedVpk[] => {
   const files = mod.installedFileTree?.files ?? [];
-  const perArchive = new Map<string, number>();
-  for (const file of files) {
-    perArchive.set(
-      file.archive_name,
-      (perArchive.get(file.archive_name) ?? 0) + 1,
-    );
-  }
+  const perArchive = vpksPerArchive(files);
   const vpks = files
     .filter(
       (file) =>

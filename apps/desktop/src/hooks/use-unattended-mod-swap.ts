@@ -1,3 +1,4 @@
+import type { LoadoutMod } from "@deadlock-mods/shared";
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback } from "react";
 import useInstallWithCollection from "@/hooks/use-install-with-collection";
@@ -5,6 +6,7 @@ import type { InstallAnalyticsOptions } from "@/lib/analytics/install";
 import { createLogger } from "@/lib/logger";
 import {
   applyDownloadTimeSelection,
+  friendFileSelection,
   previousInstallSelection,
   requiresFileSelection,
 } from "@/lib/mods/mod-variants";
@@ -29,15 +31,31 @@ export type SwapAnalytics = Required<
   >
 >;
 
+/** A friend's skin: the user's own pick from the squad page, then the VPKs the friend shared. */
+type FriendFileChoice = Pick<LoadoutMod, "selectedVpks"> & {
+  chosen?: ModFileTree;
+};
+
 /**
  * The file tree to install a mod with, or null when installing it would need
  * the user to pick files. It reuses the earlier choices a normal install does.
- * Old downloads have no stored tree, so theirs is read from disk.
+ * Old downloads have no stored tree, so theirs is read from disk. A friend's
+ * skin never guesses from the download: without a recorded pick, a choice
+ * between several VPKs is left to the user.
  */
 export const silentFileTree = async (
   mod: LocalMod,
   manifest?: VpkManifest,
+  friend?: FriendFileChoice,
 ): Promise<ModFileTree | null> => {
+  if (friend) {
+    const picked = previousInstallSelection(mod, manifest) ?? friend.chosen;
+    if (picked) return picked;
+    const tree = mod.installedFileTree ?? (await readModFileTree(mod));
+    return requiresFileSelection(tree)
+      ? friendFileSelection(tree, friend.selectedVpks)
+      : tree;
+  }
   if (mod.installedFileTree) {
     if (!requiresFileSelection(mod.installedFileTree)) {
       return mod.installedFileTree;

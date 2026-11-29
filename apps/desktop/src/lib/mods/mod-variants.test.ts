@@ -4,12 +4,18 @@ import {
   deriveActiveArchiveNames,
   deriveActiveVariantCount,
   deriveReusableFilesForArchive,
+  friendFileSelection,
   getQueuedDownloads,
   requiresFileSelection,
   vpkPathInArchive,
   withUnlistedActiveArchives,
 } from "@/lib/mods/mod-variants";
-import type { LocalMod, ModDownloadItem, ModFile } from "@/types/mods";
+import type {
+  LocalMod,
+  ModDownloadItem,
+  ModFile,
+  ModFileTree,
+} from "@/types/mods";
 
 const file = (
   name: string,
@@ -429,5 +435,54 @@ describe("vpkPathInArchive", () => {
     ],
   ])("reads %s", (_form, archive, path, expected) => {
     expect(vpkPathInArchive({ archive_name: archive, path })).toBe(expected);
+  });
+});
+
+const vpk = (archive: string, path: string): ModFile => ({
+  name: path,
+  path,
+  size: 1,
+  is_selected: true,
+  archive_name: archive,
+});
+
+const downloaded = (...files: ModFile[]): ModFileTree => ({
+  files,
+  total_files: files.length,
+  has_multiple_files: files.length > 1,
+});
+
+const picked = (tree: ModFileTree | null) =>
+  tree?.files.filter((f) => f.is_selected).map((f) => f.path) ?? null;
+
+describe("friendFileSelection", () => {
+  const variants = downloaded(
+    vpk("skin.zip", "skin.zip/Red\\pak01_dir.vpk"),
+    vpk("skin.zip", "skin.zip/Blue\\pak01_dir.vpk"),
+    vpk("extra.zip", "extra.zip/pak02_dir.vpk"),
+  );
+
+  it("ticks the friend's VPKs in the archives they name and the lone VPK of any other", () => {
+    expect(
+      picked(
+        friendFileSelection(variants, [
+          { archive: "skin.zip", path: "blue/PAK01_DIR.vpk" },
+        ]),
+      ),
+    ).toEqual(["skin.zip/Blue\\pak01_dir.vpk", "extra.zip/pak02_dir.vpk"]);
+  });
+
+  it("guesses nothing when a pick between several VPKs is missing or matches none", () => {
+    expect(friendFileSelection(variants, undefined)).toBeNull();
+    expect(
+      friendFileSelection(variants, [
+        { archive: "skin.zip", path: "Green/pak01_dir.vpk" },
+      ]),
+    ).toBeNull();
+    expect(
+      friendFileSelection(variants, [
+        { archive: "extra.zip", path: "pak02_dir.vpk" },
+      ]),
+    ).toBeNull();
   });
 });

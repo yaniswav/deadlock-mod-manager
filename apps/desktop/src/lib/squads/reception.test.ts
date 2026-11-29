@@ -1,6 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { setImmediate } from "node:timers/promises";
 import type { State } from "@/lib/store";
+import type { ModFileTree } from "@/types/mods";
 import { createProfileId } from "@/types/profiles";
 import type { SquadProposal } from "./reception";
 import { dismissedKey } from "./reconcile";
@@ -61,11 +62,13 @@ const {
   acceptProposal,
   announceProposal,
   changingFiles,
+  chooseSharedVariant,
   ignoreProposal,
   isProposalAccepted,
   keepOwnSkin,
   launchReceptionBudget,
   markNeedsFileChoice,
+  markNeedsVariantChoice,
   needsFileChoice,
   receptionSession,
   requestReception,
@@ -440,5 +443,50 @@ describe("friend skins that need a file choice", () => {
 
     expect(toastDescriptions.at(-1)).not.toContain("First");
     expect(toastDescriptions.at(-1)).toContain("Second");
+  });
+});
+
+describe("friend skins that need a pick between their VPKs", () => {
+  const tree: ModFileTree = {
+    files: [],
+    total_files: 2,
+    has_multiple_files: true,
+  };
+
+  it("are offered on the friend's row, not in a toast, while they stay downloaded", () => {
+    const toasts = toastDescriptions.length;
+    markNeedsVariantChoice("variants", "Variants", tree, {});
+    expect(toastDescriptions).toHaveLength(toasts);
+
+    retrySharedFileChoices([sharing("variants")], new Set(["variants"]));
+    expect(needsFileChoice("variants")).toBe(true);
+    retrySharedFileChoices([sharing("variants")], new Set());
+    expect(needsFileChoice("variants")).toBe(false);
+  });
+
+  it("keep the user's pick and try the skin again, without answering for them", async () => {
+    const triggers: string[] = [];
+    setReceptionCycle(async (trigger) => {
+      triggers.push(trigger);
+    });
+    const failed = dismissedKey("ivy", "haze", "variants");
+    const other = dismissedKey("ivy", "wraith", "other");
+    markNeedsVariantChoice("variants", "Variants", tree, {});
+    receptionSession.failed.add(failed);
+    receptionSession.failed.add(other);
+    const { accepted } = useSquadProposals.getState();
+    keepSquadDownload.mockClear();
+
+    chooseSharedVariant("variants", tree);
+    await requestReception("poll");
+    setReceptionCycle(null);
+
+    expect(receptionSession.chosen.get("variants")).toBe(tree);
+    expect(needsFileChoice("variants")).toBe(false);
+    expect(receptionSession.failed.has(failed)).toBe(false);
+    expect(receptionSession.failed.has(other)).toBe(true);
+    expect(useSquadProposals.getState().accepted).toBe(accepted);
+    expect(keepSquadDownload).not.toHaveBeenCalled();
+    expect(triggers).toEqual(["change"]);
   });
 });
