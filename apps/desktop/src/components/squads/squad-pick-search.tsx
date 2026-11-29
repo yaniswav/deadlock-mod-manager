@@ -76,7 +76,7 @@ export const SquadPickSearch = ({
         {t("squads.picks.search")}
       </Label>
       <Command
-        className='relative overflow-visible rounded-md border bg-transparent [&_[cmdk-input-wrapper]]:border-b-0'
+        className='relative h-auto overflow-visible rounded-md border border-input bg-transparent shadow-sm [&_[cmdk-input-wrapper]]:border-b-0 [&_[cmdk-input]]:h-9 [&_[cmdk-input]]:py-1'
         label={t("squads.picks.search")}
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) {
@@ -106,6 +106,7 @@ export const SquadPickSearch = ({
             setDismissed(false);
             onValueChange(next);
           }}
+          placeholder={t("squads.picks.searchPlaceholder")}
           ref={inputRef}
           value={value}
         />

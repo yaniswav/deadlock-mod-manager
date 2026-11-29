@@ -85,7 +85,7 @@ export const SquadPickAddForm = ({
           },
         });
       }}>
-      <div className='grid gap-2 sm:grid-cols-2'>
+      <div className='grid items-end gap-2 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto]'>
         <div className='space-y-1'>
           <SquadPickSearch
             chosen={chosen !== null}
@@ -109,14 +109,10 @@ export const SquadPickAddForm = ({
             id={noteId}
             maxLength={MAX_PICK_NOTE_LENGTH}
             onChange={(event) => setNote(event.target.value)}
+            placeholder={t("squads.picks.notePlaceholder")}
             value={note}
           />
         </div>
-      </div>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <p className='text-muted-foreground text-xs'>
-          {problem && t(`squads.picks.${problem}`)}
-        </p>
         <Button
           disabled={
             !input.success || alreadyAdded || resolve.isPending || add.isPending
@@ -126,6 +122,11 @@ export const SquadPickAddForm = ({
           {t("squads.picks.add")}
         </Button>
       </div>
+      {problem && (
+        <p className='text-muted-foreground text-xs'>
+          {t(`squads.picks.${problem}`)}
+        </p>
+      )}
     </form>
   );
 };
