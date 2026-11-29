@@ -138,7 +138,7 @@ export const InviteSteamFriendsDialog = ({
               const checked = selected.has(friend.steamId64);
               return (
                 <InviteFriendRow
-                  avatarDataUrl={friend.avatarDataUrl}
+                  avatarUrl={friend.avatarUrl}
                   checked={checked}
                   disabled={!checked && steamIds.length >= room}
                   key={friend.steamId64}

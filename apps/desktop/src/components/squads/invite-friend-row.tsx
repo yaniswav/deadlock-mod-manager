@@ -4,7 +4,7 @@ import { SteamFriendAvatar } from "./steam-friend-avatar";
 type InviteFriendRowProps = {
   steamId64: string;
   name?: string;
-  avatarDataUrl?: string;
+  avatarUrl?: string;
   checked: boolean;
   disabled: boolean;
   onCheckedChange: (checked: boolean) => void;
@@ -13,7 +13,7 @@ type InviteFriendRowProps = {
 export const InviteFriendRow = ({
   steamId64,
   name,
-  avatarDataUrl,
+  avatarUrl,
   checked,
   disabled,
   onCheckedChange,
@@ -30,7 +30,7 @@ export const InviteFriendRow = ({
           id={id}
           onCheckedChange={(value) => onCheckedChange(value === true)}
         />
-        <SteamFriendAvatar avatarDataUrl={avatarDataUrl} name={name} />
+        <SteamFriendAvatar avatarUrl={avatarUrl} name={name} />
         <span className='min-w-0 truncate text-sm'>{name ?? steamId64}</span>
       </label>
     </li>

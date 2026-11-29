@@ -4,9 +4,8 @@
 //! actively writing for. Both paths exist verbatim on Windows, Linux and macOS, so
 //! there is a single code path (no registry lookup).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use base64::Engine;
 use keyvalues_parser::{Value, Vdf};
 use serde::Serialize;
 use ts_rs::TS;
@@ -49,34 +48,17 @@ pub struct SteamFriendDto {
   /// A SteamID64 exceeds `Number.MAX_SAFE_INTEGER`, so it crosses the bridge as text.
   pub steam_id64: String,
   pub name: String,
-  /// The avatar Steam cached locally, as a PNG data URL; Steam caches only some people.
+  /// The medium avatar on Steam's image CDN, from the hash Steam keeps beside the name.
   #[ts(optional)]
   #[serde(skip_serializing_if = "Option::is_none")]
-  pub avatar_data_url: Option<String>,
+  pub avatar_url: Option<String>,
 }
 
-const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
-const MAX_AVATAR_BYTES: u64 = 512 * 1024;
-
-fn avatar_cache_path(steam_dir: &Path, steam_id64: &str) -> PathBuf {
-  steam_dir
-    .join("config")
-    .join("avatarcache")
-    .join(format!("{steam_id64}.png"))
-}
-
-fn cached_avatar(steam_dir: &Path, steam_id64: &str) -> Option<String> {
-  let path = avatar_cache_path(steam_dir, steam_id64);
-  if std::fs::metadata(&path).ok()?.len() > MAX_AVATAR_BYTES {
-    return None;
-  }
-  let bytes = std::fs::read(&path).ok()?;
-  bytes.starts_with(PNG_SIGNATURE).then(|| {
-    format!(
-      "data:image/png;base64,{}",
-      base64::engine::general_purpose::STANDARD.encode(&bytes)
-    )
-  })
+/// Steam writes the avatar as a lowercase hex SHA-1; anything else stays out of the URL.
+fn avatar_url(hash: &str) -> Option<String> {
+  let is_sha1_hex =
+    hash.len() == 40 && hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+  is_sha1_hex.then(|| format!("https://avatars.steamstatic.com/{hash}_medium.jpg"))
 }
 
 pub fn account_id_of(steam_id64: u64) -> u32 {
@@ -263,11 +245,14 @@ pub fn friends_in_local_config(
       if account_id == own_account_id {
         return None;
       }
-      let name = child(entries.first()?, "name")?.get_str()?.trim();
+      let entry = entries.first()?;
+      let name = child(entry, "name")?.get_str()?.trim();
       (!name.is_empty()).then(|| SteamFriendDto {
         steam_id64: steam_id64_of(account_id).to_string(),
         name: name.to_owned(),
-        avatar_data_url: None,
+        avatar_url: child(entry, "avatar")
+          .and_then(Value::get_str)
+          .and_then(avatar_url),
       })
     })
     .collect();
@@ -296,14 +281,10 @@ pub fn list_friends_in(steam_dir: &Path, steam_id64: u64) -> Vec<SteamFriendDto>
   let friends = std::fs::read(&path)
     .map_err(|e| format!("cannot read localconfig.vdf: {e}"))
     .and_then(|bytes| friends_in_local_config(&String::from_utf8_lossy(&bytes), account_id));
-  let mut friends = friends.unwrap_or_else(|e| {
+  friends.unwrap_or_else(|e| {
     log::warn!("cannot read the Steam friends list: {e}");
     Vec::new()
-  });
-  for friend in &mut friends {
-    friend.avatar_data_url = cached_avatar(steam_dir, &friend.steam_id64);
-  }
-  friends
+  })
 }
 
 #[cfg(test)]
@@ -408,12 +389,22 @@ mod tests {
     "39735272"
     {
       "name" "zed"
-      "avatar" "abc"
+      "avatar" "0123456789abcdef0123456789abcdef01234567"
       "NameHistory" { "0" "zed" }
     }
     "100000001"
     {
       "name" "Amber"
+    }
+    "100000005"
+    {
+      "name" "Bram"
+      "avatar" "0123456789ABCDEF0123456789ABCDEF01234567"
+    }
+    "100000006"
+    {
+      "name" "Cleo"
+      "avatar" "0123456789abcdef0123456789abcdef/../x.jp"
     }
     "100000002"
     {
@@ -445,12 +436,25 @@ mod tests {
         SteamFriendDto {
           steam_id64: "76561198060265729".to_owned(),
           name: "Amber".to_owned(),
-          avatar_data_url: None,
+          avatar_url: None,
+        },
+        SteamFriendDto {
+          steam_id64: "76561198060265733".to_owned(),
+          name: "Bram".to_owned(),
+          avatar_url: None,
+        },
+        SteamFriendDto {
+          steam_id64: "76561198060265734".to_owned(),
+          name: "Cleo".to_owned(),
+          avatar_url: None,
         },
         SteamFriendDto {
           steam_id64: "76561198000001000".to_owned(),
           name: "zed".to_owned(),
-          avatar_data_url: None,
+          avatar_url: Some(
+            "https://avatars.steamstatic.com/0123456789abcdef0123456789abcdef01234567_medium.jpg"
+              .to_owned()
+          ),
         },
       ]
     );
@@ -488,42 +492,6 @@ mod tests {
     std::fs::create_dir_all(&config).unwrap();
     std::fs::write(config.join("localconfig.vdf"), LOCAL_CONFIG).unwrap();
 
-    assert_eq!(list_friends_in(steam.path(), ALICE).len(), 2);
-  }
-
-  #[test]
-  fn attaches_the_png_steam_cached_for_a_friend_and_nothing_else() {
-    let steam = tempfile::tempdir().unwrap();
-    let config = steam
-      .path()
-      .join("userdata")
-      .join(OWN_ACCOUNT.to_string())
-      .join("config");
-    std::fs::create_dir_all(&config).unwrap();
-    std::fs::write(config.join("localconfig.vdf"), LOCAL_CONFIG).unwrap();
-    let amber = avatar_cache_path(steam.path(), "76561198060265729");
-    assert_eq!(
-      amber,
-      steam
-        .path()
-        .join("config")
-        .join("avatarcache")
-        .join("76561198060265729.png")
-    );
-    std::fs::create_dir_all(amber.parent().unwrap()).unwrap();
-    std::fs::write(&amber, [PNG_SIGNATURE, b"pixels"].concat()).unwrap();
-    std::fs::write(
-      avatar_cache_path(steam.path(), "76561198000001000"),
-      b"not a png",
-    )
-    .unwrap();
-
-    let friends = list_friends_in(steam.path(), ALICE);
-
-    assert_eq!(
-      friends[0].avatar_data_url.as_deref(),
-      Some("data:image/png;base64,iVBORw0KGgpwaXhlbHM=")
-    );
-    assert_eq!(friends[1].avatar_data_url, None);
+    assert_eq!(list_friends_in(steam.path(), ALICE).len(), 4);
   }
 }

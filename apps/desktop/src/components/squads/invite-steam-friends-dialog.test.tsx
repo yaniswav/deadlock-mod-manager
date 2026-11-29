@@ -29,7 +29,6 @@ mock.module("@deadlock-mods/ui/components/dialog", () => ({
 }));
 mock.module("@deadlock-mods/ui/components/avatar", () => ({
   Avatar: Plain,
-  AvatarImage: ({ src }: { src: string }) => <img alt='' src={src} />,
   AvatarFallback: ({ children }: { children: ReactNode }) => <i>{children}</i>,
 }));
 mock.module("@deadlock-mods/ui/components/checkbox", () => ({
@@ -114,19 +113,19 @@ describe("invite steam friends dialog", () => {
     expect(html.indexOf("<footer")).toBeGreaterThan(html.indexOf("</ul>"));
   });
 
-  it("shows the cached Steam avatar and falls back to the name's first letter", () => {
+  it("loads the Steam avatar lazily without a referrer, over the name's first letter", () => {
+    const avatarUrl = `https://avatars.steamstatic.com/${"a".repeat(40)}_medium.jpg`;
     friends = [
-      {
-        steamId64: "76561198000000002",
-        name: "amber",
-        avatarDataUrl: "data:image/png;base64,AAAA",
-      },
+      { steamId64: "76561198000000002", name: "amber", avatarUrl },
       { steamId64: "76561198000000003", name: "zed" },
     ];
     const html = render();
 
-    expect(html).toContain('<img alt="" src="data:image/png;base64,AAAA"/>');
+    expect(html).toContain(
+      `loading="lazy" referrerPolicy="no-referrer" src="${avatarUrl}"`,
+    );
     expect(html.match(/<img /g)).toHaveLength(1);
+    expect(html).toContain("<i>A</i>");
     expect(html).toContain("<i>Z</i>");
   });
 });
