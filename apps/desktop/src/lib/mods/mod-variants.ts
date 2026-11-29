@@ -75,7 +75,11 @@ export const friendFileSelection = (
     recorded.set(vpk.archive, paths);
   }
   const perArchive = vpksPerArchive(tree.files);
-  const onDisk = selectedFiles.filter((archive) => perArchive.has(archive));
+  // An untagged file may belong to any archive, so no archive can be ruled out.
+  const fullyTagged = tree.files.every((file) => file.archive_name);
+  const onDisk = fullyTagged
+    ? selectedFiles.filter((archive) => perArchive.has(archive))
+    : [];
   const archives = onDisk.length > 0 ? onDisk : [...perArchive.keys()];
   const files = tree.files.map((file) => {
     const paths = recorded.get(file.archive_name);

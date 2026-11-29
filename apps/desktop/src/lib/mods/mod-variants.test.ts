@@ -508,5 +508,13 @@ describe("friendFileSelection", () => {
         }),
       ),
     ).toEqual(["a.zip/a.vpk"]);
+    expect(
+      picked(
+        friendFileSelection(
+          downloaded(vpk("a.zip", "a.zip/a.vpk"), vpk("", "loose.vpk")),
+          { selectedFiles: ["a.zip"] },
+        ),
+      ),
+    ).toEqual(["a.zip/a.vpk", "loose.vpk"]);
   });
 });
