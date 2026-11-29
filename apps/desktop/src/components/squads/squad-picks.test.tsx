@@ -41,7 +41,11 @@ const updateNote = mock(
 );
 type NoteInputProps = {
   value: string;
-  onKeyDown: (event: { key: string; preventDefault: () => void }) => void;
+  onKeyDown: (event: {
+    key: string;
+    nativeEvent: { isComposing: boolean };
+    preventDefault: () => void;
+  }) => void;
 };
 let noteInput: NoteInputProps | undefined;
 let state: PicksState;
@@ -380,11 +384,15 @@ describe("squad pick note editor", () => {
       </I18nextProvider>,
     );
   };
-  const press = (key: string) =>
-    noteInput?.onKeyDown({ key, preventDefault: () => undefined });
+  const press = (key: string, isComposing = false) =>
+    noteInput?.onKeyDown({
+      key,
+      nativeEvent: { isComposing },
+      preventDefault: () => undefined,
+    });
 
-  it("saves the note on Enter or Save, and a blank one as no note", () => {
-    renderEditor("Try this one");
+  it("saves the trimmed note on Enter or Save, and a blank one as no note", () => {
+    renderEditor(" Try this one ");
     press("Enter");
     expect(updateNote.mock.calls[0]?.[0]).toEqual({
       remoteId: "100",
@@ -397,6 +405,22 @@ describe("squad pick note editor", () => {
       remoteId: "100",
       note: null,
     });
+  });
+
+  it("closes without a request when the note is unchanged", () => {
+    const onClose = mock(() => undefined);
+    renderEditor("Try this one", onClose);
+    press("Enter");
+    renderEditor(null, onClose);
+    clicks.find((click) => click.label === text.saveNote)?.onClick();
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(updateNote).not.toHaveBeenCalled();
+  });
+
+  it("does not save on the Enter that confirms an input method composition", () => {
+    renderEditor(" Try this one ");
+    press("Enter", true);
+    expect(updateNote).not.toHaveBeenCalled();
   });
 
   it("closes without saving on Escape or Cancel", () => {

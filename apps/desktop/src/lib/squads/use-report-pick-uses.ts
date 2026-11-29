@@ -24,6 +24,45 @@ const USE_INPUTS = [
   "syncServerUrl",
 ] as const satisfies readonly (keyof State)[];
 
+/** One reporting pass for `origin`; `sent` holds what each of its squads was last told. */
+export const reportPickUses = async (
+  origin: string,
+  sent: Map<string, SentPickUses>,
+  send: typeof setPickUses,
+): Promise<void> => {
+  const state = usePersistedStore.getState();
+  const squads = queryClient.getQueryState<Squad[]>(squadsKey(origin));
+  if (!squads?.data) return;
+  const selfSteamId = await signedInSteamId(origin);
+  if (selfSteamId === null) return;
+
+  const reports = pickUsesToSend({
+    squads: squads.data,
+    selfSteamId,
+    shareSkins: state.shareSkins,
+    enabledRemoteIds: new Set(getEnabledMods(state).map((mod) => mod.remoteId)),
+    sent,
+    fetchedAt: squads.dataUpdatedAt,
+  });
+  let changed = false;
+  for (const { squadId, enabledRemoteIds } of reports) {
+    try {
+      await send(origin, squadId, { enabledRemoteIds });
+      sent.set(squadId, { remoteIds: enabledRemoteIds, at: Date.now() });
+      changed = true;
+    } catch (error) {
+      if (error instanceof NotFoundError) continue;
+      logger
+        .withMetadata({ origin, squadId, count: enabledRemoteIds.length })
+        .withError(error)
+        .warn("Could not report the squad picks in use");
+    }
+  }
+  if (changed) {
+    void queryClient.invalidateQueries({ queryKey: squadsKey(origin) });
+  }
+};
+
 /**
  * Tells each squad on the saved server which of its picks the active profile has enabled,
  * after the library or sharing changes and whenever the squads list is fetched.
@@ -37,47 +76,12 @@ export const useReportPickUses = () => {
     let queue = Promise.resolve();
 
     const report = async () => {
-      const state = usePersistedStore.getState();
-      const origin = state.syncServerUrl;
+      const origin = usePersistedStore.getState().syncServerUrl;
       if (origin !== sentOrigin) {
         sent.clear();
         sentOrigin = origin;
       }
-      const squads =
-        origin === null
-          ? undefined
-          : queryClient.getQueryState<Squad[]>(squadsKey(origin));
-      if (origin === null || !squads?.data) return;
-      const selfSteamId = await signedInSteamId(origin);
-      if (selfSteamId === null) return;
-
-      const reports = pickUsesToSend({
-        squads: squads.data,
-        selfSteamId,
-        shareSkins: state.shareSkins,
-        enabledRemoteIds: new Set(
-          getEnabledMods(state).map((mod) => mod.remoteId),
-        ),
-        sent,
-        fetchedAt: squads.dataUpdatedAt,
-      });
-      let changed = false;
-      for (const { squadId, enabledRemoteIds } of reports) {
-        try {
-          await setPickUses(origin, squadId, { enabledRemoteIds });
-          sent.set(squadId, { remoteIds: enabledRemoteIds, at: Date.now() });
-          changed = true;
-        } catch (error) {
-          if (error instanceof NotFoundError) continue;
-          logger
-            .withMetadata({ origin, squadId, count: enabledRemoteIds.length })
-            .withError(error)
-            .warn("Could not report the squad picks in use");
-        }
-      }
-      if (changed) {
-        void queryClient.invalidateQueries({ queryKey: squadsKey(origin) });
-      }
+      if (origin !== null) await reportPickUses(origin, sent, setPickUses);
     };
 
     const schedule = () => {

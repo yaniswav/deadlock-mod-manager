@@ -25,8 +25,13 @@ export const SquadPickNoteEditor = ({
 
   const save = () => {
     if (update.isPending) return;
+    const next = note.trim() || null;
+    if (next === (pick.note ?? null)) {
+      onClose();
+      return;
+    }
     update.mutate(
-      { remoteId: pick.remoteId, note: note.trim() || null },
+      { remoteId: pick.remoteId, note: next },
       { onSuccess: onClose },
     );
   };
@@ -41,7 +46,7 @@ export const SquadPickNoteEditor = ({
         maxLength={MAX_PICK_NOTE_LENGTH}
         onChange={(event) => setNote(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter") {
+          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
             event.preventDefault();
             save();
           } else if (event.key === "Escape") {
