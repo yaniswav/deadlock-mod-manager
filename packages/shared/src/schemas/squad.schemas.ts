@@ -64,6 +64,9 @@ export const updateProfileInputSchema = z
 export const ownProfileSchema = z.object({ discoverable: z.boolean() });
 
 export const MAX_USER_LOOKUP_BATCH = 100;
+/** Distinct ids one account may look up per window. */
+export const MAX_USER_LOOKUP_IDS = 300;
+export const USER_LOOKUP_WINDOW_MS = 60 * 60 * 1000;
 
 export const lookupUsersInputSchema = z.object({
   steamIds: z

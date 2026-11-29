@@ -174,6 +174,7 @@ export const createApp = ({
       createUserRoutes(
         db,
         clock,
+        resolveClientIp,
         isFullyAdmitted,
         // An account the server keeps out has no switch to hide itself, so it is never reported.
         (steamId) =>

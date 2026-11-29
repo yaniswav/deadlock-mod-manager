@@ -21,6 +21,11 @@ export const createMeRoutes = (db: Database, clock: () => number) => {
     PROFILE_UPDATE_WINDOW_MS,
   );
 
+  const visibilityUpdates = createAttemptLimiter(
+    MAX_PROFILE_UPDATES,
+    PROFILE_UPDATE_WINDOW_MS,
+  );
+
   const statusUpdates = createAttemptLimiter(
     MAX_STATUS_UPDATES,
     STATUS_UPDATE_WINDOW_MS,
@@ -35,16 +40,20 @@ export const createMeRoutes = (db: Database, clock: () => number) => {
     })
     .put("/", async (c) => {
       const steamId = c.get("steamId");
+      const input = await parseJsonBody(c, updateProfileInputSchema);
       const now = clock();
       const keys = [`steam:${steamId}`];
-      if (profileUpdates.isBlocked(keys, now)) throw new RateLimitError();
-      profileUpdates.record(keys, now);
+      // Renames and the app's own mains updates must not lock a user out of hiding.
+      const limiter =
+        input.displayName === undefined &&
+        input.mains === undefined &&
+        input.mainPriorities === undefined
+          ? visibilityUpdates
+          : profileUpdates;
+      if (limiter.isBlocked(keys, now)) throw new RateLimitError();
+      limiter.record(keys, now);
 
-      updateProfile(
-        db,
-        steamId,
-        await parseJsonBody(c, updateProfileInputSchema),
-      );
+      updateProfile(db, steamId, input);
       return c.body(null, 204);
     })
     .put("/status", async (c) => {

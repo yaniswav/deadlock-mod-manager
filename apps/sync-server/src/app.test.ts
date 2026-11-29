@@ -67,7 +67,7 @@ const setup = (accessMode: "strict" | "closed" | "open" = "closed") => {
     accessMode,
     allowedSteamIds: new Set([ALICE, BOB, CAROL]),
     resolveSteamId: async (c) => c.req.header("x-steam-id") ?? null,
-    resolveClientIp: () => "127.0.0.1",
+    resolveClientIp: (c) => c.req.header("x-client-ip") ?? "127.0.0.1",
     verifySteamAssertion: async () => false,
     clock: () => time,
   });
@@ -1218,6 +1218,12 @@ describe("display names", () => {
     }
     expect((await rename(call, ALICE, "One too many")).status).toBe(429);
     expect((await rename(call, BOB, "Unaffected")).status).toBe(204);
+    expect(
+      (await call(ALICE, "PUT", "/v1/me", { discoverable: false })).status,
+    ).toBe(204);
+    expect(await ownProfileOf(call, ALICE)).toStrictEqual({
+      discoverable: false,
+    });
 
     advance(10 * 60 * 1000);
     expect((await rename(call, ALICE, "Back")).status).toBe(204);
@@ -2261,6 +2267,40 @@ describe("squad user lookup", () => {
     advance(HOUR_MS);
     expect((await lookUp(call, ALICE, [BOB])).status).toBe(200);
     expect((await lookUp(call, BOB, [ALICE])).status).toBe(200);
+  });
+
+  it("throttles one address across accounts by distinct ids", async () => {
+    const { app } = setup("open");
+    const lookUpFrom = (caller: string, ip: string, steamIds: string[]) =>
+      app.request("/v1/users/lookup", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-steam-id": caller,
+          "x-client-ip": ip,
+        },
+        body: JSON.stringify({ steamIds }),
+      });
+
+    for (let account = 0; account < 5; account++) {
+      for (let batch = 0; batch < 3; batch++) {
+        expect(
+          (
+            await lookUpFrom(
+              steamId(200 + account),
+              "203.0.113.7",
+              ids(1000 + batch * 100, 100),
+            )
+          ).status,
+        ).toBe(200);
+      }
+    }
+    expect(
+      (await lookUpFrom(steamId(205), "203.0.113.7", [ALICE])).status,
+    ).toBe(429);
+    expect(
+      (await lookUpFrom(steamId(205), "198.51.100.9", [ALICE])).status,
+    ).toBe(200);
   });
 
   it("is refused to unlisted accounts in closed and strict mode, squad members included, and open to all in open mode", async () => {
