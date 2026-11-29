@@ -4602,7 +4602,9 @@
     "picks": {
       "title": "Squad picks",
       "empty": "No picks yet. Add a mod you want your squad to try.",
-      "link": "GameBanana link or mod id",
+      "search": "Search mods or paste a link",
+      "searching": "Searching…",
+      "noResults": "No mods match. Paste a GameBanana link instead.",
       "note": "Note (optional)",
       "add": "Add pick",
       "invalidLink": "Paste a GameBanana mod or sound link, or its id.",
@@ -4611,9 +4613,20 @@
       "limitReached": "This squad has the most picks it can hold. Remove one to add another.",
       "unavailable": "Not available to install",
       "closeGame": "Close the game to install",
-      "addedBy": "Added by {{name}}",
+      "addedBy": "Suggested by {{name}}",
+      "openOnGameBanana": "Open on GameBanana",
       "ignore": "Ignore",
       "remove": "Remove"
+    },
+    "suggest": {
+      "action": "Suggest to squad",
+      "description": "Recommend {{name}} to your squad. Members choose whether to install it.",
+      "squad": "Squad",
+      "alreadySuggested": "Already suggested",
+      "full": "No room for more picks",
+      "cancel": "Cancel",
+      "submit": "Suggest",
+      "done": "Suggested to {{squad}}"
     },
     "activity": {
       "menu": "On the main menu",

@@ -14,11 +14,19 @@ type CatalogMod = {
   hero: string | null;
   isNSFW: boolean;
   downloadable: boolean;
+  thumbnailUrl?: string;
 };
 
 type PicksState = {
   allowNsfwFromSquads: boolean;
-  nsfwSettings: { hideNSFW: boolean };
+  nsfwSettings: {
+    hideNSFW: boolean;
+    rememberPerItemOverrides: boolean;
+    blurStrength: number;
+    disableBlur: boolean;
+  };
+  perItemNSFWOverrides: Record<string, boolean>;
+  setPerItemNSFWOverride: (remoteId: string, visible: boolean) => void;
   dismissedSquadPicks: Record<string, true>;
   dismissSquadPick: (squadId: string, remoteId: string) => void;
 };
@@ -32,6 +40,17 @@ let gameRunning: boolean;
 type Click = { label: string; onClick: () => void };
 const clicks: Click[] = [];
 const installs: { remoteId: string; refuseIfGameRunning?: boolean }[] = [];
+const blurred: boolean[] = [];
+
+mock.module("@/components/mod-browsing/nsfw-blur", () => ({
+  default: ({ isNSFW, children }: { isNSFW: boolean; children: ReactNode }) => {
+    blurred.push(isNSFW);
+    return <div>{children}</div>;
+  },
+}));
+mock.module("@/components/heroes/hero-icon", () => ({
+  HeroIcon: () => null,
+}));
 
 mock.module("@/lib/store", () => ({
   usePersistedStore: <T,>(select: (value: PicksState) => T): T => select(state),
@@ -139,7 +158,14 @@ beforeAll(async () => {
 beforeEach(() => {
   state = {
     allowNsfwFromSquads: false,
-    nsfwSettings: { hideNSFW: false },
+    nsfwSettings: {
+      hideNSFW: false,
+      rememberPerItemOverrides: false,
+      blurStrength: 16,
+      disableBlur: false,
+    },
+    perItemNSFWOverrides: {},
+    setPerItemNSFWOverride: () => undefined,
     dismissedSquadPicks: {},
     dismissSquadPick,
   };
@@ -178,7 +204,7 @@ describe("squad picks", () => {
     const html = render(squadWith([pick("100", "Try this one")]));
     expect(html).toContain("Haze tweaks");
     expect(html).toContain("Try this one");
-    expect(html).toContain("Added by Alex");
+    expect(html).toContain("Suggested by Alex");
     expect(installs).toEqual([{ remoteId: "100", refuseIfGameRunning: true }]);
   });
 
@@ -203,19 +229,54 @@ describe("squad picks", () => {
     expect(html).toContain(text.closeGame);
   });
 
-  it("offers no install for a mod the catalog lacks or does not allow", () => {
+  it("offers no install for a mod the catalog does not allow", () => {
     catalog.set("300", listed({ remoteId: "300", downloadable: false }));
-    const html = render(squadWith([pick("300"), pick("404")]));
+    const html = render(squadWith([pick("300")]));
     expect(installs).toEqual([]);
-    expect(html.split(text.unavailable)).toHaveLength(3);
+    expect(html).toContain(text.unavailable);
   });
 
-  it("hides NSFW picks unless NSFW from squads is allowed", () => {
+  it("shows a pick the catalog lacks as its id with a GameBanana link and no install", () => {
+    const html = render(squadWith([pick("404", "Trust me")]));
+    expect(installs).toEqual([]);
+    expect(html).toContain(">404</span>");
+    expect(html).toContain("Trust me");
+    expect(labels()).toContain(text.openOnGameBanana);
+    expect(html).not.toContain("<img");
+  });
+
+  it("shows the cover and names a skin by its hero", () => {
+    catalog.set(
+      "500",
+      listed({
+        remoteId: "500",
+        hero: "Haze",
+        thumbnailUrl: "https://img/500",
+      }),
+    );
+    const html = render(squadWith([pick("500")]));
+    expect(html).toContain('src="https://img/500"');
+    expect(html).toContain("Haze</span>");
+    expect(html).not.toContain(en.modCategories.skins);
+  });
+
+  it("hides NSFW picks unless NSFW from squads is allowed, then blurs their cover", () => {
+    catalog.set(
+      "200",
+      listed({
+        remoteId: "200",
+        name: "Spicy Haze",
+        isNSFW: true,
+        thumbnailUrl: "https://img/200",
+      }),
+    );
     const squad = squadWith([pick("200")]);
     expect(render(squad)).not.toContain("Spicy Haze");
 
     state.allowNsfwFromSquads = true;
+    blurred.length = 0;
     expect(render(squad)).toContain("Spicy Haze");
+    expect(blurred).toEqual([true]);
 
     state.nsfwSettings.hideNSFW = true;
     expect(render(squad)).not.toContain("Spicy Haze");

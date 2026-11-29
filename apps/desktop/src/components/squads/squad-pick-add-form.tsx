@@ -1,6 +1,7 @@
 import {
   addSquadPickInputSchema,
   MAX_PICK_NOTE_LENGTH,
+  type ModDto,
   type Squad,
 } from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
@@ -10,10 +11,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getMod } from "@/lib/api-client";
-import { parseGameBananaReference } from "@/lib/mod-interchange";
 import { modDetailQueryKey } from "@/lib/mods/mod-query-cache";
 import { STALE_TIME_API } from "@/lib/query-constants";
+import { pickRemoteId } from "@/lib/squads/pick-search";
 import { useAddSquadPick } from "@/lib/squads/use-squads";
+import { SquadPickSearch } from "./squad-pick-search";
 
 type SquadPickAddFormProps = {
   serverOrigin: string;
@@ -26,7 +28,6 @@ export const SquadPickAddForm = ({
 }: SquadPickAddFormProps) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const linkId = useId();
   const noteId = useId();
   const add = useAddSquadPick(serverOrigin, squad.id);
   const resolve = useMutation({
@@ -38,18 +39,20 @@ export const SquadPickAddForm = ({
       }),
     meta: { skipGlobalErrorHandler: true },
   });
-  const [link, setLink] = useState("");
+  const [text, setText] = useState("");
+  const [chosen, setChosen] = useState<ModDto | null>(null);
   const [note, setNote] = useState("");
 
+  const remoteId = pickRemoteId(text, chosen?.remoteId ?? null);
   const input = addSquadPickInputSchema.safeParse({
-    remoteId: parseGameBananaReference(link),
+    remoteId,
     note: note.trim() || null,
   });
   const alreadyAdded =
     input.success &&
     (squad.picks ?? []).some((pick) => pick.remoteId === input.data.remoteId);
   const problem =
-    link.trim() !== "" && !input.success
+    remoteId !== null && !input.success
       ? "invalidLink"
       : alreadyAdded
         ? "alreadyAdded"
@@ -71,7 +74,8 @@ export const SquadPickAddForm = ({
             if (!mod.downloadable) return;
             add.mutate(pick, {
               onSuccess: () => {
-                setLink("");
+                setText("");
+                setChosen(null);
                 setNote("");
                 resolve.reset();
               },
@@ -81,16 +85,20 @@ export const SquadPickAddForm = ({
       }}>
       <div className='grid gap-2 sm:grid-cols-2'>
         <div className='space-y-1'>
-          <Label htmlFor={linkId}>{t("squads.picks.link")}</Label>
-          <Input
-            autoComplete='off'
-            id={linkId}
-            onChange={(event) => {
-              setLink(event.target.value);
+          <Label aria-hidden>{t("squads.picks.search")}</Label>
+          <SquadPickSearch
+            chosen={chosen !== null}
+            onChoose={(mod) => {
+              setChosen(mod);
+              setText(mod.name);
               resolve.reset();
             }}
-            spellCheck={false}
-            value={link}
+            onValueChange={(next) => {
+              setText(next);
+              setChosen(null);
+              resolve.reset();
+            }}
+            value={text}
           />
         </div>
         <div className='space-y-1'>
