@@ -19,7 +19,7 @@ import { useTranslation } from "react-i18next";
 import { useSteamFriends } from "@/hooks/use-steam-friends";
 import { inviteSteamIds } from "@/lib/squads/invite-steam-ids";
 import { parseSteamProfileReference } from "@/lib/squads/steam-profile-reference";
-import { useInviteSteamFriends } from "@/lib/squads/use-squads";
+import { useInviteSteamFriends, useSquadUsers } from "@/lib/squads/use-squads";
 import { InviteFriendRow } from "./invite-friend-row";
 import { InvitePasteField } from "./invite-paste-field";
 import { SentFriendInvitations } from "./sent-friend-invitations";
@@ -53,6 +53,12 @@ export const InviteSteamFriendsDialog = ({
     ...invitations.map((invitation) => invitation.steamId),
   ]);
   const friendList = friends.data ?? [];
+  const squadUsers = useSquadUsers(
+    serverOrigin,
+    friendList.map((friend) => friend.steamId64),
+    open,
+  );
+  const usesSquads = new Set(squadUsers.data);
   const friendNames = new Map(
     friendList.map((friend) => [friend.steamId64, friend.name]),
   );
@@ -145,6 +151,7 @@ export const InviteSteamFriendsDialog = ({
                   name={friend.name}
                   onCheckedChange={(value) => toggle(friend.steamId64, value)}
                   steamId64={friend.steamId64}
+                  usesSquads={usesSquads.has(friend.steamId64)}
                 />
               );
             })}

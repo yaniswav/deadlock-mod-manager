@@ -17,12 +17,14 @@ import {
   createSquadInvite,
   declineFriendInvitation,
   deleteSquad,
+  getOwnProfile,
   inviteSteamFriends,
   joinSquad,
   kickSquadMember,
   leaveSquad,
   listIncomingInvitations,
   listSquads,
+  lookupSquadUsers,
   removeSquadPick,
   revokeFriendInvitation,
   setSquadSharesSkins,
@@ -168,6 +170,38 @@ export const sendDisplayName = async (
 
 export const useUpdateDisplayName = (serverOrigin: string) =>
   useSquadMutation(serverOrigin, sendDisplayName);
+
+/** Older servers answer 404, which leaves no data. */
+export const useOwnProfile = (serverOrigin: string) =>
+  useQuery({
+    queryKey: [...squadsKey(serverOrigin), "me"],
+    queryFn: () => getOwnProfile(serverOrigin),
+    retry: false,
+    meta: { skipGlobalErrorHandler: true },
+  });
+
+export const useSetDiscoverable = (serverOrigin: string) =>
+  useSquadMutation(serverOrigin, (origin, discoverable: boolean) =>
+    updateProfile(origin, { discoverable }),
+  );
+
+const SQUAD_USERS_STALE_MS = 10 * 60 * 1000;
+
+/** Kept apart from `squadsKey`, whose invalidation after every squad change would spend the server's hourly lookup budget. */
+export const useSquadUsers = (
+  serverOrigin: string,
+  steamIds: readonly string[],
+  enabled: boolean,
+) =>
+  useQuery({
+    queryKey: ["sync", "squad-users", serverOrigin, steamIds],
+    queryFn: () => lookupSquadUsers(serverOrigin, steamIds),
+    enabled: enabled && steamIds.length > 0,
+    staleTime: SQUAD_USERS_STALE_MS,
+    retry: false,
+    refetchOnWindowFocus: false,
+    meta: { skipGlobalErrorHandler: true },
+  });
 
 /** Signs out of one server and drops what was cached from it. */
 export const useSquadsSignOut = () => {

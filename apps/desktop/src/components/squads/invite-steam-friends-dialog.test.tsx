@@ -16,6 +16,8 @@ const Plain = ({
 }) => <div className={className}>{children}</div>;
 
 let friends: SteamFriendDto[] = [];
+let squadUsers: string[] | undefined;
+const lookups: { steamIds: string[]; open: boolean }[] = [];
 
 mock.module("@deadlock-mods/ui/components/dialog", () => ({
   Dialog: Plain,
@@ -57,6 +59,10 @@ mock.module("@/hooks/use-steam-friends", () => ({
 mock.module("@/lib/squads/use-squads", () => ({
   useInviteSteamFriends: () => ({ mutate: () => {}, isPending: false }),
   useRevokeFriendInvitation: () => ({ mutate: () => {}, isPending: false }),
+  useSquadUsers: (_origin: string, steamIds: string[], open: boolean) => {
+    lookups.push({ steamIds, open });
+    return { data: squadUsers };
+  },
 }));
 
 const { InviteSteamFriendsDialog } =
@@ -127,5 +133,24 @@ describe("invite steam friends dialog", () => {
     expect(html.match(/<img /g)).toHaveLength(1);
     expect(html).toContain("<i>A</i>");
     expect(html).toContain("<i>Z</i>");
+  });
+
+  it("looks up the friend list while open and badges only the friends found", () => {
+    friends = [
+      { steamId64: "76561198000000002", name: "amber" },
+      { steamId64: "76561198000000003", name: "zed" },
+    ];
+    squadUsers = ["76561198000000003"];
+    lookups.length = 0;
+    const html = render();
+    squadUsers = undefined;
+
+    expect(lookups.at(-1)).toEqual({
+      steamIds: ["76561198000000002", "76561198000000003"],
+      open: true,
+    });
+    const badge = en.squads.inviteFriends.usesSquads;
+    expect(html.split(badge)).toHaveLength(2);
+    expect(html.indexOf(badge)).toBeGreaterThan(html.indexOf("zed"));
   });
 });

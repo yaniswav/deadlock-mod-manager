@@ -13,6 +13,10 @@ import {
   type IncomingFriendInvitation,
   incomingFriendInvitationsResponseSchema,
   type JoinSquadInput,
+  lookupUsersResponseSchema,
+  MAX_USER_LOOKUP_BATCH,
+  type OwnProfile,
+  ownProfileSchema,
   type SetPickUsesInput,
   type Squad,
   type SquadInvite,
@@ -24,8 +28,10 @@ import {
   squadsResponseSchema,
 } from "@deadlock-mods/shared";
 import { z } from "zod";
+import { createLogger } from "@/lib/logger";
 import { syncRequest } from "@/lib/sync/sync-client";
 
+const logger = createLogger("squads");
 const SQUADS_ROUTE = "/v1/squads";
 const INVITATIONS_ROUTE = "/v1/invitations";
 const noContent = z.null();
@@ -212,6 +218,39 @@ export const updateProfile = (
   input: UpdateProfileInput,
 ): Promise<null> =>
   syncRequest(serverOrigin, "PUT", "/v1/me", noContent, input);
+
+export const getOwnProfile = (serverOrigin: string): Promise<OwnProfile> =>
+  syncRequest(serverOrigin, "GET", "/v1/me", ownProfileSchema);
+
+/**
+ * Sends the ids in batches the server takes, one after another, and keeps what the batches before a
+ * failure found, as the hourly id budget runs out on the last ones. A server without lookups answers
+ * 404 and finds no one; any other failure of the first batch throws, so a cached result survives it.
+ */
+export const lookupSquadUsers = async (
+  serverOrigin: string,
+  steamIds: readonly string[],
+): Promise<string[]> => {
+  const found: string[] = [];
+  for (let start = 0; start < steamIds.length; start += MAX_USER_LOOKUP_BATCH) {
+    try {
+      const { squadUsers } = await syncRequest(
+        serverOrigin,
+        "POST",
+        "/v1/users/lookup",
+        lookupUsersResponseSchema,
+        { steamIds: steamIds.slice(start, start + MAX_USER_LOOKUP_BATCH) },
+      );
+      found.push(...squadUsers);
+    } catch (error) {
+      if (error instanceof NotFoundError) break;
+      if (start === 0) throw error;
+      logger.withError(error).warn("Squad user lookup stopped");
+      break;
+    }
+  }
+  return found;
+};
 
 export const updateGameStatus = (
   serverOrigin: string,
