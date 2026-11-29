@@ -169,7 +169,18 @@ export const createApp = ({
       createSquadRoutes(db, clock, isFullyAdmitted, publicUrl),
     )
     .route("/v1/loadout", createLoadoutRoutes(db, clock))
-    .route("/v1/users", createUserRoutes(db, clock, isFullyAdmitted))
+    .route(
+      "/v1/users",
+      createUserRoutes(
+        db,
+        clock,
+        isFullyAdmitted,
+        // An account the server keeps out has no switch to hide itself, so it is never reported.
+        (steamId) =>
+          isFullyAdmitted(steamId) ||
+          (accessMode === "closed" && belongsToSquad(db, steamId)),
+      ),
+    )
     .route(INVITATIONS_PATH, createInvitationRoutes(db, clock))
     .onError(errorResponse);
 };

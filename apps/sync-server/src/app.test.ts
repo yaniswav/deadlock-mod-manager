@@ -2280,6 +2280,21 @@ describe("squad user lookup", () => {
       [BOB],
     );
 
+    const kicked = await closed.call(
+      ALICE,
+      "DELETE",
+      `/v1/squads/${(await closed.squadsOf(ALICE))[0]?.id}/members/${UNLISTED}`,
+    );
+    expect(kicked.status).toBe(204);
+    expect(
+      await squadUsersOf(await lookUp(closed.call, ALICE, [UNLISTED])),
+    ).toEqual([]);
+    const outsider = steamId(98);
+    await closed.call(outsider, "GET", "/v1/invitations");
+    expect(
+      await squadUsersOf(await lookUp(closed.call, ALICE, [outsider])),
+    ).toEqual([]);
+
     const open = setup("open");
     await open.call(ALICE, "GET", "/v1/squads");
     expect(

@@ -18,6 +18,7 @@ export const createUserRoutes = (
   db: Database,
   clock: () => number,
   isFullyAdmitted: (steamId: string) => boolean,
+  mayUseServer: (steamId: string) => boolean,
 ) => {
   const lookups = createAttemptLimiter(MAX_LOOKUPS, HOUR_MS);
   const lookedUpIds = createAttemptLimiter(MAX_LOOKED_UP_IDS, HOUR_MS);
@@ -42,7 +43,7 @@ export const createUserRoutes = (
     lookedUpIds.record(keys, now, steamIds.length);
 
     const response: LookupUsersResponse = {
-      squadUsers: findSquadUsers(db, steamId, steamIds),
+      squadUsers: findSquadUsers(db, steamId, steamIds).filter(mayUseServer),
     };
     return c.json(response);
   });
