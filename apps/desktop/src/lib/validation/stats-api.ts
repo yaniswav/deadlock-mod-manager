@@ -345,12 +345,20 @@ export const heroBuildStatsSchema = z.object({
   matches: count,
 });
 
+const buildModSchema = z.object({ ability_id: z.number() });
+
+/** Mods are validated one by one, so a single odd entry does not drop the build. */
 const buildModCategorySchema = z.object({
   name: z.string().nullish().default(null).catch(null),
   mods: z
-    .array(z.object({ ability_id: z.number() }))
+    .array(jsonValueSchema)
     .nullish()
-    .transform((mods) => mods ?? []),
+    .transform((mods) =>
+      (mods ?? []).flatMap((mod) => {
+        const parsed = buildModSchema.safeParse(mod);
+        return parsed.success ? [parsed.data] : [];
+      }),
+    ),
 });
 
 export const communityBuildSchema = z.object({

@@ -161,6 +161,23 @@ describe("pickBuild", () => {
     expect(pickBuild(63, [], allBuilds, [])).toBeNull();
   });
 
+  test("a malformed item drops only that item, not the build", () => {
+    const build = communityBuildSchema.parse({
+      hero_build: {
+        hero_id: 63,
+        hero_build_id: 1,
+        details: {
+          mod_categories: [
+            { mods: [{ ability_id: 1378931225 }, { ability_id: "x" }, null] },
+          ],
+        },
+      },
+    });
+    expect(build.hero_build.details.mod_categories[0]?.mods).toEqual([
+      { ability_id: 1378931225 },
+    ]);
+  });
+
   test("missing build details are skipped, none at all gives no pick", () => {
     const only752534 = allBuilds.filter(
       (b) => b.hero_build.hero_build_id === 752534,

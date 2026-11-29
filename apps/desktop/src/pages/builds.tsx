@@ -20,7 +20,13 @@ const Builds = () => {
   const [rankRange, setRankRange] = useState<RankRange>(DEFAULT_RANK_RANGE);
   const result = useSmartBuild({ heroId, enemyIds, rankRange });
 
+  const toggleHero = (id: number) => {
+    setHeroId(id === heroId ? null : id);
+    setEnemyIds(enemyIds.filter((enemyId) => enemyId !== id));
+  };
+
   const toggleEnemy = (id: number) => {
+    if (id === heroId) return;
     if (enemyIds.includes(id)) {
       setEnemyIds(enemyIds.filter((enemyId) => enemyId !== id));
     } else if (enemyIds.length < MAX_PARTY_SIZE) {
@@ -47,7 +53,7 @@ const Builds = () => {
             heroesById={heroesById}
             hint={t("smartBuilds.yourHeroHint")}
             max={1}
-            onToggle={(id) => setHeroId(id === heroId ? null : id)}
+            onToggle={toggleHero}
             selected={heroId === null ? [] : [heroId]}
             title={t("smartBuilds.yourHero")}
           />

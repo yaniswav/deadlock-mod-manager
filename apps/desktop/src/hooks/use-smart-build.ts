@@ -1,18 +1,8 @@
 import { RuntimeError } from "@deadlock-mods/common/client-errors";
-import { useQueries } from "@tanstack/react-query";
+import { type UseQueryResult, useQueries } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { statsQueryOptions, useStatsQuery } from "@/hooks/use-player-stats";
 import { getItemTraits } from "@/lib/deadlock-api";
-import {
-  type BadgeRange,
-  getCommunityBuild,
-  getEnemyItemStats,
-  getHeroBuildStats,
-  getHeroMatchupCounts,
-  getSteamProfiles,
-} from "@/lib/stats/api";
-import { type CachedResult, STATS_TTL } from "@/lib/stats/cache";
-import { type RankRange, rankRangeBadges } from "@/lib/stats/party";
 import type { ItemTrait } from "@/lib/smart-builds/item-traits";
 import {
   type BuildPick,
@@ -23,6 +13,16 @@ import {
   pickBuild,
   purchaseLifts,
 } from "@/lib/smart-builds/recommend";
+import {
+  type BadgeRange,
+  getCommunityBuild,
+  getEnemyItemStats,
+  getHeroBuildStats,
+  getHeroMatchupCounts,
+  getSteamProfiles,
+} from "@/lib/stats/api";
+import { type CachedResult, STATS_TTL } from "@/lib/stats/cache";
+import { type RankRange, rankRangeBadges } from "@/lib/stats/party";
 import type { CommunityBuild } from "@/lib/validation/stats-api";
 
 export interface SmartBuildResult {
@@ -51,10 +51,14 @@ const rangeKey = (badges: BadgeRange) =>
   badges ? `${badges.minBadge}-${badges.maxBadge}` : "all";
 
 const combineBuilds = (
-  results: { data?: CachedResult<CommunityBuild[]>; isPending: boolean }[],
+  results: UseQueryResult<CachedResult<CommunityBuild[]>>[],
 ) => ({
   builds: results.flatMap((result) => result.data?.data ?? []),
   isPending: results.some((result) => result.isPending),
+  isStale: results.some((result) => result.data?.isStale),
+  refetch: () => {
+    for (const result of results) void result.refetch();
+  },
 });
 
 export const useSmartBuild = ({
@@ -68,7 +72,7 @@ export const useSmartBuild = ({
 }): SmartBuildResult => {
   const badges = rankRangeBadges(rankRange);
   const range = rangeKey(badges);
-  const hasHero = heroId !== null;
+  const hasTeams = heroId !== null && enemyIds.length > 0;
   const requireHero = () => {
     if (heroId === null) {
       throw new RuntimeError("smart build query ran without a hero");
@@ -80,7 +84,7 @@ export const useSmartBuild = ({
     {
       key: `smart-builds:items:${heroId}:${range}`,
       ttl: STATS_TTL.smartBuilds,
-      enabled: hasHero,
+      enabled: hasTeams,
     },
     () =>
       getEnemyItemStats({
@@ -93,7 +97,7 @@ export const useSmartBuild = ({
     {
       key: `smart-builds:matchups:${range}`,
       ttl: STATS_TTL.smartBuilds,
-      enabled: hasHero,
+      enabled: hasTeams,
     },
     () => getHeroMatchupCounts({ badges, since: windowStart() }),
   );
@@ -101,7 +105,7 @@ export const useSmartBuild = ({
     {
       key: `smart-builds:build-stats:${heroId}:${range}`,
       ttl: STATS_TTL.smartBuilds,
-      enabled: hasHero,
+      enabled: hasTeams,
     },
     () =>
       getHeroBuildStats({
@@ -111,7 +115,7 @@ export const useSmartBuild = ({
       }),
   );
   const traits = useStatsQuery(
-    { key: "assets:item-traits", ttl: STATS_TTL.assets, enabled: hasHero },
+    { key: "assets:item-traits", ttl: STATS_TTL.assets, enabled: hasTeams },
     getItemTraits,
   );
 
@@ -190,14 +194,13 @@ export const useSmartBuild = ({
     (query) => query.isError && !query.data,
   );
 
-  const status: SmartBuildResult["status"] =
-    !hasHero || enemyIds.length === 0
-      ? "idle"
-      : isPending
-        ? "loading"
-        : isMissing
-          ? "error"
-          : "ready";
+  const status: SmartBuildResult["status"] = !hasTeams
+    ? "idle"
+    : isPending
+      ? "loading"
+      : isMissing
+        ? "error"
+        : "ready";
 
   return {
     status,
@@ -207,9 +210,13 @@ export const useSmartBuild = ({
     traitsById,
     authorName: author.data?.data[0]?.personaname || null,
     fetchedAt: fetchedAts.length > 0 ? Math.min(...fetchedAts) : null,
-    isStale: analytics.some((query) => query.data?.isStale),
+    isStale:
+      [...analytics, traits].some((query) => query.data?.isStale) ||
+      communityBuilds.isStale,
     refetch: () => {
       for (const query of [...analytics, traits]) void query.refetch();
+      communityBuilds.refetch();
+      if (authorId !== null) void author.refetch();
     },
   };
 };

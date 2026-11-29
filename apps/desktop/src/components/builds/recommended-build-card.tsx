@@ -32,9 +32,9 @@ export const RecommendedBuildCard = ({
   if (!pick) {
     return (
       <section className='flex flex-col gap-2'>
-        <h3 className='font-semibold text-sm'>
+        <h2 className='font-semibold text-sm'>
           {t("smartBuilds.build.heading")}
-        </h3>
+        </h2>
         <p className='text-muted-foreground text-sm'>
           {t("smartBuilds.build.noReservoir")}
         </p>
@@ -47,9 +47,9 @@ export const RecommendedBuildCard = ({
 
   return (
     <section className='flex flex-col gap-2'>
-      <h3 className='font-semibold text-sm'>
+      <h2 className='font-semibold text-sm'>
         {t("smartBuilds.build.heading")}
-      </h3>
+      </h2>
       <div className='flex flex-wrap items-start justify-between gap-3'>
         <div className='flex min-w-0 flex-col gap-0.5'>
           <span className='font-semibold text-base'>{build.name}</span>
