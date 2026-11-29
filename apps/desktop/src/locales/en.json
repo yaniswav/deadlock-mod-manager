@@ -4575,6 +4575,7 @@
       "invited": "Invited",
       "cancel": "Cancel invitation",
       "paste": "Steam profile link or SteamID64",
+      "add": "Add",
       "invalidId": "Paste a steamcommunity.com/profiles/ link or a 17-digit SteamID64. Custom profile names do not work here.",
       "full": "This squad has as many invitations out as it can hold.",
       "close": "Close",

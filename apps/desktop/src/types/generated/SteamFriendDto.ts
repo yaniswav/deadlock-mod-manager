@@ -10,4 +10,8 @@ export type SteamFriendDto = {
    */
   steamId64: string;
   name: string;
+  /**
+   * The avatar Steam cached locally, as a PNG data URL; Steam caches only some people.
+   */
+  avatarDataUrl?: string;
 };
