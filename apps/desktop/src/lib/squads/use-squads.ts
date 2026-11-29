@@ -10,6 +10,7 @@ import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { useSyncLogout } from "@/lib/sync/use-sync-auth";
 import {
+  addSquadPick,
   classifySquadError,
   createSquad,
   createSquadInvite,
@@ -18,6 +19,7 @@ import {
   kickSquadMember,
   leaveSquad,
   listSquads,
+  removeSquadPick,
   setSquadSharesSkins,
   updateProfile,
 } from "./squads-api";
@@ -90,6 +92,18 @@ export const useSetSquadSharing = (serverOrigin: string) =>
       origin,
       { squadId, sharesSkins }: { squadId: string; sharesSkins: boolean },
     ) => setSquadSharesSkins(origin, squadId, sharesSkins),
+  );
+
+export const useAddSquadPick = (serverOrigin: string, squadId: string) =>
+  useSquadMutation(
+    serverOrigin,
+    (origin, input: Parameters<typeof addSquadPick>[2]) =>
+      addSquadPick(origin, squadId, input),
+  );
+
+export const useRemoveSquadPick = (serverOrigin: string, squadId: string) =>
+  useSquadMutation(serverOrigin, (origin, remoteId: string) =>
+    removeSquadPick(origin, squadId, remoteId),
   );
 
 /** Sends the name squad members see, and remembers it was sent to this server. */

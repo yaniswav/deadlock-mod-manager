@@ -4,6 +4,7 @@ import {
   UnauthorizedError,
 } from "@deadlock-mods/common/client-errors";
 import {
+  type AddSquadPickInput,
   type CreateInviteInput,
   type CreateSquadInput,
   type CreateSquadResponse,
@@ -92,6 +93,31 @@ export const setSquadSharesSkins = (
   syncRequest(serverOrigin, "PATCH", `${squadRoute(squadId)}/me`, noContent, {
     sharesSkins,
   });
+
+export const addSquadPick = (
+  serverOrigin: string,
+  squadId: string,
+  input: AddSquadPickInput,
+): Promise<Squad> =>
+  syncRequest(
+    serverOrigin,
+    "POST",
+    `${squadRoute(squadId)}/picks`,
+    squadSchema,
+    input,
+  );
+
+export const removeSquadPick = (
+  serverOrigin: string,
+  squadId: string,
+  remoteId: string,
+): Promise<null> =>
+  syncRequest(
+    serverOrigin,
+    "DELETE",
+    `${squadRoute(squadId)}/picks/${encodeURIComponent(remoteId)}`,
+    noContent,
+  );
 
 export const updateProfile = (
   serverOrigin: string,

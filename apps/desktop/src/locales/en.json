@@ -4576,6 +4576,22 @@
       "leave": "Leave",
       "delete": "Delete squad"
     },
+    "picks": {
+      "title": "Squad picks",
+      "empty": "No picks yet. Add a mod you want your squad to try.",
+      "link": "GameBanana link or mod id",
+      "note": "Note (optional)",
+      "add": "Add pick",
+      "invalidLink": "Paste a GameBanana mod or sound link, or its id.",
+      "notFound": "This mod could not be found in the catalog.",
+      "alreadyAdded": "This mod is already a pick in this squad.",
+      "limitReached": "This squad has the most picks it can hold. Remove one to add another.",
+      "unavailable": "Not available to install",
+      "closeGame": "Close the game to install",
+      "addedBy": "Added by {{name}}",
+      "ignore": "Ignore",
+      "remove": "Remove"
+    },
     "activity": {
       "menu": "On the main menu",
       "hideout": "In the hideout",

@@ -53,6 +53,8 @@ export type SyncServerState = {
   keepOwnSkinHeroes: string[];
   /** Heroes outside the roster the user was last warned about; a hero not listed brings the warning back. */
   dismissedOffRosterHeroes: string[];
+  /** `squadPickKey`s of squad picks the user ignored. */
+  dismissedSquadPicks: Record<string, true>;
   setSyncServerUrl: (url: string | null) => void;
   setShareSkins: (share: boolean) => void;
   setShowWhenInGame: (show: boolean) => void;
@@ -79,6 +81,7 @@ export type SyncServerState = {
   setDownloadInBackground: (download: boolean) => void;
   setKeepOwnSkin: (heroKey: string, keep: boolean) => void;
   dismissOffRosterHeroes: (heroKeys: readonly string[]) => void;
+  dismissSquadPick: (squadId: string, remoteId: string) => void;
 };
 
 export const syncServerDeepMergeKeys =
@@ -86,6 +89,9 @@ export const syncServerDeepMergeKeys =
 
 export const memberReceptionKey = (squadId: string, steamId: string): string =>
   `${squadId}:${steamId}`;
+
+export const squadPickKey = (squadId: string, remoteId: string): string =>
+  `${squadId}:${remoteId}`;
 
 export const selectMemberReception = (
   state: Pick<SyncServerState, "memberReception" | "receptionDefault">,
@@ -128,6 +134,7 @@ export const createSyncServerSlice: StateCreator<
   downloadInBackground: true,
   keepOwnSkinHeroes: [],
   dismissedOffRosterHeroes: [],
+  dismissedSquadPicks: {},
 
   // Consent was given for one server operator, so neither sharing, NSFW
   // consent, receiving choices nor the name sent there carries over to another.
@@ -180,6 +187,14 @@ export const createSyncServerSlice: StateCreator<
 
   dismissOffRosterHeroes: (heroKeys) =>
     set({ dismissedOffRosterHeroes: [...heroKeys] }),
+
+  dismissSquadPick: (squadId, remoteId) =>
+    set((state) => ({
+      dismissedSquadPicks: {
+        ...state.dismissedSquadPicks,
+        [squadPickKey(squadId, remoteId)]: true,
+      },
+    })),
 
   setMemberReception: (squadId, steamId, mode) =>
     set((state) => ({
