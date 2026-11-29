@@ -19,7 +19,7 @@ import {
 } from "@/lib/sync/sync-client";
 import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
 import { ModStatus } from "@/types/mods";
-import { buildLoadout } from "./build-loadout";
+import { type BuildLoadoutInput, buildLoadout } from "./build-loadout";
 import { friendPlacedModIds, hasSquadWork } from "./provenance";
 import { EMPTY_LOADOUT, shouldPublish } from "./should-publish";
 import { squadsKey } from "./use-squads";
@@ -30,8 +30,8 @@ const MAX_RETRY_DELAY_MS = 30_000;
 
 type PublishVariables = { origin: string; loadout: Loadout };
 
-/** Friend skins on the active profile stay out of what is published; the skins they replaced stay in. */
-const friendSkinsOnProfile = (state: State) => {
+/** What the active profile publishes from: friend skins on it stay out, the skins they replaced stay in. */
+export const loadoutInput = (state: State): BuildLoadoutInput => {
   const records = state.friendSkinRecords.filter(
     (record) => record.profileId === state.activeProfileId,
   );
@@ -39,11 +39,13 @@ const friendSkinsOnProfile = (state: State) => {
     records.flatMap((record) => record.displacedRemoteIds),
   );
   return {
+    mods: getEnabledMods(state),
     friendPlacedModIds: friendPlacedModIds(records),
     displacedMods: state.localMods.filter(
       (mod) =>
         displaced.has(mod.remoteId) && mod.status !== ModStatus.Installed,
     ),
+    mainHeroes: state.mainHeroes,
   };
 };
 
@@ -111,13 +113,7 @@ export const syncLoadout = async (
     (state.shareSkins || !lastPublished.has(syncServerUrl))
       ? await isSignedIn(syncServerUrl)
       : false;
-  const onProfile = friendSkinsOnProfile(state);
-  const { loadout } = buildLoadout({
-    mods: getEnabledMods(state),
-    friendPlacedModIds: onProfile.friendPlacedModIds,
-    displacedMods: onProfile.displacedMods,
-    mainHeroes: state.mainHeroes,
-  });
+  const { loadout } = buildLoadout(loadoutInput(state));
   const plan = shouldPublish({
     syncServerUrl: state.syncServerUrl,
     shareSkins: state.shareSkins,

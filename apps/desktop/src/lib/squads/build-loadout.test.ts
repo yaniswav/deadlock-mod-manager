@@ -9,6 +9,7 @@ import { ModCategory } from "@/lib/constants";
 import { ModStatus } from "@/types/mods";
 import {
   buildLoadout,
+  heroesOutsideRoster,
   type LoadoutSourceMod,
   loadoutsEqual,
 } from "./build-loadout";
@@ -197,6 +198,44 @@ describe("buildLoadout", () => {
     expect(dropped.mods + (loadout.heroes[0]?.mods.length ?? 0)).toBe(
       MAX_LOADOUT_MODS_PER_HERO,
     );
+  });
+});
+
+const outside = (
+  mods: LoadoutSourceMod[],
+  mainHeroes: readonly string[],
+  friendPlacedModIds: ReadonlySet<string> = new Set(),
+  displacedMods: LoadoutSourceMod[] = [],
+) =>
+  heroesOutsideRoster({ mods, friendPlacedModIds, displacedMods, mainHeroes });
+
+describe("heroesOutsideRoster", () => {
+  it("lists the heroes whose skins the roster keeps from squads, none while the roster is empty", () => {
+    const mods = [makeMod("100"), makeMod("300", { heroOverride: "Wraith" })];
+    expect(outside(mods, [])).toEqual([]);
+    expect(outside(mods, ["Wraith"])).toEqual(["Haze"]);
+  });
+
+  it("counts only skins the user could share on a known hero, including one a friend's skin took off", () => {
+    expect(
+      outside(
+        [
+          makeMod("100", { heroOverride: "Abrams" }),
+          makeMod("200", { heroOverride: "Not A Hero" }),
+          makeMod("local-550e8400-e29b-41d4-a716-446655440000"),
+          makeMod("wip-300", { heroOverride: "Seven" }),
+          makeMod("400", { heroOverride: "Wraith" }),
+        ],
+        ["Wraith"],
+        new Set(["100"]),
+        [
+          makeMod("500", {
+            heroOverride: "Mina",
+            status: ModStatus.Downloaded,
+          }),
+        ],
+      ),
+    ).toEqual(["Mina"]);
   });
 });
 

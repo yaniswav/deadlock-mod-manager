@@ -15,6 +15,7 @@ import { CreateSquadDialog } from "./create-squad-dialog";
 import { FirstUseDialog } from "./first-use-dialog";
 import { InviteCodeDialog } from "./invite-code-dialog";
 import { JoinSquadDialog } from "./join-squad-dialog";
+import { OffRosterSkinsNotice } from "./off-roster-skins-notice";
 import { countOnlineFriends } from "./online-friends";
 import { RecheckServerButton } from "./recheck-server-button";
 import { SquadCard } from "./squad-card";
@@ -106,6 +107,7 @@ export const SquadList = ({
           </Button>
         </div>
       )}
+      {hasSquads && <OffRosterSkinsNotice />}
       {(squads.isPending || join.isPending) && (
         <p className='text-muted-foreground text-sm'>
           {t(join.isPending ? "squads.list.joining" : "squads.list.loading")}

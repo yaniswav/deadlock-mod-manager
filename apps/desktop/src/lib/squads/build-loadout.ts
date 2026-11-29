@@ -5,6 +5,7 @@ import {
   MAX_LOADOUT_BYTES,
   MAX_LOADOUT_HEROES,
   MAX_LOADOUT_MODS_PER_HERO,
+  normalizeHero,
 } from "@deadlock-mods/shared";
 import { groupModsByHero, type HeroSelectableMod } from "@/lib/mods/hero-mods";
 import { parseSubmissionSlug } from "@/lib/mods/submission-ref";
@@ -169,6 +170,23 @@ export function buildLoadout({
     },
   };
 }
+
+/**
+ * Heroes with a skin the user could share that the roster keeps out of what
+ * is published. Only heroes the roster picker lists: a manual override to an
+ * unknown hero would take a roster slot the picker cannot show.
+ */
+// shortcut: the hero and byte caps can hide a few heroes; count from the grouped mods if a library ever nears them.
+export const heroesOutsideRoster = (input: BuildLoadoutInput): string[] =>
+  input.mainHeroes.length === 0
+    ? []
+    : buildLoadout({ ...input, mainHeroes: [] })
+        .loadout.heroes.map((hero) => hero.heroKey)
+        .filter(
+          (heroKey) =>
+            normalizeHero(heroKey) === heroKey &&
+            !input.mainHeroes.includes(heroKey),
+        );
 
 const sameFiles = (
   a: readonly string[] | undefined,

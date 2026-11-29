@@ -51,6 +51,8 @@ export type SyncServerState = {
   downloadInBackground: boolean;
   /** Heroes where the user's own skin always stays on: friends' skins are never offered or put on there. */
   keepOwnSkinHeroes: string[];
+  /** Heroes outside the roster the user was last warned about; a hero not listed brings the warning back. */
+  dismissedOffRosterHeroes: string[];
   setSyncServerUrl: (url: string | null) => void;
   setShareSkins: (share: boolean) => void;
   setShowWhenInGame: (show: boolean) => void;
@@ -76,6 +78,7 @@ export type SyncServerState = {
   setLaunchMissingSkins: (choice: LaunchMissingSkins) => void;
   setDownloadInBackground: (download: boolean) => void;
   setKeepOwnSkin: (heroKey: string, keep: boolean) => void;
+  dismissOffRosterHeroes: (heroKeys: readonly string[]) => void;
 };
 
 export const syncServerDeepMergeKeys =
@@ -124,6 +127,7 @@ export const createSyncServerSlice: StateCreator<
   launchMissingSkins: "download",
   downloadInBackground: true,
   keepOwnSkinHeroes: [],
+  dismissedOffRosterHeroes: [],
 
   // Consent was given for one server operator, so neither sharing, NSFW
   // consent, receiving choices nor the name sent there carries over to another.
@@ -173,6 +177,9 @@ export const createSyncServerSlice: StateCreator<
         ...(keep ? [heroKey] : []),
       ],
     })),
+
+  dismissOffRosterHeroes: (heroKeys) =>
+    set({ dismissedOffRosterHeroes: [...heroKeys] }),
 
   setMemberReception: (squadId, steamId, mode) =>
     set((state) => ({

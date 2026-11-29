@@ -4639,6 +4639,15 @@
       "openMod": "Open",
       "keepMine": "Always keep mine on {{hero}}"
     },
+    "sharing": {
+      "offRoster": {
+        "title_one": "Your squads do not get your skin on this hero, because it is not in your roster.",
+        "title_other": "Your squads do not get your skins on these {{count}} heroes, because they are not in your roster.",
+        "addToRoster": "Add to roster",
+        "rosterFull": "Your roster is full. Remove a hero to add another.",
+        "dismiss": "Dismiss"
+      }
+    },
     "launchMissing": {
       "title": "Friends' skins are missing",
       "description": "These skins would go on for this game, but they are not on this PC yet.",
