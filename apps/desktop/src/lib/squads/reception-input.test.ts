@@ -365,6 +365,7 @@ describe("NSFW friend skins", () => {
       }),
       gameRunning: false,
       launching: false,
+      keepOwnSkinHeroes: new Set(),
       reportedKeys: new Set(),
       dismissed: new Set(),
     }).map(

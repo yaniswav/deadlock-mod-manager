@@ -9,22 +9,34 @@ import type { SquadMemberState } from "./reconcile.types";
 const keepSquadDownload = mock((_remoteId: string) => undefined);
 const storeState: Pick<
   State,
-  "syncServerUrl" | "dismissFriendSkin" | "localMods" | "keepSquadDownload"
+  | "syncServerUrl"
+  | "dismissFriendSkin"
+  | "localMods"
+  | "keepSquadDownload"
+  | "keepOwnSkinHeroes"
+  | "setKeepOwnSkin"
 > = {
   syncServerUrl: "https://sync.example.com",
   dismissFriendSkin: () => undefined,
   localMods: [],
   keepSquadDownload,
+  keepOwnSkinHeroes: [],
+  setKeepOwnSkin: (heroKey, keep) => {
+    storeState.keepOwnSkinHeroes = keep ? [heroKey] : [];
+  },
 };
 
 const toastDescriptions: string[] = [];
+const dismissedToasts: string[] = [];
 
 mock.module("@/lib/store", () => ({
   usePersistedStore: { getState: () => storeState },
 }));
 mock.module("@deadlock-mods/ui/components/sonner", () => ({
   toast: Object.assign(() => undefined, {
-    dismiss: () => undefined,
+    dismiss: (id: string) => {
+      dismissedToasts.push(id);
+    },
     info: (_title: string, { description }: { description: string }) => {
       toastDescriptions.push(description);
     },
@@ -51,6 +63,7 @@ const {
   changingFiles,
   ignoreProposal,
   isProposalAccepted,
+  keepOwnSkin,
   launchReceptionBudget,
   markNeedsFileChoice,
   needsFileChoice,
@@ -58,6 +71,7 @@ const {
   requestReception,
   retrySharedFileChoices,
   setReceptionCycle,
+  settleKeptHeroProposals,
   settleProposal,
   settleWithdrawnProposals,
   undownloadedReadiness,
@@ -285,6 +299,52 @@ describe("squad proposal notices", () => {
 
     expect(accepted(offer)).toBe(true);
     expect(announceProposal(offer)).toBe(false);
+  });
+
+  describe("keeping the user's own skin on a hero", () => {
+    it("closes the question and voids its Install answer, so letting friends' skins back asks again", () => {
+      setReceptionCycle(null);
+      const offer = proposal("jade", "h1");
+      const other = proposal("kim", "h2");
+      acceptProposal(offer);
+      useSquadProposals.getState().setProposals([offer, other]);
+
+      keepOwnSkin("haze");
+
+      expect(storeState.keepOwnSkinHeroes).toEqual(["haze"]);
+      expect(accepted(offer)).toBe(false);
+      expect(dismissedToasts).toContain(
+        `${offer.profileId}:${dismissedKey("jade", "haze", "h1")}`,
+      );
+      expect(useSquadProposals.getState().proposals).toEqual([]);
+
+      storeState.keepOwnSkinHeroes = [];
+      expect(announceProposal(offer)).toBe(true);
+    });
+
+    it("voids an answer the planner can no longer see once the hero is kept", () => {
+      setReceptionCycle(null);
+      const offer = proposal("lou", "h1");
+      acceptProposal(offer);
+
+      settleKeptHeroProposals(new Set(["haze"]));
+
+      expect(accepted(offer)).toBe(false);
+      expect(announceProposal(offer)).toBe(true);
+    });
+
+    it("ignores Install from a toast left open for a kept hero", () => {
+      setReceptionCycle(null);
+      const offer = proposal("max", "h1");
+      storeState.keepOwnSkinHeroes = ["haze"];
+      keepSquadDownload.mockClear();
+
+      acceptProposal(offer);
+      storeState.keepOwnSkinHeroes = [];
+
+      expect(accepted(offer)).toBe(false);
+      expect(keepSquadDownload).not.toHaveBeenCalled();
+    });
   });
 
   it("announces an unanswered proposal again, once, after the friend removes and re-adds it", () => {

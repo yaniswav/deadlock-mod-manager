@@ -416,17 +416,40 @@ export const launchReceptionBudget = (
 };
 
 /** One toast per pick, so asking again replaces the toast instead of stacking a second. */
-const proposalToastId = (proposal: SquadProposal) =>
-  `${proposal.profileId}:${dismissedKey(proposal.memberId, proposal.heroKey, proposal.remoteId)}`;
+const proposalToastId = (skin: FriendSkin) =>
+  `${skin.profileId}:${dismissedKey(skin.memberId, skin.heroKey, skin.remoteId)}`;
+
+/** Questions about kept heroes close, and their answers stop holding, so allowing the hero again asks again. */
+export const settleKeptHeroProposals = (kept: ReadonlySet<string>): void => {
+  for (const proposal of receptionSession.announced.values()) {
+    if (!kept.has(proposal.heroKey)) continue;
+    toast.dismiss(proposalToastId(proposal));
+    settleProposal(proposal);
+  }
+};
+
+export const keepOwnSkin = (heroKey: string): void => {
+  usePersistedStore.getState().setKeepOwnSkin(heroKey, true);
+  settleKeptHeroProposals(new Set([heroKey]));
+  const { proposals, setProposals } = useSquadProposals.getState();
+  setProposals(proposals.filter((entry) => entry.heroKey !== heroKey));
+  // The store change made while a cycle runs schedules nothing.
+  void requestReception("change");
+};
 
 /** The next cycle plans afresh and swaps only if the proposal still stands. */
 export const acceptProposal = (proposal: SquadProposal): void => {
+  toast.dismiss(proposalToastId(proposal));
+  if (
+    usePersistedStore.getState().keepOwnSkinHeroes.includes(proposal.heroKey)
+  ) {
+    return;
+  }
   announceProposal(proposal);
   usePersistedStore.getState().keepSquadDownload(proposal.remoteId);
   useSquadProposals.setState(({ accepted }) => ({
     accepted: new Set(accepted).add(acceptedKey(proposal)),
   }));
-  toast.dismiss(proposalToastId(proposal));
   void requestReception("accept");
 };
 

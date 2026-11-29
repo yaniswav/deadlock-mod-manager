@@ -49,6 +49,8 @@ export type SyncServerState = {
   launchMissingSkins: LaunchMissingSkins;
   /** Friends' skins that pass the filters download ahead of any answer; downloading puts nothing on. */
   downloadInBackground: boolean;
+  /** Heroes where the user's own skin always stays on: friends' skins are never offered or put on there. */
+  keepOwnSkinHeroes: string[];
   setSyncServerUrl: (url: string | null) => void;
   setShareSkins: (share: boolean) => void;
   setShowWhenInGame: (show: boolean) => void;
@@ -73,6 +75,7 @@ export type SyncServerState = {
   ) => void;
   setLaunchMissingSkins: (choice: LaunchMissingSkins) => void;
   setDownloadInBackground: (download: boolean) => void;
+  setKeepOwnSkin: (heroKey: string, keep: boolean) => void;
 };
 
 export const syncServerDeepMergeKeys =
@@ -120,11 +123,12 @@ export const createSyncServerSlice: StateCreator<
   mainPriorities: {},
   launchMissingSkins: "download",
   downloadInBackground: true,
+  keepOwnSkinHeroes: [],
 
   // Consent was given for one server operator, so neither sharing, NSFW
   // consent, receiving choices nor the name sent there carries over to another.
   // Records stay: they are how the skins friends placed get taken back off.
-  // Main heroes stay too: they are a preference, not consent.
+  // Main heroes and kept heroes stay too: they are preferences, not consent.
   // A swap the old server's approval started is undone, not finished.
   setSyncServerUrl: (url) =>
     set((state) =>
@@ -161,6 +165,14 @@ export const createSyncServerSlice: StateCreator<
 
   setDownloadInBackground: (download) =>
     set({ downloadInBackground: download }),
+
+  setKeepOwnSkin: (heroKey, keep) =>
+    set((state) => ({
+      keepOwnSkinHeroes: [
+        ...state.keepOwnSkinHeroes.filter((hero) => hero !== heroKey),
+        ...(keep ? [heroKey] : []),
+      ],
+    })),
 
   setMemberReception: (squadId, steamId, mode) =>
     set((state) => ({

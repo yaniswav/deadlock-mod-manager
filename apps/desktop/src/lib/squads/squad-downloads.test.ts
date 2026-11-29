@@ -49,6 +49,7 @@ const library: Parameters<typeof unusedSquadDownloads>[0]["library"] = {
     squadDownload("withdrawn"),
     squadDownload("ignored"),
     squadDownload("dismissed"),
+    squadDownload("kept-hero"),
     squadDownload("disabled-entry"),
     squadDownload("accepted"),
     squadDownload("placed"),
@@ -76,15 +77,20 @@ const library: Parameters<typeof unusedSquadDownloads>[0]["library"] = {
   dismissedFriendSkins: { [dismissedKey("alice", "seven", "dismissed")]: true },
   favorites: ["favorite"],
   randomizerSkins: { randomized: true },
+  keepOwnSkinHeroes: ["mina"],
 };
 
 const members = [
-  friend("alice", "ask", { haze: "offered", seven: "dismissed" }),
+  friend("alice", "ask", {
+    haze: "offered",
+    seven: "dismissed",
+    mina: "kept-hero",
+  }),
   friend("bob", "ignore", { haze: "ignored" }),
 ];
 
 describe("squad downloads", () => {
-  it("removes only unanswered squad downloads no friend offers that the user never touched", () => {
+  it("removes only unanswered squad downloads no friend offers, or offers on a hero the user keeps, that the user never touched", () => {
     expect(
       unusedSquadDownloads({
         squadCount: 1,
@@ -92,7 +98,13 @@ describe("squad downloads", () => {
         library,
         accepted: new Set(["accepted"]),
       }).sort(),
-    ).toEqual(["disabled-entry", "dismissed", "ignored", "withdrawn"]);
+    ).toEqual([
+      "disabled-entry",
+      "dismissed",
+      "ignored",
+      "kept-hero",
+      "withdrawn",
+    ]);
   });
 
   it("removes nothing while the account belongs to no squad", () => {

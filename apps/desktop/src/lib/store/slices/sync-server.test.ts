@@ -217,6 +217,20 @@ describe("sync server slice", () => {
     ]);
   });
 
+  it("keeps each hero once in the kept-skin list and keeps the list across a server change", () => {
+    const store = createTestStore();
+    expect(store.getState().keepOwnSkinHeroes).toEqual([]);
+
+    store.getState().setKeepOwnSkin("Haze", true);
+    store.getState().setKeepOwnSkin("Haze", true);
+    store.getState().setKeepOwnSkin("Wraith", true);
+    store.getState().setSyncServerUrl("https://other.example.com");
+    expect(store.getState().keepOwnSkinHeroes).toEqual(["Haze", "Wraith"]);
+
+    store.getState().setKeepOwnSkin("Haze", false);
+    expect(store.getState().keepOwnSkinHeroes).toEqual(["Wraith"]);
+  });
+
   it("caps main heroes at the limit and keeps them across a server change", () => {
     const store = createTestStore();
     expect(store.getState().mainHeroes).toEqual([]);

@@ -31,6 +31,8 @@ const state = {
   setDownloadInBackground: write("downloadInBackground"),
   dismissedFriendSkins: {},
   forgetFriendSkinDismissals: noop,
+  keepOwnSkinHeroes: [],
+  setKeepOwnSkin: noop,
   syncDisplayName: "Me",
 };
 const idle = { isPending: false, mutate: noop };

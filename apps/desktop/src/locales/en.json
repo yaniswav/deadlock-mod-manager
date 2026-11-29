@@ -4636,7 +4636,8 @@
       "needsFileChoice_other": "{{count}} friends' skins have several files and no choice was shared",
       "needsFileChoiceBody_one": "{{mod}} is not downloaded. Open it to pick its files yourself.",
       "needsFileChoiceBody_other": "{{mod}} are not downloaded. Open each from your friend's row on the Squads page to pick its files.",
-      "openMod": "Open"
+      "openMod": "Open",
+      "keepMine": "Always keep mine on {{hero}}"
     },
     "launchMissing": {
       "title": "Friends' skins are missing",
@@ -4724,6 +4725,9 @@
       "refused": "Skins you turned down",
       "refusedEmpty": "None. Skins you ignore or take off show up here.",
       "allowAgain": "Allow again",
+      "keptHeroes": "Heroes where you keep your own skin",
+      "keptHeroesEmpty": "None. Friends' skins can go on any hero.",
+      "allowFriendsSkins": "Allow friends' skins",
       "serverKnows": "What {{host}} knows about you:",
       "known": {
         "steamId": "Your Steam ID",

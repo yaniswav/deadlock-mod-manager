@@ -54,6 +54,7 @@ import {
   reportLaunchMissing,
   retrySharedFileChoices,
   type SquadProposal,
+  settleKeptHeroProposals,
   settleProposal,
   settleWithdrawnProposals,
   undownloadedReadiness,
@@ -618,6 +619,9 @@ const planAndApply = async (
       usePersistedStore.getState().forgetFriendSkinDismissals(stale);
     }
     settleWithdrawnProposals(publishedOffers(members));
+    settleKeptHeroProposals(
+      new Set(usePersistedStore.getState().keepOwnSkinHeroes),
+    );
     retrySharedFileChoices(
       members,
       new Set(
@@ -658,6 +662,7 @@ const planAndApply = async (
     allowNsfw: selectAllowNsfwFromSquads(state),
     gameRunning,
     launching: trigger === "launch",
+    keepOwnSkinHeroes: new Set(state.keepOwnSkinHeroes),
     // Planned unreported every time, so the panel always lists open proposals.
     reportedKeys: new Set(),
     dismissed: new Set([
