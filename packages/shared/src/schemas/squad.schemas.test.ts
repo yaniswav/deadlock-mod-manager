@@ -6,9 +6,12 @@ import {
   createFriendInvitationsInputSchema,
   MAX_FRIEND_INVITATION_BATCH,
   MAX_PICK_NOTE_LENGTH,
+  MAX_SQUAD_PICKS,
   pickRemoteIdSchema,
+  setPickUsesInputSchema,
   squadMemberSchema,
   squadSchema,
+  updateSquadPickInputSchema,
 } from "./squad.schemas";
 
 const member = {
@@ -70,16 +73,18 @@ const invitation = {
   expiresAt: "2026-01-08T00:00:00.000Z",
 };
 
+const usedPick = { ...pick, usedBy: [member.steamId] };
+
 const sync11Squad = {
   ...sync10Squad,
-  picks: [pick],
+  picks: [usedPick],
   invitations: [invitation],
 };
 
 describe("squadSchema", () => {
-  it("keeps picks and the owner's invitations", () => {
+  it("keeps picks with their users and the owner's invitations", () => {
     const parsed = squadSchema.parse(sync11Squad);
-    expect(parsed.picks).toEqual([pick]);
+    expect(parsed.picks).toEqual([usedPick]);
     expect(parsed.invitations).toEqual([invitation]);
   });
 
@@ -89,9 +94,69 @@ describe("squadSchema", () => {
     expect(parsed).not.toHaveProperty("invitations");
   });
 
-  it("is stripped of picks and invitations by the sync.10 schema", () => {
+  it("still parses a pick from a server that does not report its users", () => {
+    const parsed = squadSchema.parse({ ...sync10Squad, picks: [pick] });
+    expect(parsed.picks?.[0]).not.toHaveProperty("usedBy");
+  });
+
+  it("is stripped of picks, their users and invitations by the sync.10 schema", () => {
     const parsed = sync10SquadSchema.parse(sync11Squad);
     expect(parsed).toEqual(sync10Squad);
+  });
+
+  it("loses only usedBy in a client that shipped picks without it", () => {
+    const pickWithoutUsersSchema = z.object({
+      remoteId: z.string().min(1).max(32),
+      note: z.string().nullable(),
+      addedBy: steamId64Schema,
+      addedAt: z.string(),
+    });
+    expect(pickWithoutUsersSchema.parse(usedPick)).toEqual(pick);
+  });
+
+  it("rejects a pick user that is not a SteamID64", () => {
+    expect(
+      squadSchema.safeParse({
+        ...sync10Squad,
+        picks: [{ ...pick, usedBy: ["12345"] }],
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("setPickUsesInputSchema", () => {
+  it.each([
+    [[], true],
+    [["1", "snd-42"], true],
+    [
+      Array.from({ length: MAX_SQUAD_PICKS }, (_, index) => String(index + 1)),
+      true,
+    ],
+    [
+      Array.from({ length: MAX_SQUAD_PICKS + 1 }, (_, index) =>
+        String(index + 1),
+      ),
+      false,
+    ],
+    [["local-abc"], false],
+  ])("with %j gives success %s", (enabledRemoteIds, success) => {
+    expect(setPickUsesInputSchema.safeParse({ enabledRemoteIds }).success).toBe(
+      success,
+    );
+  });
+});
+
+describe("updateSquadPickInputSchema", () => {
+  it("trims the note, takes null, and rejects one over the limit", () => {
+    expect(updateSquadPickInputSchema.parse({ note: "  Use it  " }).note).toBe(
+      "Use it",
+    );
+    expect(updateSquadPickInputSchema.parse({ note: null }).note).toBeNull();
+    expect(
+      updateSquadPickInputSchema.safeParse({
+        note: "n".repeat(MAX_PICK_NOTE_LENGTH + 1),
+      }).success,
+    ).toBe(false);
   });
 });
 
