@@ -26,6 +26,8 @@ export const STATS_TTL = {
   // the whole ladder in one go.
   distribution: 12 * 60 * 60 * 1000,
   assets: 7 * 24 * 60 * 60 * 1000,
+  smartBuilds: 6 * 60 * 60 * 1000,
+  communityBuilds: 24 * 60 * 60 * 1000,
 } as const;
 
 type CacheEntry<T> = {

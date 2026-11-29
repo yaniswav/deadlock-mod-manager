@@ -66,7 +66,7 @@ type StatsQueryOptions = {
 };
 
 /** Options for a cached stats request, for `useQuery` and `useQueries` alike. */
-const statsQueryOptions = <T>(
+export const statsQueryOptions = <T>(
   { key, ttl, enabled = true, retryEvery, retry = 1 }: StatsQueryOptions,
   fetcher: () => Promise<T>,
 ) => ({
