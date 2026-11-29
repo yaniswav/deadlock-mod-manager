@@ -1,0 +1,174 @@
+import { describe, expect, test } from "bun:test";
+import { z } from "zod";
+import {
+  communityBuildSchema,
+  enemyItemStatsSchema,
+  heroBuildStatsSchema,
+  heroMatchupCountSchema,
+} from "@/lib/validation/stats-api";
+import buildStats from "./fixtures/hero-build-stats.json";
+import builds from "./fixtures/builds.json";
+import enemyItems from "./fixtures/enemy-items.json";
+import matchups from "./fixtures/hero-matchups.json";
+import items from "./fixtures/items.json";
+import { itemTraitsSourceSchema } from "./item-traits";
+import {
+  buildReservoir,
+  type KeyItem,
+  keyItems,
+  pickBuild,
+  purchaseLifts,
+  STRONG_LIFT,
+} from "./recommend";
+
+const enemyItemsByHero = z
+  .record(z.string(), enemyItemStatsSchema.array())
+  .parse(enemyItems);
+const buildStatsByHero = z
+  .record(z.string(), heroBuildStatsSchema.array())
+  .parse(buildStats);
+const allBuilds = Object.values(
+  z.record(z.string(), communityBuildSchema.array()).parse(builds),
+).flat();
+const matchupRows = heroMatchupCountSchema.array().parse(matchups);
+const itemSources = itemTraitsSourceSchema.array().parse(items);
+const shopable = new Set(
+  itemSources.filter((item) => item.shopable).map((item) => item.id),
+);
+const nameById = new Map(items.map((item) => [item.id, item.name]));
+
+const liftsFor = (heroId: number) =>
+  purchaseLifts(heroId, enemyItemsByHero[String(heroId)] ?? [], matchupRows);
+const names = (keys: KeyItem[]) => keys.map((key) => nameById.get(key.itemId));
+const reservoirFor = (heroId: number) =>
+  buildReservoir(heroId, buildStatsByHero[String(heroId)] ?? []);
+
+const HAZE = 13;
+const INFERNUS = 1;
+const SIX_ENEMIES = [HAZE, INFERNUS, 4, 7, 15, 87];
+
+describe("keyItems", () => {
+  test("anchor: Mina vs Haze, Metal Skin", () =>
+    expect(liftsFor(63).get(1378931225)?.get(HAZE)).toBeCloseTo(3.81, 2));
+
+  const single: [number, number, string[], number[]][] = [
+    [
+      63,
+      HAZE,
+      ["Metal Skin", "Return Fire", "Plated Armor"],
+      [3.81, 2.12, 1.91],
+    ],
+    [6, INFERNUS, ["Dispel Magic"], [1.91]],
+    [3, 87, ["Healbane", "Toxic Bullets"], [1.75, 1.51]],
+    [
+      2,
+      HAZE,
+      ["Metal Skin", "Return Fire", "Plated Armor"],
+      [5.23, 2.45, 1.87],
+    ],
+    [2, INFERNUS, ["Dispel Magic"], [2.84]],
+    [63, 4, [], []],
+    [6, 7, [], []],
+    [3, 15, [], []],
+  ];
+  test.each(single)("hero %i vs %i", (hero, enemy, expected, factors) => {
+    const keys = keyItems(liftsFor(hero), [enemy], shopable);
+    expect(names(keys)).toEqual(expected);
+    keys.forEach((key, i) =>
+      expect(key.against[0]?.lift).toBeCloseTo(factors[i] ?? 0, 2),
+    );
+  });
+
+  test("Healbane is not a key item against Haze alone", () =>
+    expect(
+      keyItems(liftsFor(63), [HAZE], shopable).some(
+        (k) => k.itemId === 2603935618,
+      ),
+    ).toBe(false));
+
+  test("one best item per enemy first: Mina vs six", () => {
+    const keys = keyItems(liftsFor(63), SIX_ENEMIES, shopable);
+    expect(names(keys)).toEqual(["Metal Skin", "Healbane", "Return Fire"]);
+    expect(keys[1]?.against.map((a) => a.enemyId)).toEqual([87]);
+  });
+
+  test("Abrams vs six", () =>
+    expect(names(keyItems(liftsFor(6), SIX_ENEMIES, shopable))).toEqual([
+      "Metal Skin",
+      "Silence Wave",
+      "Dispel Magic",
+    ]));
+
+  test("no clear signal: Mina vs Infernus", () =>
+    expect(keyItems(liftsFor(63), [INFERNUS], shopable)).toEqual([]));
+
+  test("an item off the shop is never a key item", () => {
+    const withoutMetalSkin = new Set(
+      [...shopable].filter((id) => id !== 1378931225),
+    );
+    expect(names(keyItems(liftsFor(63), [HAZE], withoutMetalSkin))[0]).toBe(
+      "Return Fire",
+    );
+  });
+
+  test("every key item carries a reason", () => {
+    for (const key of keyItems(liftsFor(63), SIX_ENEMIES, shopable)) {
+      expect(shopable.has(key.itemId)).toBe(true);
+      expect(key.against.length).toBeGreaterThan(0);
+      expect(key.against.every((a) => a.lift >= STRONG_LIFT)).toBe(true);
+    }
+  });
+});
+
+describe("pickBuild", () => {
+  test("reservoir: ten most played Mina builds", () =>
+    expect(reservoirFor(63).map((s) => s.hero_build_id)).toEqual([
+      752534, 240025, 608425, 514631, 283611, 923608, 722343, 283332, 635511,
+      317848,
+    ]));
+
+  test("tie on coverage goes to the better win rate: Mina vs six", () => {
+    const keys = keyItems(liftsFor(63), SIX_ENEMIES, shopable);
+    const pick = pickBuild(63, reservoirFor(63), allBuilds, keys);
+    expect(pick?.build.hero_build.hero_build_id).toBe(608425);
+    expect(pick?.coverage).toBeCloseTo(2.69, 2);
+    expect(pick?.missing).toEqual([3361075077]);
+  });
+
+  test("Abrams vs six", () => {
+    const keys = keyItems(liftsFor(6), SIX_ENEMIES, shopable);
+    const pick = pickBuild(6, reservoirFor(6), allBuilds, keys);
+    expect(pick?.build.hero_build.hero_build_id).toBe(697756);
+    expect(pick?.coverage).toBeCloseTo(3.04, 2);
+  });
+
+  test("no key item: best win rate among fetched builds", () =>
+    expect(
+      pickBuild(63, reservoirFor(63), allBuilds, [])?.build.hero_build
+        .hero_build_id,
+    ).toBe(608425));
+
+  test("a build id shared with another hero keeps only this hero's build", () => {
+    const shared = reservoirFor(63).filter((s) => s.hero_build_id === 240025);
+    expect(pickBuild(63, shared, allBuilds, [])?.build.hero_build.hero_id).toBe(
+      63,
+    );
+  });
+
+  test("a rank range with no data gives no key item and no build", () => {
+    expect(keyItems(purchaseLifts(63, [], []), [HAZE], shopable)).toEqual([]);
+    expect(buildReservoir(63, [])).toEqual([]);
+    expect(pickBuild(63, [], allBuilds, [])).toBeNull();
+  });
+
+  test("missing build details are skipped, none at all gives no pick", () => {
+    const only752534 = allBuilds.filter(
+      (b) => b.hero_build.hero_build_id === 752534,
+    );
+    expect(
+      pickBuild(63, reservoirFor(63), only752534, [])?.build.hero_build
+        .hero_build_id,
+    ).toBe(752534);
+    expect(pickBuild(63, reservoirFor(63), [], [])).toBeNull();
+  });
+});
