@@ -8,15 +8,17 @@ import {
   normalizeHero,
 } from "@deadlock-mods/shared";
 import { groupModsByHero, type HeroSelectableMod } from "@/lib/mods/hero-mods";
+import { vpkPathInArchive } from "@/lib/mods/mod-variants";
 import { parseSubmissionSlug } from "@/lib/mods/submission-ref";
 import { type LocalMod, type ModDownloadItem, ModStatus } from "@/types/mods";
 
 const MAX_SELECTED_FILES = 20;
+const MAX_SELECTED_VPKS = 20;
 const MAX_FILE_NAME_LENGTH = 255;
 const MAX_HERO_KEY_LENGTH = 64;
 
 export type LoadoutSourceMod = HeroSelectableMod &
-  Pick<LocalMod, "isAudio"> & {
+  Pick<LocalMod, "isAudio" | "installedFileTree"> & {
     selectedDownloads?: ReadonlyArray<Pick<ModDownloadItem, "name">>;
   };
 
@@ -50,6 +52,44 @@ const isValidHeroKey = (heroKey: string): boolean =>
   heroKey.length <= MAX_HERO_KEY_LENGTH &&
   heroKey === heroKey.trim();
 
+type SelectedVpk = NonNullable<LoadoutMod["selectedVpks"]>[number];
+
+/**
+ * The VPKs ticked in selected archives that hold several. A partial list
+ * would untick real choices on the receiver, so one over the limits is left out.
+ */
+const selectedVpksOf = (
+  mod: LoadoutSourceMod,
+  selectedFiles: readonly string[],
+): SelectedVpk[] => {
+  const files = mod.installedFileTree?.files ?? [];
+  const perArchive = new Map<string, number>();
+  for (const file of files) {
+    perArchive.set(
+      file.archive_name,
+      (perArchive.get(file.archive_name) ?? 0) + 1,
+    );
+  }
+  const vpks = files
+    .filter(
+      (file) =>
+        file.is_selected &&
+        selectedFiles.includes(file.archive_name) &&
+        (perArchive.get(file.archive_name) ?? 0) > 1,
+    )
+    .map((file) => ({
+      archive: file.archive_name,
+      path: vpkPathInArchive(file),
+    }))
+    .sort((a, b) => compare(a.archive, b.archive) || compare(a.path, b.path));
+  const fits =
+    vpks.length <= MAX_SELECTED_VPKS &&
+    vpks.every(
+      (vpk) => vpk.path.length > 0 && vpk.path.length <= MAX_FILE_NAME_LENGTH,
+    );
+  return fits ? vpks : [];
+};
+
 const toLoadoutMod = (mod: LoadoutSourceMod): LoadoutMod => {
   const selectedFiles = [
     ...new Set(
@@ -69,6 +109,10 @@ const toLoadoutMod = (mod: LoadoutSourceMod): LoadoutMod => {
   };
   if (selectedFiles.length > 0) {
     loadoutMod.selectedFiles = selectedFiles;
+  }
+  const selectedVpks = selectedVpksOf(mod, selectedFiles);
+  if (selectedVpks.length > 0) {
+    loadoutMod.selectedVpks = selectedVpks;
   }
   return loadoutMod;
 };
@@ -98,6 +142,12 @@ const withHeroes = (heroes: LoadoutHero[]): Loadout => ({
   version: "1",
   heroes,
 });
+
+const withoutSelectedVpks = (heroes: readonly LoadoutHero[]): LoadoutHero[] =>
+  heroes.map((hero) => ({
+    heroKey: hero.heroKey,
+    mods: hero.mods.map(({ selectedVpks: _dropped, ...mod }) => mod),
+  }));
 
 export function buildLoadout({
   mods,
@@ -146,20 +196,25 @@ export function buildLoadout({
     }));
 
   let heroes = capped;
-  if (sizeOf(withHeroes(capped)) > MAX_LOADOUT_BYTES) {
+  // shortcut: every mod loses its VPK choice at once; keep the first mods' choices if loadouts often reach the cap.
+  if (sizeOf(withHeroes(heroes)) > MAX_LOADOUT_BYTES) {
+    heroes = withoutSelectedVpks(capped);
+  }
+  if (sizeOf(withHeroes(heroes)) > MAX_LOADOUT_BYTES) {
+    const trimmed = heroes;
     let fits = 0;
-    let over = countMods(capped);
+    let over = countMods(trimmed);
     while (over - fits > 1) {
       const middle = Math.floor((fits + over) / 2);
       if (
-        sizeOf(withHeroes(takeFirstMods(capped, middle))) <= MAX_LOADOUT_BYTES
+        sizeOf(withHeroes(takeFirstMods(trimmed, middle))) <= MAX_LOADOUT_BYTES
       ) {
         fits = middle;
       } else {
         over = middle;
       }
     }
-    heroes = takeFirstMods(capped, fits);
+    heroes = takeFirstMods(trimmed, fits);
   }
 
   return {
@@ -200,10 +255,21 @@ const sameFiles = (
   );
 };
 
+const sameVpks = (
+  a: readonly SelectedVpk[] = [],
+  b: readonly SelectedVpk[] = [],
+): boolean =>
+  a.length === b.length &&
+  a.every(
+    (vpk, index) =>
+      vpk.archive === b[index].archive && vpk.path === b[index].path,
+  );
+
 const sameMod = (a: LoadoutMod, b: LoadoutMod): boolean =>
   a.remoteId === b.remoteId &&
   a.submissionType === b.submissionType &&
-  sameFiles(a.selectedFiles, b.selectedFiles);
+  sameFiles(a.selectedFiles, b.selectedFiles) &&
+  sameVpks(a.selectedVpks, b.selectedVpks);
 
 /** Compares in order: buildLoadout always emits heroes, mods and files sorted. */
 export function loadoutsEqual(a: Loadout, b: Loadout): boolean {
