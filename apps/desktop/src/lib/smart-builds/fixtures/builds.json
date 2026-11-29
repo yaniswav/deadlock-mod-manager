@@ -1,0 +1,981 @@
+{
+  "240025": [
+    {
+      "hero_build": {
+        "hero_id": 27,
+        "hero_build_id": 240025,
+        "name": "Fixture build 240025",
+        "version": 66,
+        "last_updated_timestamp": 1756429608,
+        "details": {
+          "mod_categories": [
+            {
+              "name": "laning",
+              "mods": [
+                { "ability_id": 3862866912 },
+                { "ability_id": 1998374645 },
+                { "ability_id": 1976391348 },
+                { "ability_id": 3970837787 },
+                { "ability_id": 395867183 },
+                { "ability_id": 2603935618 }
+              ]
+            },
+            {
+              "name": "optional Laning",
+              "mods": [
+                { "ability_id": 1710079648 },
+                { "ability_id": 1009965641 },
+                { "ability_id": 2059712766 }
+              ]
+            },
+            {
+              "name": "Core",
+              "mods": [
+                { "ability_id": 395944548 },
+                { "ability_id": 3261353684 },
+                { "ability_id": 2121044373 },
+                { "ability_id": 343572757 },
+                { "ability_id": 869090587 },
+                { "ability_id": 876563814 },
+                { "ability_id": 915014646 }
+              ]
+            },
+            {
+              "name": "armor",
+              "mods": [
+                { "ability_id": 3140772621 },
+                { "ability_id": 2163598980 }
+              ]
+            },
+            {
+              "name": "End game",
+              "mods": [
+                { "ability_id": 2081037738 },
+                { "ability_id": 3005970438 },
+                { "ability_id": 1797283378 },
+                { "ability_id": 677738769 },
+                { "ability_id": 3028234315 },
+                { "ability_id": 2519598785 }
+              ]
+            },
+            {
+              "name": "Anti Debuff",
+              "mods": [
+                { "ability_id": 1047818222 },
+                { "ability_id": 3731635960 },
+                { "ability_id": 1414025773 }
+              ]
+            },
+            {
+              "name": "Extension",
+              "mods": [
+                { "ability_id": 2226497419 },
+                { "ability_id": 3812615317 },
+                { "ability_id": 1955841979 },
+                { "ability_id": 1250307611 },
+                { "ability_id": 3491236900 },
+                { "ability_id": 2820116164 }
+              ]
+            },
+            {
+              "name": "options",
+              "mods": [
+                { "ability_id": 619484391 },
+                { "ability_id": 2617435668 },
+                { "ability_id": 630839635 },
+                { "ability_id": 1378931225 },
+                { "ability_id": 1254091416 },
+                { "ability_id": 3144988365 },
+                { "ability_id": 1813726886 },
+                { "ability_id": 3270001687 },
+                { "ability_id": 3190916303 },
+                { "ability_id": 2407781327 }
+              ]
+            },
+            {
+              "name": "testing",
+              "mods": [
+                { "ability_id": 2142980412 },
+                { "ability_id": 3919289022 },
+                { "ability_id": 619484391 },
+                { "ability_id": 1292979587 },
+                { "ability_id": 865846625 },
+                { "ability_id": 2226497419 },
+                { "ability_id": 1144549437 },
+                { "ability_id": 4075861416 },
+                { "ability_id": 690458959 }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "hero_build": {
+        "hero_id": 63,
+        "hero_build_id": 240025,
+        "name": "Fixture build 240025",
+        "version": 212,
+        "last_updated_timestamp": 1795830462,
+        "details": {
+          "mod_categories": [
+            {
+              "name": "Laning / early game",
+              "mods": [
+                { "ability_id": 968099481 },
+                { "ability_id": 1998374645 },
+                { "ability_id": 1672893796 },
+                { "ability_id": 754480263 },
+                { "ability_id": 84321454 },
+                { "ability_id": 7409189 },
+                { "ability_id": 4139877411 }
+              ]
+            },
+            {
+              "name": "Some optionals",
+              "mods": [
+                { "ability_id": 3633614685 },
+                { "ability_id": 2603935618 },
+                { "ability_id": 1144549437 },
+                { "ability_id": 3696726732 }
+              ]
+            },
+            {
+              "name": "Core",
+              "mods": [
+                { "ability_id": 3731635960 },
+                { "ability_id": 334300056 },
+                { "ability_id": 2121044373 },
+                { "ability_id": 2519598785 },
+                { "ability_id": 343572757 },
+                { "ability_id": 1193964439 }
+              ]
+            },
+            {
+              "name": "vitality",
+              "mods": [
+                { "ability_id": 112198670 },
+                { "ability_id": 1644605047 },
+                { "ability_id": 805079544 },
+                { "ability_id": 1047818222 },
+                { "ability_id": 2059712766 }
+              ]
+            },
+            {
+              "name": "#Citadel_HeroBuilds_LateGame",
+              "mods": [
+                { "ability_id": 380806748 },
+                { "ability_id": 3261353684 },
+                { "ability_id": 2533252781 },
+                { "ability_id": 2820116164 },
+                { "ability_id": 915014646 }
+              ]
+            },
+            {
+              "name": "Extension",
+              "mods": [
+                { "ability_id": 1955841979 },
+                { "ability_id": 3357231760 },
+                { "ability_id": 3361811174 },
+                { "ability_id": 1113837674 },
+                { "ability_id": 3884003354 },
+                { "ability_id": 2226497419 }
+              ]
+            },
+            {
+              "name": "Optional",
+              "mods": [
+                { "ability_id": 1925087134 },
+                { "ability_id": 1292979587 },
+                { "ability_id": 3919289022 },
+                { "ability_id": 3005970438 },
+                { "ability_id": 4104549924 },
+                { "ability_id": 395867183 },
+                { "ability_id": 4075861416 },
+                { "ability_id": 4053935515 },
+                { "ability_id": 2480592370 },
+                { "ability_id": 3970837787 },
+                { "ability_id": 1414025773 },
+                { "ability_id": 951866250 },
+                { "ability_id": 1282141666 },
+                { "ability_id": 3491236900 },
+                { "ability_id": 2037039379 }
+              ]
+            },
+            {
+              "name": "OPTIONAL ACTIVES",
+              "mods": [
+                { "ability_id": 1976391348 },
+                { "ability_id": 1219329868 },
+                { "ability_id": 1813726886 },
+                { "ability_id": 2061878743 },
+                { "ability_id": 619484391 },
+                { "ability_id": 1254091416 },
+                { "ability_id": 3812615317 },
+                { "ability_id": 2142980412 },
+                { "ability_id": 2617435668 },
+                { "ability_id": 1378931225 },
+                { "ability_id": 1797283378 },
+                { "ability_id": 1371725689 },
+                { "ability_id": 2407781327 },
+                { "ability_id": 600033864 },
+                { "ability_id": 1662311306 }
+              ]
+            },
+            {
+              "name": "BELOW THIS CATEGORY IS JUST RANDOM STUFF FOR NOTES AND TESTING",
+              "mods": []
+            },
+            {
+              "name": "Lane testing for Buy and Sell later",
+              "mods": [
+                { "ability_id": 2010028405 },
+                { "ability_id": 668299740 }
+              ]
+            },
+            {
+              "name": "Testing",
+              "mods": [
+                { "ability_id": 2947183272 },
+                { "ability_id": 2922054143 },
+                { "ability_id": 493591231 },
+                { "ability_id": 2163598980 },
+                { "ability_id": 3140772621 },
+                { "ability_id": 677738769 },
+                { "ability_id": 3270001687 },
+                { "ability_id": 3144988365 },
+                { "ability_id": 3977876567 },
+                { "ability_id": 3074274290 },
+                { "ability_id": 3862866912 },
+                { "ability_id": 2064029594 },
+                { "ability_id": 709540378 },
+                { "ability_id": 4204808176 },
+                { "ability_id": 1009965641 },
+                { "ability_id": 2829638276 },
+                { "ability_id": 865958998 }
+              ]
+            },
+            {
+              "name": "Lane testing for Buy and Sell later",
+              "mods": [
+                { "ability_id": 3269957497 },
+                { "ability_id": 230297145 },
+                { "ability_id": 424779525 },
+                { "ability_id": 3523480953 },
+                { "ability_id": 3568217437 },
+                { "ability_id": 2068250483 },
+                { "ability_id": 4050602737 }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "242723": [
+    {
+      "hero_build": {
+        "hero_id": 2,
+        "hero_build_id": 242723,
+        "name": "Fixture build 242723",
+        "version": 84,
+        "last_updated_timestamp": 1795853742,
+        "details": {
+          "mod_categories": [
+            {
+              "name": "#Citadel_HeroBuilds_Lane",
+              "mods": [
+                { "ability_id": 1009965641 },
+                { "ability_id": 1235347618 },
+                { "ability_id": 1150006784 },
+                { "ability_id": 709540378 },
+                { "ability_id": 3970837787 },
+                { "ability_id": 1144549437 },
+                { "ability_id": 2603935618 },
+                { "ability_id": 876563814 },
+                { "ability_id": 2081037738 },
+                { "ability_id": 3005970438 }
+              ]
+            },
+            {
+              "name": "",
+              "mods": [
+                { "ability_id": 1925087134 },
+                { "ability_id": 2447176615 }
+              ]
+            },
+            {
+              "name": "CORE ITEMS",
+              "mods": [
+                { "ability_id": 3696726732 },
+                { "ability_id": 2717651715 },
+                { "ability_id": 2971868509 }
+              ]
+            },
+            {
+              "name": "Carry build finish L->R",
+              "mods": [
+                { "ability_id": 4075861416 },
+                { "ability_id": 2226497419 },
+                { "ability_id": 2163598980 },
+                { "ability_id": 3919289022 }
+              ]
+            },
+            {
+              "name": "Ult build finish L->R",
+              "mods": [
+                { "ability_id": 951866250 },
+                { "ability_id": 1797283378 },
+                { "ability_id": 1193964439 },
+                { "ability_id": 493591231 }
+              ]
+            },
+            {
+              "name": "ORDERED OF IMPORTANCE BUY WHAT YOU NEED",
+              "mods": [
+                { "ability_id": 3357231760 },
+                { "ability_id": 3884003354 },
+                { "ability_id": 3491236900 },
+                { "ability_id": 1414025773 },
+                { "ability_id": 2163598980 },
+                { "ability_id": 3140772621 },
+                { "ability_id": 3731635960 },
+                { "ability_id": 1955841979 },
+                { "ability_id": 915014646 },
+                { "ability_id": 2519598785 }
+              ]
+            },
+            {
+              "name": "DERP",
+              "mods": [
+                { "ability_id": 1813726886 },
+                { "ability_id": 1102081447 },
+                { "ability_id": 3361811174 },
+                { "ability_id": 343572757 },
+                { "ability_id": 3791587546 },
+                { "ability_id": 1250307611 },
+                { "ability_id": 1378931225 },
+                { "ability_id": 7409189 },
+                { "ability_id": 2064029594 },
+                { "ability_id": 677738769 },
+                { "ability_id": 3403085434 },
+                { "ability_id": 3261353684 },
+                { "ability_id": 2163598980 },
+                { "ability_id": 2163598980 },
+                { "ability_id": 2163598980 },
+                { "ability_id": 2163598980 },
+                { "ability_id": 2163598980 },
+                { "ability_id": 112198670 }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "317825": [
+    {
+      "hero_build": {
+        "hero_id": 6,
+        "hero_build_id": 317825,
+        "name": "Fixture build 317825",
+        "version": 1892,
+        "last_updated_timestamp": 1795953964,
+        "details": {
+          "mod_categories": [
+            {
+              "name": "#Citadel_HeroBuilds_EarlyGame",
+              "mods": [
+                { "ability_id": 3862866912 },
+                { "ability_id": 1342610602 },
+                { "ability_id": 1437614329 },
+                { "ability_id": 1235347618 },
+                { "ability_id": 26002154 },
+                { "ability_id": 98582110 },
+                { "ability_id": 2971868509 },
+                { "ability_id": 3270001687 }
+              ]
+            },
+            {
+              "name": "#Citadel_HeroBuilds_MidGame",
+              "mods": [
+                { "ability_id": 2481177645 },
+                { "ability_id": 2163598980 },
+                { "ability_id": 1371725689 }
+              ]
+            },
+            {
+              "name": "#Citadel_HeroBuilds_LateGame",
+              "mods": [
+                { "ability_id": 2717651715 },
+                { "ability_id": 2095565695 },
+                { "ability_id": 1414319208 },
+                { "ability_id": 800008313 }
+              ]
+            },
+            {
+              "name": "Defensives",
+              "mods": [
+                { "ability_id": 3731635960 },
+                { "ability_id": 1047818222 },
+                { "ability_id": 3633614685 },
+                { "ability_id": 1955841979 },
+                { "ability_id": 1250307611 },
+                { "ability_id": 3491236900 },
+                { "ability_id": 1414025773 },
+                { "ability_id": 2407781327 },
+                { "ability_id": 3028234315 }
+              ]
+            },
+            {
+              "name": "Early Options",
+              "mods": [
+                { "ability_id": 2829638276 },
+                { "ability_id": 1009965641 },
+                { "ability_id": 465043967 },
+                { "ability_id": 1672893796 },
+                { "ability_id": 2447176615 },
+                { "ability_id": 1813726886 }
+              ]
+            },
+            {
+              "name": "Late Options",
+              "mods": [
+                { "ability_id": 1252627263 },
+                { "ability_id": 3190916303 },
+                { "ability_id": 3791587546 }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "608425": [
+    {
+      "hero_build": {
+        "hero_id": 63,
+        "hero_build_id": 608425,
+        "name": "Fixture build 608425",
+        "version": 126,
+        "last_updated_timestamp": 1790803140,
+        "details": {
+          "mod_categories": [
+            {
+              "name": "#Citadel_HeroBuilds_Lane",
+              "mods": [
+                { "ability_id": 968099481 },
+                { "ability_id": 1998374645 },
+                { "ability_id": 84321454 },
+                { "ability_id": 754480263 },
+                { "ability_id": 7409189 },
+                { "ability_id": 3633614685 },
+                { "ability_id": 1672893796 },
+                { "ability_id": 3731635960 },
+                { "ability_id": 4139877411 }
+              ]
+            },
+            {
+              "name": "pick 1",
+              "mods": [
+                { "ability_id": 1644605047 },
+                { "ability_id": 805079544 },
+                { "ability_id": 112198670 }
+              ]
+            },
+            {
+              "name": "#Citadel_HeroBuilds_Mid",
+              "mods": [
+                { "ability_id": 334300056 },
+                { "ability_id": 2121044373 },
+                { "ability_id": 668299740 },
+                { "ability_id": 4104549924 },
+                { "ability_id": 3696726732 },
+                { "ability_id": 2519598785 },
+                { "ability_id": 343572757 }
+              ]
+            },
+            {
+              "name": "rlly good",
+              "mods": [
+                { "ability_id": 1378931225 },
+                { "ability_id": 1414025773 },
+                { "ability_id": 1047818222 },
+                { "ability_id": 2059712766 },
+                { "ability_id": 2603935618 }
+              ]
+            },
+            {
+              "name": "Late Survival",
+              "mods": [
+                { "ability_id": 2533252781 },
+                { "ability_id": 951866250 },
+                { "ability_id": 3361811174 },
+                { "ability_id": 1955841979 },
+                { "ability_id": 1662311306 },
+                { "ability_id": 2820116164 }
+              ]
+            },
+            {
+              "name": "Late Damage",
+              "mods": [
+                { "ability_id": 1144549437 },
+                { "ability_id": 4075861416 },
+                { "ability_id": 2226497419 },
+                { "ability_id": 915014646 },
+                { "ability_id": 3884003354 },
+                { "ability_id": 1282141666 }
+              ]
+            },
+            {
+              "name": "stuff",
+              "mods": [
+                { "ability_id": 1219329868 },
+                { "ability_id": 857669956 },
+                { "ability_id": 1813726886 },
+                { "ability_id": 380806748 },
+                { "ability_id": 3261353684 },
+                { "ability_id": 1193964439 },
+                { "ability_id": 3919289022 }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "697756": [
+    {
+      "hero_build": {
+        "hero_id": 6,
+        "hero_build_id": 697756,
+        "name": "Fixture build 697756",
+        "version": 64,
+        "last_updated_timestamp": 1795756206,
+        "details": {
+          "mod_categories": [
+            {
+              "name": "Core L-R",
+              "mods": [
+                { "ability_id": 1009965641 },
+                { "ability_id": 2922054143 },
+                { "ability_id": 1437614329 },
+                { "ability_id": 1342610602 },
+                { "ability_id": 26002154 },
+                { "ability_id": 98582110 },
+                { "ability_id": 2971868509 },
+                { "ability_id": 1235347618 },
+                { "ability_id": 2481177645 },
+                { "ability_id": 3270001687 }
+              ]
+            },
+            {
+              "name": "Lane options",
+              "mods": [
+                { "ability_id": 4204808176 },
+                { "ability_id": 1813726886 }
+              ]
+            },
+            {
+              "name": "Prob need 1",
+              "mods": [
+                { "ability_id": 3731635960 },
+                { "ability_id": 2163598980 }
+              ]
+            },
+            {
+              "name": "Core late",
+              "mods": [
+                { "ability_id": 1371725689 },
+                { "ability_id": 800008313 },
+                { "ability_id": 2407781327 }
+              ]
+            },
+            {
+              "name": "Bis defensives late",
+              "mods": [
+                { "ability_id": 3491236900 },
+                { "ability_id": 1955841979 },
+                { "ability_id": 3028234315 },
+                { "ability_id": 1250307611 },
+                { "ability_id": 2417568017 },
+                { "ability_id": 2533252781 }
+              ]
+            },
+            {
+              "name": "Defensive Options",
+              "mods": [
+                { "ability_id": 2603935618 },
+                { "ability_id": 1047818222 },
+                { "ability_id": 1644605047 },
+                { "ability_id": 2059712766 },
+                { "ability_id": 805079544 },
+                { "ability_id": 3970837787 },
+                { "ability_id": 112198670 },
+                { "ability_id": 3361075077 },
+                { "ability_id": 1378931225 },
+                { "ability_id": 1414025773 },
+                { "ability_id": 3140772621 },
+                { "ability_id": 1662311306 },
+                { "ability_id": 1113837674 },
+                { "ability_id": 3357231760 }
+              ]
+            },
+            {
+              "name": "Other options",
+              "mods": [
+                { "ability_id": 3190916303 },
+                { "ability_id": 3261353684 },
+                { "ability_id": 2061878743 },
+                { "ability_id": 2717651715 },
+                { "ability_id": 1798666702 },
+                { "ability_id": 1414319208 },
+                { "ability_id": 3791587546 },
+                { "ability_id": 2095565695 },
+                { "ability_id": 915014646 },
+                { "ability_id": 677738769 }
+              ]
+            },
+            {
+              "name": "Imbue/options",
+              "mods": [
+                { "ability_id": 754480263 },
+                { "ability_id": 2951612397 },
+                { "ability_id": 380806748 },
+                { "ability_id": 1193964439 }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "722319": [
+    {
+      "hero_build": {
+        "hero_id": 2,
+        "hero_build_id": 722319,
+        "name": "Fixture build 722319",
+        "version": 900,
+        "last_updated_timestamp": 1795968965,
+        "details": {
+          "mod_categories": [
+            {
+              "name": "EARLY GAME",
+              "mods": [
+                { "ability_id": 1009965641 },
+                { "ability_id": 3776945997 },
+                { "ability_id": 754480263 },
+                { "ability_id": 968099481 },
+                { "ability_id": 3970837787 },
+                { "ability_id": 709540378 }
+              ]
+            },
+            {
+              "name": "EARLY GAME",
+              "mods": [
+                { "ability_id": 2603935618 },
+                { "ability_id": 2407033488 },
+                { "ability_id": 2829638276 },
+                { "ability_id": 1150006784 },
+                { "ability_id": 1925087134 }
+              ]
+            },
+            {
+              "name": "MID GAME",
+              "mods": [
+                { "ability_id": 876563814 },
+                { "ability_id": 7409189 },
+                { "ability_id": 2081037738 },
+                { "ability_id": 2717651715 },
+                { "ability_id": 3696726732 },
+                { "ability_id": 1193964439 }
+              ]
+            },
+            {
+              "name": "MID GAME",
+              "mods": [
+                { "ability_id": 787198704 },
+                { "ability_id": 1378931225 },
+                { "ability_id": 3731635960 },
+                { "ability_id": 2163598980 },
+                { "ability_id": 3140772621 },
+                { "ability_id": 1414025773 },
+                { "ability_id": 1047818222 }
+              ]
+            },
+            {
+              "name": "LATE GAME",
+              "mods": [
+                { "ability_id": 3005970438 },
+                { "ability_id": 2519598785 },
+                { "ability_id": 915014646 },
+                { "ability_id": 1797283378 },
+                { "ability_id": 343572757 }
+              ]
+            },
+            {
+              "name": "LATE GAME",
+              "mods": [
+                { "ability_id": 865846625 },
+                { "ability_id": 3357231760 },
+                { "ability_id": 677738769 },
+                { "ability_id": 2226497419 },
+                { "ability_id": 3491236900 },
+                { "ability_id": 1955841979 }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "748747": [
+    {
+      "hero_build": {
+        "hero_id": 6,
+        "hero_build_id": 748747,
+        "name": "Fixture build 748747",
+        "version": 5,
+        "last_updated_timestamp": 1795532515,
+        "details": {
+          "mod_categories": [
+            {
+              "name": "#Citadel_HeroBuilds_EarlyGame",
+              "mods": [
+                { "ability_id": 3862866912 },
+                { "ability_id": 1342610602 },
+                { "ability_id": 1437614329 },
+                { "ability_id": 1235347618 },
+                { "ability_id": 26002154 },
+                { "ability_id": 98582110 },
+                { "ability_id": 2481177645 },
+                { "ability_id": 3270001687 }
+              ]
+            },
+            {
+              "name": "for jugg maybe",
+              "mods": [
+                { "ability_id": 3399065363 },
+                { "ability_id": 2447176615 }
+              ]
+            },
+            {
+              "name": "CORE",
+              "mods": [
+                { "ability_id": 2971868509 },
+                { "ability_id": 1414025773 },
+                { "ability_id": 4204808176 },
+                { "ability_id": 2717651715 }
+              ]
+            },
+            {
+              "name": "core defensives (choose)",
+              "mods": [
+                { "ability_id": 2163598980 },
+                { "ability_id": 3140772621 },
+                { "ability_id": 1250307611 },
+                { "ability_id": 1047818222 },
+                { "ability_id": 1955841979 },
+                { "ability_id": 3731635960 }
+              ]
+            },
+            {
+              "name": "Luxury",
+              "mods": [
+                { "ability_id": 1371725689 },
+                { "ability_id": 800008313 },
+                { "ability_id": 3491236900 },
+                { "ability_id": 3357231760 },
+                { "ability_id": 2407781327 },
+                { "ability_id": 1414319208 }
+              ]
+            },
+            {
+              "name": "",
+              "mods": [
+                { "ability_id": 2059712766 },
+                { "ability_id": 1672893796 },
+                { "ability_id": 3791587546 },
+                { "ability_id": 3361075077 },
+                { "ability_id": 805079544 },
+                { "ability_id": 112198670 }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "752534": [
+    {
+      "hero_build": {
+        "hero_id": 63,
+        "hero_build_id": 752534,
+        "name": "Fixture build 752534",
+        "version": 7,
+        "last_updated_timestamp": 1795003647,
+        "details": {
+          "mod_categories": [
+            {
+              "name": "/build",
+              "mods": [
+                { "ability_id": 968099481 },
+                { "ability_id": 1998374645 },
+                { "ability_id": 7409189 },
+                { "ability_id": 84321454 },
+                { "ability_id": 754480263 },
+                { "ability_id": 4139877411 },
+                { "ability_id": 334300056 },
+                { "ability_id": 1144549437 }
+              ]
+            },
+            {
+              "name": "if u want it",
+              "mods": [
+                { "ability_id": 3731635960 },
+                { "ability_id": 112198670 },
+                { "ability_id": 3696726732 },
+                { "ability_id": 1219329868 }
+              ]
+            },
+            {
+              "name": "",
+              "mods": [
+                { "ability_id": 2121044373 },
+                { "ability_id": 4075861416 },
+                { "ability_id": 343572757 },
+                { "ability_id": 2519598785 },
+                { "ability_id": 1193964439 },
+                { "ability_id": 380806748 },
+                { "ability_id": 3261353684 },
+                { "ability_id": 2533252781 },
+                { "ability_id": 915014646 }
+              ]
+            },
+            {
+              "name": "Category 4",
+              "mods": [
+                { "ability_id": 4104549924 },
+                { "ability_id": 2226497419 },
+                { "ability_id": 3884003354 },
+                { "ability_id": 1378931225 },
+                { "ability_id": 1414025773 },
+                { "ability_id": 1047818222 },
+                { "ability_id": 3633614685 },
+                { "ability_id": 1644605047 },
+                { "ability_id": 805079544 },
+                { "ability_id": 3361811174 },
+                { "ability_id": 2820116164 },
+                { "ability_id": 951866250 },
+                { "ability_id": 1955841979 },
+                { "ability_id": 1282141666 },
+                { "ability_id": 2142980412 },
+                { "ability_id": 2922054143 },
+                { "ability_id": 1662311306 }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "87795": [
+    {
+      "hero_build": {
+        "hero_id": 2,
+        "hero_build_id": 87795,
+        "name": "Fixture build 87795",
+        "version": 169,
+        "last_updated_timestamp": 1795815978,
+        "details": {
+          "mod_categories": [
+            {
+              "name": "#Citadel_HeroBuilds_EarlyGame",
+              "mods": [
+                { "ability_id": 1009965641 },
+                { "ability_id": 2829638276 },
+                { "ability_id": 1235347618 },
+                { "ability_id": 3077079169 },
+                { "ability_id": 2064029594 },
+                { "ability_id": 1925087134 },
+                { "ability_id": 3970837787 },
+                { "ability_id": 2951612397 },
+                { "ability_id": 2717651715 },
+                { "ability_id": 2603935618 },
+                { "ability_id": 754480263 },
+                { "ability_id": 3294954488 }
+              ]
+            },
+            {
+              "name": "#Citadel_HeroBuilds_MidGame",
+              "mods": [
+                { "ability_id": 2081037738 },
+                { "ability_id": 3005970438 },
+                { "ability_id": 876563814 },
+                { "ability_id": 3776945997 },
+                { "ability_id": 787198704 },
+                { "ability_id": 2519598785 },
+                { "ability_id": 343572757 },
+                { "ability_id": 3357231760 }
+              ]
+            },
+            {
+              "name": "Early Alt",
+              "mods": [{ "ability_id": 1813726886 }, { "ability_id": 7409189 }]
+            },
+            {
+              "name": "End Game",
+              "mods": [
+                { "ability_id": 1797283378 },
+                { "ability_id": 915014646 },
+                { "ability_id": 3884003354 },
+                { "ability_id": 2226497419 },
+                { "ability_id": 84321454 },
+                { "ability_id": 3919289022 },
+                { "ability_id": 1152158042 },
+                { "ability_id": 677738769 }
+              ]
+            },
+            {
+              "name": "Defensive Core",
+              "mods": [
+                { "ability_id": 2163598980 },
+                { "ability_id": 1378931225 },
+                { "ability_id": 3731635960 },
+                { "ability_id": 1414025773 },
+                { "ability_id": 3491236900 },
+                { "ability_id": 1955841979 },
+                { "ability_id": 1250307611 },
+                { "ability_id": 3140772621 },
+                { "ability_id": 951866250 },
+                { "ability_id": 2533252781 },
+                { "ability_id": 1644605047 },
+                { "ability_id": 112198670 },
+                { "ability_id": 805079544 },
+                { "ability_id": 2820116164 }
+              ]
+            },
+            {
+              "name": "Replacement/Rare items",
+              "mods": [
+                { "ability_id": 709540378 },
+                { "ability_id": 3633614685 },
+                { "ability_id": 1144549437 },
+                { "ability_id": 4075861416 },
+                { "ability_id": 3696726732 },
+                { "ability_id": 3403085434 },
+                { "ability_id": 2447176615 },
+                { "ability_id": 865846625 },
+                { "ability_id": 630839635 },
+                { "ability_id": 493591231 },
+                { "ability_id": 1150006784 },
+                { "ability_id": 2463960640 }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
