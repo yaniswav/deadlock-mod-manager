@@ -17,6 +17,7 @@ import { SearchInput } from "@deadlock-mods/ui/components/search-input";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSteamFriends } from "@/hooks/use-steam-friends";
+import { inviteSteamIds } from "@/lib/squads/invite-steam-ids";
 import { parseSteamProfileReference } from "@/lib/squads/steam-profile-reference";
 import { useInviteSteamFriends } from "@/lib/squads/use-squads";
 import { InviteFriendRow } from "./invite-friend-row";
@@ -64,17 +65,13 @@ export const InviteSteamFriendsDialog = ({
   const visible = candidates.filter((friend) =>
     friend.name.toLowerCase().includes(search),
   );
-  const steamIds = [...selected];
+  const pastedId = parseSteamProfileReference(pasted);
+  const steamIds = inviteSteamIds(selected, pastedId, taken);
   const room = Math.min(
     MAX_FRIEND_INVITATION_BATCH,
     MAX_SQUAD_MEMBERS - invitations.length,
   );
-  const pastedId = parseSteamProfileReference(pasted);
-  const canAdd =
-    pastedId !== null &&
-    !taken.has(pastedId) &&
-    !selected.has(pastedId) &&
-    steamIds.length < room;
+  const canAdd = steamIds.length > selected.size && selected.size < room;
 
   const toggle = (friendId: string, checked: boolean) =>
     setSelected((current) => {
@@ -107,7 +104,10 @@ export const InviteSteamFriendsDialog = ({
             event.preventDefault();
             if (steamIds.length === 0 || steamIds.length > room) return;
             invite.mutate(steamIds, {
-              onSuccess: () => setSelected(new Set()),
+              onSuccess: () => {
+                setSelected(new Set());
+                setPasted("");
+              },
             });
           }}>
           <SentFriendInvitations
@@ -129,7 +129,7 @@ export const InviteSteamFriendsDialog = ({
                 checked
                 disabled={false}
                 key={id}
-                name={friendNames.get(id) ?? id}
+                name={friendNames.get(id)}
                 onCheckedChange={(checked) => toggle(id, checked)}
                 steamId64={id}
               />
