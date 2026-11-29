@@ -87,13 +87,6 @@ export const AdviceCompare = ({
       case "error":
         return failed;
       case "ready":
-        if (rows.length === 0) {
-          return (
-            <p className='text-muted-foreground text-sm'>
-              {t("smartBuilds.items.none")}
-            </p>
-          );
-        }
         return (
           <>
             {result.isStale && result.fetchedAt !== null && (
@@ -105,42 +98,48 @@ export const AdviceCompare = ({
                 })}
               </p>
             )}
-            <div className='flex flex-col'>
-              {rows.map(({ item, boughtAt, soldAt }) => (
-                <div
-                  className='flex items-center gap-4 border-border/50 border-t py-2.5 first:border-t-0'
-                  key={item.id}>
-                  <span className='flex w-40 min-w-0 items-center gap-2'>
-                    <ItemTile className='h-5 w-5 rounded' item={item} />
-                    <span className='truncate font-medium text-[12.5px]'>
-                      {item.name}
+            {rows.length === 0 ? (
+              <p className='text-muted-foreground text-sm'>
+                {t("smartBuilds.items.none")}
+              </p>
+            ) : (
+              <div className='flex flex-col'>
+                {rows.map(({ item, boughtAt, soldAt }) => (
+                  <div
+                    className='flex items-center gap-4 border-border/50 border-t py-2.5 first:border-t-0'
+                    key={item.id}>
+                    <span className='flex w-40 min-w-0 items-center gap-2'>
+                      <ItemTile className='h-5 w-5 rounded' item={item} />
+                      <span className='truncate font-medium text-[12.5px]'>
+                        {item.name}
+                      </span>
                     </span>
-                  </span>
-                  <span className='flex flex-1 items-baseline gap-2.5'>
-                    {boughtAt !== null && (
-                      <span className='font-mono font-semibold text-sm'>
-                        {formatClock(boughtAt)}
-                      </span>
-                    )}
-                    {soldAt !== null && (
-                      <span className='font-mono text-[11px] text-muted-foreground/70'>
-                        {t("stats.match.advice.sold", {
-                          time: formatClock(soldAt),
-                        })}
-                      </span>
-                    )}
-                  </span>
-                  <Delta
-                    good={boughtAt !== null}
-                    text={t(
-                      boughtAt === null
-                        ? "stats.match.advice.notBought"
-                        : "stats.match.advice.bought",
-                    )}
-                  />
-                </div>
-              ))}
-            </div>
+                    <span className='flex flex-1 items-baseline gap-2.5'>
+                      {boughtAt !== null && (
+                        <span className='font-mono font-semibold text-sm'>
+                          {formatClock(boughtAt)}
+                        </span>
+                      )}
+                      {soldAt !== null && (
+                        <span className='font-mono text-[11px] text-muted-foreground/70'>
+                          {t("stats.match.advice.sold", {
+                            time: formatClock(soldAt),
+                          })}
+                        </span>
+                      )}
+                    </span>
+                    <Delta
+                      good={boughtAt !== null}
+                      text={t(
+                        boughtAt === null
+                          ? "stats.match.advice.notBought"
+                          : "stats.match.advice.bought",
+                      )}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
             {result.pick ? (
               <RecommendedBuildCard
                 authorName={result.authorName}

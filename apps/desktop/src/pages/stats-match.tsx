@@ -138,7 +138,7 @@ const MatchBody = ({
         <AdviceSection
           bought={bought}
           itemsById={itemsById}
-          key={match.match_id}
+          key={`${match.match_id}:${me.account_id}`}
           match={match}
           me={me}
           rankAssets={rankAssets}

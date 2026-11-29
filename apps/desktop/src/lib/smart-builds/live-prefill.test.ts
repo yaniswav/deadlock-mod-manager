@@ -173,6 +173,15 @@ describe("applyPrefill", () => {
     ).toEqual({ heroId: 63, enemyIds: [7] });
   });
 
+  it("treats the same enemies in another order as already filled", () => {
+    expect(
+      applyPrefill(
+        { heroId: 63, enemyIds: [1, 13] },
+        { heroId: 63, enemyIds: [13, 1] },
+      ),
+    ).toBeNull();
+  });
+
   it("returns null once the selection already matches, so the banner hides after a click", () => {
     const proposals = [
       { heroId: 63, enemyIds: [13, 1] },
