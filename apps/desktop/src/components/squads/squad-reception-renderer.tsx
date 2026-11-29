@@ -31,6 +31,7 @@ const RECEPTION_INPUTS = [
   "syncServerUrl",
   "memberReception",
   "receptionDefault",
+  "askOnlySquads",
   "onlyWhenOnline",
   "nsfwSettings",
   "allowNsfwFromSquads",

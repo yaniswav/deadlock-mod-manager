@@ -219,6 +219,30 @@ describe("picking a mod's files unattended", () => {
     }
   });
 
+  it("installs only the archives a friend selected, even when every archive holds one VPK", async () => {
+    const singles: ModFileTree = {
+      files: [
+        { ...variant("skin.zip/pak01_dir.vpk"), archive_name: "skin.zip" },
+        { ...variant("other.zip/pak01_dir.vpk"), archive_name: "other.zip" },
+      ],
+      total_files: 2,
+      has_multiple_files: true,
+    };
+    treeOnDisk = singles;
+    for (const shared of [
+      { ...downloaded, installedFileTree: singles },
+      downloaded,
+    ]) {
+      expect(
+        selected(
+          await silentFileTree(shared, undefined, {
+            selectedFiles: ["other.zip"],
+          }),
+        ),
+      ).toEqual(["other.zip/pak01_dir.vpk"]);
+    }
+  });
+
   it("puts the user's own pick before the friend's", async () => {
     const red: ModFileTree = {
       ...VARIANTS,

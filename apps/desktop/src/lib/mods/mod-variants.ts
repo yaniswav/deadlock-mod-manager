@@ -51,13 +51,17 @@ export const vpksPerArchive = (
 };
 
 /**
- * A friend's skin, picked only from what the friend recorded: their VPKs in
- * the archives they name, and the lone VPK of any other archive. Null when an
- * archive holds several VPKs and nothing recorded matches one.
+ * A friend's skin, picked only from what the friend recorded: the archives they
+ * selected when any is on disk, every archive otherwise; inside those, their
+ * VPKs in the archives they name and the lone VPK of any other. Null when such
+ * an archive holds several VPKs and nothing recorded matches one.
  */
 export const friendFileSelection = (
   tree: ModFileTree,
-  selectedVpks: LoadoutMod["selectedVpks"] = [],
+  {
+    selectedFiles = [],
+    selectedVpks = [],
+  }: Pick<LoadoutMod, "selectedFiles" | "selectedVpks">,
 ): ModFileTree | null => {
   const recorded = new Map<string, Set<string>>();
   for (const vpk of selectedVpks) {
@@ -71,16 +75,20 @@ export const friendFileSelection = (
     recorded.set(vpk.archive, paths);
   }
   const perArchive = vpksPerArchive(tree.files);
+  const onDisk = selectedFiles.filter((archive) => perArchive.has(archive));
+  const archives = onDisk.length > 0 ? onDisk : [...perArchive.keys()];
   const files = tree.files.map((file) => {
     const paths = recorded.get(file.archive_name);
     return {
       ...file,
-      is_selected: paths
-        ? paths.has(vpkPathInArchive(file).toLowerCase())
-        : perArchive.get(file.archive_name) === 1,
+      is_selected:
+        archives.includes(file.archive_name) &&
+        (paths
+          ? paths.has(vpkPathInArchive(file).toLowerCase())
+          : perArchive.get(file.archive_name) === 1),
     };
   });
-  const everyArchivePicked = [...perArchive.keys()].every((archive) =>
+  const everyArchivePicked = archives.every((archive) =>
     files.some((file) => file.archive_name === archive && file.is_selected),
   );
   return everyArchivePicked ? { ...tree, files } : null;

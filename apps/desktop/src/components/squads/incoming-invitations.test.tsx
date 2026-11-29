@@ -9,7 +9,6 @@ import en from "@/locales/en.json";
 type Friend = { steamId64: string; name: string };
 type AcceptInput = {
   squadId: string;
-  steamId: string;
   inviterIsFriend: boolean;
 };
 
@@ -109,7 +108,6 @@ describe("incoming invitations", () => {
     join()?.onClick();
     expect(accept.mock.calls[0]?.[0]).toEqual({
       squadId: "squad-1",
-      steamId: ME,
       inviterIsFriend: false,
     });
   });

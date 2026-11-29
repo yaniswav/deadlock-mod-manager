@@ -269,6 +269,7 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
               mod,
               await manifest,
               friend && {
+                selectedFiles: friend.selectedFiles,
                 selectedVpks: friend.selectedVpks,
                 chosen: receptionSession.chosen.get(mod.remoteId),
               },

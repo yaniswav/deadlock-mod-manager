@@ -465,24 +465,48 @@ describe("friendFileSelection", () => {
   it("ticks the friend's VPKs in the archives they name and the lone VPK of any other", () => {
     expect(
       picked(
-        friendFileSelection(variants, [
-          { archive: "skin.zip", path: "blue/PAK01_DIR.vpk" },
-        ]),
+        friendFileSelection(variants, {
+          selectedVpks: [{ archive: "skin.zip", path: "blue/PAK01_DIR.vpk" }],
+        }),
       ),
     ).toEqual(["skin.zip/Blue\\pak01_dir.vpk", "extra.zip/pak02_dir.vpk"]);
   });
 
   it("guesses nothing when a pick between several VPKs is missing or matches none", () => {
-    expect(friendFileSelection(variants, undefined)).toBeNull();
+    expect(friendFileSelection(variants, {})).toBeNull();
     expect(
-      friendFileSelection(variants, [
-        { archive: "skin.zip", path: "Green/pak01_dir.vpk" },
-      ]),
+      friendFileSelection(variants, {
+        selectedVpks: [{ archive: "skin.zip", path: "Green/pak01_dir.vpk" }],
+      }),
     ).toBeNull();
     expect(
-      friendFileSelection(variants, [
-        { archive: "extra.zip", path: "pak02_dir.vpk" },
-      ]),
+      friendFileSelection(variants, {
+        selectedVpks: [{ archive: "extra.zip", path: "pak02_dir.vpk" }],
+      }),
     ).toBeNull();
+  });
+
+  it("keeps to the archives the friend selected when any of them is on disk", () => {
+    const library = downloaded(
+      vpk("a.zip", "a.zip/a.vpk"),
+      vpk("b.zip", "b.zip/b.vpk"),
+      vpk("extras.zip", "extras.zip/one.vpk"),
+      vpk("extras.zip", "extras.zip/two.vpk"),
+    );
+    expect(
+      picked(
+        friendFileSelection(library, {
+          selectedFiles: ["b.zip", "extras.zip"],
+          selectedVpks: [{ archive: "extras.zip", path: "two.vpk" }],
+        }),
+      ),
+    ).toEqual(["b.zip/b.vpk", "extras.zip/two.vpk"]);
+    expect(
+      picked(
+        friendFileSelection(downloaded(vpk("a.zip", "a.zip/a.vpk")), {
+          selectedFiles: ["renamed.zip"],
+        }),
+      ),
+    ).toEqual(["a.zip/a.vpk"]);
   });
 });

@@ -9,11 +9,13 @@ import type { ReceptionMode } from "@/lib/store/slices/sync-server";
 type State = {
   memberReception: Record<string, ReceptionMode>;
   receptionDefault: ReceptionMode | null;
+  askOnlySquads: string[];
   setMemberReception: () => void;
 };
 let state: State = {
   memberReception: {},
   receptionDefault: null,
+  askOnlySquads: [],
   setMemberReception: () => undefined,
 };
 

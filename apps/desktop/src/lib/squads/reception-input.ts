@@ -44,7 +44,7 @@ const memberPriorities = (
 
 export type ReceptionSettings = Pick<
   SyncServerState,
-  "memberReception" | "receptionDefault" | "onlyWhenOnline"
+  "memberReception" | "receptionDefault" | "askOnlySquads" | "onlyWhenOnline"
 >;
 
 type SeenMember = Omit<SquadMemberState, "online"> & {

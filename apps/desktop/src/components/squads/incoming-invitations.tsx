@@ -49,7 +49,6 @@ export const IncomingInvitations = ({
                 accept.mutate(
                   {
                     squadId: invitation.squadId,
-                    steamId,
                     inviterIsFriend: friendName !== null,
                   },
                   { onSuccess: onAccepted },

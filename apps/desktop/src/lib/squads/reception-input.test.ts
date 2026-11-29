@@ -43,6 +43,7 @@ const reception = (
 ): ReceptionSettings => ({
   memberReception,
   receptionDefault: "ask",
+  askOnlySquads: [],
   onlyWhenOnline: true,
   ...overrides,
 });
@@ -155,6 +156,46 @@ describe("squadMembers", () => {
     expect(modes({ receptionDefault: null })).toEqual(["ask", "ask"]);
     expect(modes({ receptionDefault: "ask" })).toEqual(["auto", "ask"]);
     expect(modes({ receptionDefault: "auto" })).toEqual(["auto", "auto"]);
+  });
+
+  it("asks about a member who joined a stranger's squad after the user, and proposes their skin instead of installing it", () => {
+    const squads = [
+      squad("one", [
+        squadMember(ALICE, "2026-10-05T00:00:00.000Z"),
+        squadMember(BOB, "2026-10-06T00:00:00.000Z"),
+      ]),
+    ];
+    const members = squadMembers(
+      squads,
+      SELF,
+      reception(
+        { [memberReceptionKey("one", ALICE)]: "auto" },
+        { receptionDefault: "auto", askOnlySquads: ["one"] },
+      ),
+      NOW,
+    );
+    expect(members.map((member) => member.mode)).toEqual(["auto", "ask"]);
+
+    const bob = members.filter((member) => member.memberId === BOB);
+    const plan = planReconciliation({
+      profileId: createProfileId("p"),
+      members: bob,
+      activeSkins: new Map(),
+      records: [],
+      verdicts: receiverVerdicts(
+        friendSkinHeroes(bob, []),
+        [],
+        [],
+        new Map([listed(`${BOB}-skin`)]),
+      ),
+      allowNsfw: false,
+      gameRunning: false,
+      launching: false,
+      keepOwnSkinHeroes: new Set(),
+      reportedKeys: new Set(),
+      dismissed: new Set(),
+    });
+    expect(plan.map((action) => action.kind)).toEqual(["propose"]);
   });
 
   it("counts members the server saw in the last three minutes as online", () => {

@@ -31,8 +31,8 @@ export type SwapAnalytics = Required<
   >
 >;
 
-/** A friend's skin: the user's own pick from the squad page, then the VPKs the friend shared. */
-type FriendFileChoice = Pick<LoadoutMod, "selectedVpks"> & {
+/** A friend's skin: the user's own pick from the squad page, then the archives and VPKs the friend shared. */
+type FriendFileChoice = Pick<LoadoutMod, "selectedFiles" | "selectedVpks"> & {
   chosen?: ModFileTree;
 };
 
@@ -52,8 +52,8 @@ export const silentFileTree = async (
     const picked = previousInstallSelection(mod, manifest) ?? friend.chosen;
     if (picked) return picked;
     const tree = mod.installedFileTree ?? (await readModFileTree(mod));
-    return requiresFileSelection(tree)
-      ? friendFileSelection(tree, friend.selectedVpks)
+    return requiresFileSelection(tree) || friend.selectedFiles?.length
+      ? friendFileSelection(tree, friend)
       : tree;
   }
   if (mod.installedFileTree) {

@@ -167,30 +167,38 @@ describe("sync server slice", () => {
     );
   });
 
-  it("asks before receiving from a squad joined through a stranger, keeping ignored members ignored", () => {
+  it("asks before receiving from a squad joined through a stranger, later joiners included, keeping ignored members ignored", () => {
     const store = createTestStore();
     const AUTO = "76561198000000002";
     const IGNORED = "76561198000000003";
+    const LATER = "76561198000000004";
     store.getState().setReceptionDefault("auto");
     store.getState().setMemberReception("squad", AUTO, "auto");
     store.getState().setMemberReception("squad", IGNORED, "ignore");
+    store.getState().setMemberReception("other", AUTO, "auto");
 
-    store.getState().askBeforeReceiving("squad", [STEAM_ID, AUTO, IGNORED]);
+    store.getState().askBeforeReceiving("squad");
     const modeOf = (steamId: string) =>
       selectMemberReception(store.getState(), "squad", steamId);
-    expect([modeOf(STEAM_ID), modeOf(AUTO), modeOf(IGNORED)]).toEqual([
-      "ask",
-      "ask",
-      "ignore",
-    ]);
+    expect([
+      modeOf(STEAM_ID),
+      modeOf(AUTO),
+      modeOf(IGNORED),
+      modeOf(LATER),
+    ]).toEqual(["ask", "ask", "ignore", "ask"]);
     expect(selectMemberReception(store.getState(), "other", AUTO)).toBe("auto");
+    expect(selectMemberReception(store.getState(), "other", LATER)).toBe(
+      "auto",
+    );
+
+    store.getState().setMemberReception("squad", LATER, "auto");
+    expect(modeOf(LATER)).toBe("auto");
 
     store.getState().setReceptionDefault("ignore");
-    store.getState().askBeforeReceiving("next", [STEAM_ID]);
-    store.getState().setReceptionDefault("auto");
-    expect(selectMemberReception(store.getState(), "next", STEAM_ID)).toBe(
-      "ignore",
-    );
+    expect(modeOf(STEAM_ID)).toBe("ignore");
+
+    store.getState().setSyncServerUrl("https://other.example.com");
+    expect(store.getState().askOnlySquads).toEqual([]);
   });
 
   it("keeps one record per profile, hero, member and mod, and keeps them across a server change", () => {

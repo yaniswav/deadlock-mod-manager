@@ -37,6 +37,8 @@ export type SyncServerState = {
   syncDisplayName: string | null;
   /** How skins from one squad member are received, keyed by `memberReceptionKey`. */
   memberReception: Record<string, ReceptionMode>;
+  /** Squads joined through a stranger's invitation: a member without their own choice there is asked about, never auto. */
+  askOnlySquads: string[];
   /** Friend skins placed in each profile, saved before their files change. */
   friendSkinRecords: ProvenanceRecord[];
   /** `dismissedKey`s of friend skins the user ignored or took off. */
@@ -67,8 +69,8 @@ export type SyncServerState = {
     steamId: string,
     mode: ReceptionMode,
   ) => void;
-  /** Pins each member to ask, or to ignore when that is their mode already, so nothing of theirs installs unasked. */
-  askBeforeReceiving: (squadId: string, steamIds: readonly string[]) => void;
+  /** Marks the squad ask-only and turns its members already on auto to ask, so nothing there installs unasked. */
+  askBeforeReceiving: (squadId: string) => void;
   /** Adds the record or replaces the one with the same identity. */
   saveFriendSkinRecord: (record: ProvenanceRecord) => void;
   dropFriendSkinRecord: (record: ProvenanceRecord) => void;
@@ -96,15 +98,19 @@ export const squadPickKey = (squadId: string, remoteId: string): string =>
   `${squadId}:${remoteId}`;
 
 export const selectMemberReception = (
-  state: Pick<SyncServerState, "memberReception" | "receptionDefault">,
+  state: Pick<
+    SyncServerState,
+    "memberReception" | "receptionDefault" | "askOnlySquads"
+  >,
   squadId: string,
   steamId: string,
 ): ReceptionMode => {
-  const mode =
-    state.memberReception[memberReceptionKey(squadId, steamId)] ??
-    state.receptionDefault ??
-    DEFAULT_RECEPTION_MODE;
-  return state.receptionDefault === null && mode === "auto" ? "ask" : mode;
+  const chosen = state.memberReception[memberReceptionKey(squadId, steamId)];
+  const mode = chosen ?? state.receptionDefault ?? DEFAULT_RECEPTION_MODE;
+  const askFirst =
+    state.receptionDefault === null ||
+    (chosen === undefined && state.askOnlySquads.includes(squadId));
+  return askFirst && mode === "auto" ? "ask" : mode;
 };
 
 /** Squad skins need the app to show NSFW and the user to have opted in for squads. */
@@ -128,6 +134,7 @@ export const createSyncServerSlice: StateCreator<
   onlyWhenOnline: true,
   syncDisplayName: null,
   memberReception: {},
+  askOnlySquads: [],
   friendSkinRecords: [],
   dismissedFriendSkins: {},
   mainHeroes: [],
@@ -156,6 +163,7 @@ export const createSyncServerSlice: StateCreator<
             onlyWhenOnline: true,
             syncDisplayName: null,
             memberReception: {},
+            askOnlySquads: [],
             friendSkinRecords: state.friendSkinRecords.map((record) =>
               record.swapPending ? { ...record, restoreOnly: true } : record,
             ),
@@ -206,15 +214,22 @@ export const createSyncServerSlice: StateCreator<
       },
     })),
 
-  askBeforeReceiving: (squadId, steamIds) =>
+  askBeforeReceiving: (squadId) =>
     set((state) => {
       const memberReception = { ...state.memberReception };
-      for (const steamId of steamIds) {
-        const key = memberReceptionKey(squadId, steamId);
-        const mode = memberReception[key] ?? state.receptionDefault;
-        memberReception[key] = mode === "ignore" ? "ignore" : "ask";
+      const squadPrefix = memberReceptionKey(squadId, "");
+      for (const [key, mode] of Object.entries(memberReception)) {
+        if (mode === "auto" && key.startsWith(squadPrefix)) {
+          memberReception[key] = "ask";
+        }
       }
-      return { memberReception };
+      return {
+        askOnlySquads: [
+          ...state.askOnlySquads.filter((id) => id !== squadId),
+          squadId,
+        ],
+        memberReception,
+      };
     }),
 
   saveFriendSkinRecord: (record) =>

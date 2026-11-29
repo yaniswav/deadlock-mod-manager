@@ -4,26 +4,20 @@ import { acceptFriendInvitation } from "./squads-api";
 
 type AcceptInvitationInput = {
   squadId: string;
-  steamId: string;
   inviterIsFriend: boolean;
 };
 
 /**
- * Joins the squad. When the inviter is not in the user's Steam friends, the squad's
- * current members are set to ask first, so a stranger's squad never installs skins unasked.
+ * Joins the squad. When the inviter is not in the user's Steam friends, the squad is
+ * marked ask-only before the server adds the user, so a stranger's squad, later joiners
+ * included, never installs skins unasked.
  */
 export const acceptInvitation = async (
   serverOrigin: string,
-  { squadId, steamId, inviterIsFriend }: AcceptInvitationInput,
+  { squadId, inviterIsFriend }: AcceptInvitationInput,
 ): Promise<Squad> => {
-  const squad = await acceptFriendInvitation(serverOrigin, squadId);
   if (!inviterIsFriend) {
-    usePersistedStore.getState().askBeforeReceiving(
-      squad.id,
-      squad.members
-        .map((member) => member.steamId)
-        .filter((memberId) => memberId !== steamId),
-    );
+    usePersistedStore.getState().askBeforeReceiving(squadId);
   }
-  return squad;
+  return acceptFriendInvitation(serverOrigin, squadId);
 };
