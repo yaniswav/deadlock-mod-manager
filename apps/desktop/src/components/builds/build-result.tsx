@@ -17,6 +17,13 @@ export const BuildResult = ({ result, heroName }: BuildResultProps) => {
   const { t } = useTranslation();
   const { itemsById } = useItemCatalog();
 
+  const retry = (
+    <Button onClick={result.refetch} size='sm' variant='outline'>
+      <RefreshCw aria-hidden className='h-3.5 w-3.5' />
+      {t("smartBuilds.retry")}
+    </Button>
+  );
+
   const body = () => {
     switch (result.status) {
       case "idle":
@@ -27,7 +34,9 @@ export const BuildResult = ({ result, heroName }: BuildResultProps) => {
         );
       case "loading":
         return (
-          <p className='flex items-center gap-2 text-muted-foreground text-sm'>
+          <p
+            className='flex items-center gap-2 text-muted-foreground text-sm'
+            role='status'>
             <Loader2 aria-hidden className='h-4 w-4 animate-spin' />
             {t("smartBuilds.loading")}
           </p>
@@ -38,10 +47,7 @@ export const BuildResult = ({ result, heroName }: BuildResultProps) => {
             <p className='text-sm' role='alert'>
               {t("smartBuilds.error")}
             </p>
-            <Button onClick={result.refetch} size='sm' variant='outline'>
-              <RefreshCw aria-hidden className='h-3.5 w-3.5' />
-              {t("smartBuilds.retry")}
-            </Button>
+            {retry}
           </div>
         );
       case "ready":
@@ -60,9 +66,12 @@ export const BuildResult = ({ result, heroName }: BuildResultProps) => {
               </p>
             )}
             {result.hasReservoir && result.pick === null ? (
-              <p className='text-sm' role='alert'>
-                {t("smartBuilds.error")}
-              </p>
+              <div className='flex flex-col items-start gap-3'>
+                <p className='text-sm' role='alert'>
+                  {t("smartBuilds.error")}
+                </p>
+                {retry}
+              </div>
             ) : (
               <RecommendedBuildCard
                 authorName={result.authorName}
@@ -72,9 +81,9 @@ export const BuildResult = ({ result, heroName }: BuildResultProps) => {
               />
             )}
             <section className='flex flex-col gap-3'>
-              <h3 className='font-semibold text-sm'>
+              <h2 className='font-semibold text-sm'>
                 {t("smartBuilds.items.heading")}
-              </h3>
+              </h2>
               {result.keyItems.length === 0 ? (
                 <p className='text-muted-foreground text-sm'>
                   {t("smartBuilds.items.none")}
