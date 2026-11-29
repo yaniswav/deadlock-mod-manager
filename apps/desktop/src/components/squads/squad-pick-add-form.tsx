@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 import { getMod } from "@/lib/api-client";
 import { modDetailQueryKey } from "@/lib/mods/mod-query-cache";
 import { STALE_TIME_API } from "@/lib/query-constants";
-import { pickRemoteId } from "@/lib/squads/pick-search";
+import { parsePickQuery, pickRemoteId } from "@/lib/squads/pick-search";
 import { useAddSquadPick } from "@/lib/squads/use-squads";
 import { SquadPickSearch } from "./squad-pick-search";
 
@@ -52,15 +52,17 @@ export const SquadPickAddForm = ({
     input.success &&
     (squad.picks ?? []).some((pick) => pick.remoteId === input.data.remoteId);
   const problem =
-    remoteId !== null && !input.success
-      ? "invalidLink"
-      : alreadyAdded
-        ? "alreadyAdded"
-        : resolve.isError
-          ? "notFound"
-          : resolve.data?.downloadable === false
-            ? "unavailable"
-            : null;
+    remoteId === null && parsePickQuery(text).kind === "search"
+      ? "chooseResult"
+      : remoteId !== null && !input.success
+        ? "invalidLink"
+        : alreadyAdded
+          ? "alreadyAdded"
+          : resolve.isError
+            ? "notFound"
+            : resolve.data?.downloadable === false
+              ? "unavailable"
+              : null;
 
   return (
     <form
@@ -85,7 +87,6 @@ export const SquadPickAddForm = ({
       }}>
       <div className='grid gap-2 sm:grid-cols-2'>
         <div className='space-y-1'>
-          <Label aria-hidden>{t("squads.picks.search")}</Label>
           <SquadPickSearch
             chosen={chosen !== null}
             onChoose={(mod) => {
