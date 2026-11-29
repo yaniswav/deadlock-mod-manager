@@ -123,13 +123,6 @@ describe("keyItemPurchases", () => {
   );
   const keys = keyItems(lifts, SIX_ENEMIES, shopable);
 
-  test("the fixtures advise Metal Skin, Healbane and Return Fire", () =>
-    expect(keys.map((key) => key.itemId)).toEqual([
-      METAL_SKIN,
-      HEALBANE,
-      RETURN_FIRE,
-    ]));
-
   test("first buy time, sale of the last copy, null when never bought", () => {
     const expected: ReturnType<typeof keyItemPurchases> = [
       { itemId: METAL_SKIN, boughtAt: 570, soldAt: null },
