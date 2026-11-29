@@ -61,6 +61,7 @@ import { useHostedSourcesSync } from "@/hooks/use-hosted-sources-sync";
 import { usePublishGameStatus } from "@/lib/squads/use-publish-game-status";
 import { usePublishMains } from "@/lib/squads/use-publish-mains";
 import { usePublishLoadout } from "@/lib/squads/use-publish-loadout";
+import { useReportPickUses } from "@/lib/squads/use-report-pick-uses";
 import { useSyncJoinLinks } from "@/lib/squads/use-sync-join-links";
 
 interface PendingFontInstall {
@@ -95,6 +96,7 @@ const App = ({ runtime, storage }: AppProps) => {
   usePublishLoadout();
   usePublishGameStatus();
   usePublishMains();
+  useReportPickUses();
   useSyncJoinLinks();
   useIngestToolInit(integrations?.ingestion !== "disabled");
   const { t } = useTranslation();

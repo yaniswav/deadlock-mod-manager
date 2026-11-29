@@ -13,10 +13,12 @@ import {
   type IncomingFriendInvitation,
   incomingFriendInvitationsResponseSchema,
   type JoinSquadInput,
+  type SetPickUsesInput,
   type Squad,
   type SquadInvite,
   squadInviteSchema,
   type UpdateProfileInput,
+  type UpdateSquadPickInput,
   type UpdateStatusInput,
   squadSchema,
   squadsResponseSchema,
@@ -121,6 +123,33 @@ export const removeSquadPick = (
     "DELETE",
     `${squadRoute(squadId)}/picks/${encodeURIComponent(remoteId)}`,
     noContent,
+  );
+
+export const updateSquadPickNote = (
+  serverOrigin: string,
+  squadId: string,
+  remoteId: string,
+  input: UpdateSquadPickInput,
+): Promise<null> =>
+  syncRequest(
+    serverOrigin,
+    "PATCH",
+    `${squadRoute(squadId)}/picks/${encodeURIComponent(remoteId)}`,
+    noContent,
+    input,
+  );
+
+export const setPickUses = (
+  serverOrigin: string,
+  squadId: string,
+  input: SetPickUsesInput,
+): Promise<null> =>
+  syncRequest(
+    serverOrigin,
+    "PUT",
+    `${squadRoute(squadId)}/picks/uses`,
+    noContent,
+    input,
   );
 
 export const inviteSteamFriends = (

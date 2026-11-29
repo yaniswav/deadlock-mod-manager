@@ -27,6 +27,7 @@ import {
   revokeFriendInvitation,
   setSquadSharesSkins,
   updateProfile,
+  updateSquadPickNote,
 } from "./squads-api";
 
 const logger = createLogger("squads");
@@ -109,6 +110,13 @@ export const useAddSquadPick = (serverOrigin: string, squadId: string) =>
 export const useRemoveSquadPick = (serverOrigin: string, squadId: string) =>
   useSquadMutation(serverOrigin, (origin, remoteId: string) =>
     removeSquadPick(origin, squadId, remoteId),
+  );
+
+export const useUpdateSquadPickNote = (serverOrigin: string, squadId: string) =>
+  useSquadMutation(
+    serverOrigin,
+    (origin, { remoteId, note }: { remoteId: string; note: string | null }) =>
+      updateSquadPickNote(origin, squadId, remoteId, { note }),
   );
 
 export const useInviteSteamFriends = (serverOrigin: string, squadId: string) =>

@@ -33,6 +33,17 @@ type PicksState = {
 
 const dismissSquadPick = mock<PicksState["dismissSquadPick"]>(() => undefined);
 const removePick = mock((_remoteId: string) => undefined);
+const updateNote = mock(
+  (
+    _input: { remoteId: string; note: string | null },
+    _options: { onSuccess: () => void },
+  ) => undefined,
+);
+type NoteInputProps = {
+  value: string;
+  onKeyDown: (event: { key: string; preventDefault: () => void }) => void;
+};
+let noteInput: NoteInputProps | undefined;
 let state: PicksState;
 let catalog: Map<string, CatalogMod>;
 let gameRunning: boolean;
@@ -66,6 +77,13 @@ mock.module("@/hooks/use-mod-health", () => ({
 }));
 mock.module("@/lib/squads/use-squads", () => ({
   useRemoveSquadPick: () => ({ mutate: removePick, isPending: false }),
+  useUpdateSquadPickNote: () => ({ mutate: updateNote, isPending: false }),
+}));
+mock.module("@deadlock-mods/ui/components/input", () => ({
+  Input: (props: NoteInputProps) => {
+    noteInput = props;
+    return <input readOnly value={props.value} />;
+  },
 }));
 mock.module("@/components/squads/squad-pick-add-form", () => ({
   SquadPickAddForm: () => null,
@@ -89,6 +107,11 @@ mock.module("@deadlock-mods/ui/components/collapsible", () => ({
   ),
   CollapsibleTrigger: ({ children }: { children: ReactNode }) => children,
 }));
+mock.module("@deadlock-mods/ui/components/avatar", () => ({
+  Avatar: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  AvatarImage: () => null,
+  AvatarFallback: ({ children }: { children: ReactNode }) => <i>{children}</i>,
+}));
 mock.module("@deadlock-mods/ui/components/badge", () => ({
   Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }));
@@ -106,16 +129,22 @@ mock.module("@deadlock-mods/ui/components/button", () => ({
 }));
 
 const { SquadPicks } = await import("./squad-picks");
+const { SquadPickNoteEditor } = await import("./squad-pick-note-editor");
 
 const OWNER = "76561198000000001";
 const ADDER = "76561198000000002";
 const OTHER = "76561198000000003";
 
-const pick = (remoteId: string, note: string | null = null): SquadPick => ({
+const pick = (
+  remoteId: string,
+  note: string | null = null,
+  usedBy?: string[],
+): SquadPick => ({
   remoteId,
   note,
   addedBy: ADDER,
   addedAt: "2026-11-29T00:00:00.000Z",
+  usedBy,
 });
 
 const member = (steamId: string, displayName: string) => ({
@@ -132,7 +161,11 @@ const squadWith = (picks: SquadPick[] | undefined): Squad => ({
   ownerSteamId: OWNER,
   expiresAt: null,
   createdAt: "2026-11-29T00:00:00.000Z",
-  members: [member(OWNER, "Owner"), member(ADDER, "Alex")],
+  members: [
+    member(OWNER, "Owner"),
+    member(ADDER, "Alex"),
+    member(OTHER, "Kai"),
+  ],
   picks,
 });
 
@@ -304,5 +337,74 @@ describe("squad picks", () => {
     render(squad, ADDER);
     clicks.find((click) => click.label === text.remove)?.onClick();
     expect(removePick).toHaveBeenCalledWith("100");
+  });
+
+  it("lists who uses a pick with the user first, and nothing from older servers", () => {
+    expect(render(squadWith([pick("100", null, [ADDER, OTHER])]))).toContain(
+      "Used by You, Alex",
+    );
+    expect(render(squadWith([pick("100", null, [])]))).toContain(
+      text.usedByNobody,
+    );
+    const html = render(squadWith([pick("100")]));
+    expect(html).not.toContain(text.usedByNobody);
+    expect(html).not.toContain("Used by");
+  });
+
+  it("lets only the adder or the owner edit the note, on servers that report users", () => {
+    const squad = squadWith([pick("100", "Try this one", [])]);
+    render(squad, OTHER);
+    expect(labels()).not.toContain(text.editNote);
+    render(squad, OWNER);
+    expect(labels()).toContain(text.editNote);
+    render(squad, ADDER);
+    expect(labels()).toContain(text.editNote);
+
+    render(squadWith([pick("100", "Try this one")]), OWNER);
+    expect(labels()).not.toContain(text.editNote);
+  });
+});
+
+describe("squad pick note editor", () => {
+  const renderEditor = (note: string | null, onClose = () => undefined) => {
+    clicks.length = 0;
+    updateNote.mockClear();
+    renderToStaticMarkup(
+      <I18nextProvider i18n={i18n}>
+        <SquadPickNoteEditor
+          onClose={onClose}
+          pick={pick("100", note, [])}
+          serverOrigin='https://sync.test'
+          squadId='squad-1'
+        />
+      </I18nextProvider>,
+    );
+  };
+  const press = (key: string) =>
+    noteInput?.onKeyDown({ key, preventDefault: () => undefined });
+
+  it("saves the note on Enter or Save, and a blank one as no note", () => {
+    renderEditor("Try this one");
+    press("Enter");
+    expect(updateNote.mock.calls[0]?.[0]).toEqual({
+      remoteId: "100",
+      note: "Try this one",
+    });
+
+    renderEditor("   ");
+    clicks.find((click) => click.label === text.saveNote)?.onClick();
+    expect(updateNote.mock.calls[0]?.[0]).toEqual({
+      remoteId: "100",
+      note: null,
+    });
+  });
+
+  it("closes without saving on Escape or Cancel", () => {
+    const onClose = mock(() => undefined);
+    renderEditor("Try this one", onClose);
+    press("Escape");
+    clicks.find((click) => click.label === text.cancelNote)?.onClick();
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(updateNote).not.toHaveBeenCalled();
   });
 });

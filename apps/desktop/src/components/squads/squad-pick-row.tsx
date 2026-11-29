@@ -1,6 +1,7 @@
 import type { Squad, SquadPick } from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ModButton from "@/components/mod-browsing/mod-button";
 import { useMod } from "@/hooks/use-mod";
@@ -11,7 +12,9 @@ import { useRemoveSquadPick } from "@/lib/squads/use-squads";
 import { usePersistedStore } from "@/lib/store";
 import { selectAllowNsfwFromSquads } from "@/lib/store/slices/sync-server";
 import { SquadPickModLabel } from "./squad-pick-mod-label";
+import { SquadPickNoteEditor } from "./squad-pick-note-editor";
 import { SquadPickThumb } from "./squad-pick-thumb";
+import { SquadPickUsers } from "./squad-pick-users";
 
 type SquadPickRowProps = {
   serverOrigin: string;
@@ -32,6 +35,7 @@ export const SquadPickRow = ({
   const dismiss = usePersistedStore((state) => state.dismissSquadPick);
   const gameRunning = useGameRunning();
   const remove = useRemoveSquadPick(serverOrigin, squad.id);
+  const [editingNote, setEditingNote] = useState(false);
 
   if (mod && mod.isNSFW !== false && !allowNsfw) return null;
 
@@ -43,7 +47,8 @@ export const SquadPickRow = ({
   );
   const installable = !isError && mod?.downloadable === true;
   const pageUrl = !mod && isError ? gameBananaPageUrl(pick.remoteId) : null;
-  const canRemove = pick.addedBy === steamId || squad.ownerSteamId === steamId;
+  const canManage = pick.addedBy === steamId || squad.ownerSteamId === steamId;
+  const canEditNote = canManage && pick.usedBy !== undefined;
 
   return (
     <li className='flex flex-wrap items-center gap-3 py-2'>
@@ -60,7 +65,23 @@ export const SquadPickRow = ({
         <p className='text-muted-foreground text-xs'>
           {t("squads.picks.addedBy", { name: adder })}
         </p>
-        {pick.note && <p className='break-words text-sm'>{pick.note}</p>}
+        {editingNote ? (
+          <SquadPickNoteEditor
+            onClose={() => setEditingNote(false)}
+            pick={pick}
+            serverOrigin={serverOrigin}
+            squadId={squad.id}
+          />
+        ) : (
+          pick.note && <p className='break-words text-sm'>{pick.note}</p>
+        )}
+        {pick.usedBy !== undefined && (
+          <SquadPickUsers
+            members={squad.members}
+            steamId={steamId}
+            usedBy={pick.usedBy}
+          />
+        )}
       </div>
       <div className='ml-auto flex flex-wrap items-center gap-2'>
         {pageUrl && (
@@ -96,7 +117,15 @@ export const SquadPickRow = ({
           variant='ghost'>
           {t("squads.picks.ignore")}
         </Button>
-        {canRemove && (
+        {canEditNote && !editingNote && (
+          <Button
+            onClick={() => setEditingNote(true)}
+            size='sm'
+            variant='ghost'>
+            {t("squads.picks.editNote")}
+          </Button>
+        )}
+        {canManage && (
           <Button
             disabled={remove.isPending}
             onClick={() => remove.mutate(pick.remoteId)}

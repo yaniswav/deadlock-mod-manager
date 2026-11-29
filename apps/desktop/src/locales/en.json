@@ -4621,7 +4621,13 @@
       "addedBy": "Suggested by {{name}}",
       "openOnGameBanana": "Open on GameBanana",
       "ignore": "Ignore",
-      "remove": "Remove"
+      "remove": "Remove",
+      "usedBy": "Used by {{names}}",
+      "usedByNobody": "Nobody uses it yet",
+      "you": "You",
+      "editNote": "Edit note",
+      "saveNote": "Save",
+      "cancelNote": "Cancel"
     },
     "suggest": {
       "action": "Suggest to squad",
