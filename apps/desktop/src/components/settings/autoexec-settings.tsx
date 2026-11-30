@@ -31,6 +31,7 @@ import {
 } from "@/lib/autoexec/autoexec-content";
 import type { FlatAutoexecCommand } from "@/lib/autoexec/predefined-commands";
 import logger from "@/lib/logger";
+import { useUnappliedDrafts } from "@/lib/performance/editor/unapplied-drafts";
 import { STALE_TIME_LOCAL } from "@/lib/query-constants";
 import { AutoexecCommandLibrary } from "./autoexec/autoexec-command-library";
 import { AutoexecEditor } from "./autoexec/autoexec-editor";
@@ -251,6 +252,11 @@ export const AutoexecSettings = () => {
   );
 
   const isDirty = watchedContent !== config?.editable_content;
+  const unsaved = config !== undefined && isDirty;
+  useEffect(() => {
+    useUnappliedDrafts.setState({ autoexecUnsaved: unsaved });
+    return () => useUnappliedDrafts.setState({ autoexecUnsaved: false });
+  }, [unsaved]);
 
   if (isLoading) {
     return (
