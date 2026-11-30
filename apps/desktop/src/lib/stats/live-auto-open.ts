@@ -24,15 +24,17 @@ export const liveTabId = (layout: DashboardLayout): string | null =>
 
 /**
  * Where to take the app for `match`, or `null` to stay put: each match opens
- * the Live tab once, so leaving it during that match is never undone.
+ * the Live tab once, so leaving it during that match is never undone. Leaving
+ * the page would drop unapplied editor drafts, so they keep the app where it is.
  */
 export const liveAutoOpenPath = (
   match: string,
   handled: string | null,
   layout: DashboardLayout,
   location: { pathname: string; search: string },
+  unappliedDrafts: boolean,
 ): string | null => {
-  if (match === handled) return null;
+  if (match === handled || unappliedDrafts) return null;
   const tab = liveTabId(layout);
   if (tab === null) return null;
   if (

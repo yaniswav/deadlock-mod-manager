@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
 import { useLiveMatchDetection } from "@/hooks/use-live-match";
 import { useGameRunning } from "@/hooks/use-mod-health";
+import { useUnappliedDrafts } from "@/lib/performance/editor/unapplied-drafts";
 import { usePersistedStore } from "@/lib/store";
 import { parseLayout } from "@/lib/stats/dashboard/layout";
 import { liveAutoOpenPath, liveMatchToOpen } from "@/lib/stats/live-auto-open";
@@ -35,6 +36,7 @@ export const LiveAutoOpenRenderer = () => {
       handled.current,
       parseLayout(usePersistedStore.getState().statsDashboard).layout,
       locationRef.current,
+      useUnappliedDrafts.getState().unapplied,
     );
     handled.current = candidate;
     if (path !== null) navigateRef.current(path);

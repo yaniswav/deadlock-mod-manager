@@ -94,21 +94,30 @@ describe("liveAutoOpenPath", () => {
   const home = { pathname: "/", search: "" };
 
   it("opens the Live tab for a new match", () => {
-    expect(liveAutoOpenPath("38201445", "1", tabs, home)).toBe(
+    expect(liveAutoOpenPath("38201445", "1", tabs, home, false)).toBe(
       "/stats?tab=live",
     );
   });
 
   it("leaves the player where they went during the same match", () => {
-    expect(liveAutoOpenPath("38201445", "38201445", tabs, home)).toBeNull();
+    expect(
+      liveAutoOpenPath("38201445", "38201445", tabs, home, false),
+    ).toBeNull();
+  });
+
+  it("stays put while the settings editor holds unapplied drafts", () => {
+    expect(liveAutoOpenPath("38201445", "1", tabs, home, true)).toBeNull();
   });
 
   it("stays put on the Live tab or without one", () => {
     expect(
-      liveAutoOpenPath("38201445", null, tabs, {
-        pathname: "/stats",
-        search: "?tab=live",
-      }),
+      liveAutoOpenPath(
+        "38201445",
+        null,
+        tabs,
+        { pathname: "/stats", search: "?tab=live" },
+        false,
+      ),
     ).toBeNull();
     expect(
       liveAutoOpenPath(
@@ -116,6 +125,7 @@ describe("liveAutoOpenPath", () => {
         null,
         layout([{ id: "a", title: null, icon: "chart", widgets: [] }]),
         home,
+        false,
       ),
     ).toBeNull();
   });
