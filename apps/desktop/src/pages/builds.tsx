@@ -4,11 +4,9 @@ import { LivePrefillBanner } from "@/components/builds/live-prefill-banner";
 import PageTitle from "@/components/shared/page-title";
 import { HeroPicker } from "@/components/stats/party/hero-picker";
 import { RankRangePicker } from "@/components/stats/party/rank-range-picker";
-import { useLiveBoard } from "@/hooks/use-live-match";
 import { useHeroCatalog, useRankAssets } from "@/hooks/use-player-stats";
 import { useSmartBuild } from "@/hooks/use-smart-build";
 import { useBuildsPage } from "@/lib/smart-builds/builds-page";
-import { applyPrefill, livePrefill } from "@/lib/smart-builds/live-prefill";
 import { MAX_PARTY_SIZE } from "@/lib/stats/party";
 
 const Builds = () => {
@@ -21,10 +19,7 @@ const Builds = () => {
   const toggleHero = useBuildsPage((state) => state.toggleHero);
   const toggleEnemy = useBuildsPage((state) => state.toggleEnemy);
   const setRankRange = useBuildsPage((state) => state.setRankRange);
-  const fill = useBuildsPage((state) => state.fill);
   const result = useSmartBuild({ heroId, enemyIds, rankRange });
-  const prefill = livePrefill(useLiveBoard(), heroesById, heroByName);
-  const filled = prefill && applyPrefill({ heroId, enemyIds }, prefill);
 
   return (
     <div className='w-full overflow-y-auto px-5 pb-6 [scrollbar-gutter:stable]'>
@@ -39,12 +34,7 @@ const Builds = () => {
           rankAssets={rankAssets.data?.data ?? []}
         />
       </div>
-      {prefill && filled && (
-        <LivePrefillBanner
-          enemyCount={prefill.enemyIds.length}
-          onFill={() => fill(filled)}
-        />
-      )}
+      <LivePrefillBanner heroByName={heroByName} heroesById={heroesById} />
       <div className='grid items-start gap-4 xl:grid-cols-[minmax(0,380px)_1fr]'>
         <div className='flex flex-col gap-4'>
           <HeroPicker
