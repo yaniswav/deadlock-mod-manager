@@ -3,10 +3,14 @@ import { useLocation, useNavigate } from "react-router";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
 import { useLiveMatchDetection } from "@/hooks/use-live-match";
 import { useGameRunning } from "@/hooks/use-mod-health";
-import { useUnappliedDrafts } from "@/lib/performance/editor/unapplied-drafts";
+import { hasUnappliedDrafts } from "@/lib/performance/editor/unapplied-drafts";
 import { usePersistedStore } from "@/lib/store";
 import { parseLayout } from "@/lib/stats/dashboard/layout";
-import { liveAutoOpenPath, liveMatchToOpen } from "@/lib/stats/live-auto-open";
+import {
+  liveAutoOpenPath,
+  liveMatchToOpen,
+  liveTabId,
+} from "@/lib/stats/live-auto-open";
 import { liveBoard } from "@/lib/stats/live-view";
 
 /**
@@ -16,9 +20,12 @@ import { liveBoard } from "@/lib/stats/live-view";
 export const LiveAutoOpenRenderer = () => {
   const statsEnabled = useFeatureEnabled("stats");
   const autoOpenLive = usePersistedStore((state) => state.autoOpenLive);
-  const enabled = statsEnabled && autoOpenLive;
-  const { data } = useLiveMatchDetection(enabled, true);
+  const hasLiveTab = usePersistedStore(
+    (state) => liveTabId(parseLayout(state.statsDashboard).layout) !== null,
+  );
   const gameRunning = useGameRunning();
+  const enabled = statsEnabled && autoOpenLive && hasLiveTab && gameRunning;
+  const { data } = useLiveMatchDetection(enabled, true);
   const candidate = liveMatchToOpen(liveBoard(data, gameRunning, Date.now()));
   const handled = useRef<string | null>(null);
   // Both change identity on every route change; refs keep the effect on the match.
@@ -36,7 +43,7 @@ export const LiveAutoOpenRenderer = () => {
       handled.current,
       parseLayout(usePersistedStore.getState().statsDashboard).layout,
       locationRef.current,
-      useUnappliedDrafts.getState().unapplied,
+      hasUnappliedDrafts(),
     );
     handled.current = candidate;
     if (path !== null) navigateRef.current(path);
