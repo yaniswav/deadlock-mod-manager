@@ -47,6 +47,7 @@ import {
 } from "@/components/my-mods/mod-order-row";
 import { useAnalyticsContext } from "@/contexts/analytics-context";
 import { restrictToVerticalAxis } from "@/lib/mods/load-order-drag";
+import { useUnappliedDrafts } from "@/lib/performance/editor/unapplied-drafts";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import type { ModVpkFiles } from "@/types/generated/ModVpkFiles";
@@ -198,6 +199,11 @@ export const ModOrderingDialog = ({
   const changeCount =
     orderedMods.filter((mod, index) => shiftOf(mod.remoteId, index) !== 0)
       .length + changedFileMods.length;
+  const unsaved = Boolean(open) && isDirty;
+  useEffect(() => {
+    useUnappliedDrafts.setState({ modOrderUnsaved: unsaved });
+    return () => useUnappliedDrafts.setState({ modOrderUnsaved: false });
+  }, [unsaved]);
 
   const query = search.trim().toLowerCase();
   const visibleMods = query
