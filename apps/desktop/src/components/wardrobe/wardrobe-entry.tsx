@@ -1,10 +1,12 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { ArrowRight, Shirt } from "@deadlock-mods/ui/icons";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useGameRunning } from "@/hooks/use-mod-health";
 import { HOT_SWAP_TOGGLE_ID } from "@/lib/squads/hot-swap-toggle";
 import { usePersistedStore } from "@/lib/store";
+import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
 
 interface WardrobeEntryProps {
   /** Hides the entry unless the wardrobe can be used right now. */
@@ -19,6 +21,8 @@ export const WardrobeEntry = ({
   const navigate = useNavigate();
   const enabled = usePersistedStore((state) => state.hotSwapEnabled);
   const gameRunning = useGameRunning();
+  const showWardrobe = useWardrobeDialog((s) => s.show);
+  const openRef = useRef<HTMLButtonElement>(null);
   const state = !enabled ? "off" : gameRunning ? "ready" : "closed";
   if (onlyWhenReady && state !== "ready") return null;
 
@@ -46,7 +50,8 @@ export const WardrobeEntry = ({
       ) : (
         <Button
           icon={<ArrowRight />}
-          onClick={() => navigate("/wardrobe")}
+          onClick={() => showWardrobe(openRef.current ?? undefined)}
+          ref={openRef}
           variant={state === "ready" ? "default" : "outline"}>
           {t("wardrobe.entry.open")}
         </Button>
