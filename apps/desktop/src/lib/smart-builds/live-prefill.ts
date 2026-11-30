@@ -1,6 +1,7 @@
 import type { DeadlockHero } from "@/lib/deadlock-api";
 import { MAX_PARTY_SIZE } from "@/lib/stats/party";
 import type { LiveBoard } from "@/lib/stats/live-view";
+import type { LiveScoreboard } from "@/types/generated/LiveScoreboard";
 import type { LiveScoreboardPlayer } from "@/types/generated/LiveScoreboardPlayer";
 
 export interface BuildSelection {
@@ -11,6 +12,8 @@ export interface BuildSelection {
 const localIn = (side: LiveScoreboardPlayer[]) =>
   side.find((player) => player.isLocal);
 
+type HeroByName = (name: string) => DeadlockHero | undefined;
+
 /**
  * What the live board says about the Builds page's pickers, or `null` when it
  * cannot tell. `heroId` is `null` when only the enemies were recognised.
@@ -18,11 +21,18 @@ const localIn = (side: LiveScoreboardPlayer[]) =>
 export const livePrefill = (
   live: LiveBoard,
   heroesById: Map<number, DeadlockHero>,
-  heroByName: (name: string) => DeadlockHero | undefined,
-): BuildSelection | null => {
-  const { board, phase } = live;
-  if (!board || (phase !== "pregame" && phase !== "inProgress")) return null;
+  heroByName: HeroByName,
+): BuildSelection | null =>
+  live.board && (live.phase === "pregame" || live.phase === "inProgress")
+    ? boardPrefill(live.board, heroesById, heroByName)
+    : null;
 
+/** {@link livePrefill} for a board already known to be the match on screen. */
+export const boardPrefill = (
+  board: LiveScoreboard,
+  heroesById: Map<number, DeadlockHero>,
+  heroByName: HeroByName,
+): BuildSelection | null => {
   // `friendly` is the Hidden King until the local player appears, so only
   // the local player tells the sides apart.
   const local = localIn(board.friendly) ?? localIn(board.enemy);
