@@ -61,9 +61,8 @@ export const WardrobeSkinCard = ({
     inPool: false,
     canPool: false,
     disabled: card.availability !== "ready",
-    onWear: () => {
-      if (!card.selected) onPick();
-    },
+    // Picking the worn skin again still counts: it keeps a friend's skin off.
+    onWear: onPick,
     badge: <CardBadge card={card} />,
     mediaClassName: MEDIA,
   };

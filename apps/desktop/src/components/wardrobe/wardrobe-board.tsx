@@ -41,13 +41,20 @@ export const WardrobeBoard = () => {
   const isHeroAvailable = useIsHeroAvailable();
   const [chosenHero, setChosenHero] = useState<string | null>(null);
 
-  // Same hero keys as the next-match engine: skins only, every listed mod.
+  // The next-match engine's grouping, so "Now" still sees a worn skin the
+  // lists hide; hidden skins are only left out of what is drawn.
   const groups = useMemo(
     () =>
-      groupModsByHero(filterHiddenNSFWItems(localMods, hideNSFW) ?? [], {
-        includeExtras: false,
-        hidden: new Set(Object.keys(hiddenHeroMods)),
-      }),
+      groupModsByHero(localMods, { includeExtras: false, hidden: new Set() }),
+    [localMods],
+  );
+  const visible = useMemo(
+    () =>
+      new Set(
+        (filterHiddenNSFWItems(localMods, hideNSFW) ?? [])
+          .filter((mod) => !hiddenHeroMods[mod.remoteId])
+          .map((mod) => mod.remoteId),
+      ),
     [localMods, hideNSFW, hiddenHeroMods],
   );
   const heroes = useMemo(
@@ -56,11 +63,14 @@ export const WardrobeBoard = () => {
         Object.values(DeadlockHeroes).filter(isHeroAvailable),
         new Map(
           [...groups]
-            .filter(([, group]) => group.skins.length > 0)
-            .map(([hero, group]) => [hero, group.skins.length]),
+            .map(([hero, group]): [string, number] => [
+              hero,
+              group.skins.filter((mod) => visible.has(mod.remoteId)).length,
+            ])
+            .filter(([, count]) => count > 0),
         ),
       ),
-    [groups, isHeroAvailable],
+    [groups, visible, isHeroAvailable],
   );
   const picks = useMemo(
     () =>
@@ -173,7 +183,7 @@ export const WardrobeBoard = () => {
           icon={<Unplug className='h-6 w-6' />}
           title={t("wardrobe.unmounted.title")}
         />
-      ) : skins.length === 0 ? (
+      ) : !skins.some((mod) => visible.has(mod.remoteId)) ? (
         <WardrobeNotice
           action={
             <Button icon={<Plus />} onClick={browseSkins}>
@@ -186,19 +196,23 @@ export const WardrobeBoard = () => {
         />
       ) : (
         <div className='grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3'>
-          {state.cards.map((card) => (
-            <WardrobeSkinCard
-              card={card}
-              hero={hero}
-              key={card.remoteId ?? "default"}
-              mod={
-                card.remoteId === null
-                  ? null
-                  : (modById.get(card.remoteId) ?? null)
-              }
-              onPick={() => pick.mutate({ hero, remoteId: card.remoteId })}
-            />
-          ))}
+          {state.cards
+            .filter(
+              (card) => card.remoteId === null || visible.has(card.remoteId),
+            )
+            .map((card) => (
+              <WardrobeSkinCard
+                card={card}
+                hero={hero}
+                key={card.remoteId ?? "default"}
+                mod={
+                  card.remoteId === null
+                    ? null
+                    : (modById.get(card.remoteId) ?? null)
+                }
+                onPick={() => pick.mutate({ hero, remoteId: card.remoteId })}
+              />
+            ))}
         </div>
       )}
     </div>
