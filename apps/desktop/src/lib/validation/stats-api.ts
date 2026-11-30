@@ -325,6 +325,59 @@ export const heroCounterStatsSchema = z.object({
   enemy_networth: count,
 });
 
+/** Matches where one hero bought an item against the enemy hero in `bucket`. */
+export const enemyItemStatsSchema = z.object({
+  item_id: z.number(),
+  bucket: z.number(),
+  matches: count,
+});
+
+export const heroMatchupCountSchema = z.object({
+  hero_id: z.number(),
+  enemy_hero_id: z.number(),
+  matches_played: count,
+});
+
+export const heroBuildStatsSchema = z.object({
+  hero_id: z.number(),
+  hero_build_id: z.number(),
+  wins: count,
+  matches: count,
+});
+
+const buildModSchema = z.object({ ability_id: z.number() });
+
+/** Mods are validated one by one, so a single odd entry does not drop the build. */
+const buildModCategorySchema = z.object({
+  name: z.string().nullish().default(null).catch(null),
+  mods: z
+    .array(jsonValueSchema)
+    .nullish()
+    .transform((mods) =>
+      (mods ?? []).flatMap((mod) => {
+        const parsed = buildModSchema.safeParse(mod);
+        return parsed.success ? [parsed.data] : [];
+      }),
+    ),
+});
+
+export const communityBuildSchema = z.object({
+  hero_build: z.object({
+    hero_id: z.number(),
+    hero_build_id: z.number(),
+    name: text,
+    version: count,
+    last_updated_timestamp: count,
+    author_account_id: z.number().nullish().default(null).catch(null),
+    details: z.object({
+      mod_categories: z
+        .array(buildModCategorySchema)
+        .nullish()
+        .transform((categories) => categories ?? []),
+    }),
+  }),
+});
+
 /** How often a set of heroes won on one team. */
 export const heroCombStatsSchema = z.object({
   hero_ids: z.array(z.number()),
@@ -356,3 +409,7 @@ export type SeasonInterval = z.infer<typeof seasonIntervalSchema>;
 export type RankedSeason = z.infer<typeof rankedSeasonSchema>;
 export type HeroCounterStats = z.infer<typeof heroCounterStatsSchema>;
 export type HeroCombStats = z.infer<typeof heroCombStatsSchema>;
+export type EnemyItemStats = z.infer<typeof enemyItemStatsSchema>;
+export type HeroMatchupCount = z.infer<typeof heroMatchupCountSchema>;
+export type HeroBuildStats = z.infer<typeof heroBuildStatsSchema>;
+export type CommunityBuild = z.infer<typeof communityBuildSchema>;

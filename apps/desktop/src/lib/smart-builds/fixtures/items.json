@@ -1,0 +1,1551 @@
+[
+  {
+    "id": 1009965641,
+    "name": "Monster Rounds",
+    "class_name": "upgrade_non_player_bonus",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {}
+  },
+  {
+    "id": 709540378,
+    "name": "Cultist Sacrifice",
+    "class_name": "upgrade_non_player_bonus_sacrifice",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Target an enemy NPC and consume it for 170% Bonus Souls and grants a powerful long lasting buff."
+    }
+  },
+  {
+    "id": 2064029594,
+    "name": "Opening Rounds",
+    "class_name": "upgrade_pristine_emblem",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "TechResist": { "value": null } },
+    "description": {
+      "desc": "Your attacks have additional Weapon Damage against enemies above 50% health ."
+    }
+  },
+  {
+    "id": 3077079169,
+    "name": "High-Velocity Rounds",
+    "class_name": "upgrade_high_velocity_mag",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {}
+  },
+  {
+    "id": 1437614329,
+    "name": "Melee Lifesteal",
+    "class_name": "upgrade_lifestrike_gauntlets",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Your next Melee attack heals you . This heal is 30% effective vs non-heroes. Cooldown is 1.5x as long for Light Melee hits."
+    }
+  },
+  {
+    "id": 4204808176,
+    "name": "Rebuttal",
+    "class_name": "upgrade_melee_rebuttal",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "On a successful Parry against an enemy Hero, Heal yourself for the damage parried and returns that damage to the target, and temporarily gain increased damage."
+    }
+  },
+  {
+    "id": 1414025773,
+    "name": "Counterspell",
+    "class_name": "upgrade_counterspell",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["anti_cc"],
+    "properties": {},
+    "description": {
+      "desc": "Your next parry protects you from the damage and effects of enemy abilities and items . On a successful spell parry heal and gain move speed and Spirit ."
+    }
+  },
+  {
+    "id": 3791587546,
+    "name": "Weighted Shots",
+    "class_name": "upgrade_weighted_shots",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {
+      "StatusResistancePercent": { "value": "22" },
+      "TechResist": { "value": "0" }
+    },
+    "description": {
+      "desc": "Your bullets build up a Movement Slow on enemies."
+    }
+  },
+  {
+    "id": 1342610602,
+    "name": "Close Quarters",
+    "class_name": "upgrade_close_range",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["weapon_range"],
+    "properties": {},
+    "description": {
+      "desc": "Deal additional Weapon Damage when in close range to your target."
+    }
+  },
+  {
+    "id": 393974127,
+    "name": "Slowing Bullets",
+    "class_name": "upgrade_slowing_bullets",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Your bullets build up a Movement Slow on enemies."
+    }
+  },
+  {
+    "id": 2037039379,
+    "name": "Inhibitor",
+    "class_name": "upgrade_inhibitor",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "HealAmpReceivePenaltyPercent": { "value": "-40" } },
+    "description": {
+      "desc": "Your bullets build up to reduce the target's outgoing damage and apply healing reduction ."
+    }
+  },
+  {
+    "id": 1144549437,
+    "name": "Spirit Shredder",
+    "class_name": "upgrade_tech_defense_shredders",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Your bullets apply a debuff that reduces the Spirit Resist of the target and grants you and your allies Spirit Lifesteal against them."
+    }
+  },
+  {
+    "id": 619484391,
+    "name": "Silence Wave",
+    "class_name": "upgrade_targeted_silence",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Launch an expanding projectile which Silences enemies for a short duration and deals impact damage. Silence does not interrupt channeling abilities."
+    }
+  },
+  {
+    "id": 1113837674,
+    "name": "Silencer",
+    "class_name": "upgrade_proc_silence",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "TechResist": { "value": "12" } },
+    "description": {
+      "desc": "Your bullets build up to a Silence . Victims are immune to the build up for 10s after silence expires."
+    }
+  },
+  {
+    "id": 1414319208,
+    "name": "Berserker",
+    "class_name": "upgrade_berserker",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["weapon_damage"],
+    "properties": { "BulletResist": { "value": "8" } },
+    "description": {
+      "desc": "Your Weapon Damage increases as you take sustained damage."
+    }
+  },
+  {
+    "id": 1282141666,
+    "name": "Siphon Bullets",
+    "class_name": "upgrade_siphon_bullets",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["healing", "spirit_additional_damage_pct", "hp"],
+    "properties": { "BulletResist": { "value": "10" } },
+    "description": {
+      "passive": "Your bullets temporarily steal Max HP from enemies. Enemies regain their stolen health when the debuff expires."
+    }
+  },
+  {
+    "id": 2010028405,
+    "name": "Headshot Booster",
+    "class_name": "upgrade_headshot_booster",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Your next headshot against an enemy Hero deals bonus weapon damage ."
+    }
+  },
+  {
+    "id": 4053935515,
+    "name": "Headhunter",
+    "class_name": "upgrade_headhunter",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Your next headshot against an enemy Hero deals bonus weapon damage , heal you, and briefly grants bonus move speed ."
+    }
+  },
+  {
+    "id": 4075861416,
+    "name": "Spirit Rend",
+    "class_name": "upgrade_spellslinger_headshots",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {}
+  },
+  {
+    "id": 3884003354,
+    "name": "Crippling Headshot",
+    "class_name": "upgrade_banshee_slugs",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "HealAmpReceivePenaltyPercent": { "value": "-40" } },
+    "description": {
+      "desc": "Landing a Headshot will reduce their Bullet, Spirit Resist, and Incoming Healing ."
+    }
+  },
+  {
+    "id": 395867183,
+    "name": "Mystic Shot",
+    "class_name": "upgrade_crackshot",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": { "desc": "Your next bullet deals bonus spirit damage ." }
+  },
+  {
+    "id": 2095565695,
+    "name": "Point Blank",
+    "class_name": "upgrade_close_quarter_combat",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "When in close range to your target, gain Weapon Damage and your bullets apply a Movement Slow ."
+    }
+  },
+  {
+    "id": 3696726732,
+    "name": "Toxic Bullets",
+    "class_name": "upgrade_toxic_bullets",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "HealAmpReceivePenaltyPercent": { "value": "-40" } },
+    "description": {
+      "desc": "Your bullets build up a Bleed on enemies, causing them to lose a percentage of their Max Health over time. Also reduces Incoming Healing on the bleeding target."
+    }
+  },
+  {
+    "id": 2480592370,
+    "name": "Ricochet",
+    "class_name": "upgrade_ricochet",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Your bullets will ricochet on enemies near your target, applying any bullet procs and dealing a percentage of the original damage."
+    }
+  },
+  {
+    "id": 3633614685,
+    "name": "Extra Health",
+    "class_name": "upgrade_health",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {}
+  },
+  {
+    "id": 1047818222,
+    "name": "Debuff Reducer",
+    "class_name": "upgrade_debuff_reducer",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "StatusResistancePercent": { "value": "25" } },
+    "description": {
+      "desc": "Reduces the duration of all negative effects applied to you."
+    }
+  },
+  {
+    "id": 3731635960,
+    "name": "Dispel Magic",
+    "class_name": "upgrade_reduce_debuff_duration",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["debuff_resist"],
+    "properties": { "TechResist": { "value": "10" } },
+    "description": {
+      "active": "Purge all non-ultimate negative effects currently applied to you. If any effects were removed, heal yourself and gain a move speed bonus . Cannot be used while Stunned or Slept."
+    }
+  },
+  {
+    "id": 2163598980,
+    "name": "Spirit Resilience",
+    "class_name": "upgrade_tech_purge",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "TechResist": { "value": "30" } },
+    "description": {
+      "desc": "When below 50% health , gain additional Spirit Resist."
+    }
+  },
+  {
+    "id": 3140772621,
+    "name": "Bullet Resilience",
+    "class_name": "upgrade_improved_bullet_armor",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "BulletResist": { "value": "35" } },
+    "description": {
+      "desc": "When below 50% health , gain additional Bullet Resist ."
+    }
+  },
+  {
+    "id": 1378931225,
+    "name": "Metal Skin",
+    "class_name": "upgrade_metal_skin",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "BulletResist": { "value": "12" } },
+    "description": { "desc": "Become immune to bullets ." }
+  },
+  {
+    "id": 865846625,
+    "name": "Leech",
+    "class_name": "upgrade_damage_recycler",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Reduces the effect of enemy applied healing reduction ."
+    }
+  },
+  {
+    "id": 3399065363,
+    "name": "Sprint Boots",
+    "class_name": "upgrade_sprint_booster",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {}
+  },
+  {
+    "id": 3074274290,
+    "name": "Trophy Collector",
+    "class_name": "upgrade_trophy_collector",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["spirit_range"],
+    "properties": {},
+    "description": {
+      "desc": "Whenever you score an assist or kill , gain extra sprint , ability range and passive soul generation . This effect stacks and persists through death."
+    }
+  },
+  {
+    "id": 2447176615,
+    "name": "Enduring Speed",
+    "class_name": "upgrade_cardio_calibrator",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Reduces the effect of enemy Move Speed penalties."
+    }
+  },
+  {
+    "id": 334300056,
+    "name": "Stamina Mastery",
+    "class_name": "upgrade_superior_stamina",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "passive": "Allows an additional use of Air Jump or Air Dash before landing."
+    }
+  },
+  {
+    "id": 668299740,
+    "name": "Rapid Rounds",
+    "class_name": "upgrade_rapid_rounds",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {}
+  },
+  {
+    "id": 4139877411,
+    "name": "Extra Stamina",
+    "class_name": "upgrade_improved_stamina",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {}
+  },
+  {
+    "id": 2481177645,
+    "name": "Hunter's Aura",
+    "class_name": "upgrade_bullet_armor_reduction_aura",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["bullet_vuln"],
+    "properties": { "FireRateSlow": { "value": "15" } },
+    "description": {
+      "desc": "Reduces nearby enemies' Bullet Resist and Fire Rate . If there is only one enemy hero nearby, this effect is doubled ."
+    }
+  },
+  {
+    "id": 1672893796,
+    "name": "Grit",
+    "class_name": "upgrade_grit",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": { "desc": "Gain a Barrier for a short duration." }
+  },
+  {
+    "id": 805079544,
+    "name": "Weapon Shielding",
+    "class_name": "upgrade_weapon_shielding",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "BulletResist": { "value": "18" } },
+    "description": {
+      "desc": "Gain a Barrier whenever you take significant weapon damage from enemy Heroes in a small time frame."
+    }
+  },
+  {
+    "id": 112198670,
+    "name": "Spirit Shielding",
+    "class_name": "upgrade_spirit_bubble",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "TechResist": { "value": "15" } },
+    "description": {
+      "desc": "Gain a Barrier whenever you take significant spirit damage from enemy Heroes in a small time frame."
+    }
+  },
+  {
+    "id": 1235347618,
+    "name": "Battle Vest",
+    "class_name": "upgrade_regenerating_bullet_shield",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "BulletResist": { "value": "18" } },
+    "description": {
+      "desc": "While you are above 65% health , gain weapon damage and bonus fire rate ."
+    }
+  },
+  {
+    "id": 3970837787,
+    "name": "Enchanter's Emblem",
+    "class_name": "upgrade_magic_shield",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "TechResist": { "value": "18" } },
+    "description": {
+      "desc": "While you are above 65% health , gain bonus Spirit and Cooldown Reduction ."
+    }
+  },
+  {
+    "id": 968099481,
+    "name": "Extra Spirit",
+    "class_name": "upgrade_improved_spirit",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {}
+  },
+  {
+    "id": 7409189,
+    "name": "Improved Spirit",
+    "class_name": "upgrade_soaring_spirit",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {}
+  },
+  {
+    "id": 2226497419,
+    "name": "Spiritual Overflow",
+    "class_name": "upgrade_tech_overflow",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Gain bonus Fire Rate , Spirit Power and Spirit Lifesteal by charging up when shooting heroes."
+    }
+  },
+  {
+    "id": 3361075077,
+    "name": "Return Fire",
+    "class_name": "upgrade_return_fire",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {
+      "BulletDamageReflectedPct": { "value": "65" },
+      "SpiritDamageReflectedPct": { "value": "25" },
+      "BulletResist": { "value": "10" }
+    },
+    "description": {
+      "desc": "Automatically fire a bullet towards any attacker who damages you with their abilities or weapon."
+    }
+  },
+  {
+    "id": 1193964439,
+    "name": "Greater Expansion",
+    "class_name": "upgrade_tech_range",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "TechResist": { "value": "10" } },
+    "description": {
+      "desc": "Increases the range and effect radius of your abilities and items."
+    }
+  },
+  {
+    "id": 754480263,
+    "name": "Mystic Expansion",
+    "class_name": "upgrade_magic_reach",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Imbue an ability to increase its range and effect radius ."
+    }
+  },
+  {
+    "id": 3776945997,
+    "name": "Extra Charge",
+    "class_name": "upgrade_extra_charge",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {}
+  },
+  {
+    "id": 876563814,
+    "name": "Spirit Lifesteal",
+    "class_name": "upgrade_health_stealing_magic",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {}
+  },
+  {
+    "id": 2971868509,
+    "name": "Bullet Resist Shredder",
+    "class_name": "upgrade_bullet_resist_shredder",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "BulletResist": { "value": "9" } },
+    "description": {
+      "desc": "Reduces Bullet Resist on enemies when you deal spirit damage ."
+    }
+  },
+  {
+    "id": 1998374645,
+    "name": "Mystic Burst",
+    "class_name": "upgrade_magic_burst",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Charges up over time with bonus spirit damage , causing abilities dealing more than 80 damage to deal additional damage."
+    }
+  },
+  {
+    "id": 2121044373,
+    "name": "Tankbuster",
+    "class_name": "upgrade_magic_shock",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["spirit_additional_damage_pct"],
+    "properties": {},
+    "description": {
+      "desc": "Charges up over time with bonus spirit damage , causing abilities dealing more than 165 damage to deal additional damage. Ignores Spirit Resistance."
+    }
+  },
+  {
+    "id": 2081037738,
+    "name": "Mystic Vulnerability",
+    "class_name": "upgrade_magic_vulnerability",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "TechResist": { "value": "8" } },
+    "description": {
+      "desc": "When an enemy takes spirit damage , they have their spirit resist reduced."
+    }
+  },
+  {
+    "id": 2603935618,
+    "name": "Healbane",
+    "class_name": "upgrade_healbane",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "HealAmpReceivePenaltyPercent": { "value": "-35" } },
+    "description": {
+      "desc": "Your spirit damage reduces the enemy's Incoming Healing . If an enemy hero dies under this effect, you receive a large heal."
+    }
+  },
+  {
+    "id": 1102081447,
+    "name": "Mystic Slow",
+    "class_name": "upgrade_magic_slow",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "When the target takes spirit damage , they have their Move Speed reduced."
+    }
+  },
+  {
+    "id": 3005970438,
+    "name": "Escalating Exposure",
+    "class_name": "upgrade_escalating_exposure",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "TechResist": { "value": "17" } },
+    "description": {
+      "desc": "Dealing spirit damage applies a stacking Spirit Amp that increases your spirit damage to the target."
+    }
+  },
+  {
+    "id": 787198704,
+    "name": "Rapid Recharge",
+    "class_name": "upgrade_rapid_recharge",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {}
+  },
+  {
+    "id": 424779525,
+    "name": "Omnicharge Signet",
+    "class_name": "upgrade_omnicharge_pendant",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Imbue any active non-ultimate ability with Bonus Ability Charges . Already charged abilities receive more bonus charges."
+    }
+  },
+  {
+    "id": 380806748,
+    "name": "Compress Cooldown",
+    "class_name": "upgrade_magic_tempo",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": { "desc": "Imbue an ability to reduce its Cooldown ." }
+  },
+  {
+    "id": 3261353684,
+    "name": "Superior Cooldown",
+    "class_name": "upgrade_cooldown_reduction",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": { "desc": "Reduces the Cooldown of your abilities." }
+  },
+  {
+    "id": 915014646,
+    "name": "Transcendent Cooldown",
+    "class_name": "upgrade_transcendent_cooldown",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Reduces the Cooldown of your abilities and items."
+    }
+  },
+  {
+    "id": 1813726886,
+    "name": "Slowing Hex",
+    "class_name": "upgrade_containment",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["status_grounded"],
+    "properties": {},
+    "description": {
+      "desc": "Slows movement of enemy target. Also Silences their movement-based items and abilities . Increases the target's gravity. Does not affect target's stamina usage."
+    }
+  },
+  {
+    "id": 1219329868,
+    "name": "Spirit Sap",
+    "class_name": "upgrade_spirit_sap",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Target an enemy to reduce their Spirit Resist and Spirit Power ."
+    }
+  },
+  {
+    "id": 2142980412,
+    "name": "Focus Lens",
+    "class_name": "upgrade_focus_lens",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Target an enemy to Silence them. A portion of all damage dealt during the silence gets applied to the target when the silence wears off."
+    }
+  },
+  {
+    "id": 2922054143,
+    "name": "Rusted Barrel",
+    "class_name": "upgrade_withering_whip",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "FireRateSlow": { "value": "32" } },
+    "description": {
+      "desc": "Target an enemy to reduce their Fire Rate and Bullet Resistance ."
+    }
+  },
+  {
+    "id": 2061878743,
+    "name": "Disarming Hex",
+    "class_name": "upgrade_greater_withering_whip",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Disarms enemy target and reduces their Bullet Resist ."
+    }
+  },
+  {
+    "id": 3144988365,
+    "name": "Decay",
+    "class_name": "upgrade_rupture",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "HealAmpReceivePenaltyPercent": { "value": "-55" } },
+    "description": {
+      "desc": "Inflict damage over time to a target, dealing damage based on their current health. Decay's damage is non-lethal and does not apply item procs."
+    }
+  },
+  {
+    "id": 2417568017,
+    "name": "Scourge",
+    "class_name": "upgrade_discord",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {
+      "TechResist": { "value": "40" },
+      "StatusResistancePercent": { "value": "20" }
+    },
+    "description": {
+      "desc": "Apply Spirit Resist , Debuff Resist and an aura on a friendly target that deals damage to enemies proportional to their max health. Existing debuffs on the target are reduced. Can be self cast."
+    }
+  },
+  {
+    "id": 1254091416,
+    "name": "Knockdown",
+    "class_name": "upgrade_target_stun",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["status_grounded"],
+    "properties": {},
+    "description": {
+      "desc": "Apply a Stun after 2s . Stun duration is increased against airborne targets. Increases the target's gravity for the duration of the stun."
+    }
+  },
+  {
+    "id": 1371725689,
+    "name": "Phantom Strike",
+    "class_name": "upgrade_phantom_strike",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["teleport", "status_grounded"],
+    "properties": {},
+    "description": {
+      "desc": "Teleport to an enemy target and pull them to the ground. Dealing damage , Move speed reduction and Disarm ."
+    }
+  },
+  {
+    "id": 3270001687,
+    "name": "Warp Stone",
+    "class_name": "upgrade_warp_stone",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["teleport"],
+    "properties": { "BulletResist": { "value": "30" } },
+    "description": {
+      "desc": "Teleport straight ahead, gaining Bullet Resist ."
+    }
+  },
+  {
+    "id": 1152158042,
+    "name": "Vortex Web",
+    "class_name": "upgrade_aoe_root",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "active": "Throw a vacuum grenade, pulling all enemies into a small area and applying Slowing Hex . Alt Cast to Target Unit Directly."
+    }
+  },
+  {
+    "id": 677738769,
+    "name": "Refresher",
+    "class_name": "upgrade_ability_refresher",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {
+      "TechResist": { "value": "14" },
+      "BulletResist": { "value": "15" }
+    },
+    "description": {
+      "desc": "Reset the cooldown of all your abilities and restore all your charges ."
+    }
+  },
+  {
+    "id": 630839635,
+    "name": "Echo Shard",
+    "class_name": "upgrade_ability_power_shard",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {
+      "TechResist": { "value": "5" },
+      "BulletResist": { "value": "5" }
+    },
+    "description": {
+      "active": "Reset the cooldown of the imbued non-ultimate ability. This item's cooldown is increased by the cooldown of the imbued ability ."
+    }
+  },
+  {
+    "id": 395944548,
+    "name": "Torment Pulse",
+    "class_name": "upgrade_tech_damage_pulse",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Periodically deals spirit damage to the closest two enemies nearby."
+    }
+  },
+  {
+    "id": 3361811174,
+    "name": "Cheat Death",
+    "class_name": "upgrade_cheat_death",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["invulnerability", "debuff_resist"],
+    "properties": {
+      "BulletResist": { "value": "15" },
+      "HealAmpReceivePenaltyPercent": { "value": "-60" }
+    },
+    "description": {}
+  },
+  {
+    "id": 1798666702,
+    "name": "Shadow Weave",
+    "class_name": "upgrade_cloaking_device_active",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["stealth"],
+    "properties": {},
+    "description": {
+      "desc": "Become Stealthed . Whenever you take damage while Stealthed you get briefly revealed.",
+      "active": "Attacking or using an ability will end your stealth and start an ambush , temporarily granting you bonus Weapon Damage and Spirit Power ."
+    }
+  },
+  {
+    "id": 600033864,
+    "name": "Majestic Leap",
+    "class_name": "upgrade_rocket_booster",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["jump_and_dash"],
+    "properties": {},
+    "description": {
+      "desc": "Launch yourself high into the air and grant yourself a Barrier . While in the air, you can use the active again to drop down faster. Cannot be used for 5s if attacked by enemy Hero."
+    }
+  },
+  {
+    "id": 2059712766,
+    "name": "Restorative Locket",
+    "class_name": "upgrade_restorative_locket",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["stamina"],
+    "properties": { "TechResist": { "value": "8" } },
+    "description": {
+      "active": "When an enemy uses an ability within 32mm range from you, store one Restoration Stack . Consume all stacks to heal yourself and replenish up to 3 stamina based on how many stacks you have."
+    }
+  },
+  {
+    "id": 1710079648,
+    "name": "Healing Rite",
+    "class_name": "upgrade_health_stimpak",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["regen"],
+    "properties": {},
+    "description": {
+      "desc": "Grant Regen and Sprint Speed to the target. Gets dispelled if you take damage from enemy players or objectives. Can be self-cast."
+    }
+  },
+  {
+    "id": 1797283378,
+    "name": "Infuser",
+    "class_name": "upgrade_infuser",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "TechResist": { "value": "10" } },
+    "description": { "desc": "Gain Spirit Lifesteal and Spirit Power ." }
+  },
+  {
+    "id": 857669956,
+    "name": "Guardian Ward",
+    "class_name": "upgrade_guardian_ward",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Provide the target with a Barrier and temporary Move Speed . Can be self-cast. Cooldown is reduced by half when cast on someone else."
+    }
+  },
+  {
+    "id": 1662311306,
+    "name": "Divine Barrier",
+    "class_name": "upgrade_divine_barrier",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["debuff_resist"],
+    "properties": {},
+    "description": {
+      "desc": "Remove all non-stun debuffs from the target and provide them with a Barrier and Move Speed . Can be self-cast. Cooldown is reduced by half when cast on someone else."
+    }
+  },
+  {
+    "id": 3403085434,
+    "name": "Fleetfoot",
+    "class_name": "upgrade_fleetfoot_boots",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "BulletResist": { "value": "6" } },
+    "description": {
+      "active": "Gain bonus Move Speed and Slow Resistance .",
+      "passive": "Removes the Move Speed penalty while shooting."
+    }
+  },
+  {
+    "id": 3977876567,
+    "name": "Kinetic Dash",
+    "class_name": "upgrade_kinetic_sash",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["jump_and_dash"],
+    "properties": {},
+    "description": {
+      "desc": "When you Dash-Jump you gain Fire Rate and bonus Ammo until your next reload. Lasts up to 7s."
+    }
+  },
+  {
+    "id": 1150006784,
+    "name": "Arcane Surge",
+    "class_name": "upgrade_arcane_surge",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["jump_and_dash"],
+    "properties": {},
+    "description": {
+      "desc": "After you Dash-Jump , the next ability you use within 7s will have bonus Range, Duration, and Spirit Power ."
+    }
+  },
+  {
+    "id": 3357231760,
+    "name": "Unstoppable",
+    "class_name": "upgrade_unstoppable",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["anti_cc"],
+    "properties": { "StatusResistancePercent": { "value": "25" } },
+    "description": {
+      "desc": "Temporarily suppress negative status effects and become immune to Stun, Silence, Sleep, Root, and Disarm . Cannot be used while Stunned or Slept ."
+    }
+  },
+  {
+    "id": 2407781327,
+    "name": "Colossus",
+    "class_name": "upgrade_colossus",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Grow larger in size , gaining bullet resist , spirit resist , and melee damage . Nearby enemies suffer from slow and have reduced dash speed ."
+    }
+  },
+  {
+    "id": 1976391348,
+    "name": "Cold Front",
+    "class_name": "upgrade_cold_front",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "TechResist": { "value": "6" } },
+    "description": {
+      "desc": "Release an expanding ice blast that deals spirit damage and Slows targets it hits."
+    }
+  },
+  {
+    "id": 3812615317,
+    "name": "Arctic Blast",
+    "class_name": "upgrade_arctic_blast",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["status_immobilize", "mobility_reduction"],
+    "properties": { "TechResist": { "value": "10" } },
+    "description": {
+      "desc": "Release an expanding ice blast that deals spirit damage , Freezing and then Slowing targets it hits. Slowed targets have their stamina regen frozen"
+    }
+  },
+  {
+    "id": 2533252781,
+    "name": "Ethereal Shift",
+    "class_name": "upgrade_self_bubble",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["anti_cc", "invulnerability"],
+    "properties": { "TechResist": { "value": "30" } },
+    "description": {
+      "desc": "Instantly enter a void state and become Invulnerable for a short duration.",
+      "desc2": "Afterwards, gain a variety of temporary buffs:"
+    }
+  },
+  {
+    "id": 2617435668,
+    "name": "Cursed Relic",
+    "class_name": "upgrade_glitch",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["status_curse"],
+    "properties": {},
+    "description": {
+      "desc": "Curses an enemy - interrupting, Silencing, Disarming , and preventing item usage . Removes all non-ultimate buffs . Your own Damage Output is reduced for the duration."
+    }
+  },
+  {
+    "id": 2951612397,
+    "name": "Duration Extender",
+    "class_name": "upgrade_arcane_extension",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": { "desc": "Imbue an ability to increase its Duration ." }
+  },
+  {
+    "id": 2717651715,
+    "name": "Superior Duration",
+    "class_name": "upgrade_imbued_duration_extender",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "BulletResist": { "value": "8" } },
+    "description": {
+      "desc": "Increases the duration of your abilities and items."
+    }
+  },
+  {
+    "id": 1252627263,
+    "name": "Lifestrike",
+    "class_name": "upgrade_boxing_glove",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Your Melee Attack applies Movement Slow and heals you for a percentage of the Melee Damage dealt plus a fixed amount. This heal is 40% effective vs non-heroes. Cooldown is 1.5x as long for Light Melee hits."
+    }
+  },
+  {
+    "id": 465043967,
+    "name": "Spirit Strike",
+    "class_name": "upgrade_acolytes_glove",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["melee"],
+    "properties": {},
+    "description": {
+      "desc": "When you perform a Light or Heavy Melee attack against a hero, deal extra spirit damage with the attack and reduce the target's Spirit Resist . Cooldown is 2x longer for Light Melee hits."
+    }
+  },
+  {
+    "id": 3190916303,
+    "name": "Spirit Snatch",
+    "class_name": "upgrade_spirit_snatch",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["spirit_vuln", "spirit_damage_reduction"],
+    "properties": { "TechResist": { "value": null } },
+    "description": {
+      "desc": "When you perform a Light or Heavy Melee attack against a hero, the attack deals extra spirit damage and steals Spirit Resist and Spirit Power . Effects are reduced by 30% for Light Melee hits."
+    }
+  },
+  {
+    "id": 26002154,
+    "name": "Melee Charge",
+    "class_name": "upgrade_melee_charge",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "BulletResist": { "value": "6" } },
+    "description": {
+      "desc": "Your next Heavy Melee attack against an enemy deals increased damage ."
+    }
+  },
+  {
+    "id": 800008313,
+    "name": "Crushing Fists",
+    "class_name": "upgrade_crushing_fists",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["status_stun"],
+    "properties": { "BulletResist": { "value": "12" } },
+    "description": {
+      "desc": "Your melee damage will restore ammo and apply a stacking bullet resist debuff on enemies. Heavy melee applies 2 stacks. If the target reaches max stacks, they will be stunned ."
+    }
+  },
+  {
+    "id": 2820116164,
+    "name": "Diviner's Kevlar",
+    "class_name": "upgrade_diviners_kevlar",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Upon casting an ultimate ability gain a Barrier and temporary Spirit Power ."
+    }
+  },
+  {
+    "id": 2947183272,
+    "name": "Radiant Regeneration",
+    "class_name": "upgrade_resonant_healing",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["regen"],
+    "properties": {},
+    "description": {
+      "desc": "While in-combat, Heal and gain bonus Movement Speed for a short duration when you cast an ability."
+    }
+  },
+  {
+    "id": 2519598785,
+    "name": "Boundless Spirit",
+    "class_name": "upgrade_boundless_spirit",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {}
+  },
+  {
+    "id": 2829638276,
+    "name": "Extra Regen",
+    "class_name": "upgrade_endurance",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {}
+  },
+  {
+    "id": 1292979587,
+    "name": "Surge of Power",
+    "class_name": "upgrade_magic_storm",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Imbue an ability with permanent Spirit Power . When that ability is used, gain bonus Move Speed and maintain full speed while attacking."
+    }
+  },
+  {
+    "id": 1925087134,
+    "name": "Suppressor",
+    "class_name": "upgrade_suppressor",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {
+      "FireRateSlow": { "value": "28" },
+      "BulletResist": { "value": "8" }
+    },
+    "description": {
+      "desc": "When you deal spirit damage to enemies, you also reduce their Fire Rate ."
+    }
+  },
+  {
+    "id": 84321454,
+    "name": "Quicksilver Reload",
+    "class_name": "upgrade_quick_silver",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["weapon_ammo"],
+    "properties": {},
+    "description": {
+      "desc": "Your imbued ability charges up over time with bonus spirit damage , bonus fire rate , and reloads bullets on use."
+    }
+  },
+  {
+    "id": 3919289022,
+    "name": "Mercurial Magnum",
+    "class_name": "upgrade_ethereal_bullets",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Your imbued ability charges up over time with bonus spirit damage , bonus fire rate , and reloads bullets on use. Until your next reload, your bullets deal bonus spirit damage based on your Spirit Power."
+    }
+  },
+  {
+    "id": 2407033488,
+    "name": "Intensifying Magazine",
+    "class_name": "upgrade_intensifying_clip",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Increases Weapon Damage as you continuously fire your weapon."
+    }
+  },
+  {
+    "id": 2463960640,
+    "name": "Escalating Resilience",
+    "class_name": "upgrade_reinforcing_casings",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Grants Bullet Resist when your bullets hit a hero. Each shot can only grant one stack."
+    }
+  },
+  {
+    "id": 4104549924,
+    "name": "Swift Striker",
+    "class_name": "upgrade_blitz_bullets",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {}
+  },
+  {
+    "id": 865958998,
+    "name": "Veil Walker",
+    "class_name": "upgrade_veil_walker",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["stealth"],
+    "properties": {},
+    "description": {
+      "desc": "Walking through a cosmic veil grants you Stealth , Heal and increased Move Speed ."
+    }
+  },
+  {
+    "id": 1644605047,
+    "name": "Reactive Barrier",
+    "class_name": "upgrade_vex_barrier",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["anti_cc"],
+    "properties": {},
+    "description": {
+      "desc": "Gain a Barrier when you are Stunned, Chained, Immobilized, Slept or Silenced ."
+    }
+  },
+  {
+    "id": 951866250,
+    "name": "Indomitable",
+    "class_name": "upgrade_auto_cleanse",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["anti_cc"],
+    "properties": {
+      "BulletResist": { "value": "10" },
+      "TechResist": { "value": "10" }
+    },
+    "description": {}
+  },
+  {
+    "id": 3862866912,
+    "name": "Restorative Shot",
+    "class_name": "upgrade_medic_bullets",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Your next bullet will heal you based on what target you hit."
+    }
+  },
+  {
+    "id": 343572757,
+    "name": "Spirit Burn",
+    "class_name": "upgrade_spirit_burn",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "HealAmpReceivePenaltyPercent": { "value": "-70" } },
+    "description": {
+      "desc": "Dealing significant spirit damage to an enemy within 5s causes an explosion dealing damage and a burn to that enemy. While burning, enemies take damage over time and receive reduced healing. The cooldown is per enemy, so each target can only be burned once per cooldown. Deals half-damage on non-heroes."
+    }
+  },
+  {
+    "id": 493591231,
+    "name": "Lightning Scroll",
+    "class_name": "upgrade_ultimate_burst",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Damage from your ultimate applies a stun and deals bonus spirit damage after a short delay."
+    }
+  },
+  {
+    "id": 3028234315,
+    "name": "Witchmail",
+    "class_name": "upgrade_absorbing_armor",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["spirit_cooldown_and_charges"],
+    "properties": { "TechResist": { "value": "22" } },
+    "description": {
+      "desc": "Taking heavy hits of spirit damage from an enemy reduces a random ability cooldown ."
+    }
+  },
+  {
+    "id": 3269957497,
+    "name": "Infinite Rounds",
+    "class_name": "upgrade_infinite_rounds",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": { "desc": "You have infinite ammo." }
+  },
+  {
+    "id": 3491236900,
+    "name": "Plated Armor",
+    "class_name": "upgrade_deflecting_armor",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["physical_resist"],
+    "properties": { "DeflectionPercent": { "value": "30" } },
+    "description": {
+      "desc": "Gain a chance to either deflect incoming bullets, preventing all weapon damage or prevent all on-hit effects from bullets."
+    }
+  },
+  {
+    "id": 1955841979,
+    "name": "Spellbreaker",
+    "class_name": "upgrade_spellbreaker",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {
+      "TechResist": { "value": "18" },
+      "StatusResistancePercent": { "value": "25" }
+    },
+    "description": {
+      "desc": "The next instance of high spirit damage you take is significantly reduced."
+    }
+  },
+  {
+    "id": 1250307611,
+    "name": "Juggernaut",
+    "class_name": "upgrade_juggernaut",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "FireRateSlow": { "value": "40" } },
+    "description": {}
+  },
+  {
+    "id": 98582110,
+    "name": "Stalker",
+    "class_name": "upgrade_weapon_backstabber",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Dealing weapon damage at close range opens a wound and grants you bonus move speed . Wounded enemies take spirit damage over time , have reduced bullet resist , and are revealed through walls ."
+    }
+  },
+  {
+    "id": 690458959,
+    "name": "Express Shot",
+    "class_name": "upgrade_express_shot",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Your next attack will fire twice in quick succession with increased damage and velocity. This attack consumes extra ammo."
+    }
+  },
+  {
+    "id": 230297145,
+    "name": "Eternal Gift",
+    "class_name": "upgrade_eternal_gift",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": { "desc": "Periodically gain a random permanent stat buff." }
+  },
+  {
+    "id": 4050602737,
+    "name": "Mystic Conduit",
+    "class_name": "upgrade_patrons_blessing",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Provides yourself and allies with a powerful spirit focused aura. Has reduced values on allies."
+    }
+  },
+  {
+    "id": 3568217437,
+    "name": "Haunting Shot",
+    "class_name": "upgrade_eldritch_shot",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": { "HealAmpReceivePenaltyPercent": { "value": "-40" } },
+    "description": {
+      "desc": "Your next bullet applies a powerful debuff reducing the enemy's damage output, healing and movement speed. It also deals bonus spirit damage based on the target's current Health. The bullet is larger and penetrates through targets."
+    }
+  },
+  {
+    "id": 3523480953,
+    "name": "Cloak of Opportunity",
+    "class_name": "upgrade_cloak_of_opportunity",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": ["invulnerability", "anti_cc"],
+    "properties": {},
+    "description": {
+      "desc": "Block the next debuff that would apply movement lock, Stun, Chained, Immobilize, Sleep, or Fear and become Unstoppable . Also gain a Barrier and bonus move speed"
+    }
+  },
+  {
+    "id": 2068250483,
+    "name": "Frostbite Charm",
+    "class_name": "upgrade_shivas_bracelet",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Imbued ability has its Cooldown reduced and gains Spirit Power . When the ability deals damage, freeze the target and apply bonus damage . Cooldown is per target."
+    }
+  },
+  {
+    "id": 3294954488,
+    "name": "Ballistic Enchantment",
+    "class_name": "upgrade_bulletshredimbue",
+    "type": "upgrade",
+    "shopable": true,
+    "shop_filters": [],
+    "properties": {},
+    "description": {
+      "desc": "Imbue an ability with increased range . Dealing damage with that ability grants you increased weapon damage per unique hero hit . Has reduced effect on non-heroes."
+    }
+  }
+]

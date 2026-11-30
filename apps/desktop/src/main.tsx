@@ -9,6 +9,7 @@ import { useFeatureEnabled } from "./hooks/use-feature-enabled";
 import { queryClient } from "./lib/client";
 import type { OptionalFeature } from "./lib/features";
 import Author from "./pages/author";
+import Builds from "./pages/builds";
 import Collection from "./pages/collection";
 import Crosshairs from "./pages/crosshairs";
 import Dashboard from "./pages/dashboard";
@@ -152,6 +153,14 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
                   </FeatureRouteGate>
                 }
                 path='/skins'
+              />
+              <Route
+                element={
+                  <FeatureRouteGate feature='stats'>
+                    <Builds />
+                  </FeatureRouteGate>
+                }
+                path='/builds'
               />
               <Route
                 element={

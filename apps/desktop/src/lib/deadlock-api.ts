@@ -11,6 +11,11 @@ import {
 } from "./validation/deadlock-api";
 import { fetch } from "./fetch";
 import { runtimeServiceOrigin } from "./runtime-bootstrap";
+import {
+  type ItemTraits,
+  itemTraits,
+  itemTraitsSourceSchema,
+} from "./smart-builds/item-traits";
 
 export type { DeadlockHero, DeadlockItem };
 
@@ -69,6 +74,12 @@ export const getItems = async (): Promise<DeadlockItem[]> => {
       shop_image: item.shop_image,
     }));
 };
+
+/** What each upgrade counters, read from its properties before the asset list is cached. */
+export const getItemTraits = async (): Promise<ItemTraits[]> =>
+  (
+    await fetchList("/v1/assets/items/by-type/upgrade", itemTraitsSourceSchema)
+  ).map(itemTraits);
 
 export interface HeroAbility {
   name: string;

@@ -26,6 +26,10 @@ export const STATS_TTL = {
   // the whole ladder in one go.
   distribution: 12 * 60 * 60 * 1000,
   assets: 7 * 24 * 60 * 60 * 1000,
+  smartBuilds: 6 * 60 * 60 * 1000,
+  communityBuilds: 24 * 60 * 60 * 1000,
+  // A new season shows up within a day of deadlock-api reading its patch.
+  seasons: 24 * 60 * 60 * 1000,
 } as const;
 
 type CacheEntry<T> = {
@@ -43,6 +47,13 @@ export type CachedResult<T> = {
 
 /** Nothing is worth keeping past the longest TTL any caller can ask for. */
 const MAX_TTL = Math.max(...Object.values(STATS_TTL));
+/**
+ * Smart-build payloads run to hundreds of kilobytes each, so they leave sooner,
+ * a day past their longest TTL, so the offline fallback still finds yesterday's.
+ */
+const SMART_BUILDS_MAX_AGE = 2 * STATS_TTL.communityBuilds;
+const maxAge = (key: string) =>
+  key.startsWith("smart-builds:") ? SMART_BUILDS_MAX_AGE : MAX_TTL;
 
 let storePromise: Promise<Store> | null = null;
 
@@ -56,7 +67,10 @@ const evictExpired = async (store: Store): Promise<void> => {
   const now = Date.now();
   const stale: string[] = [];
   for (const [key, value] of await store.entries<CacheEntry<unknown>>()) {
-    if (value?.version !== CACHE_VERSION || now - value.fetchedAt > MAX_TTL) {
+    if (
+      value?.version !== CACHE_VERSION ||
+      now - value.fetchedAt > maxAge(key)
+    ) {
       stale.push(key);
     }
   }

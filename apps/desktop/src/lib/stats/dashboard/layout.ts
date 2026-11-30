@@ -180,6 +180,18 @@ const layoutSchema = z.object({
 });
 export type DashboardLayout = z.infer<typeof layoutSchema>;
 
+/** The panel `tab` is devoted to: every widget on it is that one panel. */
+export const tabPanelId = (tab: DashboardTab): string | undefined => {
+  const [first, ...rest] = tab.widgets;
+  if (first?.source.kind !== "panel") return undefined;
+  const panel = first.source.panel;
+  return rest.every(
+    (widget) => widget.source.kind === "panel" && widget.source.panel === panel,
+  )
+    ? panel
+    : undefined;
+};
+
 export const createId = (prefix: string): string =>
   `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 

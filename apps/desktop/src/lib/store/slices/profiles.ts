@@ -6,6 +6,7 @@ import { getMod } from "@/lib/api-client";
 import { DownloadInstallingError } from "@/lib/download/queue";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
+import { removeSquadsOverlays } from "@/lib/squads/next-match-commands";
 import type { ImportedModDownloads } from "@/lib/profiles/types";
 import { isInstalledModWithVpks } from "@/lib/mods/installed-helpers";
 import { readLocalModMetadata } from "@/lib/mods/local-metadata";
@@ -674,6 +675,7 @@ export const createProfilesSlice: StateCreator<
       if (isDeletingActiveProfile) {
         set({ isSwitching: true });
 
+        await removeSquadsOverlays();
         await invokeGuarded("switch_profile", {
           profileFolder: fallbackProfile.folderName,
         });
@@ -970,6 +972,8 @@ export const createProfilesSlice: StateCreator<
     try {
       get().saveCurrentModsToProfile();
 
+      // Friends' skins prepared for a match belong to the profile the game ran with.
+      await removeSquadsOverlays();
       await invokeGuarded("switch_profile", {
         profileFolder: targetProfile.folderName,
       });

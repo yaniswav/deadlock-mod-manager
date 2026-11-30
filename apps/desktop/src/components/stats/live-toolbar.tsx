@@ -1,7 +1,10 @@
+import { Label } from "@deadlock-mods/ui/components/label";
+import { Switch } from "@deadlock-mods/ui/components/switch";
 import { Copy, PlugZap, Radio } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
 import { WIN_COLOR } from "@/components/stats/chart-fx";
 import { useLiveBoard } from "@/hooks/use-live-match";
+import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 /**
@@ -29,27 +32,46 @@ export const LiveTabIcon = ({ className }: { className?: string }) => {
 export const LiveToolbar = () => {
   const { t } = useTranslation();
   const { phase, board, matchId } = useLiveBoard();
-  if (!board || (phase !== "pregame" && phase !== "inProgress")) return null;
+  const autoOpenLive = usePersistedStore((state) => state.autoOpenLive);
+  const setAutoOpenLive = usePersistedStore((state) => state.setAutoOpenLive);
+  const inMatch = board && (phase === "pregame" || phase === "inProgress");
 
-  const { reportedAt } = board;
   return (
     <div className='flex flex-wrap items-center gap-2.5 text-xs'>
-      <span className='stats-surface flex h-[30px] items-center gap-[7px] rounded-lg border px-2.5'>
-        <PlugZap className='h-[13px] w-[13px]' style={{ color: WIN_COLOR }} />
-        <span className='font-medium'>
-          {phase === "pregame"
-            ? t("stats.live.status.versusScreen")
-            : t("stats.live.status.connected")}
-        </span>
-        {reportedAt !== null && (
-          <span className='text-muted-foreground'>
-            {t("stats.live.status.updated", {
-              count: Math.max(0, Math.round((Date.now() - reportedAt) / 1000)),
-            })}
-          </span>
+      <Label
+        className={cn(
+          "flex h-8 cursor-pointer items-center gap-2 whitespace-nowrap font-medium text-muted-foreground text-xs transition-colors hover:text-foreground",
+          autoOpenLive && "text-foreground",
         )}
-      </span>
-      {matchId && (
+        htmlFor='stats-live-auto-open'>
+        {t("stats.live.autoOpen")}
+        <Switch
+          checked={autoOpenLive}
+          id='stats-live-auto-open'
+          onCheckedChange={setAutoOpenLive}
+        />
+      </Label>
+      {inMatch && (
+        <span className='stats-surface flex h-[30px] items-center gap-[7px] rounded-lg border px-2.5'>
+          <PlugZap className='h-[13px] w-[13px]' style={{ color: WIN_COLOR }} />
+          <span className='font-medium'>
+            {phase === "pregame"
+              ? t("stats.live.status.versusScreen")
+              : t("stats.live.status.connected")}
+          </span>
+          {board.reportedAt !== null && (
+            <span className='text-muted-foreground'>
+              {t("stats.live.status.updated", {
+                count: Math.max(
+                  0,
+                  Math.round((Date.now() - board.reportedAt) / 1000),
+                ),
+              })}
+            </span>
+          )}
+        </span>
+      )}
+      {inMatch && matchId && (
         <button
           className='stats-surface flex h-[30px] items-center gap-[7px] rounded-lg border px-2.5 text-muted-foreground transition-colors hover:text-foreground'
           onClick={() => navigator.clipboard.writeText(matchId)}

@@ -1,27 +1,37 @@
 import { Card } from "@deadlock-mods/ui/components/card";
 import { SearchInput } from "@deadlock-mods/ui/components/search-input";
-import { Check } from "@deadlock-mods/ui/icons";
+import { Check, X } from "@deadlock-mods/ui/icons";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HeroAvatar } from "@/components/stats/hero-avatar";
 import type { DeadlockHero } from "@/lib/deadlock-api";
-import { MAX_PICKS } from "@/lib/stats/party";
 import { cn } from "@/lib/utils";
+
+// Portraits are cut out on transparency; dark heroes vanish on the dark card.
+const PORTRAIT_BACKDROP =
+  "bg-gradient-to-b from-foreground/35 to-foreground/10";
 
 interface HeroPickerProps {
   heroesById: Map<number, DeadlockHero>;
-  /** The player the picker adds heroes for. */
-  playerLabel: string;
   selected: number[];
+  /** Shown but not clickable, such as the player's own hero among the enemies. */
+  disabledIds?: number[];
   onToggle: (heroId: number) => void;
+  /** With 1, other heroes stay clickable so the parent can swap the pick. */
+  max: number;
+  title: string;
+  hint: string;
 }
 
-/** The whole roster as portraits; a click adds or removes a hero for one player. */
+/** The whole roster as portraits; a click adds or removes a hero. */
 export const HeroPicker = ({
   heroesById,
-  playerLabel,
   selected,
+  disabledIds = [],
   onToggle,
+  max,
+  title,
+  hint,
 }: HeroPickerProps) => {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -33,18 +43,50 @@ export const HeroPicker = ({
   const shown = needle
     ? heroes.filter((hero) => hero.name.toLowerCase().includes(needle))
     : heroes;
-  const isFull = selected.length >= MAX_PICKS;
+  const isFull = selected.length >= max;
 
   return (
-    <Card className='stats-surface flex flex-col gap-3.5 p-5 shadow-none'>
-      <div className='flex items-center justify-between'>
-        <h2 className='truncate font-semibold text-[15px]'>
-          {t("stats.party.picker.title", { player: playerLabel })}
-        </h2>
+    <Card
+      className='stats-surface flex flex-col gap-3.5 p-5 shadow-none'
+      data-hero-picker>
+      <div className='flex h-6 items-center gap-3'>
+        <h2 className='mr-auto truncate font-semibold text-[15px]'>{title}</h2>
+        <span className='flex shrink-0 gap-1'>
+          {selected.map((heroId) => {
+            const name = heroesById.get(heroId)?.name ?? `#${heroId}`;
+            return (
+              <button
+                aria-label={t("stats.party.remove", { hero: name })}
+                className='group relative rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                key={heroId}
+                onClick={(event) => {
+                  const chip = event.currentTarget;
+                  // The pressed chip unmounts; keep keyboard focus in the picker.
+                  const next =
+                    chip.nextElementSibling ??
+                    chip.previousElementSibling ??
+                    chip.closest("[data-hero-picker]")?.querySelector("input");
+                  onToggle(heroId);
+                  if (next instanceof HTMLElement) next.focus();
+                }}
+                title={t("stats.party.remove", { hero: name })}
+                type='button'>
+                <HeroAvatar
+                  className={cn("h-6 w-6 border", PORTRAIT_BACKDROP)}
+                  hero={heroesById.get(heroId)}
+                  heroId={heroId}
+                />
+                <span className='absolute inset-0 flex items-center justify-center rounded-md bg-background/75 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100'>
+                  <X aria-hidden className='h-3 w-3' />
+                </span>
+              </button>
+            );
+          })}
+        </span>
         <span className='shrink-0 font-mono text-[11.5px] text-muted-foreground'>
           {t("stats.party.picker.count", {
             size: selected.length,
-            max: MAX_PICKS,
+            max,
           })}
         </span>
       </div>
@@ -67,7 +109,10 @@ export const HeroPicker = ({
                 aria-label={hero.name}
                 aria-pressed={isPicked}
                 className='relative rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40'
-                disabled={isFull && !isPicked}
+                disabled={
+                  (isFull && !isPicked && max > 1) ||
+                  disabledIds.includes(hero.id)
+                }
                 key={hero.id}
                 onClick={() => onToggle(hero.id)}
                 title={hero.name}
@@ -75,6 +120,7 @@ export const HeroPicker = ({
                 <HeroAvatar
                   className={cn(
                     "aspect-square h-auto w-full rounded-[10px] border",
+                    PORTRAIT_BACKDROP,
                     isPicked
                       ? "border-2 border-primary"
                       : "border-foreground/[0.08] hover:border-foreground/30",
@@ -92,9 +138,7 @@ export const HeroPicker = ({
           })}
         </div>
       )}
-      <p className='text-[11.5px] text-muted-foreground'>
-        {t("stats.party.picker.hint", { max: MAX_PICKS })}
-      </p>
+      <p className='text-[11.5px] text-muted-foreground'>{hint}</p>
     </Card>
   );
 };

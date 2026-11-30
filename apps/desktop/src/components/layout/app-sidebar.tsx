@@ -32,6 +32,7 @@ import {
   PackageIcon,
   PuzzlePieceIcon,
   QuestionIcon,
+  SwordIcon,
   TShirtIcon,
   UsersThreeIcon,
 } from "@phosphor-icons/react";
@@ -236,6 +237,15 @@ const getSidebarItems = (
       icon: GlobeHemisphereWestIcon,
       group: "customization",
       isNew: true,
+    },
+    {
+      id: "builds",
+      feature: "stats",
+      title: () => <span>{t("navigation.builds")}</span>,
+      tooltipLabel: t("navigation.builds"),
+      url: "/builds",
+      icon: SwordIcon,
+      group: "customization",
     },
     {
       id: "stats",

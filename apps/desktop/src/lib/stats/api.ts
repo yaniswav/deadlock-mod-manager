@@ -10,9 +10,13 @@ import {
 import {
   analyticsHeroStatsSchema,
   badgeDistributionEntrySchema,
+  communityBuildSchema,
+  enemyItemStatsSchema,
   enemyStatsSchema,
+  heroBuildStatsSchema,
   heroCombStatsSchema,
   heroCounterStatsSchema,
+  heroMatchupCountSchema,
   itemStatsSchema,
   matchHistoryEntrySchema,
   matchMetadataSchema,
@@ -29,9 +33,9 @@ import {
 } from "@/lib/validation/stats-api";
 import { runtimeServiceOrigin } from "@/lib/runtime-bootstrap";
 import {
+  analyticsScopeQuery,
   statsScopeQuery,
   type StatsScope,
-  type StatsMatchMode,
 } from "@/lib/stats/scope";
 import { jsonValueSchema } from "@/lib/validation/json";
 
@@ -179,12 +183,9 @@ export const getSteamProfiles = (accountIds: number[]) => {
 };
 
 /** Global per-hero totals, used to benchmark the player against everyone else. */
-export const getAnalyticsHeroStats = (
-  sinceUnix: number,
-  mode: StatsMatchMode = "all",
-) =>
+export const getAnalyticsHeroStats = (scope: StatsScope) =>
   getList(
-    `/v1/analytics/hero-stats?${statsScopeQuery({ mode, since: sinceUnix })}`,
+    `/v1/analytics/hero-stats?${analyticsScopeQuery(scope)}`,
     analyticsHeroStatsSchema,
   );
 
@@ -209,7 +210,7 @@ export const getBracketMetrics = async ({
   maxBadge: number;
   scope: StatsScope;
 }) => {
-  const path = `/v1/analytics/player-stats/metrics?min_average_badge=${minBadge}&max_average_badge=${maxBadge}&${statsScopeQuery(scope)}`;
+  const path = `/v1/analytics/player-stats/metrics?min_average_badge=${minBadge}&max_average_badge=${maxBadge}&${analyticsScopeQuery(scope)}`;
   const response = await request(path);
   return parseOne(
     z.record(z.string(), metricSpreadSchema),
@@ -243,7 +244,7 @@ export const getBracketCurve = ({
   scope: StatsScope;
 }) =>
   getList(
-    `/v1/analytics/player-performance-curve?hero_ids=${heroId}${badges ? `&min_average_badge=${badges.minBadge}&max_average_badge=${badges.maxBadge}` : ""}&resolution=0&${statsScopeQuery(scope)}`,
+    `/v1/analytics/player-performance-curve?hero_ids=${heroId}${badges ? `&min_average_badge=${badges.minBadge}&max_average_badge=${badges.maxBadge}` : ""}&resolution=0&${analyticsScopeQuery(scope)}`,
     performanceCurvePointSchema,
   );
 
@@ -270,7 +271,7 @@ export const getHeroCombStats = ({
   scope: StatsScope;
 }) =>
   getList(
-    `/v1/analytics/hero-comb-stats?comb_size=${size}${badgeQuery(badges)}&${statsScopeQuery(scope)}`,
+    `/v1/analytics/hero-comb-stats?comb_size=${size}${badgeQuery(badges)}&${analyticsScopeQuery(scope)}`,
     heroCombStatsSchema,
   );
 
@@ -311,9 +312,65 @@ export const getItemStats = ({
       // `hero_ids` (plural) is the filter that applies; the singular `hero_id`
       // parameter the schema also lists comes back empty for every account.
       heroId ? `&hero_ids=${heroId}` : ""
-    }${scope ? `&${statsScopeQuery(scope)}` : ""}`,
+    }${scope ? `&${analyticsScopeQuery(scope)}` : ""}`,
     itemStatsSchema,
   );
+
+/**
+ * How many of one hero's matches bought each item against each enemy hero
+ * (`bucket` is the enemy's id). These smart-build queries leave out
+ * `statsScopeQuery`: hero-build-stats has no `game_mode` filter, and all three
+ * keep the URL shape the recommendation thresholds were measured on.
+ */
+export const getEnemyItemStats = ({
+  heroId,
+  badges,
+  since,
+}: {
+  heroId: number;
+  badges: BadgeRange;
+  since: number;
+}) =>
+  getList(
+    `/v1/analytics/item-stats?hero_ids=${heroId}&bucket=enemy_hero&min_matches=20${badgeQuery(badges)}&min_unix_timestamp=${since}`,
+    enemyItemStatsSchema,
+  );
+
+/** Every hero's match count against every enemy hero, lanes ignored. */
+export const getHeroMatchupCounts = ({
+  badges,
+  since,
+}: {
+  badges: BadgeRange;
+  since: number;
+}) =>
+  getList(
+    `/v1/analytics/hero-counter-stats?same_lane_filter=false&min_matches=20${badgeQuery(badges)}&min_unix_timestamp=${since}`,
+    heroMatchupCountSchema,
+  );
+
+export const getHeroBuildStats = ({
+  heroId,
+  badges,
+  since,
+}: {
+  heroId: number;
+  badges: BadgeRange;
+  since: number;
+}) =>
+  getList(
+    `/v1/analytics/hero-build-stats?hero_ids=${heroId}&min_matches=20${badgeQuery(badges)}&min_unix_timestamp=${since}`,
+    heroBuildStatsSchema,
+  );
+
+/** Build ids are not unique across heroes, so only `heroId`'s build is kept. */
+export const getCommunityBuild = async (heroId: number, buildId: number) =>
+  (
+    await getList(
+      `/v1/builds?hero_id=${heroId}&build_id=${buildId}&only_latest=true`,
+      communityBuildSchema,
+    )
+  ).filter((build) => build.hero_build.hero_id === heroId);
 
 /**
  * Valve packs division and tier into one badge number: 26 reads as division 2,

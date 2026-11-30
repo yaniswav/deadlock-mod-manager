@@ -1,0 +1,145 @@
+import { describe, expect, it } from "bun:test";
+import { ModStatus } from "@/types/mods";
+import { createProfileId } from "@/types/profiles";
+import { hotSwapSkins, hotSwapStep } from "./hot-swap-skins";
+import type {
+  InstallAction,
+  ReconcileAction,
+  ReconciliationPlan,
+} from "./reconcile.types";
+
+const install = (
+  heroKey: string,
+  remoteId: string,
+  memberId = "alice",
+): InstallAction => ({
+  kind: "install",
+  mod: { remoteId, submissionType: "mod" },
+  record: {
+    profileId: createProfileId("default"),
+    heroKey,
+    memberId,
+    placedRemoteId: remoteId,
+    displacedRemoteIds: [],
+    swapPending: true,
+  },
+  uninstall: [],
+});
+
+const defer = (action: InstallAction): ReconcileAction => ({
+  kind: "defer",
+  action,
+});
+
+const propose = (key: string, action: InstallAction): ReconcileAction => ({
+  kind: "propose",
+  key,
+  install: action,
+  needsDownload: false,
+  replacesOwnSkin: false,
+});
+
+const downloaded = (remoteId: string, usesCriticalPaths = false) => ({
+  remoteId,
+  status: ModStatus.Downloaded,
+  usesCriticalPaths,
+});
+
+const heroes = (plan: ReconciliationPlan, accepted: string[] = []) => {
+  const skins = hotSwapSkins(plan, (key) => accepted.includes(key), [
+    downloaded("haze-skin"),
+    downloaded("vindicta-skin"),
+    downloaded("critical-skin", true),
+    { remoteId: "installed-skin", status: ModStatus.Installed },
+    { remoteId: "loading-skin", status: ModStatus.Downloading },
+  ]);
+  return {
+    ready: skins.ready.map((skin) => `${skin.heroKey}:${skin.mod.remoteId}`),
+    notDownloaded: skins.notDownloaded.map((skin) => skin.mod.remoteId),
+  };
+};
+
+describe("hotSwapSkins", () => {
+  it("shows deferred installs of skins on this PC", () => {
+    expect(heroes([defer(install("Haze", "haze-skin"))])).toEqual({
+      ready: ["Haze:haze-skin"],
+      notDownloaded: [],
+    });
+  });
+
+  it("leaves out installs that are not deferred, which run before launch", () => {
+    expect(heroes([install("Haze", "haze-skin")]).ready).toEqual([]);
+  });
+
+  it("shows accepted proposals and leaves unanswered ones out", () => {
+    const plan = [
+      propose("p-haze", install("Haze", "haze-skin")),
+      propose("p-vindicta", install("Vindicta", "vindicta-skin")),
+    ];
+    expect(heroes(plan, ["p-vindicta"]).ready).toEqual([
+      "Vindicta:vindicta-skin",
+    ]);
+  });
+
+  it("keeps one skin per hero", () => {
+    const plan = [
+      defer(install("Haze", "haze-skin", "alice")),
+      defer(install("Haze", "installed-skin", "bob")),
+    ];
+    expect(heroes(plan).ready).toEqual(["Haze:haze-skin"]);
+  });
+
+  it("sets skins that still need a download apart", () => {
+    const plan = [
+      defer(install("Haze", "loading-skin")),
+      defer(install("Vindicta", "unknown-skin")),
+    ];
+    expect(heroes(plan)).toEqual({
+      ready: [],
+      notDownloaded: ["loading-skin", "unknown-skin"],
+    });
+  });
+
+  it("never shows a mod that cannot go on unattended", () => {
+    expect(heroes([defer(install("Haze", "critical-skin"))])).toEqual({
+      ready: [],
+      notDownloaded: [],
+    });
+  });
+
+  it("ignores deferred restores", () => {
+    const { record } = install("Haze", "haze-skin");
+    const restore: ReconcileAction = {
+      kind: "defer",
+      action: { kind: "restore", record, uninstall: [], reinstall: [] },
+    };
+    expect(heroes([restore]).ready).toEqual([]);
+  });
+});
+
+describe("hotSwapStep", () => {
+  const skin = {
+    heroKey: "Haze",
+    memberId: "alice",
+    mod: { remoteId: "haze-skin", submissionType: "mod" as const },
+  };
+
+  it("does nothing while the game is closed", () => {
+    expect(hotSwapStep(false, true, [skin])).toBe("none");
+    expect(hotSwapStep(false, false, [])).toBe("none");
+  });
+
+  it("removes while the option is off, even when skins are waiting", () => {
+    expect(hotSwapStep(true, false, [skin])).toBe("remove");
+    expect(hotSwapStep(true, false, null)).toBe("remove");
+  });
+
+  it("leaves the next match alone when the cycle could not tell", () => {
+    expect(hotSwapStep(true, true, null)).toBe("none");
+  });
+
+  it("removes when no skin is wanted and applies otherwise", () => {
+    expect(hotSwapStep(true, true, [])).toBe("remove");
+    expect(hotSwapStep(true, true, [skin])).toBe("apply");
+  });
+});
