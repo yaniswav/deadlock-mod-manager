@@ -12,7 +12,7 @@ export interface BuildSelection {
 const localIn = (side: LiveScoreboardPlayer[]) =>
   side.find((player) => player.isLocal);
 
-type HeroByName = (name: string) => DeadlockHero | undefined;
+export type HeroByName = (name: string) => DeadlockHero | undefined;
 
 /**
  * What the live board says about the Builds page's pickers, or `null` when it
