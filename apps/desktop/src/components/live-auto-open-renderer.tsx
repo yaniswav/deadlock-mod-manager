@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
 import { useLiveMatchDetection } from "@/hooks/use-live-match";
@@ -7,7 +7,7 @@ import { hasUnappliedDrafts } from "@/lib/performance/editor/unapplied-drafts";
 import { usePersistedStore } from "@/lib/store";
 import { parseLayout } from "@/lib/stats/dashboard/layout";
 import {
-  liveAutoOpenPath,
+  createLiveAutoOpen,
   liveMatchToOpen,
   liveTabId,
 } from "@/lib/stats/live-auto-open";
@@ -20,15 +20,17 @@ import { liveBoard } from "@/lib/stats/live-view";
 export const LiveAutoOpenRenderer = () => {
   const statsEnabled = useFeatureEnabled("stats");
   const autoOpenLive = usePersistedStore((state) => state.autoOpenLive);
-  const hasLiveTab = usePersistedStore(
-    (state) => liveTabId(parseLayout(state.statsDashboard).layout) !== null,
-  );
+  const dashboard = usePersistedStore((state) => state.statsDashboard);
+  const layout = useMemo(() => parseLayout(dashboard).layout, [dashboard]);
   const gameRunning = useGameRunning();
-  const enabled = statsEnabled && autoOpenLive && hasLiveTab && gameRunning;
+  const enabled =
+    statsEnabled && autoOpenLive && liveTabId(layout) !== null && gameRunning;
   const { data } = useLiveMatchDetection(enabled, true);
   const candidate = liveMatchToOpen(liveBoard(data, gameRunning, Date.now()));
-  const handled = useRef<string | null>(null);
-  // Both change identity on every route change; refs keep the effect on the match.
+  const [autoOpen] = useState(createLiveAutoOpen);
+  // These change identity on route and store changes; refs keep the effect on the match.
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
   const navigate = useNavigate();
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
@@ -37,17 +39,15 @@ export const LiveAutoOpenRenderer = () => {
   locationRef.current = location;
 
   useEffect(() => {
-    if (!enabled || candidate === null) return;
-    const path = liveAutoOpenPath(
+    if (!enabled) return;
+    const path = autoOpen(
       candidate,
-      handled.current,
-      parseLayout(usePersistedStore.getState().statsDashboard).layout,
+      layoutRef.current,
       locationRef.current,
       hasUnappliedDrafts(),
     );
-    handled.current = candidate;
     if (path !== null) navigateRef.current(path);
-  }, [enabled, candidate]);
+  }, [enabled, candidate, autoOpen]);
 
   return null;
 };

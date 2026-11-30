@@ -5,7 +5,11 @@ import type {
 } from "@/lib/stats/dashboard/layout";
 import type { LiveBoard } from "@/lib/stats/live-view";
 import type { LiveScoreboard } from "@/types/generated/LiveScoreboard";
-import { liveAutoOpenPath, liveMatchToOpen, liveTabId } from "./live-auto-open";
+import {
+  createLiveAutoOpen,
+  liveMatchToOpen,
+  liveTabId,
+} from "./live-auto-open";
 
 const BOARD: LiveScoreboard = {
   clockSeconds: 600,
@@ -89,40 +93,50 @@ describe("liveTabId", () => {
   });
 });
 
-describe("liveAutoOpenPath", () => {
+describe("createLiveAutoOpen", () => {
   const tabs = layout([]);
   const home = { pathname: "/", search: "" };
+  const LIVE = "/stats?tab=live";
 
-  it("opens the Live tab for a new match", () => {
-    expect(liveAutoOpenPath("38201445", "1", tabs, home, false)).toBe(
-      "/stats?tab=live",
-    );
-  });
-
-  it("leaves the player where they went during the same match", () => {
+  it("opens the Live tab for a new match, from anywhere but the Live tab", () => {
+    expect(createLiveAutoOpen()("38201445", tabs, home, false)).toBe(LIVE);
     expect(
-      liveAutoOpenPath("38201445", "38201445", tabs, home, false),
-    ).toBeNull();
+      createLiveAutoOpen()(
+        "38201445",
+        tabs,
+        { pathname: "/stats", search: "?tab=overview" },
+        false,
+      ),
+    ).toBe(LIVE);
   });
 
-  it("stays put while the settings editor holds unapplied drafts", () => {
-    expect(liveAutoOpenPath("38201445", "1", tabs, home, true)).toBeNull();
+  it("opens each match once, even across a gap in the board", () => {
+    const autoOpen = createLiveAutoOpen();
+    const steps = ["A", null, "A", "B", "B"].map((match) =>
+      autoOpen(match, tabs, home, false),
+    );
+    expect(steps).toEqual([LIVE, null, null, LIVE, null]);
+  });
+
+  it("stays put for the whole match while an editor holds unsaved edits", () => {
+    const autoOpen = createLiveAutoOpen();
+    expect(autoOpen("A", tabs, home, true)).toBeNull();
+    expect(autoOpen("A", tabs, home, false)).toBeNull();
+    expect(autoOpen("B", tabs, home, false)).toBe(LIVE);
   });
 
   it("stays put on the Live tab or without one", () => {
     expect(
-      liveAutoOpenPath(
+      createLiveAutoOpen()(
         "38201445",
-        null,
         tabs,
         { pathname: "/stats", search: "?tab=live" },
         false,
       ),
     ).toBeNull();
     expect(
-      liveAutoOpenPath(
+      createLiveAutoOpen()(
         "38201445",
-        null,
         layout([{ id: "a", title: null, icon: "chart", widgets: [] }]),
         home,
         false,
