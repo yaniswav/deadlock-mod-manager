@@ -788,15 +788,20 @@ export const receptionCycle = async (
     return;
   }
   const nextMatch: NextMatch = { skins: null };
-  for (let pass = 0; pass < MAX_PASSES; pass++) {
-    nextMatch.skins = null;
-    const result = await planAndApply(trigger, signal, swap, nextMatch);
-    if (!result?.failed) break;
+  try {
+    for (let pass = 0; pass < MAX_PASSES; pass++) {
+      nextMatch.skins = null;
+      const result = await planAndApply(trigger, signal, swap, nextMatch);
+      if (!result?.failed) break;
+    }
+  } finally {
+    // Also after a failed cycle, so the option turned off still takes the skins out.
+    if (trigger !== "launch") {
+      await updateNextMatch(
+        await isGameRunning().catch(() => false),
+        usePersistedStore.getState().hotSwapEnabled,
+        nextMatch.skins,
+      );
+    }
   }
-  if (trigger === "launch") return;
-  await updateNextMatch(
-    await isGameRunning().catch(() => false),
-    usePersistedStore.getState().hotSwapEnabled,
-    nextMatch.skins,
-  );
 };

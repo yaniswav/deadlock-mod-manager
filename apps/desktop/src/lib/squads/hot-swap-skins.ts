@@ -19,6 +19,7 @@ export type HotSwapSkins = {
 const ON_DISK: ReadonlySet<ModStatus> = new Set([
   ModStatus.Downloaded,
   ModStatus.Installed,
+  ModStatus.FailedToInstall,
 ]);
 
 /**

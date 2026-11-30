@@ -109,13 +109,9 @@ const recordOutcome = (
         return;
       }
       setStatus({ kind: "refused", reason: reason.kind });
-      const skin =
-        reason.kind === "missingSkin"
-          ? shown.find((entry) => entry.mod.remoteId === reason.modId)
-          : undefined;
       recordActivity({
         kind: "hotSwapRefused",
-        heroKey: skin?.heroKey ?? "",
+        heroKey: "",
         reason: reason.kind,
         key: `hotSwapRefused:${reason.kind}:${shown
           .map((entry) => entry.mod.remoteId)
@@ -150,20 +146,22 @@ export const updateNextMatch = async (
   enabled: boolean,
   next: NextMatchSkins | null,
 ): Promise<void> => {
+  const memberName = (memberId: string) =>
+    next?.memberNames.get(memberId) ?? memberId;
+  const recordActivity = useSquadActivity.getState().record;
+  if (gameRunning && enabled) {
+    for (const skin of next?.skins.notDownloaded ?? []) {
+      recordActivity({
+        kind: "hotSwapNeedsDownload",
+        heroKey: skin.heroKey,
+        memberName: memberName(skin.memberId),
+        key: `hotSwapNeedsDownload:${skin.memberId}:${skin.heroKey}:${skin.mod.remoteId}`,
+      });
+    }
+  }
   const step = hotSwapStep(gameRunning, enabled, next?.skins.ready ?? null);
   if (step === "remove") await removeNextMatchSkins();
   if (step !== "apply" || !next) return;
-  const memberName = (memberId: string) =>
-    next.memberNames.get(memberId) ?? memberId;
-  const recordActivity = useSquadActivity.getState().record;
-  for (const skin of next.skins.notDownloaded) {
-    recordActivity({
-      kind: "hotSwapNeedsDownload",
-      heroKey: skin.heroKey,
-      memberName: memberName(skin.memberId),
-      key: `hotSwapNeedsDownload:${skin.memberId}:${skin.heroKey}:${skin.mod.remoteId}`,
-    });
-  }
   const manifest = readManifest(next.profileFolder);
   const shown: HotSwapSkin[] = [];
   const skins: SquadsOverlaySkin[] = [];
@@ -174,7 +172,27 @@ export const updateNextMatch = async (
     skins.push(overlay);
   }
   try {
-    recordOutcome(await applySquadsOverlay(skins), shown, memberName);
+    let outcome = await applySquadsOverlay(skins);
+    // One skin the profile cannot provide refuses the set; the others still show.
+    while (
+      outcome.status === "refused" &&
+      outcome.reason.kind === "missingSkin"
+    ) {
+      const { modId } = outcome.reason;
+      const index = shown.findIndex((skin) => skin.mod.remoteId === modId);
+      if (index === -1) break;
+      const [missing] = shown.splice(index, 1);
+      skins.splice(index, 1);
+      if (!missing) break;
+      recordActivity({
+        kind: "hotSwapRefused",
+        heroKey: missing.heroKey,
+        reason: "missingSkin",
+        key: `hotSwapRefused:missingSkin:${missing.memberId}:${modId}`,
+      });
+      outcome = await applySquadsOverlay(skins);
+    }
+    recordOutcome(outcome, shown, memberName);
   } catch (error) {
     setStatus({ kind: "failed" });
     logger
