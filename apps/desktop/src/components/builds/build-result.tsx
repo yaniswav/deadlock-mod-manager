@@ -80,6 +80,7 @@ export const BuildResult = ({
               </div>
             ) : (
               <RecommendedBuildCard
+                allRanks={rankRange === null}
                 authorName={result.authorName}
                 key={result.pick?.build.hero_build.hero_build_id}
                 keyCount={result.keyItems.length}

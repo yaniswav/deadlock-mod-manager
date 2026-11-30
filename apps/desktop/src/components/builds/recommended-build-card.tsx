@@ -13,12 +13,15 @@ interface RecommendedBuildCardProps {
   pick: BuildPick | null;
   authorName: string | null;
   keyCount: number;
+  /** The advice reads every rank, so a wider range can't help. */
+  allRanks?: boolean;
 }
 
 export const RecommendedBuildCard = ({
   pick,
   authorName,
   keyCount,
+  allRanks = false,
 }: RecommendedBuildCardProps) => {
   const { t, i18n } = useTranslation();
   const copy = useMutation({
@@ -36,7 +39,11 @@ export const RecommendedBuildCard = ({
           {t("smartBuilds.build.heading")}
         </h2>
         <p className='text-muted-foreground text-sm'>
-          {t("smartBuilds.build.noReservoir")}
+          {t(
+            allRanks
+              ? "smartBuilds.build.noReservoirAllRanks"
+              : "smartBuilds.build.noReservoir",
+          )}
         </p>
       </section>
     );
