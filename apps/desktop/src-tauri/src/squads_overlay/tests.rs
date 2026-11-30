@@ -10,6 +10,9 @@ const MAP_FILES: &[(&str, &[u8])] = &[
   ("materials/map/floor.vmat_c", b"floor"),
 ];
 
+/// A VPK's file paths and contents.
+type Files<'a> = &'a [(&'a str, &'a [u8])];
+
 struct Fixture {
   _temp: tempfile::TempDir,
   game: PathBuf,
@@ -68,11 +71,19 @@ impl Fixture {
 
   /// A skin enabled in the profile: the game mounted it at launch.
   fn mount(&self, profile: Option<&str>, mod_id: &str, files: &[(&str, &[u8])]) {
-    let addons = self.addons(profile);
     let name = format!("pak{mod_id}_dir.vpk");
-    pack(&addons.join(&name), files);
+    self.mount_paks(profile, mod_id, &[(name.as_str(), files)]);
+  }
+
+  /// A mod enabled as several paks, listed in the manifest in this order.
+  fn mount_paks(&self, profile: Option<&str>, mod_id: &str, paks: &[(&str, Files)]) {
+    let addons = self.addons(profile);
+    for (name, files) in paks {
+      pack(&addons.join(name), files);
+    }
+    let names = paks.iter().map(|(name, _)| (*name).to_string()).collect();
     let mut manifest = ProfileVpkManifest::load(&addons).unwrap();
-    manifest.mark_enabled(mod_id, vec![name], Vec::new(), None, ShardIndex::FIRST);
+    manifest.mark_enabled(mod_id, names, Vec::new(), None, ShardIndex::FIRST);
     manifest.save(&addons).unwrap();
   }
 
@@ -464,6 +475,108 @@ fn refuses_two_skins_shipping_the_same_file() {
   );
 }
 
+const MODEL: &str = "models/heroes/hero/hero.vmdl_c";
+
+/// Variants of one skin, each shipping the hero's model, as a disabled mod
+/// keeps them in the profile.
+fn disabled_variants(fixture: &Fixture) -> SquadsOverlaySkin {
+  let addons = fixture.addons(None);
+  let variants: [(&str, &str, &[u8]); 3] = [
+    (
+      "700_variant_b.vpk",
+      "materials/heroes/hero/b.vmat_c",
+      b"b model",
+    ),
+    (
+      "700_variant_a.vpk",
+      "materials/heroes/hero/a.vmat_c",
+      b"a model",
+    ),
+    (
+      "700_variant_c.vpk",
+      "materials/heroes/hero/c.vmat_c",
+      b"c model",
+    ),
+  ];
+  for (name, material, model) in variants {
+    pack(
+      &addons.join(name),
+      &[(MODEL, model), (material, b"material")],
+    );
+  }
+  let mut manifest = ProfileVpkManifest::load(&addons).unwrap();
+  let disabled = variants.map(|(name, _, _)| name.to_string()).to_vec();
+  manifest.mark_disabled("700", disabled, Vec::new());
+  manifest.save(&addons).unwrap();
+  SquadsOverlaySkin {
+    mod_id: "700".into(),
+    vpk_names: Vec::new(),
+  }
+}
+
+#[test]
+fn a_pick_takes_a_path_its_variants_share_from_the_first_one_install_mounts() {
+  let fixture = fixture();
+  let skin = disabled_variants(&fixture);
+
+  assert_eq!(
+    fixture.apply(None, std::slice::from_ref(&skin)),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.entry(None, MODEL), b"b model");
+  for material in ["a", "b", "c"] {
+    let path = format!("materials/heroes/hero/{material}.vmat_c");
+    assert!(fixture.entries(None).contains(&path));
+  }
+
+  let picked = SquadsOverlaySkin {
+    vpk_names: vec!["variant_c.vpk".into(), "variant_a.vpk".into()],
+    ..skin
+  };
+  assert_eq!(
+    fixture.apply(None, &[picked]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.entry(None, MODEL), b"c model");
+  assert!(
+    !fixture
+      .entries(None)
+      .contains(&"materials/heroes/hero/b.vmat_c".to_string())
+  );
+}
+
+#[test]
+fn refuses_a_variant_pick_sharing_a_file_with_another_pick() {
+  let fixture = fixture();
+  let variants = disabled_variants(&fixture);
+  let other = fixture.skin(None, "100", HERO);
+
+  assert_eq!(
+    fixture.apply(None, &[variants, other]),
+    refused(SquadsOverlayRefusal::SkinCollision { path: MODEL.into() })
+  );
+}
+
+#[test]
+fn a_mounted_pick_takes_a_shared_path_from_its_lowest_pak() {
+  let fixture = fixture();
+  fixture.mount_paks(
+    None,
+    "800",
+    &[
+      ("pak07_dir.vpk", &[(MODEL, b"pak07 model")]),
+      ("pak03_dir.vpk", &[(MODEL, b"pak03 model")]),
+    ],
+  );
+  let skin = SquadsOverlaySkin {
+    mod_id: "800".into(),
+    vpk_names: Vec::new(),
+  };
+
+  assert_eq!(fixture.apply(None, &[skin]), SquadsOverlayOutcome::Applied);
+  assert_eq!(fixture.entry(None, MODEL), b"pak03 model");
+}
+
 #[test]
 fn refuses_a_skin_that_is_not_on_disk() {
   let fixture = fixture();
@@ -835,6 +948,28 @@ fn the_default_skin_backfills_every_cosmetic_path_of_the_launch_skin() {
     fixture.apply_hiding(None, &[], &["500"]),
     SquadsOverlayOutcome::Unchanged
   );
+}
+
+#[test]
+fn hiding_a_launch_skin_of_several_paks_backfills_every_path_once() {
+  let fixture = fixture();
+  let (first, rest) = LAUNCH_SKIN.split_at(2);
+  fixture.mount_paks(
+    None,
+    "500",
+    &[
+      ("pak01_dir.vpk", first),
+      ("pak02_dir.vpk", rest),
+      ("pak03_dir.vpk", &[(MODEL, b"variant model")]),
+    ],
+  );
+
+  assert_eq!(
+    fixture.apply_hiding(None, &[], &["500"]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.entries(None), HIDDEN_LAUNCH_SKIN);
+  assert_eq!(fixture.entry(None, MODEL), b"vanilla model");
 }
 
 #[test]

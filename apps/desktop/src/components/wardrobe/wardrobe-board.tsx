@@ -1,5 +1,6 @@
 import { DeadlockHeroes } from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
+import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   AlertTriangle,
   Plus,
@@ -16,6 +17,7 @@ import { filterHiddenNSFWItems } from "@/lib/mods/nsfw-visibility";
 import { swappableOwnSkins, useHotSwapStatus } from "@/lib/squads/hot-swap";
 import { requestReception } from "@/lib/squads/reception";
 import {
+  pickApplyProblem,
   pickStatus,
   wardrobeHeroes,
   wardrobeHeroState,
@@ -23,7 +25,7 @@ import {
 import { usePersistedStore } from "@/lib/store";
 import { WardrobeHeroRail } from "./wardrobe-hero-rail";
 import { WardrobeNotice } from "./wardrobe-notice";
-import { WardrobePickStatus } from "./wardrobe-pick-status";
+import { pickStatusText, WardrobePickStatus } from "./wardrobe-pick-status";
 import { WardrobeSkinCard } from "./wardrobe-skin-card";
 import { WardrobeStage } from "./wardrobe-stage";
 
@@ -125,8 +127,13 @@ export const WardrobeBoard = () => {
 
   const pick = useMutation({
     mutationFn: async ({ hero: heroKey, remoteId }: HeroPick) => {
+      const before = useHotSwapStatus.getState().status;
       setOwnSkinPick({ profileId, heroKey, remoteId });
       await requestReception("change");
+      return pickApplyProblem(before, useHotSwapStatus.getState().status);
+    },
+    onSuccess: (problem) => {
+      if (problem) toast.warning(pickStatusText(t, problem));
     },
   });
 
