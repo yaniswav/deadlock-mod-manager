@@ -230,14 +230,12 @@ const LiveView = ({
         );
       case "scouting":
         return (
-          <>
-            <LiveScouting
-              board={resolveBoard(state.board, heroFor)}
-              lobby={source.lobby}
-              rankAssets={rankAssets}
-            />
-            <LiveBuildAdvice board={state.board} />
-          </>
+          <LiveScouting
+            advice={<LiveBuildAdvice board={state.board} />}
+            board={resolveBoard(state.board, heroFor)}
+            lobby={source.lobby}
+            rankAssets={rankAssets}
+          />
         );
       case "match":
         return (

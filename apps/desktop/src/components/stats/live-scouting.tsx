@@ -1,4 +1,5 @@
 import { Hourglass } from "@deadlock-mods/ui/icons";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { tint, WARN_COLOR } from "@/components/stats/chart-fx";
 import { PANEL_CLASS, SplitBar } from "@/components/stats/live-parts";
@@ -27,6 +28,8 @@ interface LiveScoutingProps {
   board: ResolvedBoard;
   lobby: LiveLobby;
   rankAssets: RankAsset[];
+  /** Shown under the header, above the team tables. */
+  advice: ReactNode;
 }
 
 /** One number for both teams, the higher side in its team colour. */
@@ -75,7 +78,11 @@ const Comparison = ({
   );
 };
 
-const ScoutingHeader = ({ board, lobby, rankAssets }: LiveScoutingProps) => {
+const ScoutingHeader = ({
+  board,
+  lobby,
+  rankAssets,
+}: Omit<LiveScoutingProps, "advice">) => {
   const { t } = useTranslation();
   const ours = teamScouting(lobby, board.friendly);
   const theirs = teamScouting(lobby, board.enemy);
@@ -147,6 +154,7 @@ export const LiveScouting = ({
   board,
   lobby,
   rankAssets,
+  advice,
 }: LiveScoutingProps) => {
   const you = board.friendly.find(({ player }) => player.isLocal);
   const enemyHeroes = board.enemy.flatMap(({ hero }) => hero ?? []);
@@ -154,6 +162,7 @@ export const LiveScouting = ({
   return (
     <div className='flex flex-col gap-4'>
       <ScoutingHeader board={board} lobby={lobby} rankAssets={rankAssets} />
+      {advice}
       <div className='grid gap-4 xl:grid-cols-2'>
         <ScoutingTeam
           isEnemy={false}
