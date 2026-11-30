@@ -18,26 +18,13 @@ const Builds = () => {
   const heroId = useBuildsPage((state) => state.heroId);
   const enemyIds = useBuildsPage((state) => state.enemyIds);
   const rankRange = useBuildsPage((state) => state.rankRange);
+  const toggleHero = useBuildsPage((state) => state.toggleHero);
+  const toggleEnemy = useBuildsPage((state) => state.toggleEnemy);
+  const setRankRange = useBuildsPage((state) => state.setRankRange);
+  const fill = useBuildsPage((state) => state.fill);
   const result = useSmartBuild({ heroId, enemyIds, rankRange });
   const prefill = livePrefill(useLiveBoard(), heroesById, heroByName);
   const filled = prefill && applyPrefill({ heroId, enemyIds }, prefill);
-
-  const toggleHero = (id: number) =>
-    useBuildsPage.setState({
-      heroId: id === heroId ? null : id,
-      enemyIds: enemyIds.filter((enemyId) => enemyId !== id),
-    });
-
-  const toggleEnemy = (id: number) => {
-    if (id === heroId) return;
-    if (enemyIds.includes(id)) {
-      useBuildsPage.setState({
-        enemyIds: enemyIds.filter((enemyId) => enemyId !== id),
-      });
-    } else if (enemyIds.length < MAX_PARTY_SIZE) {
-      useBuildsPage.setState({ enemyIds: [...enemyIds, id] });
-    }
-  };
 
   return (
     <div className='w-full overflow-y-auto px-5 pb-6'>
@@ -47,7 +34,7 @@ const Builds = () => {
           title={t("smartBuilds.title")}
         />
         <RankRangePicker
-          onChange={(range) => useBuildsPage.setState({ rankRange: range })}
+          onChange={setRankRange}
           range={rankRange}
           rankAssets={rankAssets.data?.data ?? []}
         />
@@ -55,7 +42,7 @@ const Builds = () => {
       {prefill && filled && (
         <LivePrefillBanner
           enemyCount={prefill.enemyIds.length}
-          onFill={() => useBuildsPage.setState(filled)}
+          onFill={() => fill(filled)}
         />
       )}
       <div className='grid items-start gap-4 xl:grid-cols-[minmax(0,380px)_1fr]'>
