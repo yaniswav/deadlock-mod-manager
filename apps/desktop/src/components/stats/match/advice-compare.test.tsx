@@ -145,7 +145,7 @@ const matchWith = (badges: Badges) =>
     },
   }).match_info;
 
-const render = async (badges: Badges = {}) => {
+const render = async (badges: Badges = {}, soldAt: number | null = null) => {
   const i18n = createInstance();
   await i18n.init({
     lng: "en",
@@ -160,7 +160,7 @@ const render = async (badges: Badges = {}) => {
     <QueryClientProvider client={new QueryClient()}>
       <I18nextProvider i18n={i18n}>
         <AdviceCompare
-          bought={[{ item: metalSkin, time: 570, soldAt: null }]}
+          bought={[{ item: metalSkin, time: 570, soldAt }]}
           itemsById={itemsById}
           match={match}
           me={me}
@@ -190,6 +190,7 @@ describe("AdviceCompare", () => {
     const html = await render();
     expect(html).toContain("Metal Skin");
     expect(html).toContain("9:30");
+    expect(html).not.toContain("15:00");
     expect(html).toContain("Healbane");
     expect(html).toContain(en.stats.match.advice.notBought);
     expect(html).toContain("Build ID 608425");
@@ -202,6 +203,24 @@ describe("AdviceCompare", () => {
     expect(html).not.toContain(en.stats.match.advice.notBought);
     expect(html).toContain("Build ID 608425");
     expect(html).toContain("Offline, showing data from");
+    expect(html).not.toContain('role="alert"');
+  });
+
+  it("says when a key item was sold", async () =>
+    expect(await render({}, 900)).toContain("15:00"));
+
+  it("offers a retry, not a data answer, when no build sheet loaded", async () => {
+    result = ready({ pick: null, hasReservoir: true });
+    const html = await render();
+    expect(html).toContain('role="alert"');
+    expect(html).toContain(en.smartBuilds.retry);
+    expect(html).not.toContain(en.stats.match.advice.noBuild);
+  });
+
+  it("says there is no build when the rank range has none", async () => {
+    result = ready({ pick: null, hasReservoir: false });
+    const html = await render();
+    expect(html).toContain(en.stats.match.advice.noBuild);
     expect(html).not.toContain('role="alert"');
   });
 
