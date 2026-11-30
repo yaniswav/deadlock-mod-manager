@@ -4814,7 +4814,7 @@
       "hotSwapDescription": "When a friend changes skins while you play, their new skin applies from your next match instead of when you close the game. Skins that still need a download wait until the game closes.",
       "hotSwapApplyNow": "Apply now",
       "hotSwapConfirmTitle": "Turn on an experimental option?",
-      "hotSwapConfirmDescription": "Friends' new skins are added to a copy of a game file that the game reads at the start of each match. This was only tried in private matches, never in matchmaking, and a penalty from the game can't be ruled out. If the game updates while this app is closed, the copy can be out of date until the app starts again. It's removed when the game closes, before every launch and when you turn this off.",
+      "hotSwapConfirmDescription": "Friends' new skins are added to a copy of a game file that the game reads at the start of each match. This was only tried in private matches, never in matchmaking. Valve can check game files remotely, so a penalty from the game can't be ruled out. If the game updates while this app is closed, the copy can be out of date until the app starts again. It's removed when the game closes, before every launch and when you turn this off.",
       "hotSwapConfirmAction": "Turn on",
       "hotSwapStatus": {
         "gameClosed": "Works while the game is running.",
