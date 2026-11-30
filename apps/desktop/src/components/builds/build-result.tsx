@@ -7,13 +7,19 @@ import { KeyItemRow } from "@/components/builds/key-item-row";
 import { RecommendedBuildCard } from "@/components/builds/recommended-build-card";
 import { useItemCatalog } from "@/hooks/use-player-stats";
 import type { SmartBuildResult } from "@/hooks/use-smart-build";
+import type { RankRange } from "@/lib/stats/party";
 
 interface BuildResultProps {
   result: SmartBuildResult;
   heroName: string;
+  rankRange: RankRange;
 }
 
-export const BuildResult = ({ result, heroName }: BuildResultProps) => {
+export const BuildResult = ({
+  result,
+  heroName,
+  rankRange,
+}: BuildResultProps) => {
   const { t } = useTranslation();
   const { itemsById } = useItemCatalog();
 
@@ -112,7 +118,12 @@ export const BuildResult = ({ result, heroName }: BuildResultProps) => {
               )}
             </section>
             <p className='border-border/60 border-t pt-3 text-muted-foreground text-xs leading-relaxed'>
-              {t("smartBuilds.disclaimer", { hero: heroName })}
+              {t(
+                rankRange === null
+                  ? "smartBuilds.disclaimerAllRanks"
+                  : "smartBuilds.disclaimer",
+                { hero: heroName },
+              )}
             </p>
           </>
         );

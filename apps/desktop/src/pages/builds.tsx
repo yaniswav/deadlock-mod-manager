@@ -80,6 +80,7 @@ const Builds = () => {
         </div>
         <BuildResult
           heroName={heroId === null ? "" : (heroesById.get(heroId)?.name ?? "")}
+          rankRange={rankRange}
           result={result}
         />
       </div>

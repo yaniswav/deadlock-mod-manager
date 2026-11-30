@@ -9483,6 +9483,7 @@
     "updated": "Updated {{ago}}",
     "stale": "Offline: showing data from {{ago}}",
     "disclaimer": "Based on what {{hero}} players buy in matches at this rank over the last 30 days. It shows what players buy, not proof of what wins.",
+    "disclaimerAllRanks": "Based on what {{hero}} players buy in matches at all ranks over the last 30 days. It shows what players buy, not proof of what wins.",
     "live": {
       "title_zero": "Match in progress: fill in your hero.",
       "title_one": "Match in progress: fill in the heroes seen so far ({{count}} enemy).",
