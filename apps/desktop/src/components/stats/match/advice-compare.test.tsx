@@ -191,7 +191,7 @@ describe("AdviceCompare", () => {
     expect(html).toContain("Metal Skin");
     expect(html).toContain("9:30");
     expect(html).toContain("Healbane");
-    expect(html).toContain("Not bought");
+    expect(html).toContain(en.stats.match.advice.notBought);
     expect(html).toContain("Build ID 608425");
   });
 
@@ -199,7 +199,7 @@ describe("AdviceCompare", () => {
     result = ready({ keyItems: [], isStale: true });
     const html = await render();
     expect(html).toContain(en.smartBuilds.items.none);
-    expect(html).not.toContain("Not bought");
+    expect(html).not.toContain(en.stats.match.advice.notBought);
     expect(html).toContain("Build ID 608425");
     expect(html).toContain("Offline, showing data from");
     expect(html).not.toContain('role="alert"');
