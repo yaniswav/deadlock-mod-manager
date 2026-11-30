@@ -59,8 +59,11 @@ export const liveMatchOptions = (enabled: boolean) => ({
   meta: { skipGlobalErrorHandler: true },
 });
 
-export const useLiveMatchDetection = (enabled: boolean) =>
-  useQuery(liveMatchOptions(enabled));
+export const useLiveMatchDetection = (enabled: boolean, inBackground = false) =>
+  useQuery({
+    ...liveMatchOptions(enabled),
+    refetchIntervalInBackground: inBackground,
+  });
 
 /**
  * The board the bridge reports, for the parts of the Stats page outside the Live
