@@ -1,8 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import type { DashboardLayout } from "@/lib/stats/dashboard/layout";
+import type {
+  DashboardLayout,
+  DashboardWidget,
+} from "@/lib/stats/dashboard/layout";
 import type { LiveBoard } from "@/lib/stats/live-view";
 import type { LiveScoreboard } from "@/types/generated/LiveScoreboard";
-import { liveMatchToOpen, liveTabId } from "./live-auto-open";
+import { liveAutoOpenPath, liveMatchToOpen, liveTabId } from "./live-auto-open";
 
 const BOARD: LiveScoreboard = {
   clockSeconds: 600,
@@ -20,26 +23,30 @@ const live = (values: Partial<LiveBoard>): LiveBoard => ({
 });
 
 describe("liveMatchToOpen", () => {
-  it("opens a new match at hero select and once it is in progress", () => {
-    expect(liveMatchToOpen(live({ phase: "pregame" }), null)).toBe("38201445");
-    expect(liveMatchToOpen(live({}), "1")).toBe("38201445");
-  });
-
-  it("opens each match once", () => {
-    expect(liveMatchToOpen(live({}), "38201445")).toBeNull();
+  it("opens a match at hero select and once it is in progress", () => {
+    expect(liveMatchToOpen(live({ phase: "pregame" }))).toBe("38201445");
+    expect(liveMatchToOpen(live({}))).toBe("38201445");
   });
 
   it("ignores a closed game, a finished match, a missing bridge and bot matches", () => {
-    expect(liveMatchToOpen(live({ phase: null }), null)).toBeNull();
-    expect(liveMatchToOpen(live({ phase: "ended" }), null)).toBeNull();
-    expect(liveMatchToOpen(live({ board: null }), null)).toBeNull();
-    expect(liveMatchToOpen(live({ matchId: null }), null)).toBeNull();
+    expect(liveMatchToOpen(live({ phase: null }))).toBeNull();
+    expect(liveMatchToOpen(live({ phase: "ended" }))).toBeNull();
+    expect(liveMatchToOpen(live({ board: null }))).toBeNull();
+    expect(liveMatchToOpen(live({ matchId: null }))).toBeNull();
   });
 });
 
 const layout = (tabs: DashboardLayout["tabs"]): DashboardLayout => ({
   version: 1,
   tabs,
+});
+
+const widget = (panel: string): DashboardWidget => ({
+  id: panel,
+  title: "",
+  w: 12,
+  h: null,
+  source: { kind: "panel", panel },
 });
 
 describe("liveTabId", () => {
@@ -50,15 +57,7 @@ describe("liveTabId", () => {
         id: "tab-2",
         title: "Now",
         icon: "radio",
-        widgets: [
-          {
-            id: "w",
-            title: "",
-            w: 12,
-            h: null,
-            source: { kind: "panel", panel: "liveScoreboard" },
-          },
-        ],
+        widgets: [widget("liveScoreboard")],
       },
     ]);
     expect(liveTabId(tabs)).toBe("tab-2");
@@ -70,7 +69,54 @@ describe("liveTabId", () => {
     ).toBeNull();
   });
 
+  it("skips a mixed tab, which shows no Live toolbar to turn auto-open off", () => {
+    expect(
+      liveTabId(
+        layout([
+          {
+            id: "mixed",
+            title: null,
+            icon: "radio",
+            widgets: [widget("liveScoreboard"), widget("recentMatches")],
+          },
+        ]),
+      ),
+    ).toBeNull();
+  });
+
   it("uses the built-in tabs for an empty layout", () => {
     expect(liveTabId(layout([]))).toBe("live");
+  });
+});
+
+describe("liveAutoOpenPath", () => {
+  const tabs = layout([]);
+  const home = { pathname: "/", search: "" };
+
+  it("opens the Live tab for a new match", () => {
+    expect(liveAutoOpenPath("38201445", "1", tabs, home)).toBe(
+      "/stats?tab=live",
+    );
+  });
+
+  it("leaves the player where they went during the same match", () => {
+    expect(liveAutoOpenPath("38201445", "38201445", tabs, home)).toBeNull();
+  });
+
+  it("stays put on the Live tab or without one", () => {
+    expect(
+      liveAutoOpenPath("38201445", null, tabs, {
+        pathname: "/stats",
+        search: "?tab=live",
+      }),
+    ).toBeNull();
+    expect(
+      liveAutoOpenPath(
+        "38201445",
+        null,
+        layout([{ id: "a", title: null, icon: "chart", widgets: [] }]),
+        home,
+      ),
+    ).toBeNull();
   });
 });
