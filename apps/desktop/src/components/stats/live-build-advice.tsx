@@ -35,7 +35,7 @@ export const LiveBuildAdvice = ({ board }: { board: LiveScoreboard }) => {
     <div className='flex flex-col gap-2'>
       {unrecognised > 0 && (
         <p className='text-muted-foreground text-xs'>
-          {t("smartBuilds.live.unrecognised", { count: unrecognised })}
+          {t("smartBuilds.live.unrecognized", { count: unrecognised })}
         </p>
       )}
       <BuildResult

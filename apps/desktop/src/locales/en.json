@@ -9489,8 +9489,8 @@
       "title_one": "Match in progress: fill in the heroes seen so far ({{count}} enemy).",
       "title_other": "Match in progress: fill in the heroes seen so far ({{count}} enemies).",
       "fill": "Fill in",
-      "unrecognised_one": "{{count}} enemy hero wasn’t recognised, so this advice leaves it out.",
-      "unrecognised_other": "{{count}} enemy heroes weren’t recognised, so this advice leaves them out."
+      "unrecognized_one": "{{count}} enemy hero wasn’t recognized, so this advice leaves it out.",
+      "unrecognized_other": "{{count}} enemy heroes weren’t recognized, so this advice leaves them out."
     },
     "build": {
       "heading": "Recommended build",
