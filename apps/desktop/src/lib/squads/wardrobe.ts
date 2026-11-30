@@ -98,6 +98,20 @@ export type PickStatus =
   | { kind: "failed" };
 
 /**
+ * The refusal or failure the apply after a pick left, to tell right away.
+ * A status left unchanged was set by an earlier apply, already told.
+ */
+export const pickApplyProblem = (
+  before: HotSwapStatus | null,
+  after: HotSwapStatus | null,
+): PickStatus | null =>
+  after !== before && after?.kind === "refused"
+    ? { kind: "refused", reason: after.reason }
+    : after !== before && after?.kind === "failed"
+      ? { kind: "failed" }
+      : null;
+
+/**
  * How far a pending pick got. Only an apply that names the hero confirms it:
  * a skin the profile cannot provide is dropped from the set without a refusal.
  */

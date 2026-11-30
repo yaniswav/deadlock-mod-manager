@@ -55,16 +55,21 @@ fn is_cosmetic(key: &str) -> bool {
 /// Writes the overlay for the map copy at `original` into `work`, and returns
 /// its path. `work` must be outside the game folder: everything is unpacked there.
 ///
-/// `skins` are shown. Every cosmetic path a `hidden` pak ships that no skin
-/// and no map file does gets the base game's file from `vanilla`, which is
-/// only opened when there is one; paths the base game lacks are left out.
+/// `skins` are shown: one list of VPKs per pick, in the order the game mounts
+/// that mod's paks. Within a pick the first VPK shipping a path wins, as the
+/// lowest pak does in game (variants of one skin often all ship the model);
+/// two picks shipping the same path are refused.
+///
+/// Every cosmetic path a `hidden` pak ships that no skin and no map file does
+/// gets the base game's file from `vanilla`, which is only opened when there is
+/// one; paths the base game lacks are left out.
 ///
 /// shortcut: a hidden path that another, still shown mounted pak also ships
 /// gets the base game's file too. Leave such paths out if skins sharing
 /// files across heroes turn up.
 pub(super) fn build_overlay(
   original: &Path,
-  (skins, hidden): (&[PathBuf], &[PathBuf]),
+  (skins, hidden): (&[Vec<PathBuf>], &[PathBuf]),
   vanilla: &Path,
   work: &Path,
 ) -> Result<PathBuf, BuildError> {
@@ -76,28 +81,34 @@ pub(super) fn build_overlay(
   let mut skin_keys = HashSet::new();
   let mut skin_bytes = 0u64;
   let mut selections = Vec::new();
-  for skin in skins {
-    let archive = open(skin)?;
-    let mut selected = Vec::new();
-    for entry in archive.list_entries() {
-      let key = entry_key(&entry);
-      if !is_cosmetic(&key) {
-        continue;
+  for pick in skins {
+    let mut pick_keys = HashSet::new();
+    for skin in pick {
+      let archive = open(skin)?;
+      let mut selected = Vec::new();
+      for entry in archive.list_entries() {
+        let key = entry_key(&entry);
+        if !is_cosmetic(&key) {
+          continue;
+        }
+        if map_keys.contains(&key) {
+          return Err(BuildError::Refused(SquadsOverlayRefusal::MapOverlap {
+            path: key,
+          }));
+        }
+        if !pick_keys.insert(key.clone()) {
+          continue;
+        }
+        if !skin_keys.insert(key.clone()) {
+          return Err(BuildError::Refused(SquadsOverlayRefusal::SkinCollision {
+            path: key,
+          }));
+        }
+        skin_bytes += archive.entry_size(&entry).unwrap_or(0);
+        selected.push(entry);
       }
-      if map_keys.contains(&key) {
-        return Err(BuildError::Refused(SquadsOverlayRefusal::MapOverlap {
-          path: key,
-        }));
-      }
-      if !skin_keys.insert(key.clone()) {
-        return Err(BuildError::Refused(SquadsOverlayRefusal::SkinCollision {
-          path: key,
-        }));
-      }
-      skin_bytes += archive.entry_size(&entry).unwrap_or(0);
-      selected.push(entry);
+      selections.push((skin, archive, selected));
     }
-    selections.push((skin, archive, selected));
   }
 
   let mut backfill = BTreeSet::new();

@@ -37,6 +37,7 @@ use crate::errors::Error;
 use crate::mod_manager::ModManager;
 use crate::mod_manager::file_tree::is_plain_vpk_name;
 use crate::mod_manager::shard::ProfileBase;
+use crate::mod_manager::vpk_manager::VpkManager;
 use crate::mod_manager::vpk_manifest::ProfileVpkManifest;
 use build::BuildError;
 
@@ -48,7 +49,7 @@ const TEMP_FILE: &str = ".dmm-squads-overlay.tmp";
 const WORK_DIR: &str = "squads-overlay-work";
 const WORK_PREFIX: &str = "build-";
 /// Bump when the build changes, so existing overlays are rebuilt.
-const BUILD_VERSION: u32 = 2;
+const BUILD_VERSION: u32 = 3;
 
 /// One overlay operation at a time: the reception poll, launch and the
 /// settings toggle can all reach these files.
@@ -133,7 +134,7 @@ pub enum SquadsOverlayRefusal {
   MapOverlap {
     path: String,
   },
-  /// Two skin VPKs ship the same file.
+  /// Two picks ship the same file.
   SkinCollision {
     path: String,
   },
@@ -441,27 +442,58 @@ impl<'a> SkinLookup<'a> {
     })
   }
 
-  /// A skin's VPKs as `install_mod` would mount them: the enabled files, else
-  /// the prefixed copies in the profile, else the mod library's copies.
+  /// A skin's VPKs as `install_mod` would mount them, in mount order: the
+  /// enabled files, else the prefixed copies in the profile, else the mod
+  /// library's copies.
   fn resolve(&self, skin: &SquadsOverlaySkin) -> Result<(SquadsSkinSource, Vec<PathBuf>), Error> {
     ModManager::ensure_safe_mod_id(&skin.mod_id)?;
     if let Some(name) = skin.vpk_names.iter().find(|name| !is_plain_vpk_name(name)) {
       return Err(Error::InvalidInput(format!("Invalid VPK name: {name}")));
     }
     let unavailable = (SquadsSkinSource::Unavailable, Vec::new());
-    if let Some(entry) = self.manifest.mods.get(&skin.mod_id)
+    let entry = self.manifest.mods.get(&skin.mod_id);
+    if let Some(entry) = entry
       && entry.enabled
     {
-      let paths = entry.file_paths(&self.base);
+      let mut paths = entry.file_paths(&self.base);
       let found = !paths.is_empty() && paths.iter().all(|path| path.is_file());
+      // The lowest pak number mounts first (see `conflicts`).
+      paths.sort_by_cached_key(|path| {
+        let pak = path
+          .file_name()
+          .and_then(|name| name.to_str())
+          .and_then(VpkManager::enabled_vpk_number);
+        (pak.unwrap_or(u32::MAX), path.clone())
+      });
       return Ok(if found {
         (SquadsSkinSource::Mounted, paths)
       } else {
         unavailable
       });
     }
-    let paths = downloaded_vpks(self.addons, skin)?;
+    let mut paths = downloaded_vpks(self.addons, skin)?;
     if !paths.is_empty() {
+      // `install_mod` enables them in file-tree order, which `vpk_names`
+      // follows, else in the order they were disabled.
+      let order: Vec<String> = if skin.vpk_names.is_empty() {
+        entry
+          .map(|entry| entry.disabled_vpks.clone())
+          .unwrap_or_default()
+      } else {
+        let id = &skin.mod_id;
+        skin
+          .vpk_names
+          .iter()
+          .map(|name| format!("{id}_{name}"))
+          .collect()
+      };
+      paths.sort_by_cached_key(|path| {
+        let name = path.file_name().and_then(|name| name.to_str());
+        let position = order
+          .iter()
+          .position(|wanted| Some(wanted.as_str()) == name);
+        (position.unwrap_or(usize::MAX), path.clone())
+      });
       return Ok((SquadsSkinSource::Profile, paths));
     }
     let library = self.store.join(&skin.mod_id);
@@ -495,8 +527,8 @@ impl<'a> SkinLookup<'a> {
   }
 }
 
-/// The shown and the hidden VPKs.
-type ResolvedSkins = (Vec<PathBuf>, Vec<PathBuf>);
+/// The shown VPKs, one list per pick in mount order, and the hidden VPKs.
+type ResolvedSkins = (Vec<Vec<PathBuf>>, Vec<PathBuf>);
 
 /// The shown and the hidden VPKs of `wanted`.
 fn resolve_skins(
@@ -504,20 +536,24 @@ fn resolve_skins(
   wanted: Wanted,
 ) -> Result<Result<ResolvedSkins, SquadsOverlayRefusal>, Error> {
   let mut shown = Vec::new();
+  let mut seen = BTreeSet::new();
   for skin in wanted.skins {
+    if !seen.insert(&skin.mod_id) {
+      continue;
+    }
     let (source, paths) = lookup.resolve(skin)?;
     if source == SquadsSkinSource::Unavailable {
       return Ok(Err(SquadsOverlayRefusal::MissingSkin {
         mod_id: skin.mod_id.clone(),
       }));
     }
-    shown.extend(paths);
+    shown.push(paths);
   }
+  // Picks never share a path, so their order only keeps the fingerprint stable.
+  shown.sort();
   let mut hidden = lookup.mounted(wanted.hidden)?;
-  for paths in [&mut shown, &mut hidden] {
-    paths.sort();
-    paths.dedup();
-  }
+  hidden.sort();
+  hidden.dedup();
   Ok(Ok((shown, hidden)))
 }
 
@@ -556,6 +592,7 @@ fn collect_vpks(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), Error> {
 fn library_vpks(dir: &Path, names: &[String]) -> Result<Vec<PathBuf>, Error> {
   let mut found = Vec::new();
   collect_vpks(dir, &mut found)?;
+  found.sort();
   if names.is_empty() {
     return Ok(found);
   }
@@ -599,19 +636,25 @@ fn fingerprint(
   record: &mut Record,
   map: SquadsOverlayMap,
   original_sha256: &str,
-  (shown, hidden): (&[PathBuf], &[PathBuf]),
+  (shown, hidden): (&[Vec<PathBuf>], &[PathBuf]),
   vanilla: &Path,
 ) -> Result<String, Error> {
   let mut hasher = Sha256::new();
   hasher.update(format!("{BUILD_VERSION}\n{map:?}\n{original_sha256}\n"));
-  for (tag, paths) in [("show", shown), ("hide", hidden)] {
-    let mut hashes = BTreeSet::new();
-    for path in paths {
-      hashes.insert(record.skin_sha256(path)?);
+  // In order: within a pick, the first VPK wins a shared path.
+  for pick in shown {
+    let mut hashes = Vec::new();
+    for path in pick {
+      hashes.push(record.skin_sha256(path)?);
     }
-    for hash in hashes {
-      hasher.update(format!("{tag}:{hash}\n"));
-    }
+    hasher.update(format!("show:{}\n", hashes.join(",")));
+  }
+  let mut hashes = BTreeSet::new();
+  for path in hidden {
+    hashes.insert(record.skin_sha256(path)?);
+  }
+  for hash in hashes {
+    hasher.update(format!("hide:{hash}\n"));
   }
   if !hidden.is_empty() {
     // Size and time rather than a hash: pak01's directory is large and every
@@ -809,7 +852,7 @@ fn apply_with_record(
   record.failed_build = None;
   log::info!(
     "Squads overlay written: {} skin files shown, {} hidden",
-    shown.len(),
+    shown.iter().map(Vec::len).sum::<usize>(),
     hidden.len()
   );
   Ok(SquadsOverlayOutcome::Applied)

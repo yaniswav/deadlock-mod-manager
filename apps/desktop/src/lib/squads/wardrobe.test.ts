@@ -1,7 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import type { SquadsSkinSource } from "@/types/generated/SquadsSkinSource";
 import type { HotSwapStatus } from "./hot-swap";
-import { pickStatus, wardrobeHeroes, wardrobeHeroState } from "./wardrobe";
+import {
+  pickApplyProblem,
+  pickStatus,
+  wardrobeHeroes,
+  wardrobeHeroState,
+} from "./wardrobe";
 
 const badges = (state: ReturnType<typeof wardrobeHeroState>) =>
   state.cards.map(
@@ -134,6 +139,28 @@ describe("pickStatus", () => {
       "preparing",
       "inMatch",
       "waitsForClose",
+    ]);
+  });
+});
+
+describe("pickApplyProblem", () => {
+  it("tells a refusal or failure only when the pick's apply set it", () => {
+    const refusedBefore: HotSwapStatus = {
+      kind: "refused",
+      reason: "skinCollision",
+    };
+    expect([
+      pickApplyProblem(applied(["Haze"]), refusedBefore),
+      pickApplyProblem(null, { kind: "failed" }),
+      pickApplyProblem(refusedBefore, refusedBefore),
+      pickApplyProblem(refusedBefore, applied(["Haze"])),
+      pickApplyProblem(null, null),
+    ]).toEqual([
+      { kind: "refused", reason: "skinCollision" },
+      { kind: "failed" },
+      null,
+      null,
+      null,
     ]);
   });
 });
