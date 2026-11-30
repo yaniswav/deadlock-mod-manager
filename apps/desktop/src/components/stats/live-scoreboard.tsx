@@ -23,6 +23,7 @@ import {
   LivePreview,
   LiveSessionCard,
 } from "@/components/stats/live-between";
+import { LiveBuildAdvice } from "@/components/stats/live-build-advice";
 import { LiveNowStrip } from "@/components/stats/live-now-strip";
 import { LivePace, type LivePaceNotice } from "@/components/stats/live-pace";
 import { LiveScouting } from "@/components/stats/live-scouting";
@@ -224,11 +225,14 @@ const LiveView = ({
         );
       case "scouting":
         return (
-          <LiveScouting
-            board={resolveBoard(state.board, heroFor)}
-            lobby={source.lobby}
-            rankAssets={rankAssets}
-          />
+          <>
+            <LiveScouting
+              board={resolveBoard(state.board, heroFor)}
+              lobby={source.lobby}
+              rankAssets={rankAssets}
+            />
+            <LiveBuildAdvice board={state.board} />
+          </>
         );
       case "match":
         return (
@@ -437,6 +441,7 @@ const LiveMatch = ({
             )}
         </div>
       )}
+      {!isOver && <LiveBuildAdvice board={board} />}
       <LiveTeamBoard board={resolved} lobby={lobby} rankAssets={rankAssets} />
     </>
   );
