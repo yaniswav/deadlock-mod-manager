@@ -141,9 +141,9 @@ export const WardrobeStage = ({
         )}
       </div>
       <div className='relative flex min-w-0 flex-1 flex-col justify-center gap-2 py-5 pr-4 pl-5 @lg:pl-1.5'>
-        <h2 className='truncate font-bold font-primary text-[40px] leading-[0.95]'>
+        <h3 className='truncate font-bold font-primary text-[40px] leading-[0.95]'>
           {hero}
-        </h2>
+        </h3>
         <p className='flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm'>
           <span className='text-muted-foreground'>
             {wearingNow === null
@@ -156,13 +156,21 @@ export const WardrobeStage = ({
             {selectedName}
           </span>
         </p>
-        {wearingNow !== null && (
-          <p className='flex min-w-0 items-baseline gap-2 text-muted-foreground text-xs'>
-            {t("wardrobe.wearing")}
-            <span className='truncate'>{wearingNow}</span>
-          </p>
-        )}
-        <div aria-live='polite' className='min-h-5' role='status'>
+        {/* The line and the status keep their room, so a pick moves nothing. */}
+        <p
+          aria-hidden={wearingNow === null || undefined}
+          className={cn(
+            "flex min-h-4 min-w-0 items-baseline gap-2 text-muted-foreground text-xs",
+            wearingNow === null && "invisible",
+          )}>
+          {wearingNow !== null && (
+            <>
+              {t("wardrobe.wearing")}
+              <span className='truncate'>{wearingNow}</span>
+            </>
+          )}
+        </p>
+        <div aria-live='polite' className='min-h-[2.125rem]' role='status'>
           {status}
         </div>
       </div>

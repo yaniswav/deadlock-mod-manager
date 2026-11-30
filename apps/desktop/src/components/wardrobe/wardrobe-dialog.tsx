@@ -108,7 +108,7 @@ export const WardrobeDialog = () => {
             <DialogDescription>{t("wardrobe.subtitle")}</DialogDescription>
           </div>
         </DialogHeader>
-        <div className='min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6'>
+        <div className='min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6 [scrollbar-gutter:stable]'>
           {blocked ? <WardrobeBlocked reason={blocked} /> : <WardrobeBoard />}
         </div>
       </DialogContent>

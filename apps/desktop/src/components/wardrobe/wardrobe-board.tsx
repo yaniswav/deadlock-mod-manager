@@ -175,18 +175,21 @@ export const WardrobeBoard = () => {
         picked={pickedHeroes}
         selected={hero}
       />
-      <WardrobeStage
-        hero={hero}
-        selected={selected}
-        status={
-          state.pending && (
-            <WardrobePickStatus
-              status={pickStatus(hero, hotSwapStatus, applying)}
-            />
-          )
-        }
-        wearingNow={wearingNow}
-      />
+      {/* The stage stays in view while the cards scroll, so a pick is always seen. */}
+      <div className='-mx-6 -mt-4 sticky top-0 z-20 bg-background px-6 pt-4'>
+        <WardrobeStage
+          hero={hero}
+          selected={selected}
+          status={
+            state.pending && (
+              <WardrobePickStatus
+                status={pickStatus(hero, hotSwapStatus, applying)}
+              />
+            )
+          }
+          wearingNow={wearingNow}
+        />
+      </div>
       {sources.data === null ? (
         <WardrobeNotice
           description={t("wardrobe.unmounted.description")}
