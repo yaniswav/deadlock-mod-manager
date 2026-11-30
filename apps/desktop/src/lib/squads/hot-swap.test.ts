@@ -1,32 +1,55 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
+import type { SquadsSwappableSkin } from "@/types/generated/SquadsSwappableSkin";
+import { ModCategory } from "@/lib/constants";
+import type { OwnSkinPick } from "@/lib/store/slices/sync-server";
 import { ModStatus } from "@/types/mods";
+import { createProfileId } from "@/types/profiles";
 import type { HotSwapSkin } from "./hot-swap-skins";
 
 const applied: string[][] = [];
+const queried: string[][] = [];
+const hiddenSent: string[][] = [];
+let ownSkinPicks: OwnSkinPick[] = [];
+const PROFILE = createProfileId("default");
 let removals = 0;
 let unavailable = new Set<string>();
 let duringApply = () => {};
 let removalFails = false;
+let unmounted = false;
 
 mock.module("@/lib/store", () => ({
   usePersistedStore: {
     getState: () => ({
       gamePath: "game",
       hotSwapEnabled: true,
-      localMods: ["a", "b"].map((remoteId) => ({
-        remoteId,
-        status: ModStatus.Installed,
-      })),
+      activeProfileId: PROFILE,
+      ownSkinPicks,
+      getActiveProfile: () => undefined,
+      localMods: [
+        ...["a", "b", "own-haze"].map((remoteId) => ({
+          remoteId,
+          status: ModStatus.Installed,
+        })),
+        {
+          remoteId: "haze-launch",
+          name: "Haze launch skin",
+          heroOverride: "Haze",
+          category: ModCategory.SKINS,
+          status: ModStatus.Installed,
+        },
+      ],
     }),
   },
 }));
 mock.module("./next-match-commands", () => ({
   applySquadsOverlay: async (
     skins: SquadsOverlaySkin[],
+    hidden: string[],
   ): Promise<SquadsOverlayOutcome> => {
     applied.push(skins.map((skin) => skin.modId));
+    hiddenSent.push(hidden);
     duringApply();
     const missing = skins.find((skin) => unavailable.has(skin.modId));
     return missing
@@ -34,7 +57,14 @@ mock.module("./next-match-commands", () => ({
           status: "refused",
           reason: { kind: "missingSkin", modId: missing.modId },
         }
-      : { status: skins.length > 0 ? "applied" : "removed" };
+      : { status: "applied" };
+  },
+  getSquadsSwappableSkins: async (
+    skins: SquadsOverlaySkin[],
+  ): Promise<SquadsSwappableSkin[] | null> => {
+    queried.push(skins.map((skin) => skin.modId));
+    if (unmounted) return null;
+    return skins.map((skin) => ({ modId: skin.modId, source: "mounted" }));
   },
   removalCount: () => removals,
   removeSquadsOverlays: async (): Promise<SquadsOverlayOutcome | null> => {
@@ -45,13 +75,19 @@ mock.module("./next-match-commands", () => ({
 mock.module("@/hooks/use-unattended-mod-swap", () => ({
   silentFileTree: async () => null,
 }));
-mock.module("./reception", () => ({ receptionSession: { chosen: new Map() } }));
+mock.module("./reception", () => ({
+  receptionSession: { chosen: new Map() },
+}));
 mock.module("@/lib/tauri-commands", () => ({
   getProfileVpkSnapshot: async () => ({ manifest: undefined }),
 }));
 
-const { removeNextMatchSkins, updateNextMatch, useHotSwapStatus } =
-  await import("./hot-swap");
+const {
+  removeNextMatchSkins,
+  swappableOwnSkins,
+  updateNextMatch,
+  useHotSwapStatus,
+} = await import("./hot-swap");
 const { useSquadActivity } = await import("./squad-activity");
 
 const skin = (heroKey: string, remoteId: string): HotSwapSkin => ({
@@ -75,6 +111,8 @@ const activity = () =>
 describe("updateNextMatch", () => {
   beforeEach(() => {
     applied.length = 0;
+    hiddenSent.length = 0;
+    ownSkinPicks = [];
     removals = 0;
     unavailable = new Set();
     duringApply = () => {};
@@ -90,6 +128,7 @@ describe("updateNextMatch", () => {
       true,
       true,
       next([skin("Haze", "a"), skin("Vindicta", "b")]),
+      false,
     );
 
     expect(applied).toEqual([["a", "b"], ["a"]]);
@@ -104,7 +143,7 @@ describe("updateNextMatch", () => {
   });
 
   it("says which skins wait for a download, even with none to show", async () => {
-    await updateNextMatch(true, true, next([], [skin("Haze", "c")]));
+    await updateNextMatch(true, true, next([], [skin("Haze", "c")]), false);
 
     expect({ applied, removals, activity: activity() }).toEqual({
       applied: [],
@@ -123,6 +162,7 @@ describe("updateNextMatch", () => {
       true,
       true,
       next([skin("Haze", "a"), skin("Vindicta", "b")]),
+      false,
     );
 
     expect({ applied, removals, activity: activity() }).toEqual({
@@ -138,7 +178,7 @@ describe("updateNextMatch", () => {
       removals++;
     };
 
-    await updateNextMatch(true, true, next([skin("Haze", "a")]));
+    await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
 
     expect({ applied, removals, activity: activity() }).toEqual({
       applied: [["a"]],
@@ -156,11 +196,12 @@ describe("updateNextMatch", () => {
   });
 
   it("announces a skin once across rebuilds", async () => {
-    await updateNextMatch(true, true, next([skin("Haze", "a")]));
+    await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
     await updateNextMatch(
       true,
       true,
       next([skin("Haze", "a"), skin("Vindicta", "b")]),
+      false,
     );
 
     expect(activity()).toEqual([
@@ -169,9 +210,127 @@ describe("updateNextMatch", () => {
     ]);
   });
 
+  it("shows an own pick over a friend's skin and hides the launch skin", async () => {
+    ownSkinPicks = [
+      { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
+    ];
+
+    await updateNextMatch(
+      true,
+      true,
+      next([skin("Haze", "a"), skin("Vindicta", "b")]),
+      false,
+    );
+
+    expect({ applied, hiddenSent }).toEqual({
+      applied: [["own-haze", "b"]],
+      hiddenSent: [["haze-launch"]],
+    });
+    expect(useHotSwapStatus.getState().status).toMatchObject({
+      kind: "applied",
+      heroes: ["Haze", "Vindicta"],
+    });
+  });
+
+  it("builds a default-look pick, which shows no skin, instead of removing", async () => {
+    ownSkinPicks = [{ profileId: PROFILE, heroKey: "Haze", remoteId: null }];
+
+    await updateNextMatch(true, true, next([]), false);
+
+    expect({ applied, hiddenSent, removals }).toEqual({
+      applied: [[]],
+      hiddenSent: [["haze-launch"]],
+      removals: 0,
+    });
+  });
+
+  it("applies own picks with the last friend skins while the server cannot tell", async () => {
+    await updateNextMatch(true, true, next([skin("Vindicta", "b")]), false);
+    ownSkinPicks = [
+      { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
+    ];
+
+    await updateNextMatch(true, true, null, false);
+
+    expect(applied).toEqual([["b"], ["b", "own-haze"]]);
+  });
+
+  it("leaves the next match alone while the cycle is blocked or no pick waits", async () => {
+    await updateNextMatch(true, true, null, false);
+    ownSkinPicks = [
+      { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
+    ];
+    await updateNextMatch(true, true, null, true);
+
+    expect({ applied, removals }).toEqual({ applied: [], removals: 0 });
+  });
+
+  it("leaves the friend skins shown while none are known since a removal", async () => {
+    await updateNextMatch(true, true, next([skin("Vindicta", "b")]), false);
+    removals++;
+    ownSkinPicks = [
+      { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
+    ];
+
+    await updateNextMatch(true, true, null, false);
+
+    expect({ applied, removals }).toEqual({ applied: [["b"]], removals: 1 });
+  });
+
+  it("applies a pick with the friend skins of a cycle that showed none", async () => {
+    await updateNextMatch(true, true, next([]), false);
+    ownSkinPicks = [
+      { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
+    ];
+
+    await updateNextMatch(true, true, null, false);
+
+    expect({ applied, removals }).toEqual({
+      applied: [["own-haze"]],
+      removals: 1,
+    });
+  });
+
+  it("ignores picks of another profile", async () => {
+    ownSkinPicks = [
+      {
+        profileId: createProfileId("other"),
+        heroKey: "Haze",
+        remoteId: "own-haze",
+      },
+    ];
+
+    await updateNextMatch(true, true, next([skin("Vindicta", "b")]), false);
+
+    expect(applied).toEqual([["b"]]);
+  });
+
   it("only removes once the option is off", async () => {
-    await updateNextMatch(true, false, next([skin("Haze", "a")]));
+    await updateNextMatch(true, false, next([skin("Haze", "a")]), false);
 
     expect({ applied, removals }).toEqual({ applied: [], removals: 1 });
+  });
+});
+
+describe("swappableOwnSkins", () => {
+  it("asks only about skins an apply could read and marks the rest unavailable", async () => {
+    queried.length = 0;
+
+    const sources = await swappableOwnSkins(["a", "not-in-library"]);
+
+    expect({ queried, sources: [...(sources ?? [])] }).toEqual({
+      queried: [["a"]],
+      sources: [
+        ["a", "mounted"],
+        ["not-in-library", "unavailable"],
+      ],
+    });
+  });
+
+  it("says when the game mounted no profile", async () => {
+    unmounted = true;
+
+    expect(await swappableOwnSkins(["a"])).toBeNull();
+    unmounted = false;
   });
 });

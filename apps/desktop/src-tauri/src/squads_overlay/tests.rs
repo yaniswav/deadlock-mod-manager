@@ -1,8 +1,8 @@
-//! Manual case these tests cannot cover: a friend removes or restores a skin
-//! mid-session. The next overlay drops it, but the pak mounted at launch keeps
-//! showing it until the game closes (see the shortcut in `mod.rs`).
+//! Manual case these tests cannot cover: whether the game really prefers the
+//! map's files over a skin pak mounted at launch, which hiding relies on.
 
 use super::*;
+use crate::mod_manager::shard::ShardIndex;
 use source2_model::vpk_extract::VpkArchive;
 
 const MAP_FILES: &[(&str, &[u8])] = &[
@@ -31,6 +31,7 @@ fn fixture() -> Fixture {
   let temp = tempfile::tempdir().unwrap();
   let game = temp.path().join("Deadlock");
   pack(&original_map(&game, SquadsOverlayMap::Start), MAP_FILES);
+  pack(&vanilla_pak(&game), VANILLA);
   fs::create_dir_all(addons_dir(&game).join("profile_a")).unwrap();
   let record = temp.path().join("appdata").join(RECORD_FILE);
   Fixture {
@@ -65,15 +66,63 @@ impl Fixture {
     }
   }
 
-  fn apply(&self, profile: Option<&str>, skins: &[SquadsOverlaySkin]) -> SquadsOverlayOutcome {
+  /// A skin enabled in the profile: the game mounted it at launch.
+  fn mount(&self, profile: Option<&str>, mod_id: &str, files: &[(&str, &[u8])]) {
+    let addons = self.addons(profile);
+    let name = format!("pak{mod_id}_dir.vpk");
+    pack(&addons.join(&name), files);
+    let mut manifest = ProfileVpkManifest::load(&addons).unwrap();
+    manifest.mark_enabled(mod_id, vec![name], Vec::new(), None, ShardIndex::FIRST);
+    manifest.save(&addons).unwrap();
+  }
+
+  fn store(&self) -> PathBuf {
+    self.record.with_file_name("mods")
+  }
+
+  fn try_apply(
+    &self,
+    profile: Option<&str>,
+    skins: &[SquadsOverlaySkin],
+    hidden: &[String],
+  ) -> Result<SquadsOverlayOutcome, Error> {
     apply(
       &self.game,
       &self.record,
+      &self.store(),
       profile,
       SquadsOverlayMap::Start,
-      skins,
+      Wanted { skins, hidden },
     )
-    .unwrap()
+  }
+
+  fn apply(&self, profile: Option<&str>, skins: &[SquadsOverlaySkin]) -> SquadsOverlayOutcome {
+    self.try_apply(profile, skins, &[]).unwrap()
+  }
+
+  fn apply_hiding(
+    &self,
+    profile: Option<&str>,
+    skins: &[SquadsOverlaySkin],
+    hidden: &[&str],
+  ) -> SquadsOverlayOutcome {
+    let hidden: Vec<String> = hidden.iter().map(ToString::to_string).collect();
+    self.try_apply(profile, skins, &hidden).unwrap()
+  }
+
+  fn entries(&self, profile: Option<&str>) -> Vec<String> {
+    let mut entries = VpkArchive::open(&self.overlay(profile))
+      .unwrap()
+      .list_entries();
+    entries.sort();
+    entries
+  }
+
+  fn entry(&self, profile: Option<&str>, path: &str) -> Vec<u8> {
+    VpkArchive::open(&self.overlay(profile))
+      .unwrap()
+      .extract_entry(path)
+      .unwrap()
   }
 
   fn overlay(&self, profile: Option<&str>) -> PathBuf {
@@ -108,6 +157,33 @@ const HERO: &[(&str, &[u8])] = &[
   ("panorama/images/heroes/hero_card.png", b"card"),
   ("panorama/layout/hud.vxml_c", b"layout"),
   ("sounds/hero/voice.vsnd_c", b"voice"),
+];
+
+/// The base game's pak01.
+const VANILLA: &[(&str, &[u8])] = &[
+  ("models/heroes/hero/hero.vmdl_c", b"vanilla model"),
+  ("materials/heroes/hero/skin.vmat_c", b"vanilla material"),
+  ("panorama/images/heroes/hero_card.png", b"vanilla card"),
+  ("sounds/hero/voice.vsnd_c", b"vanilla voice"),
+];
+
+/// The hero's skin mounted at launch.
+const LAUNCH_SKIN: &[(&str, &[u8])] = &[
+  ("models/heroes/hero/hero.vmdl_c", b"launch model"),
+  ("materials/heroes/hero/skin.vmat_c", b"launch material"),
+  (
+    "materials/heroes/hero/added.vmat_c",
+    b"not in the base game",
+  ),
+  ("sounds/hero/voice.vsnd_c", b"launch voice"),
+];
+
+/// The map files plus the base game's files of `LAUNCH_SKIN`.
+const HIDDEN_LAUNCH_SKIN: [&str; 4] = [
+  "maps/start/world.vwrld_c",
+  "materials/heroes/hero/skin.vmat_c",
+  "materials/map/floor.vmat_c",
+  "models/heroes/hero/hero.vmdl_c",
 ];
 
 #[test]
@@ -246,15 +322,7 @@ fn a_failed_build_is_remembered_until_a_skin_changes() {
     mod_id: "100".into(),
     vpk_names: Vec::new(),
   };
-  let apply = || {
-    apply(
-      &fixture.game,
-      &fixture.record,
-      None,
-      SquadsOverlayMap::Start,
-      std::slice::from_ref(&skin),
-    )
-  };
+  let apply = || fixture.try_apply(None, std::slice::from_ref(&skin), &[]);
 
   assert!(apply().is_err());
   let failed = Record::load(&fixture.record).unwrap().failed_build;
@@ -349,9 +417,9 @@ fn removal_goes_on_past_a_path_it_cannot_remove() {
 }
 
 #[test]
-fn a_download_whose_vpks_are_still_in_the_mod_store_is_missing() {
+fn a_pick_matching_several_vpks_in_the_mod_library_is_missing() {
   let fixture = fixture();
-  let store = fixture.record.with_file_name("mods").join("100");
+  let store = fixture.store().join("100");
   pack(&store.join("extracted").join("a").join("skin.vpk"), HERO);
   pack(&store.join("extracted").join("b").join("skin.vpk"), HERO);
   let skin = SquadsOverlaySkin {
@@ -430,35 +498,19 @@ fn rejects_unsafe_mod_ids_and_vpk_names() {
     mod_id: "../100".into(),
     vpk_names: Vec::new(),
   };
-  assert!(
-    apply(
-      &fixture.game,
-      &fixture.record,
-      None,
-      SquadsOverlayMap::Start,
-      &[traversal]
-    )
-    .is_err()
-  );
+  assert!(fixture.try_apply(None, &[traversal], &[]).is_err());
   let name = SquadsOverlaySkin {
     mod_id: "100".into(),
     vpk_names: vec!["../skin.vpk".into()],
   };
-  assert!(
-    apply(
-      &fixture.game,
-      &fixture.record,
-      None,
-      SquadsOverlayMap::Start,
-      &[name]
-    )
-    .is_err()
-  );
+  assert!(fixture.try_apply(None, &[name], &[]).is_err());
+  assert!(fixture.try_apply(None, &[], &["../500".into()]).is_err());
 }
 
 #[test]
 fn writes_only_the_overlay_of_a_supported_profile() {
   let fixture = fixture();
+  fixture.mount(Some("profile_a"), "500", LAUNCH_SKIN);
   let skin = fixture.skin(Some("profile_a"), "100", HERO);
   for profile in ["maps", "../x", "profile_a/b", "server_1", "profile_", ""] {
     assert_eq!(
@@ -470,7 +522,7 @@ fn writes_only_the_overlay_of_a_supported_profile() {
 
   let before = fixture.files();
   assert_eq!(
-    fixture.apply(Some("profile_a"), &[skin]),
+    fixture.apply_hiding(Some("profile_a"), &[skin], &["500"]),
     SquadsOverlayOutcome::Applied
   );
   let after = fixture.files();
@@ -706,4 +758,201 @@ fn finds_the_profile_the_game_mounted() {
     None
   );
   assert_eq!(mounted_profile(&[]), None);
+}
+
+#[test]
+fn hiding_the_launch_skin_backfills_only_the_paths_the_pick_lacks() {
+  let fixture = fixture();
+  fixture.mount(None, "500", LAUNCH_SKIN);
+  let pick = fixture.skin(
+    None,
+    "100",
+    &[("models/heroes/hero/hero.vmdl_c", b"picked model")],
+  );
+  assert_eq!(
+    fixture.apply(None, std::slice::from_ref(&pick)),
+    SquadsOverlayOutcome::Applied
+  );
+
+  assert_eq!(
+    fixture.apply_hiding(None, &[pick], &["500"]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.entries(None), HIDDEN_LAUNCH_SKIN);
+  assert_eq!(
+    fixture.entry(None, "models/heroes/hero/hero.vmdl_c"),
+    b"picked model"
+  );
+  assert_eq!(
+    fixture.entry(None, "materials/heroes/hero/skin.vmat_c"),
+    b"vanilla material"
+  );
+}
+
+#[test]
+fn a_launch_skin_shown_over_its_hidden_sibling_keeps_their_shared_paths() {
+  let fixture = fixture();
+  fixture.mount(None, "500", LAUNCH_SKIN);
+  fixture.mount(
+    None,
+    "600",
+    &[("models/heroes/hero/hero.vmdl_c", b"sibling model")],
+  );
+  let sibling = SquadsOverlaySkin {
+    mod_id: "600".into(),
+    vpk_names: Vec::new(),
+  };
+
+  assert_eq!(
+    fixture.apply_hiding(None, &[sibling], &["500"]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(
+    fixture.entry(None, "models/heroes/hero/hero.vmdl_c"),
+    b"sibling model"
+  );
+  assert_eq!(
+    fixture.entry(None, "materials/heroes/hero/skin.vmat_c"),
+    b"vanilla material"
+  );
+}
+
+#[test]
+fn the_default_skin_backfills_every_cosmetic_path_of_the_launch_skin() {
+  let fixture = fixture();
+  fixture.mount(None, "500", LAUNCH_SKIN);
+
+  assert_eq!(
+    fixture.apply_hiding(None, &[], &["500"]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.entries(None), HIDDEN_LAUNCH_SKIN);
+  assert_eq!(
+    fixture.entry(None, "models/heroes/hero/hero.vmdl_c"),
+    b"vanilla model"
+  );
+  assert_eq!(
+    fixture.apply_hiding(None, &[], &["500"]),
+    SquadsOverlayOutcome::Unchanged
+  );
+}
+
+#[test]
+fn a_hidden_mod_the_game_did_not_mount_hides_nothing() {
+  let fixture = fixture();
+  fixture.skin(None, "500", LAUNCH_SKIN);
+  let pick = fixture.skin(
+    None,
+    "100",
+    &[("models/heroes/hero/hero.vmdl_c", b"picked model")],
+  );
+
+  assert_eq!(
+    fixture.apply_hiding(None, &[pick], &["500"]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(
+    fixture.entries(None),
+    [
+      "maps/start/world.vwrld_c",
+      "materials/map/floor.vmat_c",
+      "models/heroes/hero/hero.vmdl_c",
+    ]
+  );
+}
+
+#[test]
+fn a_base_game_update_rebuilds_a_hiding_overlay() {
+  let fixture = fixture();
+  fixture.mount(None, "500", LAUNCH_SKIN);
+  fixture.apply_hiding(None, &[], &["500"]);
+
+  pack(
+    &vanilla_pak(&fixture.game),
+    &[("models/heroes/hero/hero.vmdl_c", b"patched vanilla model")],
+  );
+  assert_eq!(
+    fixture.apply_hiding(None, &[], &["500"]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(
+    fixture.entries(None),
+    [
+      "maps/start/world.vwrld_c",
+      "materials/map/floor.vmat_c",
+      "models/heroes/hero/hero.vmdl_c",
+    ]
+  );
+  assert_eq!(
+    fixture.entry(None, "models/heroes/hero/hero.vmdl_c"),
+    b"patched vanilla model"
+  );
+}
+
+#[test]
+fn shows_skins_kept_only_in_the_mod_library() {
+  let fixture = fixture();
+  let store = fixture.store();
+  pack(&store.join("100").join("files").join("skin.vpk"), HERO);
+  let extracted = store.join("200").join("extracted").join("archive");
+  pack(
+    &extracted.join("variant_a.vpk"),
+    &[("models/heroes/other/a.vmdl_c", b"a")],
+  );
+  pack(
+    &extracted.join("variant_b.vpk"),
+    &[("models/heroes/other/b.vmdl_c", b"b")],
+  );
+  let skins = [
+    SquadsOverlaySkin {
+      mod_id: "100".into(),
+      vpk_names: Vec::new(),
+    },
+    SquadsOverlaySkin {
+      mod_id: "200".into(),
+      vpk_names: vec!["variant_b.vpk".into()],
+    },
+  ];
+
+  assert_eq!(fixture.apply(None, &skins), SquadsOverlayOutcome::Applied);
+  let entries = fixture.entries(None);
+  assert!(entries.contains(&"models/heroes/hero/hero.vmdl_c".to_string()));
+  assert!(entries.contains(&"models/heroes/other/b.vmdl_c".to_string()));
+  assert!(!entries.contains(&"models/heroes/other/a.vmdl_c".to_string()));
+}
+
+#[test]
+fn tells_where_each_skin_would_be_read_from() {
+  let fixture = fixture();
+  fixture.mount(None, "500", LAUNCH_SKIN);
+  fixture.skin(None, "100", HERO);
+  let store = fixture.store();
+  pack(&store.join("300").join("files").join("skin.vpk"), HERO);
+  fs::create_dir_all(store.join("400")).unwrap();
+  fs::write(store.join("400").join("skin.zip"), b"archive").unwrap();
+  let skin = |mod_id: &str| SquadsOverlaySkin {
+    mod_id: mod_id.into(),
+    vpk_names: Vec::new(),
+  };
+
+  let sources: Vec<SquadsSkinSource> = swappable_skins(
+    &fixture.addons(None),
+    &store,
+    &["500", "100", "300", "400", "900"].map(skin),
+  )
+  .unwrap()
+  .into_iter()
+  .map(|found| found.source)
+  .collect();
+  assert_eq!(
+    sources,
+    [
+      SquadsSkinSource::Mounted,
+      SquadsSkinSource::Profile,
+      SquadsSkinSource::Library,
+      SquadsSkinSource::Unavailable,
+      SquadsSkinSource::Unavailable,
+    ]
+  );
+  assert!(swappable_skins(&fixture.addons(None), &store, &[skin("../500")]).is_err());
 }

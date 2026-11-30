@@ -6,18 +6,23 @@ import { getProfileVpkSnapshot } from "@/lib/tauri-commands";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlayRefusal } from "@/types/generated/SquadsOverlayRefusal";
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
+import type { SquadsSkinSource } from "@/types/generated/SquadsSkinSource";
 import { ModStatus } from "@/types/mods";
 import {
   type HotSwapSkin,
   type HotSwapSkins,
   hotSwapStep,
+  type NextMatchHero,
+  nextMatchHeroes,
 } from "./hot-swap-skins";
 import {
   applySquadsOverlay,
+  getSquadsSwappableSkins,
   removalCount,
   removeSquadsOverlays,
 } from "./next-match-commands";
 import { receptionSession } from "./reception";
+import { activeSkinsByHero } from "./reception-input";
 import { useSquadActivity } from "./squad-activity";
 
 const logger = createLogger("squad-hot-swap");
@@ -44,6 +49,21 @@ export type NextMatchSkins = {
   profileFolder: string | null;
 };
 
+export const NO_FRIEND_SKINS: NextMatchSkins = {
+  skins: { ready: [], notDownloaded: [] },
+  memberNames: new Map(),
+  profileFolder: null,
+};
+
+/**
+ * The friend skins of the last cycle that could tell, so own picks still apply
+ * while the squads server cannot be reached. Any removal makes them stale.
+ */
+let lastFriendSkins: { skins: NextMatchSkins; removals: number } | null = null;
+
+const knownFriendSkins = (): NextMatchSkins | null =>
+  lastFriendSkins?.removals === removalCount() ? lastFriendSkins.skins : null;
+
 const readManifest = (folder: string | null) =>
   getProfileVpkSnapshot(folder)
     .then((snapshot) => snapshot.manifest)
@@ -51,21 +71,28 @@ const readManifest = (folder: string | null) =>
 
 /** The VPKs an install would pick; null when they cannot be picked without asking. */
 const overlaySkin = async (
-  { mod }: HotSwapSkin,
+  remoteId: string,
   manifest: Promise<Awaited<ReturnType<typeof readManifest>>>,
+  friend: HotSwapSkin | null,
 ): Promise<SquadsOverlaySkin | null> => {
   const local = usePersistedStore
     .getState()
-    .localMods.find((entry) => entry.remoteId === mod.remoteId);
-  if (!local) return null;
+    .localMods.find((entry) => entry.remoteId === remoteId);
+  if (!local || local.usesCriticalPaths) return null;
   if (local.status === ModStatus.Installed) {
     return { modId: local.remoteId, vpkNames: [] };
   }
-  const tree = await silentFileTree(local, await manifest, {
-    selectedFiles: mod.selectedFiles,
-    selectedVpks: mod.selectedVpks,
-    chosen: receptionSession.chosen.get(mod.remoteId),
-  }).catch(() => null);
+  const tree = await silentFileTree(
+    local,
+    await manifest,
+    friend
+      ? {
+          selectedFiles: friend.mod.selectedFiles,
+          selectedVpks: friend.mod.selectedVpks,
+          chosen: receptionSession.chosen.get(remoteId),
+        }
+      : undefined,
+  ).catch(() => null);
   const vpkNames =
     tree?.files.filter((file) => file.is_selected).map((file) => file.name) ??
     [];
@@ -73,17 +100,43 @@ const overlaySkin = async (
   return vpkNames.length > 0 ? { modId: local.remoteId, vpkNames } : null;
 };
 
+/**
+ * Where each of the user's own skins would be read from by a next-match apply.
+ * A skin an apply would skip (it needs a file choice, or touches critical
+ * game files) is "unavailable". Null when the running game mounted no profile.
+ */
+export const swappableOwnSkins = async (
+  remoteIds: readonly string[],
+): Promise<Map<string, SquadsSkinSource> | null> => {
+  const manifest = readManifest(
+    usePersistedStore.getState().getActiveProfile()?.folderName ?? null,
+  );
+  const skins = await Promise.all(
+    remoteIds.map((remoteId) => overlaySkin(remoteId, manifest, null)),
+  );
+  const resolvable = skins.flatMap((skin) => (skin ? [skin] : []));
+  const found =
+    resolvable.length > 0 ? await getSquadsSwappableSkins(resolvable) : [];
+  if (found === null) return null;
+  const sources = new Map<string, SquadsSkinSource>(
+    remoteIds.map((remoteId) => [remoteId, "unavailable"]),
+  );
+  for (const { modId, source } of found) sources.set(modId, source);
+  return sources;
+};
+
 const recordOutcome = (
   outcome: SquadsOverlayOutcome,
-  shown: readonly HotSwapSkin[],
+  shown: readonly NextMatchHero[],
   memberName: (memberId: string) => string,
 ) => {
   const recordActivity = useSquadActivity.getState().record;
-  const heroes = shown.map((skin) => skin.heroKey);
+  const heroes = shown.map((hero) => hero.heroKey);
   switch (outcome.status) {
     case "applied":
       setStatus({ kind: "applied", heroes, at: Date.now() });
-      for (const skin of shown) {
+      for (const { friend: skin } of shown) {
+        if (!skin) continue;
         recordActivity({
           kind: "hotSwapApplied",
           heroKey: skin.heroKey,
@@ -117,13 +170,13 @@ const recordOutcome = (
         heroKey: "",
         reason: reason.kind,
         key: `hotSwapRefused:${reason.kind}:${shown
-          .map((entry) => entry.mod.remoteId)
+          .map((hero) => `${hero.heroKey}=${hero.show}`)
           .sort()
           .join(",")}`,
       });
       logger
         .withMetadata({ reason })
-        .info("Friends' skins cannot show from the next match");
+        .info("Skins cannot show from the next match");
     }
   }
 };
@@ -153,20 +206,38 @@ const showNoSkins = async (next: NextMatchSkins | null) => {
   });
 };
 
+type ResolvedHero = { hero: NextMatchHero; skin: SquadsOverlaySkin | null };
+
 /**
- * Puts the friend skins this session waits for into the next match while the
- * game runs, or takes them out. A file the game holds is retried next cycle.
+ * Puts the friend skins this session waits for and the user's own picks into
+ * the next match while the game runs, or takes them out. A file the game
+ * holds is retried next cycle. `next` is null when the cycle could not tell
+ * the friend skins; own picks then go with the last ones known, unless the
+ * cycle is `blocked` or none are known since the last removal, which would
+ * drop the friend skins already shown.
  */
 export const updateNextMatch = async (
   gameRunning: boolean,
   enabled: boolean,
   next: NextMatchSkins | null,
+  blocked: boolean,
 ): Promise<void> => {
+  const rememberFriendSkins = () => {
+    if (next) lastFriendSkins = { skins: next, removals: removalCount() };
+  };
+  rememberFriendSkins();
+  const state = usePersistedStore.getState();
+  const picks = blocked
+    ? []
+    : state.ownSkinPicks.filter(
+        (pick) => pick.profileId === state.activeProfileId,
+      );
+  const friends = next ?? (picks.length > 0 ? knownFriendSkins() : null);
   const memberName = (memberId: string) =>
-    next?.memberNames.get(memberId) ?? memberId;
+    friends?.memberNames.get(memberId) ?? memberId;
   const recordActivity = useSquadActivity.getState().record;
   if (gameRunning && enabled) {
-    for (const skin of next?.skins.notDownloaded ?? []) {
+    for (const skin of friends?.skins.notDownloaded ?? []) {
       recordActivity({
         kind: "hotSwapNeedsDownload",
         heroKey: skin.heroKey,
@@ -175,13 +246,22 @@ export const updateNextMatch = async (
       });
     }
   }
-  const step = hotSwapStep(gameRunning, enabled, next?.skins.ready ?? null);
+  const heroes =
+    friends &&
+    nextMatchHeroes(
+      friends.skins.ready,
+      picks,
+      activeSkinsByHero(state.localMods),
+    );
+  const step = hotSwapStep(gameRunning, enabled, heroes?.length ?? null);
   if (step === "remove") {
-    if (enabled) await showNoSkins(next);
+    if (enabled) await showNoSkins(friends);
     else await removeNextMatchSkins();
+    // This cycle's own removal leaves the friend skins it was told current.
+    rememberFriendSkins();
     return;
   }
-  if (step !== "apply" || !next) return;
+  if (step !== "apply" || !heroes) return;
   // A removal outside this cycle (option off, sign-out, profile switch) wins
   // over an apply that was already under way.
   const removalsBefore = removalCount();
@@ -195,20 +275,26 @@ export const updateNextMatch = async (
       memberName: memberName(skin.memberId),
       key: `hotSwapSkinWaits:${skin.memberId}:${skin.heroKey}:${skin.mod.remoteId}`,
     });
-  const manifest = readManifest(next.profileFolder);
-  const shown: HotSwapSkin[] = [];
-  const skins: SquadsOverlaySkin[] = [];
-  for (const skin of next.skins.ready) {
-    const overlay = await overlaySkin(skin, manifest);
-    if (!overlay) {
-      skinWaits(skin);
+  const manifest = readManifest(state.getActiveProfile()?.folderName ?? null);
+  const resolved: ResolvedHero[] = [];
+  for (const hero of heroes) {
+    const skin =
+      hero.show === null
+        ? null
+        : await overlaySkin(hero.show, manifest, hero.friend);
+    if (hero.show !== null && !skin) {
+      if (hero.friend) skinWaits(hero.friend);
       continue;
     }
-    shown.push(skin);
-    skins.push(overlay);
+    resolved.push({ hero, skin });
   }
   const applyIfWanted = () =>
-    skins.length > 0 && wanted() ? applySquadsOverlay(skins) : null;
+    resolved.length > 0 && wanted()
+      ? applySquadsOverlay(
+          resolved.flatMap(({ skin }) => (skin ? [skin] : [])),
+          [...new Set(resolved.flatMap(({ hero }) => hero.hide))],
+        )
+      : null;
   try {
     let outcome = await applyIfWanted();
     // One skin the profile cannot provide refuses the set; the others still show.
@@ -217,12 +303,11 @@ export const updateNextMatch = async (
       outcome.reason.kind === "missingSkin"
     ) {
       const { modId } = outcome.reason;
-      const index = shown.findIndex((skin) => skin.mod.remoteId === modId);
+      const index = resolved.findIndex(({ skin }) => skin?.modId === modId);
       if (index === -1) break;
-      const [missing] = shown.splice(index, 1);
-      skins.splice(index, 1);
+      const [missing] = resolved.splice(index, 1);
       if (!missing) break;
-      skinWaits(missing);
+      if (missing.hero.friend) skinWaits(missing.hero.friend);
       outcome = await applyIfWanted();
     }
     if (!wanted()) {
@@ -231,14 +316,17 @@ export const updateNextMatch = async (
       return;
     }
     if (!outcome) {
-      await showNoSkins(next);
+      await showNoSkins(friends);
+      rememberFriendSkins();
       return;
     }
-    recordOutcome(outcome, shown, memberName);
+    recordOutcome(
+      outcome,
+      resolved.map(({ hero }) => hero),
+      memberName,
+    );
   } catch (error) {
     setStatus({ kind: "failed" });
-    logger
-      .withError(error)
-      .warn("Could not prepare friends' skins for the next match");
+    logger.withError(error).warn("Could not prepare skins for the next match");
   }
 };

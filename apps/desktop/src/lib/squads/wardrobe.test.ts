@@ -1,0 +1,139 @@
+import { describe, expect, it } from "bun:test";
+import type { SquadsSkinSource } from "@/types/generated/SquadsSkinSource";
+import type { HotSwapStatus } from "./hot-swap";
+import { pickStatus, wardrobeHeroes, wardrobeHeroState } from "./wardrobe";
+
+const badges = (state: ReturnType<typeof wardrobeHeroState>) =>
+  state.cards.map(
+    (card) =>
+      `${card.remoteId ?? "default"}:${[
+        card.now && "now",
+        card.selected && "selected",
+        card.next && "next",
+        card.availability !== "ready" && card.availability,
+      ]
+        .filter(Boolean)
+        .join(",")}`,
+  );
+
+describe("wardrobeHeroes", () => {
+  it("lists heroes with skins first, each part by name, including heroes only the library knows", () => {
+    const heroes = wardrobeHeroes(
+      ["Haze", "Abrams", "Vindicta"],
+      new Map([
+        ["Vindicta", 1],
+        ["Custom Hero", 2],
+      ]),
+    );
+
+    expect(heroes).toEqual([
+      { hero: "Custom Hero", skinCount: 2 },
+      { hero: "Vindicta", skinCount: 1 },
+      { hero: "Abrams", skinCount: 0 },
+      { hero: "Haze", skinCount: 0 },
+    ]);
+  });
+});
+
+describe("wardrobeHeroState", () => {
+  const sources = new Map<string, SquadsSkinSource>([
+    ["launch", "mounted"],
+    ["other", "profile"],
+    ["broken", "unavailable"],
+  ]);
+
+  it("marks the launch skin as now and selected without a pick", () => {
+    const state = wardrobeHeroState(
+      ["launch", "other", "broken"],
+      [],
+      sources,
+      undefined,
+    );
+
+    expect({ pending: state.pending, badges: badges(state) }).toEqual({
+      pending: false,
+      badges: [
+        "default:",
+        "launch:now,selected",
+        "other:",
+        "broken:unavailable",
+      ],
+    });
+  });
+
+  it("selects a different pick for the next match and keeps now on the launch skin", () => {
+    const state = wardrobeHeroState(["launch", "other"], [], sources, "other");
+
+    expect({ pending: state.pending, badges: badges(state) }).toEqual({
+      pending: true,
+      badges: ["default:", "launch:now", "other:selected,next"],
+    });
+  });
+
+  it("treats picking the launch skin back as nothing pending", () => {
+    const state = wardrobeHeroState(["launch", "other"], [], sources, "launch");
+
+    expect({ pending: state.pending, badges: badges(state) }).toEqual({
+      pending: false,
+      badges: ["default:", "launch:now,selected", "other:"],
+    });
+  });
+
+  it("makes the default look the launch state when nothing was mounted, and a pick of it pending otherwise", () => {
+    const bare = wardrobeHeroState(["other"], [], sources, null);
+    const dressed = wardrobeHeroState(["launch"], [], sources, null);
+
+    expect([
+      badges(bare),
+      bare.pending,
+      badges(dressed),
+      dressed.pending,
+    ]).toEqual([
+      ["default:now,selected", "other:"],
+      false,
+      ["default:selected,next", "launch:now"],
+      true,
+    ]);
+  });
+
+  it("stands in installed skins and waits on every skin while the files are checked", () => {
+    const state = wardrobeHeroState(
+      ["launch", "other"],
+      ["launch", "elsewhere"],
+      undefined,
+      undefined,
+    );
+
+    expect(badges(state)).toEqual([
+      "default:",
+      "launch:now,selected,checking",
+      "other:checking",
+    ]);
+  });
+});
+
+const applied = (heroes: string[]): HotSwapStatus => ({
+  kind: "applied",
+  heroes,
+  at: 0,
+});
+
+describe("pickStatus", () => {
+  it("is confirmed only by an apply that named the hero", () => {
+    expect([
+      pickStatus("Haze", applied(["Haze"]), false).kind,
+      pickStatus("Haze", applied(["Abrams"]), false).kind,
+      pickStatus("Haze", applied(["Haze"]), true).kind,
+      pickStatus("Haze", null, false).kind,
+      pickStatus("Haze", { kind: "inUse" }, false).kind,
+      pickStatus("Haze", { kind: "nothing" }, false).kind,
+    ]).toEqual([
+      "ready",
+      "waitsForClose",
+      "preparing",
+      "preparing",
+      "inMatch",
+      "waitsForClose",
+    ]);
+  });
+});
