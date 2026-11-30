@@ -850,6 +850,11 @@ export const scenarios = {
   "settings-privacy": settings,
   "settings-backups-presence": settings,
   "settings-language": settings,
+  "settings-keybinds": {
+    ...settings,
+    spec: "keybinds",
+    phases: ["configure", "restart-keybinds"],
+  },
   "about-smoke": smoke,
   "app-update-download": {
     ...defaults,
@@ -1406,6 +1411,11 @@ export const scenarios = {
     ...stats,
     spec: "stats-custom-queries",
     phases: ["queries"],
+  },
+  "stats-season-filter": {
+    ...stats,
+    spec: "stats-season-filter",
+    phases: ["season-filter"],
   },
   "stats-broken-endpoints": {
     ...stats,

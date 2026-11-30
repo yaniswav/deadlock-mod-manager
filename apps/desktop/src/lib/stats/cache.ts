@@ -28,6 +28,8 @@ export const STATS_TTL = {
   assets: 7 * 24 * 60 * 60 * 1000,
   smartBuilds: 6 * 60 * 60 * 1000,
   communityBuilds: 24 * 60 * 60 * 1000,
+  // A new season shows up within a day of deadlock-api reading its patch.
+  seasons: 24 * 60 * 60 * 1000,
 } as const;
 
 type CacheEntry<T> = {
