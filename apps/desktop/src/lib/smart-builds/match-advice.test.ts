@@ -57,8 +57,8 @@ describe("matchRankRange", () => {
     ],
     [
       "floored at Obscurus",
-      { average_badge_team0: 12, average_badge_team1: 12 },
-      { minTier: 0, maxTier: 2 },
+      { average_badge_team0: 7, average_badge_team1: 7 },
+      { minTier: 0, maxTier: 1 },
     ],
     [
       "one team without a badge",
