@@ -3,6 +3,7 @@ import logger from "@/lib/logger";
 import type { SquadsOverlayMap } from "@/types/generated/SquadsOverlayMap";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
+import type { SquadsSwappableSkin } from "@/types/generated/SquadsSwappableSkin";
 
 const NEXT_MATCH_MAP: SquadsOverlayMap = "start";
 
@@ -19,6 +20,10 @@ export const applySquadsOverlay = (
     skins,
     hidden,
   });
+
+/** Where each skin's files are in the profile the running game mounted; throws when it mounted none. */
+export const getSquadsSwappableSkins = (skins: SquadsOverlaySkin[]) =>
+  invoke<SquadsSwappableSkin[]>("get_squads_swappable_skins", { skins });
 
 let removals = 0;
 

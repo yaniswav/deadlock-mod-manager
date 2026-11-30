@@ -4811,7 +4811,7 @@
       "downloadInBackground": "Download friends' skins in the background",
       "downloadInBackgroundDescription": "Skins your friends share are downloaded as soon as they appear, except while the game is running, so they are ready when you want them. Nothing is put on until you say so, or automatically if you chose that. Uses disk space and bandwidth: turn it off on a metered connection.",
       "hotSwap": "Change skins without restarting the game (experimental)",
-      "hotSwapDescription": "While you play, a friend's new skin and the skins you pick for yourself apply from your next match instead of when you close the game. Your own picks stay after you close the game. Skins that still need a download wait until the game closes.",
+      "hotSwapDescription": "While you play, a friend's new skin and the skins you pick for yourself in the Wardrobe apply from your next match instead of when you close the game. Your own picks stay after you close the game. Skins that still need a download wait until the game closes.",
       "hotSwapApplyNow": "Apply now",
       "hotSwapConfirmTitle": "Turn on an experimental option?",
       "hotSwapConfirmDescription": "New skins are added to a copy of a game file that the game reads at the start of each match. This was only tried in private matches, never in matchmaking. Valve can check game files remotely, so a penalty from the game can't be ruled out. If the game updates while this app is closed, the copy can be out of date until the app starts again. It's removed when the game closes, before every launch and when you turn this off.",
@@ -4850,6 +4850,54 @@
         "invitations": "The Steam IDs of friends you invite, even if they never sign in",
         "visibility": "Whether your Steam friends can see that you use Squads"
       }
+    }
+  },
+  "wardrobe": {
+    "title": "Wardrobe",
+    "subtitle": "Change your own look while you play. A skin you pick here shows from your next match, no restart needed.",
+    "heroes": "Heroes",
+    "skinCount_one": "{{count}} skin",
+    "skinCount_other": "{{count}} skins",
+    "noSkins": "No skins",
+    "picked": "New look for your next match",
+    "now": "Now",
+    "next": "Next match",
+    "wearing": "Wearing now",
+    "fromNextMatch": "From your next match",
+    "unavailable": "Can't change mid-game. Put it on in My Mods once the game is closed.",
+    "checking": "Checking its files...",
+    "status": {
+      "preparing": "Getting your next match ready...",
+      "ready": "Ready: shows from your next match.",
+      "inMatch": "Waiting: you're in a match. It applies once you're back in the hideout.",
+      "waitsForClose": "This one can't show mid-game. It goes on when you close the game.",
+      "failed": "Couldn't get your next match ready. Try again in a moment.",
+      "keeps": "Stays on after you close the game."
+    },
+    "emptyHero": {
+      "title": "No {{hero}} skins yet",
+      "description": "Download a skin for {{hero}} and it shows up here. Downloading works while you play.",
+      "action": "Find skins"
+    },
+    "off": {
+      "title": "The wardrobe needs an experimental option",
+      "description": "Turn on \"Change skins without restarting the game\" in Squads, under Advanced. Then, while the game runs, the skins you pick here show from your next match.",
+      "action": "Show the option"
+    },
+    "closed": {
+      "title": "Start the game to use the wardrobe",
+      "description": "While the game runs, a skin you pick here shows from your next match. With the game closed, change your skins in My Mods as usual.",
+      "action": "Open My Mods"
+    },
+    "unmounted": {
+      "title": "Skins can't change in this game session",
+      "description": "The game wasn't started with this app's mods. Launch it from this app next time to use the wardrobe."
+    },
+    "entry": {
+      "ready": "Pick your own skins for your next match, without restarting the game.",
+      "closed": "Start the game to change your own skins between matches.",
+      "off": "Turn on \"Change skins without restarting the game\" to change your own skins between matches.",
+      "open": "Open wardrobe"
     }
   },
   "settings": {

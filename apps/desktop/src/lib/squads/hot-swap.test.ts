@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
+import type { SquadsSwappableSkin } from "@/types/generated/SquadsSwappableSkin";
 import { ModCategory } from "@/lib/constants";
 import type { OwnSkinPick } from "@/lib/store/slices/sync-server";
 import { ModStatus } from "@/types/mods";
@@ -8,6 +9,7 @@ import { createProfileId } from "@/types/profiles";
 import type { HotSwapSkin } from "./hot-swap-skins";
 
 const applied: string[][] = [];
+const queried: string[][] = [];
 const hiddenSent: string[][] = [];
 let ownSkinPicks: OwnSkinPick[] = [];
 const PROFILE = createProfileId("default");
@@ -56,6 +58,12 @@ mock.module("./next-match-commands", () => ({
         }
       : { status: "applied" };
   },
+  getSquadsSwappableSkins: async (
+    skins: SquadsOverlaySkin[],
+  ): Promise<SquadsSwappableSkin[]> => {
+    queried.push(skins.map((skin) => skin.modId));
+    return skins.map((skin) => ({ modId: skin.modId, source: "mounted" }));
+  },
   removalCount: () => removals,
   removeSquadsOverlays: async (): Promise<SquadsOverlayOutcome | null> => {
     removals++;
@@ -72,8 +80,12 @@ mock.module("@/lib/tauri-commands", () => ({
   getProfileVpkSnapshot: async () => ({ manifest: undefined }),
 }));
 
-const { removeNextMatchSkins, updateNextMatch, useHotSwapStatus } =
-  await import("./hot-swap");
+const {
+  removeNextMatchSkins,
+  swappableOwnSkins,
+  updateNextMatch,
+  useHotSwapStatus,
+} = await import("./hot-swap");
 const { useSquadActivity } = await import("./squad-activity");
 
 const skin = (heroKey: string, remoteId: string): HotSwapSkin => ({
@@ -269,5 +281,21 @@ describe("updateNextMatch", () => {
     await updateNextMatch(true, false, next([skin("Haze", "a")]), false);
 
     expect({ applied, removals }).toEqual({ applied: [], removals: 1 });
+  });
+});
+
+describe("swappableOwnSkins", () => {
+  it("asks only about skins an apply could read and marks the rest unavailable", async () => {
+    queried.length = 0;
+
+    const sources = await swappableOwnSkins(["a", "not-in-library"]);
+
+    expect({ queried, sources: [...sources] }).toEqual({
+      queried: [["a"]],
+      sources: [
+        ["a", "mounted"],
+        ["not-in-library", "unavailable"],
+      ],
+    });
   });
 });

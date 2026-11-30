@@ -1,0 +1,125 @@
+import type { SquadsSkinSource } from "@/types/generated/SquadsSkinSource";
+import type { LocalMod } from "@/types/mods";
+import type { HotSwapStatus } from "./hot-swap";
+
+/** What a wardrobe card shows of one of the user's skins. */
+export type WardrobeSkin = Pick<
+  LocalMod,
+  "remoteId" | "name" | "author" | "images" | "thumbnailUrl" | "isNSFW"
+>;
+
+export type WardrobeHero = { hero: string; skinCount: number };
+
+/**
+ * Heroes with a skin to choose come first, so the rail opens on something to
+ * do; the rest follow so a hero without skins can still say how to get one.
+ */
+export const wardrobeHeroes = (
+  heroes: readonly string[],
+  skinCounts: ReadonlyMap<string, number>,
+): WardrobeHero[] => {
+  const all = [...new Set([...heroes, ...skinCounts.keys()])]
+    .map((hero) => ({ hero, skinCount: skinCounts.get(hero) ?? 0 }))
+    .sort((a, b) => a.hero.localeCompare(b.hero));
+  return [
+    ...all.filter((entry) => entry.skinCount > 0),
+    ...all.filter((entry) => entry.skinCount === 0),
+  ];
+};
+
+type WardrobeAvailability = "ready" | "checking" | "unavailable";
+
+export type WardrobeCard = {
+  /** Null is the hero's default look. */
+  remoteId: string | null;
+  /** Worn since the game started. */
+  now: boolean;
+  /** What the hero wears from the next match. */
+  selected: boolean;
+  /** The pick that differs from what the game started with. */
+  next: boolean;
+  availability: WardrobeAvailability;
+};
+
+export type WardrobeHeroState = {
+  cards: WardrobeCard[];
+  /** A pick differs from what the game started with. */
+  pending: boolean;
+};
+
+/**
+ * The cards of one hero: the default look first, then each skin.
+ * `sources` is undefined while the files are still being checked; until then
+ * the installed skins stand in for the ones the game started with.
+ * `pick` is undefined when the user has not picked anything for the hero.
+ */
+export const wardrobeHeroState = (
+  skinIds: readonly string[],
+  installedIds: readonly string[],
+  sources: ReadonlyMap<string, SquadsSkinSource> | undefined,
+  pick: string | null | undefined,
+): WardrobeHeroState => {
+  const mounted = sources
+    ? skinIds.filter((id) => sources.get(id) === "mounted")
+    : installedIds.filter((id) => skinIds.includes(id));
+  const pending =
+    pick !== undefined &&
+    (pick === null
+      ? mounted.length > 0
+      : mounted.length !== 1 || mounted[0] !== pick);
+  const card = (remoteId: string | null): WardrobeCard => {
+    const now =
+      remoteId === null ? mounted.length === 0 : mounted.includes(remoteId);
+    const source = remoteId === null ? undefined : sources?.get(remoteId);
+    return {
+      remoteId,
+      now,
+      selected: pick === undefined ? now : remoteId === pick,
+      next: pending && remoteId === pick,
+      availability:
+        remoteId === null
+          ? "ready"
+          : !sources
+            ? "checking"
+            : source === undefined || source === "unavailable"
+              ? "unavailable"
+              : "ready",
+    };
+  };
+  return { cards: [null, ...skinIds].map(card), pending };
+};
+
+export type PickStatus =
+  | { kind: "preparing" }
+  | { kind: "ready" }
+  | { kind: "inMatch" }
+  | { kind: "waitsForClose" }
+  | { kind: "refused"; reason: string }
+  | { kind: "failed" };
+
+/**
+ * How far a pending pick got. Only an apply that names the hero confirms it:
+ * a skin the profile cannot provide is dropped from the set without a refusal.
+ */
+export const pickStatus = (
+  heroKey: string,
+  status: HotSwapStatus | null,
+  applying: boolean,
+): PickStatus => {
+  if (applying || status === null) return { kind: "preparing" };
+  switch (status.kind) {
+    case "applied":
+      return status.heroes.includes(heroKey)
+        ? { kind: "ready" }
+        : { kind: "waitsForClose" };
+    case "inUse":
+      return { kind: "inMatch" };
+    case "refused":
+      return { kind: "refused", reason: status.reason };
+    case "failed":
+      return { kind: "failed" };
+    case "nothing":
+    case "needsDownload":
+      return { kind: "waitsForClose" };
+  }
+};

@@ -6,6 +6,7 @@ import { getProfileVpkSnapshot } from "@/lib/tauri-commands";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlayRefusal } from "@/types/generated/SquadsOverlayRefusal";
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
+import type { SquadsSkinSource } from "@/types/generated/SquadsSkinSource";
 import { ModStatus } from "@/types/mods";
 import {
   type HotSwapSkin,
@@ -16,6 +17,7 @@ import {
 } from "./hot-swap-skins";
 import {
   applySquadsOverlay,
+  getSquadsSwappableSkins,
   removalCount,
   removeSquadsOverlays,
 } from "./next-match-commands";
@@ -98,6 +100,30 @@ const overlaySkin = async (
     [];
   // No names means every VPK, which is not what the install would put on.
   return vpkNames.length > 0 ? { modId: local.remoteId, vpkNames } : null;
+};
+
+/**
+ * Where each of the user's own skins would be read from by a next-match apply.
+ * A skin an apply would skip (it needs a file choice, or touches critical
+ * game files) is "unavailable". Throws when the running game mounted no profile.
+ */
+export const swappableOwnSkins = async (
+  remoteIds: readonly string[],
+): Promise<Map<string, SquadsSkinSource>> => {
+  const manifest = readManifest(
+    usePersistedStore.getState().getActiveProfile()?.folderName ?? null,
+  );
+  const skins = await Promise.all(
+    remoteIds.map((remoteId) => overlaySkin(remoteId, manifest, null)),
+  );
+  const resolvable = skins.flatMap((skin) => (skin ? [skin] : []));
+  const found =
+    resolvable.length > 0 ? await getSquadsSwappableSkins(resolvable) : [];
+  const sources = new Map<string, SquadsSkinSource>(
+    remoteIds.map((remoteId) => [remoteId, "unavailable"]),
+  );
+  for (const { modId, source } of found) sources.set(modId, source);
+  return sources;
 };
 
 const recordOutcome = (

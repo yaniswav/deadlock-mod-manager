@@ -32,6 +32,7 @@ import CustomSettings from "./pages/settings";
 import Skins from "./pages/skins";
 import Splash from "./pages/splash";
 import Squads from "./pages/squads";
+import Wardrobe from "./pages/wardrobe";
 import Stats from "./pages/stats";
 import StatsMatch from "./pages/stats-match";
 import "flag-icons/css/flag-icons.min.css";
@@ -110,6 +111,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
               />
               <Route element={<CustomSettings />} path='/settings' />
               <Route element={<Squads />} path='/squads' />
+              <Route element={<Wardrobe />} path='/wardrobe' />
               <Route element={<Contributors />} path='/contributors' />
               <Route element={<Developer />} path='/developer' />
               <Route

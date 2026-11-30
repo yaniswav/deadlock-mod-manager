@@ -9,6 +9,7 @@ import {
   removeNextMatchSkins,
   useHotSwapStatus,
 } from "@/lib/squads/hot-swap";
+import { HOT_SWAP_TOGGLE_ID } from "@/lib/squads/hot-swap-toggle";
 import { requestReception } from "@/lib/squads/reception";
 import { usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
@@ -58,7 +59,7 @@ export const AdvancedHotSwap = () => {
       <SettingToggleRow
         checked={enabled}
         description={t("squads.advanced.hotSwapDescription")}
-        id='toggle-squads-hot-swap'
+        id={HOT_SWAP_TOGGLE_ID}
         notes={
           key && (
             <div className='flex flex-wrap items-center gap-3'>
