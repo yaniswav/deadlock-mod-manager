@@ -6,7 +6,7 @@
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](../LICENSE.md)
 ![Platform: Windows](https://img.shields.io/badge/platform-Windows-lightgrey)
 
-This is an unofficial fork of [Deadlock Mod Manager](https://github.com/deadlock-mod-manager/deadlock-mod-manager), used by a small group of friends. It adds one opt-in feature, **Squads**. Everything else is the regular Deadlock Mod Manager. It is not endorsed by the Deadlock Mod Manager project or by Valve.
+This is an unofficial fork of [Deadlock Mod Manager](https://github.com/deadlock-mod-manager/deadlock-mod-manager), used by a small group of friends. It adds two things: an opt-in feature, **Squads**, and **build helpers** for your matches (a Builds page and live match advice). Everything else is the regular Deadlock Mod Manager. It is not endorsed by the Deadlock Mod Manager project or by Valve.
 
 ![The Squads page: a squad of four, one friend in a match, one in the hideout, one offline](../docs/squads/squads-overview.png)
 
@@ -66,14 +66,33 @@ Owners can also invite Steam friends directly. The app reads your friend list fr
 
 The invite list shows your friends' Steam avatars, loaded from Steam's image servers. On a server limited to an allow-list, invited friends must be on that list to sign in. Steam friends who use Squads get a badge, unless they turned off **Let my Steam friends see that I use Squads**.
 
+### Friends' new skins from your next match (experimental, off by default)
+
+Normally a friend's new skin waits until you close the game. With **Show friends' new skins without restarting the game (experimental)** on (under Advanced), the app puts the skins of friends who changed skin while you play into a temporary copy of the game file that Deadlock reads at the start of each match. The new skins then show from your next match, without restarting the game.
+
+- It was only tried in private matches and bot matches, never in matchmaking. Valve can check game files remotely, so a penalty from the game can't be ruled out. Use it at your own risk.
+- The app never touches a file the game has open, never changes the game's own files, and refuses rather than overwrite a file it did not create.
+- The copy is removed when the game closes, before every launch, when you turn the option off, when you switch profile or sign out, and when the app starts. If the game updates while the app is closed, the copy can be out of date until the app starts again.
+- Limits: a friend removing a skin still waits until the game closes, and everyone playing a hero sees the same skin, as with any skin mod.
+
 ### Privacy and safety built in
 
 - **Opt-in.** Nothing happens until you sign in to a server and join a squad. Your skins are shared only after you say yes.
 - **NSFW blocked by default.** Skins that are NSFW or not rated are blocked unless you allow them for squads and also show NSFW content in the app settings.
-- **Nothing changes while the game runs.** Skin changes and background downloads wait until the game closes or until your next launch.
+- **Nothing changes while the game runs.** Skin changes and background downloads wait until the game closes or until your next launch. The only exception is the experimental next-match option above, which is off unless you turn it on.
 - **Your skin comes first.** In automatic mode, a friend's skin never replaces a skin you put on yourself. Replacing one needs your choice in Ask mode.
 
 ![First use: two questions, nothing preselected](../docs/squads/first-use.png)
+
+## Build helpers
+
+These live on the Stats pages and use public match data from [deadlock-api.com](https://deadlock-api.com) (last 30 days, filtered by rank range). They show what players buy, not proof of what wins.
+
+- **Builds page.** Pick your hero and up to six enemy heroes. You get the key items players buy more often against that team, and the most played community build that holds them, with its build ID: in game, open the shop, choose Browse Builds and paste the ID.
+- **Live tab.** When a match starts, the app can open its Live tab on its own (switch **Open Live when a match starts**). It shows the advised build for your hero against the enemies seen so far, before and during the match. It needs the live bridge, which the Live tab offers to install.
+- **Advised vs bought.** In a match's details, compare the advised key items with what you actually bought.
+
+The game has no way for an app to set your build, so the app hands you a build ID instead. Nothing is written to your account.
 
 ## How it works
 
@@ -117,6 +136,7 @@ All of these live under **Advanced** on the Squads page.
 | Only from friends who are online | On |
 | Allow NSFW skins from squads | Off |
 | Heroes where you keep your own skin | None. Add a hero with **Always keep mine** on a proposal, remove it with **Allow friends' skins** |
+| Show friends' new skins without restarting the game (experimental) | Off. Asks you to confirm a risk warning when you turn it on |
 | Download friends' skins in the background | On. Skins your friends share are downloaded as soon as they appear, except while the game is running, so Install is instant. Nothing is put on until you say so, or automatically if you chose that. Turn it off on a metered connection |
 | When friends' skins are missing at launch | Download them (with a progress bar and a Launch without them button). Existing installs keep the choice they already made |
 | Show friends when I'm playing | On |
@@ -165,7 +185,7 @@ Then nothing changes for that hero. You keep your own skin, or the default one.
 They are blocked unless you turn on "Allow NSFW skins from squads" and also show NSFW content in the app settings. Skins without a rating are treated as NSFW.
 
 **Can skins change mid-match?**
-No. We tested it in game: Deadlock ignores new VPK files until it restarts, and Windows locks the ones it has loaded. So the app does not touch your game files while the game runs. Skins go on or come off after the game closes or before your next launch, and background downloads wait too.
+Not during a match. Deadlock ignores new mod files until it restarts, and Windows locks the ones it has loaded, so by default skins go on or come off after the game closes or before your next launch. The experimental next-match option (off by default, see above) can show friends' new skins from your next match without a restart.
 
 **Can people see that I use Squads?**
 Your Steam friends see a badge if you use Squads, unless you turn off **Let my Steam friends see that I use Squads** under Advanced.
@@ -178,7 +198,7 @@ Leave a squad from its card, or turn off sharing for one squad or for all of the
 
 ## Status and roadmap
 
-**Done:** squads with invite links, sharing and receiving skins (Ask or Auto, per friend), the main heroes roster with priorities, online, hideout and in-match status, background download of friends' skins with a progress bar, the launch step for missing skins, file-choice notices, and automatic updates from this fork. New in sync.11: keeping your own skin per hero, the warning for skins outside your roster, squad picks with notes and Used by, Steam friend invitations, the exact file choice inside multi-file archives, Steam avatars and the Squads badge.
+**Done:** squads with invite links, sharing and receiving skins (Ask or Auto, per friend), the main heroes roster with priorities, online, hideout and in-match status, background download of friends' skins with a progress bar, the launch step for missing skins, file-choice notices, and automatic updates from this fork. New in sync.11: keeping your own skin per hero, the warning for skins outside your roster, squad picks with notes and Used by, Steam friend invitations, the exact file choice inside multi-file archives, Steam avatars and the Squads badge. New in sync.12: the Builds page, the Live tab that opens when a match starts with the advised build, Advised vs bought in match details, the experimental next-match skins option, and the latest official updates (keyboard shortcuts, stats by season or date range).
 
 **Next:**
 
@@ -190,7 +210,7 @@ This is still a young feature, tested by a small group. Windows is the only plat
 
 ## Credits, license and disclaimers
 
-- Deadlock Mod Manager is made by the [official project](https://github.com/deadlock-mod-manager/deadlock-mod-manager) and its contributors. This fork only adds Squads. The upstream README is unchanged in [README.md](../README.md).
+- Deadlock Mod Manager is made by the [official project](https://github.com/deadlock-mod-manager/deadlock-mod-manager) and its contributors. This fork only adds Squads and the build helpers. Build data comes from [deadlock-api.com](https://deadlock-api.com), which is not affiliated with this fork. The upstream README is unchanged in [README.md](../README.md).
 - Licensed under the [GPL-3.0](../LICENSE.md), like the official project.
 - Deadlock is a trademark of Valve Corporation. This project is not affiliated with or endorsed by Valve.
 - Skins are made by their authors and come from the public mod catalog.
