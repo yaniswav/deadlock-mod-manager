@@ -27,7 +27,7 @@ const Builds = () => {
   const filled = prefill && applyPrefill({ heroId, enemyIds }, prefill);
 
   return (
-    <div className='w-full overflow-y-auto px-5 pb-6'>
+    <div className='w-full overflow-y-auto px-5 pb-6 [scrollbar-gutter:stable]'>
       <div className='mb-6 flex flex-wrap items-end justify-between gap-3'>
         <PageTitle
           subtitle={t("smartBuilds.subtitle")}
