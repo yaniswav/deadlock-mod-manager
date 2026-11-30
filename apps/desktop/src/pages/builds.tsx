@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BuildResult } from "@/components/builds/build-result";
 import { LivePrefillBanner } from "@/components/builds/live-prefill-banner";
@@ -8,32 +7,35 @@ import { RankRangePicker } from "@/components/stats/party/rank-range-picker";
 import { useLiveBoard } from "@/hooks/use-live-match";
 import { useHeroCatalog, useRankAssets } from "@/hooks/use-player-stats";
 import { useSmartBuild } from "@/hooks/use-smart-build";
+import { useBuildsPage } from "@/lib/smart-builds/builds-page";
 import { applyPrefill, livePrefill } from "@/lib/smart-builds/live-prefill";
-import { DEFAULT_RANK_RANGE } from "@/lib/smart-builds/match-advice";
-import { MAX_PARTY_SIZE, type RankRange } from "@/lib/stats/party";
+import { MAX_PARTY_SIZE } from "@/lib/stats/party";
 
 const Builds = () => {
   const { t } = useTranslation();
   const { heroesById, heroByName } = useHeroCatalog();
   const rankAssets = useRankAssets();
-  const [heroId, setHeroId] = useState<number | null>(null);
-  const [enemyIds, setEnemyIds] = useState<number[]>([]);
-  const [rankRange, setRankRange] = useState<RankRange>(DEFAULT_RANK_RANGE);
+  const heroId = useBuildsPage((state) => state.heroId);
+  const enemyIds = useBuildsPage((state) => state.enemyIds);
+  const rankRange = useBuildsPage((state) => state.rankRange);
   const result = useSmartBuild({ heroId, enemyIds, rankRange });
   const prefill = livePrefill(useLiveBoard(), heroesById, heroByName);
   const filled = prefill && applyPrefill({ heroId, enemyIds }, prefill);
 
-  const toggleHero = (id: number) => {
-    setHeroId(id === heroId ? null : id);
-    setEnemyIds(enemyIds.filter((enemyId) => enemyId !== id));
-  };
+  const toggleHero = (id: number) =>
+    useBuildsPage.setState({
+      heroId: id === heroId ? null : id,
+      enemyIds: enemyIds.filter((enemyId) => enemyId !== id),
+    });
 
   const toggleEnemy = (id: number) => {
     if (id === heroId) return;
     if (enemyIds.includes(id)) {
-      setEnemyIds(enemyIds.filter((enemyId) => enemyId !== id));
+      useBuildsPage.setState({
+        enemyIds: enemyIds.filter((enemyId) => enemyId !== id),
+      });
     } else if (enemyIds.length < MAX_PARTY_SIZE) {
-      setEnemyIds([...enemyIds, id]);
+      useBuildsPage.setState({ enemyIds: [...enemyIds, id] });
     }
   };
 
@@ -45,7 +47,7 @@ const Builds = () => {
           title={t("smartBuilds.title")}
         />
         <RankRangePicker
-          onChange={setRankRange}
+          onChange={(range) => useBuildsPage.setState({ rankRange: range })}
           range={rankRange}
           rankAssets={rankAssets.data?.data ?? []}
         />
@@ -53,10 +55,7 @@ const Builds = () => {
       {prefill && filled && (
         <LivePrefillBanner
           enemyCount={prefill.enemyIds.length}
-          onFill={() => {
-            setHeroId(filled.heroId);
-            setEnemyIds(filled.enemyIds);
-          }}
+          onFill={() => useBuildsPage.setState(filled)}
         />
       )}
       <div className='grid items-start gap-4 xl:grid-cols-[minmax(0,380px)_1fr]'>
