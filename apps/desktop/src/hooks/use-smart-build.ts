@@ -1,7 +1,11 @@
 import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { type UseQueryResult, useQueries } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { statsQueryOptions, useStatsQuery } from "@/hooks/use-player-stats";
+import {
+  statsQueryOptions,
+  useItemCatalog,
+  useStatsQuery,
+} from "@/hooks/use-player-stats";
 import { getItemTraits } from "@/lib/deadlock-api";
 import type { ItemTrait } from "@/lib/smart-builds/item-traits";
 import {
@@ -31,7 +35,8 @@ export interface SmartBuildResult {
   pick: BuildPick | null;
   hasReservoir: boolean;
   traitsById: Map<number, ItemTrait[]>;
-  authorName: string | null;
+  /** `undefined` while the author is still being looked up. */
+  authorName: string | null | undefined;
   fetchedAt: number | null;
   isStale: boolean;
   refetch: () => void;
@@ -118,6 +123,8 @@ export const useSmartBuild = ({
     { key: "assets:item-traits", ttl: STATS_TTL.assets, enabled: hasTeams },
     getItemTraits,
   );
+  // Key items render through the catalog, so advice without it would show none.
+  const catalog = useItemCatalog(hasTeams);
 
   const reservoir = useMemo(
     () =>
@@ -189,10 +196,11 @@ export const useSmartBuild = ({
   const isPending =
     analytics.some((query) => query.isPending) ||
     traits.isPending ||
+    catalog.isPending ||
     communityBuilds.isPending;
-  const isMissing = [...analytics, traits].some(
-    (query) => query.isError && !query.data,
-  );
+  const isMissing =
+    catalog.isMissing ||
+    [...analytics, traits].some((query) => query.isError && !query.data);
 
   const status: SmartBuildResult["status"] = !hasTeams
     ? "idle"
@@ -208,7 +216,10 @@ export const useSmartBuild = ({
     pick,
     hasReservoir: reservoir.length > 0,
     traitsById,
-    authorName: author.data?.data[0]?.personaname || null,
+    authorName:
+      authorId !== null && author.isPending
+        ? undefined
+        : author.data?.data[0]?.personaname || null,
     fetchedAt: fetchedAts.length > 0 ? Math.min(...fetchedAts) : null,
     isStale:
       [...analytics, traits].some((query) => query.data?.isStale) ||
@@ -216,6 +227,7 @@ export const useSmartBuild = ({
     refetch: () => {
       for (const query of [...analytics, traits]) void query.refetch();
       communityBuilds.refetch();
+      void catalog.refetch();
       if (authorId !== null) void author.refetch();
     },
   };

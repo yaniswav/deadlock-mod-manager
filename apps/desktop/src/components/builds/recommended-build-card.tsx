@@ -13,7 +13,7 @@ const COPIED_SHOWN_MS = 2000;
 
 interface RecommendedBuildCardProps {
   pick: BuildPick;
-  authorName: string | null;
+  authorName: string | null | undefined;
   keyCount: number;
 }
 
@@ -48,11 +48,13 @@ export const RecommendedBuildCard = ({
       <div className='flex flex-wrap items-start justify-between gap-3'>
         <div className='flex min-w-0 flex-col gap-0.5'>
           <span className='font-semibold text-base'>{build.name}</span>
-          <span className='text-muted-foreground text-xs'>
-            {t("smartBuilds.build.by", {
-              author: authorName ?? t("smartBuilds.build.unknownAuthor"),
-            })}
-          </span>
+          {authorName !== undefined && (
+            <span className='text-muted-foreground text-xs'>
+              {t("smartBuilds.build.by", {
+                author: authorName ?? t("smartBuilds.build.unknownAuthor"),
+              })}
+            </span>
+          )}
         </div>
         <div className='flex items-center gap-2'>
           <span className='font-mono text-sm'>

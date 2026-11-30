@@ -41,6 +41,7 @@ const deadlockApi = await import("@/lib/deadlock-api");
 mock.module("@/lib/deadlock-api", () => ({
   ...deadlockApi,
   getItemTraits: async () => [],
+  getItems: async () => [],
 }));
 
 const buildFetches: number[] = [];
@@ -85,6 +86,7 @@ const seededClient = (staleBuildId: number | null) => {
     fresh(buildStats),
   );
   client.setQueryData(["stats", "assets:item-traits"], fresh([]));
+  client.setQueryData(["stats", "assets:items"], fresh([]));
   for (const row of buildStats) {
     const sheet: CommunityBuild[] = builds.filter(
       (build) =>
@@ -137,6 +139,21 @@ describe("useSmartBuild", () => {
     const result = render(seededClient(752534), [HAZE]);
     expect(result.status).toBe("ready");
     expect(result.isStale).toBe(true);
+  });
+
+  it("keeps the advice when a refetch fails over data already loaded", async () => {
+    const client = seededClient(null);
+    await client
+      .fetchQuery({
+        queryKey: ["stats", "smart-builds:matchups:all"],
+        queryFn: () => Promise.reject(new Error("offline")),
+        retry: false,
+      })
+      .catch(() => {});
+    expect(
+      client.getQueryState(["stats", "smart-builds:matchups:all"])?.status,
+    ).toBe("error");
+    expect(render(client, [HAZE]).status).toBe("ready");
   });
 
   it("retry also asks again for the community build sheets", async () => {
