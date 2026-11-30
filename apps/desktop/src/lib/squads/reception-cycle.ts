@@ -634,6 +634,8 @@ const planAndApply = async (
   const { friendSkinRecords } = usePersistedStore.getState();
   if (!hasSquadWork(before.syncServerUrl, friendSkinRecords)) {
     nextMatch.skins = NO_FRIEND_SKINS;
+    // Without a squad no offer waits, and none should be dismissed later.
+    releaseHeldOffers([]);
     if (useSquadProposals.getState().proposals.length > 0) {
       useSquadProposals.getState().setProposals([]);
     }
