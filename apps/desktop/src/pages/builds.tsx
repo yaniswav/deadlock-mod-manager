@@ -58,6 +58,7 @@ const Builds = () => {
           <HeroPicker
             heroesById={heroesById}
             hint={t("smartBuilds.enemiesHint", { max: MAX_PARTY_SIZE })}
+            disabledIds={heroId === null ? [] : [heroId]}
             max={MAX_PARTY_SIZE}
             onToggle={toggleEnemy}
             selected={enemyIds}
@@ -65,6 +66,7 @@ const Builds = () => {
           />
         </div>
         <BuildResult
+          canWidenRange
           heroName={heroId === null ? "" : (heroesById.get(heroId)?.name ?? "")}
           rankRange={rankRange}
           result={result}

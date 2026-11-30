@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 interface HeroPickerProps {
   heroesById: Map<number, DeadlockHero>;
   selected: number[];
+  /** Shown but not clickable, such as the player's own hero among the enemies. */
+  disabledIds?: number[];
   onToggle: (heroId: number) => void;
   /** With 1, other heroes stay clickable so the parent can swap the pick. */
   max: number;
@@ -21,6 +23,7 @@ interface HeroPickerProps {
 export const HeroPicker = ({
   heroesById,
   selected,
+  disabledIds = [],
   onToggle,
   max,
   title,
@@ -68,7 +71,10 @@ export const HeroPicker = ({
                 aria-label={hero.name}
                 aria-pressed={isPicked}
                 className='relative rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40'
-                disabled={isFull && !isPicked && max > 1}
+                disabled={
+                  (isFull && !isPicked && max > 1) ||
+                  disabledIds.includes(hero.id)
+                }
                 key={hero.id}
                 onClick={() => onToggle(hero.id)}
                 title={hero.name}

@@ -27,23 +27,35 @@ export const livePrefill = (
     ? boardPrefill(live.board, heroesById, heroByName)
     : null;
 
+// `friendly` is the Hidden King until the local player appears, so only the
+// local player tells the sides apart.
+const sides = (board: LiveScoreboard) => {
+  const local = localIn(board.friendly) ?? localIn(board.enemy);
+  if (!local) return null;
+  return {
+    local,
+    enemies: localIn(board.friendly) ? board.enemy : board.friendly,
+  };
+};
+
+const heroResolver =
+  (heroesById: Map<number, DeadlockHero>, heroByName: HeroByName) =>
+  (player: LiveScoreboardPlayer) =>
+    (
+      (player.heroId === null ? undefined : heroesById.get(player.heroId)) ??
+      (player.heroName === null ? undefined : heroByName(player.heroName))
+    )?.id;
+
 /** {@link livePrefill} for a board already known to be the match on screen. */
 export const boardPrefill = (
   board: LiveScoreboard,
   heroesById: Map<number, DeadlockHero>,
   heroByName: HeroByName,
 ): BuildSelection | null => {
-  // `friendly` is the Hidden King until the local player appears, so only
-  // the local player tells the sides apart.
-  const local = localIn(board.friendly) ?? localIn(board.enemy);
-  if (!local) return null;
-  const enemies = localIn(board.friendly) ? board.enemy : board.friendly;
-
-  const heroIdOf = (player: LiveScoreboardPlayer) =>
-    (
-      (player.heroId === null ? undefined : heroesById.get(player.heroId)) ??
-      (player.heroName === null ? undefined : heroByName(player.heroName))
-    )?.id;
+  const found = sides(board);
+  if (!found) return null;
+  const { local, enemies } = found;
+  const heroIdOf = heroResolver(heroesById, heroByName);
 
   const heroId = heroIdOf(local) ?? null;
   const enemyIds = [
@@ -76,4 +88,23 @@ export const applyPrefill = (
     enemyIds.length === selection.enemyIds.length &&
     enemyIds.every((id) => selection.enemyIds.includes(id));
   return unchanged ? null : { heroId, enemyIds };
+};
+
+/**
+ * Enemies who show a hero the catalog cannot match, such as a name in the
+ * client's language, so the advice can say it leaves them out. Players still
+ * picking show none and are not counted.
+ */
+export const unrecognisedEnemies = (
+  board: LiveScoreboard,
+  heroesById: Map<number, DeadlockHero>,
+  heroByName: HeroByName,
+): number => {
+  const enemies = sides(board)?.enemies ?? [];
+  const heroIdOf = heroResolver(heroesById, heroByName);
+  return enemies.filter(
+    (player) =>
+      (player.heroId !== null || player.heroName !== null) &&
+      heroIdOf(player) === undefined,
+  ).length;
 };

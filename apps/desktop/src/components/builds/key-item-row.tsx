@@ -38,7 +38,7 @@ export const KeyItemRow = ({
             <Badge variant={inBuild ? "secondary" : "outline"}>
               {inBuild
                 ? t("smartBuilds.items.inBuild")
-                : t("smartBuilds.items.toAdd")}
+                : t("smartBuilds.items.notInBuild")}
             </Badge>
           )}
         </div>
