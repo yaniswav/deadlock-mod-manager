@@ -201,7 +201,7 @@ describe("AdviceCompare", () => {
     expect(html).toContain(en.smartBuilds.items.none);
     expect(html).not.toContain("Not bought");
     expect(html).toContain("Build ID 608425");
-    expect(html).toContain("Offline: showing data from");
+    expect(html).toContain("Offline, showing data from");
     expect(html).not.toContain('role="alert"');
   });
 
