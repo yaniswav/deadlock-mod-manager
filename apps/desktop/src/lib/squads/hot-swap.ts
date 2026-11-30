@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { silentFileTree } from "@/hooks/use-unattended-mod-swap";
+import { silentFileTreeOrDisabled } from "@/hooks/use-unattended-mod-swap";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { getProfileVpkSnapshot } from "@/lib/tauri-commands";
@@ -64,15 +64,13 @@ let lastFriendSkins: { skins: NextMatchSkins; removals: number } | null = null;
 const knownFriendSkins = (): NextMatchSkins | null =>
   lastFriendSkins?.removals === removalCount() ? lastFriendSkins.skins : null;
 
-const readManifest = (folder: string | null) =>
-  getProfileVpkSnapshot(folder)
-    .then((snapshot) => snapshot.manifest)
-    .catch(() => undefined);
+const readSnapshot = (folder: string | null) =>
+  getProfileVpkSnapshot(folder).catch(() => undefined);
 
 /** The VPKs an install would pick; null when they cannot be picked without asking. */
 const overlaySkin = async (
   remoteId: string,
-  manifest: Promise<Awaited<ReturnType<typeof readManifest>>>,
+  snapshot: ReturnType<typeof readSnapshot>,
   friend: HotSwapSkin | null,
 ): Promise<SquadsOverlaySkin | null> => {
   const local = usePersistedStore
@@ -82,9 +80,9 @@ const overlaySkin = async (
   if (local.status === ModStatus.Installed) {
     return { modId: local.remoteId, vpkNames: [] };
   }
-  const tree = await silentFileTree(
+  const tree = await silentFileTreeOrDisabled(
     local,
-    await manifest,
+    await snapshot,
     friend
       ? {
           selectedFiles: friend.mod.selectedFiles,
@@ -92,7 +90,7 @@ const overlaySkin = async (
           chosen: receptionSession.chosen.get(remoteId),
         }
       : undefined,
-  ).catch(() => null);
+  );
   const vpkNames =
     tree?.files.filter((file) => file.is_selected).map((file) => file.name) ??
     [];
@@ -108,11 +106,11 @@ const overlaySkin = async (
 export const swappableOwnSkins = async (
   remoteIds: readonly string[],
 ): Promise<Map<string, SquadsSkinSource> | null> => {
-  const manifest = readManifest(
+  const snapshot = readSnapshot(
     usePersistedStore.getState().getActiveProfile()?.folderName ?? null,
   );
   const skins = await Promise.all(
-    remoteIds.map((remoteId) => overlaySkin(remoteId, manifest, null)),
+    remoteIds.map((remoteId) => overlaySkin(remoteId, snapshot, null)),
   );
   const resolvable = skins.flatMap((skin) => (skin ? [skin] : []));
   const found =
@@ -132,7 +130,7 @@ export const swappableOwnSkins = async (
 export const ownSkinSourcesWhileClosed = async (
   remoteIds: readonly string[],
 ): Promise<Map<string, SquadsSkinSource>> => {
-  const manifest = readManifest(
+  const snapshot = readSnapshot(
     usePersistedStore.getState().getActiveProfile()?.folderName ?? null,
   );
   const installed = new Set(
@@ -148,7 +146,7 @@ export const ownSkinSourcesWhileClosed = async (
           remoteId,
           installed.has(remoteId)
             ? "mounted"
-            : (await overlaySkin(remoteId, manifest, null))
+            : (await overlaySkin(remoteId, snapshot, null))
               ? "profile"
               : "unavailable",
         ],
@@ -307,13 +305,13 @@ export const updateNextMatch = async (
       memberName: memberName(skin.memberId),
       key: `hotSwapSkinWaits:${skin.memberId}:${skin.heroKey}:${skin.mod.remoteId}`,
     });
-  const manifest = readManifest(state.getActiveProfile()?.folderName ?? null);
+  const snapshot = readSnapshot(state.getActiveProfile()?.folderName ?? null);
   const resolved: ResolvedHero[] = [];
   for (const hero of heroes) {
     const skin =
       hero.show === null
         ? null
-        : await overlaySkin(hero.show, manifest, hero.friend);
+        : await overlaySkin(hero.show, snapshot, hero.friend);
     if (hero.show !== null && !skin) {
       if (hero.friend) skinWaits(hero.friend);
       continue;

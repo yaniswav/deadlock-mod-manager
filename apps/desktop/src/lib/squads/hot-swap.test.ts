@@ -76,7 +76,7 @@ mock.module("./next-match-commands", () => ({
   },
 }));
 mock.module("@/hooks/use-unattended-mod-swap", () => ({
-  silentFileTree: async () => silentTree,
+  silentFileTreeOrDisabled: async () => silentTree,
 }));
 mock.module("./reception", () => ({
   receptionSession: { chosen: new Map() },

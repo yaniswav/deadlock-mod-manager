@@ -3,7 +3,7 @@ import {
   dependentsOf,
   type SwapAnalytics,
   type SwapProfile,
-  silentFileTree,
+  silentFileTreeOrDisabled,
   type useUnattendedModSwap,
 } from "@/hooks/use-unattended-mod-swap";
 import i18n from "@/lib/i18n";
@@ -107,10 +107,8 @@ const releaseFriendSkins = (
   }
 };
 
-const readManifest = (folder: string | null) =>
-  getProfileVpkSnapshot(folder)
-    .then((snapshot) => snapshot.manifest)
-    .catch(() => undefined);
+const readSnapshot = (folder: string | null) =>
+  getProfileVpkSnapshot(folder).catch(() => undefined);
 
 /** Puts back the skins a failed pick took off, as they were. */
 const putBack = async (
@@ -119,11 +117,10 @@ const putBack = async (
   profile: SwapProfile,
   onProfile: () => boolean,
 ) => {
-  const manifest = readManifest(profile.folder);
+  const snapshot = readSnapshot(profile.folder);
   for (const { remoteId } of removed) {
     const mod = findMod(remoteId);
-    const tree =
-      mod && (await silentFileTree(mod, await manifest).catch(() => null));
+    const tree = mod && (await silentFileTreeOrDisabled(mod, await snapshot));
     if (!mod || !tree || !onProfile()) continue;
     await swap.installMod(mod, tree, ANALYTICS, profile);
   }
@@ -158,7 +155,7 @@ export const applyOwnSkinPicks = async (
   const onProfile = () =>
     mayChangeFiles() &&
     usePersistedStore.getState().activeProfileId === profile.id;
-  const manifest = readManifest(profile.folder);
+  const snapshot = readSnapshot(profile.folder);
 
   for (const pick of picks) {
     if (!onProfile()) return;
@@ -170,8 +167,7 @@ export const applyOwnSkinPicks = async (
       continue;
     }
     const tree =
-      target &&
-      (await silentFileTree(target, await manifest).catch(() => null));
+      target && (await silentFileTreeOrDisabled(target, await snapshot));
     const { localMods } = usePersistedStore.getState();
     const active = (activeSkinsByHero(localMods).get(heroKey) ?? []).flatMap(
       (id) => findMod(id) ?? [],
