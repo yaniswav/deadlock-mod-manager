@@ -9478,7 +9478,7 @@
     "enemies": "Enemy team",
     "enemiesHint": "Click up to {{max}} enemy heroes.",
     "idle": "Pick your hero and at least one enemy to see a build.",
-    "loading": "Reading recent matches at this rank. The first load can take about 15 seconds.",
+    "loading": "Reading recent matches. The first load can take about 15 seconds.",
     "error": "Couldn’t load build stats from deadlock-api.",
     "retry": "Try again",
     "updated": "Updated {{ago}}",
@@ -9504,6 +9504,7 @@
       "updated": "Version {{version}}, updated {{date}}",
       "howTo": "In game, open the shop (B), choose Browse Builds and paste the ID.",
       "noReservoir": "Not enough matches with a known build at this rank. Try a wider rank range.",
+      "noReservoirAllRanks": "Not enough recent matches with a known build for this hero.",
       "noSignal": "No item stands out against this team, so this is the build with the best win rate among the 10 most played."
     },
     "items": {
@@ -9511,7 +9512,7 @@
       "reason": "Bought {{factor}}× as often against {{enemy}}",
       "inBuild": "In this build",
       "toAdd": "Add to the build",
-      "none": "No item stands out against this team at this rank.",
+      "none": "No item stands out against this team.",
       "traits": {
         "antiBullet": "Counters bullets",
         "antiSpirit": "Counters spirit damage",
