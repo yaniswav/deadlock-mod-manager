@@ -14,25 +14,43 @@ import { useNavigate } from "react-router";
 import { useIsHeroAvailable } from "@/hooks/use-player-stats";
 import { groupModsByHero } from "@/lib/mods/hero-mods";
 import { filterHiddenNSFWItems } from "@/lib/mods/nsfw-visibility";
-import { swappableOwnSkins, useHotSwapStatus } from "@/lib/squads/hot-swap";
+import {
+  ownSkinSourcesWhileClosed,
+  swappableOwnSkins,
+  useHotSwapStatus,
+} from "@/lib/squads/hot-swap";
 import { requestReception } from "@/lib/squads/reception";
 import {
+  type PickStatus,
   pickApplyProblem,
   pickStatus,
+  pickWornStatus,
+  type WardrobeMode,
   wardrobeHeroes,
   wardrobeHeroState,
 } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
+import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
 import { WardrobeHeroRail } from "./wardrobe-hero-rail";
 import { WardrobeNotice } from "./wardrobe-notice";
 import { pickStatusText, WardrobePickStatus } from "./wardrobe-pick-status";
 import { WardrobeSkinCard } from "./wardrobe-skin-card";
 import { WardrobeStage } from "./wardrobe-stage";
 
-type HeroPick = { hero: string; remoteId: string | null };
+type HeroPick = { hero: string; remoteId: string | null; mode: WardrobeMode };
 
-/** The heroes and their skins, while the game runs with the option on. */
-export const WardrobeBoard = () => {
+const NO_HIDDEN: ReadonlySet<string> = new Set();
+
+const wornSkinIds = (hero: string) =>
+  groupModsByHero(usePersistedStore.getState().localMods, {
+    includeExtras: false,
+    hidden: NO_HIDDEN,
+  })
+    .get(hero)
+    ?.activeSkins.map((mod) => mod.remoteId) ?? [];
+
+/** The heroes and their skins; `mode` says what a pick does. */
+export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const localMods = usePersistedStore((state) => state.localMods);
@@ -46,13 +64,19 @@ export const WardrobeBoard = () => {
   );
   const hotSwapStatus = useHotSwapStatus((state) => state.status);
   const isHeroAvailable = useIsHeroAvailable();
-  const [chosenHero, setChosenHero] = useState<string | null>(null);
+  const askedHero = useWardrobeDialog((s) => s.hero);
+  const [chosenHero, setChosenHero] = useState(askedHero);
+  // How the last pick made with the game closed went; it is not pending after.
+  const [putOn, setPutOn] = useState<{
+    hero: string;
+    status: PickStatus;
+  } | null>(null);
 
   // The next-match engine's grouping, so "Now" still sees a worn skin the
   // lists hide; hidden skins are only left out of what is drawn.
   const groups = useMemo(
     () =>
-      groupModsByHero(localMods, { includeExtras: false, hidden: new Set() }),
+      groupModsByHero(localMods, { includeExtras: false, hidden: NO_HIDDEN }),
     [localMods],
   );
   const visible = useMemo(
@@ -104,7 +128,10 @@ export const WardrobeBoard = () => {
     [picks, groups],
   );
 
-  const hero = chosenHero ?? heroes[0]?.hero ?? null;
+  const hero =
+    heroes.find((entry) => entry.hero === chosenHero)?.hero ??
+    heroes[0]?.hero ??
+    null;
   const group = hero ? groups.get(hero) : undefined;
   const skins = useMemo(
     () =>
@@ -116,24 +143,37 @@ export const WardrobeBoard = () => {
   const sources = useQuery({
     queryKey: [
       "wardrobe-skins",
+      mode === "now",
       profileId,
       skins.map((mod) => `${mod.remoteId}:${mod.status}`),
     ],
-    queryFn: () => swappableOwnSkins(skinIds),
+    queryFn: () =>
+      mode === "now"
+        ? ownSkinSourcesWhileClosed(skinIds)
+        : swappableOwnSkins(skinIds),
     enabled: skinIds.length > 0,
     retry: false,
     meta: { skipGlobalErrorHandler: true },
   });
 
   const pick = useMutation({
-    mutationFn: async ({ hero: heroKey, remoteId }: HeroPick) => {
+    // With the game closed, the cycle puts the pick on as at game close.
+    mutationFn: async ({
+      hero: heroKey,
+      remoteId,
+      mode: pickMode,
+    }: HeroPick) => {
       const before = useHotSwapStatus.getState().status;
       setOwnSkinPick({ profileId, heroKey, remoteId });
       await requestReception("change");
-      return pickApplyProblem(before, useHotSwapStatus.getState().status);
+      return pickMode === "now"
+        ? pickWornStatus(remoteId, wornSkinIds(heroKey))
+        : pickApplyProblem(before, useHotSwapStatus.getState().status);
     },
-    onSuccess: (problem) => {
-      if (problem) toast.warning(pickStatusText(t, problem));
+    onSuccess: (status, { hero: heroKey, mode: pickMode }) => {
+      // A failed swap with the game closed already raised its own toast.
+      if (pickMode === "now") setPutOn(status && { hero: heroKey, status });
+      else if (status) toast.warning(pickStatusText(t, status));
     },
   });
 
@@ -148,17 +188,28 @@ export const WardrobeBoard = () => {
   const modById = new Map(skins.map((mod) => [mod.remoteId, mod]));
   const selectedId = state.cards.find((card) => card.selected)?.remoteId;
   const selected = selectedId ? (modById.get(selectedId) ?? null) : null;
-  const wearingNow = state.pending
-    ? state.cards
-        .filter((card) => card.now)
-        .map((card) =>
-          card.remoteId === null
-            ? t("skins.default")
-            : (modById.get(card.remoteId)?.name ?? ""),
-        )
-        .join(", ")
-    : null;
+  const wearingNow =
+    mode !== "now" && state.pending
+      ? state.cards
+          .filter((card) => card.now)
+          .map((card) =>
+            card.remoteId === null
+              ? t("skins.default")
+              : (modById.get(card.remoteId)?.name ?? ""),
+          )
+          .join(", ")
+      : null;
   const applying = pick.isPending && pick.variables?.hero === hero;
+  const status: PickStatus | null =
+    mode === "now"
+      ? applying
+        ? { kind: "applying" }
+        : putOn?.hero === hero
+          ? putOn.status
+          : null
+      : state.pending
+        ? pickStatus(hero, hotSwapStatus, applying)
+        : null;
   const hasVisibleSkin = skins.some((mod) => visible.has(mod.remoteId));
   // A hidden skin worn now still gets the grid, so Default can take it off.
   const wearsSkin = state.cards.some(
@@ -187,13 +238,7 @@ export const WardrobeBoard = () => {
         <WardrobeStage
           hero={hero}
           selected={selected}
-          status={
-            state.pending && (
-              <WardrobePickStatus
-                status={pickStatus(hero, hotSwapStatus, applying)}
-              />
-            )
-          }
+          status={status && <WardrobePickStatus status={status} />}
           wearingNow={wearingNow}
         />
       </div>
@@ -228,16 +273,18 @@ export const WardrobeBoard = () => {
                 )
                 .map((card) => (
                   <WardrobeSkinCard
+                    busy={mode === "now" && applying}
                     card={card}
                     hero={hero}
                     key={card.remoteId ?? "default"}
+                    mode={mode}
                     mod={
                       card.remoteId === null
                         ? null
                         : (modById.get(card.remoteId) ?? null)
                     }
                     onPick={() =>
-                      pick.mutate({ hero, remoteId: card.remoteId })
+                      pick.mutate({ hero, remoteId: card.remoteId, mode })
                     }
                   />
                 ))}

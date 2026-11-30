@@ -125,6 +125,38 @@ export const swappableOwnSkins = async (
   return sources;
 };
 
+/**
+ * The same view with the game closed: installed skins are worn, the others go
+ * on right away unless putting them on would need the user, as at game close.
+ */
+export const ownSkinSourcesWhileClosed = async (
+  remoteIds: readonly string[],
+): Promise<Map<string, SquadsSkinSource>> => {
+  const manifest = readManifest(
+    usePersistedStore.getState().getActiveProfile()?.folderName ?? null,
+  );
+  const installed = new Set(
+    usePersistedStore
+      .getState()
+      .localMods.filter((mod) => mod.status === ModStatus.Installed)
+      .map((mod) => mod.remoteId),
+  );
+  return new Map(
+    await Promise.all(
+      remoteIds.map(
+        async (remoteId): Promise<[string, SquadsSkinSource]> => [
+          remoteId,
+          installed.has(remoteId)
+            ? "mounted"
+            : (await overlaySkin(remoteId, manifest, null))
+              ? "profile"
+              : "unavailable",
+        ],
+      ),
+    ),
+  );
+};
+
 const recordOutcome = (
   outcome: SquadsOverlayOutcome,
   shown: readonly NextMatchHero[],

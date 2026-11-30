@@ -8,7 +8,7 @@ import en from "@/locales/en.json";
 const store = { hotSwapEnabled: true };
 const game = { running: true };
 // Zustand renders its initial state on the server, so the open state is faked.
-const dialog = { open: true, opener: null, hide: () => undefined };
+const dialog = { open: true, opener: null, hero: null, hide: () => undefined };
 
 const Plain = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
 
@@ -39,7 +39,7 @@ mock.module("react-router", () => ({
   useNavigate: () => () => undefined,
 }));
 mock.module("./wardrobe-board", () => ({
-  WardrobeBoard: () => <p>board</p>,
+  WardrobeBoard: ({ mode }: { mode: string }) => <p>board:{mode}</p>,
 }));
 
 const { WardrobeDialog } = await import("./wardrobe-dialog");
@@ -71,28 +71,33 @@ describe("wardrobe dialog", () => {
     expect(await render()).toBe("");
   });
 
-  it("shows the board while the game runs with the option on", async () => {
+  it("picks for the next match while the game runs with the option on", async () => {
     const html = await render();
 
     expect(html).toContain(en.wardrobe.title);
     expect(html).toContain(en.wardrobe.subtitle);
-    expect(html).toContain("board");
+    expect(html).toContain("board:nextMatch");
+    expect(html).not.toContain(en.wardrobe.off.title);
   });
 
-  it("explains the option without turning it on", async () => {
+  it("only shows the skins and explains the option while it is off in game", async () => {
     store.hotSwapEnabled = false;
     const html = await render();
 
     expect(html).toContain(en.wardrobe.off.title);
-    expect(html).not.toContain("board");
+    expect(html).toContain("board:view");
     expect(store.hotSwapEnabled).toBe(false);
   });
 
-  it("explains that the game has to run", async () => {
+  it("puts picks on right away with the game closed, option on or off", async () => {
     game.running = false;
-    const html = await render();
+    for (const enabled of [true, false]) {
+      store.hotSwapEnabled = enabled;
+      const html = await render();
 
-    expect(html).toContain(en.wardrobe.closed.title);
-    expect(html).not.toContain("board");
+      expect(html).toContain(en.wardrobe.subtitleNow);
+      expect(html).toContain("board:now");
+      expect(html).not.toContain(en.wardrobe.off.title);
+    }
   });
 });

@@ -89,7 +89,23 @@ export const wardrobeHeroState = (
   return { cards: [null, ...skinIds].map(card), pending };
 };
 
+/**
+ * What a pick does: with the game closed it goes on right away; while the game
+ * runs it shows from the next match, or not at all with the option off.
+ * The swap itself still refuses while the game runs, whatever the mode said.
+ */
+export type WardrobeMode = "now" | "nextMatch" | "view";
+
+export const wardrobeMode = (
+  gameRunning: boolean,
+  hotSwapEnabled: boolean,
+): WardrobeMode =>
+  !gameRunning ? "now" : hotSwapEnabled ? "nextMatch" : "view";
+
 export type PickStatus =
+  | { kind: "applying" }
+  | { kind: "applied" }
+  | { kind: "notApplied" }
   | { kind: "preparing" }
   | { kind: "ready" }
   | { kind: "inMatch" }
@@ -110,6 +126,19 @@ export const pickApplyProblem = (
     : after !== before && after?.kind === "failed"
       ? { kind: "failed" }
       : null;
+
+/** Whether a pick made with the game closed is what the hero now wears. */
+export const pickWornStatus = (
+  pick: string | null,
+  wornIds: readonly string[],
+): PickStatus =>
+  (
+    pick === null
+      ? wornIds.length === 0
+      : wornIds.length === 1 && wornIds[0] === pick
+  )
+    ? { kind: "applied" }
+    : { kind: "notApplied" };
 
 /**
  * How far a pending pick got. Only an apply that names the hero confirms it:
