@@ -18,7 +18,7 @@ export const itemTraitsSourceSchema = z.object({
   description: z.record(z.string(), z.string().catch("")).catch({}),
 });
 
-export type ItemTraitsSource = z.infer<typeof itemTraitsSourceSchema>;
+type ItemTraitsSource = z.infer<typeof itemTraitsSourceSchema>;
 export type ItemTrait = "antiBullet" | "antiSpirit" | "antiHeal" | "antiDebuff";
 
 export interface ItemTraits {
