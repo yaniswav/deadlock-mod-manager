@@ -5,7 +5,7 @@ import { useLiveMatchDetection } from "@/hooks/use-live-match";
 import { useGameRunning } from "@/hooks/use-mod-health";
 import { usePersistedStore } from "@/lib/store";
 import { parseLayout } from "@/lib/stats/dashboard/layout";
-import { liveMatchToOpen, liveTabId } from "@/lib/stats/live-auto-open";
+import { liveAutoOpenPath, liveMatchToOpen } from "@/lib/stats/live-auto-open";
 import { liveBoard } from "@/lib/stats/live-view";
 
 /**
@@ -18,12 +18,7 @@ export const LiveAutoOpenRenderer = () => {
   const enabled = statsEnabled && autoOpenLive;
   const { data } = useLiveMatchDetection(enabled, true);
   const gameRunning = useGameRunning();
-  // Not compared with the handled match here: the id can be known before the
-  // phase and board allow opening, and the effect must run again once they do.
-  const candidate = liveMatchToOpen(
-    liveBoard(data, gameRunning, Date.now()),
-    null,
-  );
+  const candidate = liveMatchToOpen(liveBoard(data, gameRunning, Date.now()));
   const handled = useRef<string | null>(null);
   // Both change identity on every route change; refs keep the effect on the match.
   const navigate = useNavigate();
@@ -34,22 +29,15 @@ export const LiveAutoOpenRenderer = () => {
   locationRef.current = location;
 
   useEffect(() => {
-    if (!enabled || candidate === null || candidate === handled.current) {
-      return;
-    }
-    handled.current = candidate;
-    const tab = liveTabId(
+    if (!enabled || candidate === null) return;
+    const path = liveAutoOpenPath(
+      candidate,
+      handled.current,
       parseLayout(usePersistedStore.getState().statsDashboard).layout,
+      locationRef.current,
     );
-    if (tab === null) return;
-    const { pathname, search } = locationRef.current;
-    if (
-      pathname === "/stats" &&
-      new URLSearchParams(search).get("tab") === tab
-    ) {
-      return;
-    }
-    navigateRef.current(`/stats?tab=${encodeURIComponent(tab)}`);
+    handled.current = candidate;
+    if (path !== null) navigateRef.current(path);
   }, [enabled, candidate]);
 
   return null;

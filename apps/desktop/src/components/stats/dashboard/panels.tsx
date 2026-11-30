@@ -40,7 +40,7 @@ import {
   useSquadStats,
 } from "@/hooks/use-player-stats";
 import { resolveRank } from "@/lib/stats/api";
-import type { DashboardTab } from "@/lib/stats/dashboard/layout";
+import { type DashboardTab, tabPanelId } from "@/lib/stats/dashboard/layout";
 import { summarize } from "@/lib/stats/derive";
 import { type DashboardData, useDashboardData } from "./dashboard-context";
 import {
@@ -347,14 +347,7 @@ const isPanelId = (id: string): id is PanelId =>
 export const panelDef = (id: string): PanelDef | undefined =>
   isPanelId(id) ? PANELS[id] : undefined;
 
-/** The panel `tab` is devoted to: every widget on it is that one panel. */
 export const tabPanel = (tab: DashboardTab): PanelDef | undefined => {
-  const [first, ...rest] = tab.widgets;
-  if (first?.source.kind !== "panel") return undefined;
-  const panel = first.source.panel;
-  return rest.every(
-    (widget) => widget.source.kind === "panel" && widget.source.panel === panel,
-  )
-    ? panelDef(panel)
-    : undefined;
+  const panel = tabPanelId(tab);
+  return panel === undefined ? undefined : panelDef(panel);
 };

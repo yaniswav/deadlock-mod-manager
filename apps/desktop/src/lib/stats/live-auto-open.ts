@@ -1,27 +1,45 @@
 import {
   DEFAULT_LAYOUT,
   type DashboardLayout,
+  tabPanelId,
 } from "@/lib/stats/dashboard/layout";
 import type { LiveBoard } from "@/lib/stats/live-view";
 
-/** The match to open the Live tab for: a new lobby in hero select or in progress, with a board to show. */
-export const liveMatchToOpen = (
-  live: LiveBoard,
-  handled: string | null,
-): string | null =>
+/** The match to open the Live tab for: a lobby in hero select or in progress, with a board to show. */
+export const liveMatchToOpen = (live: LiveBoard): string | null =>
   live.board &&
   (live.phase === "pregame" || live.phase === "inProgress") &&
-  live.matchId !== null &&
-  live.matchId !== handled
+  live.matchId !== null
     ? live.matchId
     : null;
 
-/** The tab holding the live scoreboard, which a customised layout may have renamed or dropped. */
+/**
+ * The tab devoted to the live scoreboard, which a customised layout may have
+ * renamed or dropped. Only such a tab shows the Live toolbar and its switch.
+ */
 export const liveTabId = (layout: DashboardLayout): string | null =>
-  (layout.tabs.length > 0 ? layout : DEFAULT_LAYOUT).tabs.find((tab) =>
-    tab.widgets.some(
-      (widget) =>
-        widget.source.kind === "panel" &&
-        widget.source.panel === "liveScoreboard",
-    ),
+  (layout.tabs.length > 0 ? layout : DEFAULT_LAYOUT).tabs.find(
+    (tab) => tabPanelId(tab) === "liveScoreboard",
   )?.id ?? null;
+
+/**
+ * Where to take the app for `match`, or `null` to stay put: each match opens
+ * the Live tab once, so leaving it during that match is never undone.
+ */
+export const liveAutoOpenPath = (
+  match: string,
+  handled: string | null,
+  layout: DashboardLayout,
+  location: { pathname: string; search: string },
+): string | null => {
+  if (match === handled) return null;
+  const tab = liveTabId(layout);
+  if (tab === null) return null;
+  if (
+    location.pathname === "/stats" &&
+    new URLSearchParams(location.search).get("tab") === tab
+  ) {
+    return null;
+  }
+  return `/stats?tab=${encodeURIComponent(tab)}`;
+};
