@@ -1,11 +1,15 @@
 import { Card } from "@deadlock-mods/ui/components/card";
 import { SearchInput } from "@deadlock-mods/ui/components/search-input";
-import { Check } from "@deadlock-mods/ui/icons";
+import { Check, X } from "@deadlock-mods/ui/icons";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HeroAvatar } from "@/components/stats/hero-avatar";
 import type { DeadlockHero } from "@/lib/deadlock-api";
 import { cn } from "@/lib/utils";
+
+// Portraits are cut out on transparency; dark heroes vanish on the dark card.
+const PORTRAIT_BACKDROP =
+  "bg-gradient-to-b from-foreground/35 to-foreground/10";
 
 interface HeroPickerProps {
   heroesById: Map<number, DeadlockHero>;
@@ -43,8 +47,31 @@ export const HeroPicker = ({
 
   return (
     <Card className='stats-surface flex flex-col gap-3.5 p-5 shadow-none'>
-      <div className='flex items-center justify-between'>
-        <h2 className='truncate font-semibold text-[15px]'>{title}</h2>
+      <div className='flex h-6 items-center gap-3'>
+        <h2 className='mr-auto truncate font-semibold text-[15px]'>{title}</h2>
+        <span className='flex shrink-0 gap-1'>
+          {selected.map((heroId) => {
+            const name = heroesById.get(heroId)?.name ?? `#${heroId}`;
+            return (
+              <button
+                aria-label={t("stats.party.remove", { hero: name })}
+                className='group relative rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                key={heroId}
+                onClick={() => onToggle(heroId)}
+                title={t("stats.party.remove", { hero: name })}
+                type='button'>
+                <HeroAvatar
+                  className={cn("h-6 w-6 border", PORTRAIT_BACKDROP)}
+                  hero={heroesById.get(heroId)}
+                  heroId={heroId}
+                />
+                <span className='absolute inset-0 flex items-center justify-center rounded-md bg-background/75 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100'>
+                  <X aria-hidden className='h-3 w-3' />
+                </span>
+              </button>
+            );
+          })}
+        </span>
         <span className='shrink-0 font-mono text-[11.5px] text-muted-foreground'>
           {t("stats.party.picker.count", {
             size: selected.length,
@@ -82,6 +109,7 @@ export const HeroPicker = ({
                 <HeroAvatar
                   className={cn(
                     "aspect-square h-auto w-full rounded-[10px] border",
+                    PORTRAIT_BACKDROP,
                     isPicked
                       ? "border-2 border-primary"
                       : "border-foreground/[0.08] hover:border-foreground/30",
