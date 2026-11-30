@@ -9,14 +9,25 @@ import {
 } from "@/components/skins/skin-card-shell";
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
 import { getModCoverImage } from "@/lib/mods/mod-images";
-import type { WardrobeCard, WardrobeSkin } from "@/lib/squads/wardrobe";
+import type {
+  WardrobeCard,
+  WardrobeMode,
+  WardrobeSkin,
+} from "@/lib/squads/wardrobe";
 import { cn } from "@/lib/utils";
 
 const MEDIA = "h-40";
 
-const CardBadge = ({ card }: { card: WardrobeCard }) => {
+const CardBadge = ({
+  card,
+  mode,
+}: {
+  card: WardrobeCard;
+  mode: WardrobeMode;
+}) => {
   const { t } = useTranslation();
-  if (card.next) {
+  // With the game closed a pick goes on right away, so nothing waits.
+  if (card.next && mode !== "now") {
     return (
       <span className='absolute top-2 left-2 z-10 flex h-[22px] items-center gap-1 rounded-md bg-primary px-2 font-semibold text-[11px] text-primary-foreground motion-safe:fade-in motion-safe:zoom-in-90 motion-safe:animate-in'>
         <Clock className='h-3 w-3' strokeWidth={3} />
@@ -44,6 +55,9 @@ interface WardrobeSkinCardProps {
   /** Null is the default look. */
   mod: WardrobeSkin | null;
   card: WardrobeCard;
+  mode: WardrobeMode;
+  /** A pick for this hero is still going on. */
+  busy: boolean;
   onPick: () => void;
 }
 
@@ -53,6 +67,8 @@ export const WardrobeSkinCard = ({
   hero,
   mod,
   card,
+  mode,
+  busy,
   onPick,
 }: WardrobeSkinCardProps) => {
   const state: CardProps = {
@@ -60,14 +76,21 @@ export const WardrobeSkinCard = ({
     isEquipped: card.selected,
     inPool: false,
     canPool: false,
-    disabled: card.availability !== "ready",
+    disabled: mode === "view" || busy || card.availability !== "ready",
     // Picking the worn skin again still counts: it keeps a friend's skin off.
     onWear: onPick,
-    badge: <CardBadge card={card} />,
+    badge: <CardBadge card={card} mode={mode} />,
     mediaClassName: MEDIA,
   };
   return mod ? (
-    <OwnSkinCard {...state} availability={card.availability} mod={mod} />
+    <OwnSkinCard
+      {...state}
+      availability={card.availability}
+      mod={mod}
+      unavailableText={
+        mode === "now" ? "wardrobe.unavailableNow" : "wardrobe.unavailable"
+      }
+    />
   ) : (
     <DefaultSkinCard {...state} hero={hero} />
   );
@@ -76,9 +99,15 @@ export const WardrobeSkinCard = ({
 type OwnSkinCardProps = CardProps & {
   mod: WardrobeSkin;
   availability: WardrobeCard["availability"];
+  unavailableText: "wardrobe.unavailable" | "wardrobe.unavailableNow";
 };
 
-const OwnSkinCard = ({ mod, availability, ...state }: OwnSkinCardProps) => {
+const OwnSkinCard = ({
+  mod,
+  availability,
+  unavailableText,
+  ...state
+}: OwnSkinCardProps) => {
   const { t } = useTranslation();
   const { shouldBlur, handleNSFWToggle, nsfwSettings } = useNSFWBlur(mod);
   const coverImage = getModCoverImage(mod);
@@ -121,7 +150,7 @@ const OwnSkinCard = ({ mod, availability, ...state }: OwnSkinCardProps) => {
               : "truncate text-muted-foreground",
           )}>
           {availability === "unavailable"
-            ? t("wardrobe.unavailable")
+            ? t(unavailableText)
             : availability === "checking"
               ? t("wardrobe.checking")
               : mod.author}

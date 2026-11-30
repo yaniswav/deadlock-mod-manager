@@ -23,7 +23,8 @@ export const WardrobeEntry = ({
   const gameRunning = useGameRunning();
   const showWardrobe = useWardrobeDialog((s) => s.show);
   const openRef = useRef<HTMLButtonElement>(null);
-  const state = !enabled ? "off" : gameRunning ? "ready" : "closed";
+  // With the game closed, picks go on right away and need no option.
+  const state = !gameRunning ? "closed" : enabled ? "ready" : "off";
   if (onlyWhenReady && state !== "ready") return null;
 
   return (

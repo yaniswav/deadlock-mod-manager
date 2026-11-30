@@ -55,7 +55,7 @@ describe("wardrobe entry", () => {
     navigate.mockClear();
     store.hotSwapEnabled = true;
     game.running = true;
-    useWardrobeDialog.setState({ open: false, opener: null });
+    useWardrobeDialog.setState({ open: false, opener: null, hero: null });
   });
 
   it("opens the wardrobe pop-up instead of a page", async () => {
@@ -74,7 +74,16 @@ describe("wardrobe entry", () => {
     expect(useWardrobeDialog.getState().open).toBe(true);
   });
 
-  it("leads to the option while it is off", async () => {
+  it("opens the pop-up with the game closed even while the option is off", async () => {
+    game.running = false;
+    store.hotSwapEnabled = false;
+    await render();
+    clicks.get(en.wardrobe.entry.open)?.();
+
+    expect(useWardrobeDialog.getState().open).toBe(true);
+  });
+
+  it("leads to the option while it is off and the game runs", async () => {
     store.hotSwapEnabled = false;
     await render();
     clicks.get(en.wardrobe.off.action)?.();

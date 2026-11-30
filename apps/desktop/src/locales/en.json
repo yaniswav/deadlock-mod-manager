@@ -4870,6 +4870,8 @@
   "wardrobe": {
     "title": "Wardrobe",
     "subtitle": "Change your own look while you play. A skin you pick here shows from your next match, no restart needed.",
+    "subtitleNow": "Pick your own look for each hero. The game is closed, so a skin you pick here goes on right away.",
+    "subtitleView": "Your own skins for each hero. While the game runs, you can only look until the option below is on.",
     "heroes": "Heroes",
     "skinCount_one": "{{count}} skin",
     "skinCount_other": "{{count}} skins",
@@ -4880,8 +4882,13 @@
     "wearing": "Wearing now",
     "fromNextMatch": "From your next match",
     "unavailable": "Can't change mid-game. Put it on in My Mods once the game is closed.",
+    "unavailableNow": "Can't go on from here. Put it on in My Mods.",
     "checking": "Checking its files...",
     "status": {
+      "applying": "Putting it on...",
+      "applied": "Applied.",
+      "notApplied": "Couldn't put it on. Check this hero in My Mods.",
+      "gameStarted": "The game just started, so nothing changed.",
       "preparing": "Getting your next match ready...",
       "ready": "Ready: shows from your next match.",
       "inMatch": "Waiting: you're in a match. It applies once you're back in the hideout.",
@@ -4895,14 +4902,9 @@
       "action": "Find skins"
     },
     "off": {
-      "title": "The wardrobe needs an experimental option",
-      "description": "Turn on \"Change skins without restarting the game\" in Squads, under Advanced. Then, while the game runs, the skins you pick here show from your next match.",
+      "title": "Changing skins mid-game needs an experimental option",
+      "description": "Turn on \"Change skins without restarting the game\" in Squads, under Advanced. Then, while the game runs, the skins you pick here show from your next match. Until then you can only look.",
       "action": "Show the option"
-    },
-    "closed": {
-      "title": "Start the game to use the wardrobe",
-      "description": "While the game runs, a skin you pick here shows from your next match. With the game closed, change your skins in My Mods as usual.",
-      "action": "Open My Mods"
     },
     "unmounted": {
       "title": "Skins can't change in this game session",
@@ -4913,10 +4915,10 @@
       "description": "Something went wrong while looking at your skins for this game session.",
       "action": "Try again"
     },
-    "pickFailed": "The {{hero}} skin you picked while playing couldn't go on. Check {{hero}} in My Mods.",
+    "pickFailed": "The {{hero}} skin you picked couldn't go on. Check {{hero}} in My Mods.",
     "entry": {
       "ready": "Pick your own skins for your next match, without restarting the game.",
-      "closed": "Start the game to change your own skins between matches.",
+      "closed": "Pick your own skins. With the game closed, they go on right away.",
       "off": "Turn on \"Change skins without restarting the game\" to change your own skins between matches.",
       "open": "Open wardrobe"
     }

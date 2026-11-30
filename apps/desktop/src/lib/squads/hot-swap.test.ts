@@ -18,6 +18,8 @@ let unavailable = new Set<string>();
 let duringApply = () => {};
 let removalFails = false;
 let unmounted = false;
+let silentTree: { files: { name: string; is_selected: boolean }[] } | null =
+  null;
 
 mock.module("@/lib/store", () => ({
   usePersistedStore: {
@@ -39,6 +41,7 @@ mock.module("@/lib/store", () => ({
           category: ModCategory.SKINS,
           status: ModStatus.Installed,
         },
+        { remoteId: "off-skin", status: ModStatus.Downloaded },
       ],
     }),
   },
@@ -73,7 +76,7 @@ mock.module("./next-match-commands", () => ({
   },
 }));
 mock.module("@/hooks/use-unattended-mod-swap", () => ({
-  silentFileTree: async () => null,
+  silentFileTree: async () => silentTree,
 }));
 mock.module("./reception", () => ({
   receptionSession: { chosen: new Map() },
@@ -83,6 +86,7 @@ mock.module("@/lib/tauri-commands", () => ({
 }));
 
 const {
+  ownSkinSourcesWhileClosed,
   removeNextMatchSkins,
   swappableOwnSkins,
   updateNextMatch,
@@ -332,5 +336,22 @@ describe("swappableOwnSkins", () => {
 
     expect(await swappableOwnSkins(["a"])).toBeNull();
     unmounted = false;
+  });
+});
+
+describe("ownSkinSourcesWhileClosed", () => {
+  it("wears installed skins and offers the others only when they go on without asking", async () => {
+    const sources = (ids: string[]) =>
+      ownSkinSourcesWhileClosed(ids).then((found) => [...found]);
+
+    expect(await sources(["a", "off-skin", "not-in-library"])).toEqual([
+      ["a", "mounted"],
+      ["off-skin", "unavailable"],
+      ["not-in-library", "unavailable"],
+    ]);
+
+    silentTree = { files: [{ name: "pak01_dir.vpk", is_selected: true }] };
+    expect(await sources(["off-skin"])).toEqual([["off-skin", "profile"]]);
+    silentTree = null;
   });
 });

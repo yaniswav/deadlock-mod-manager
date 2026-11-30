@@ -6,25 +6,24 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@deadlock-mods/ui/components/dialog";
-import { FlaskConical, Gamepad2, Shirt } from "@deadlock-mods/ui/icons";
+import { FlaskConical, Shirt } from "@deadlock-mods/ui/icons";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
 import { useGameRunning } from "@/hooks/use-mod-health";
 import { HOT_SWAP_TOGGLE_ID } from "@/lib/squads/hot-swap-toggle";
+import { wardrobeMode } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
-import { cn } from "@/lib/utils";
 import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
 import { WardrobeBoard } from "./wardrobe-board";
 import { WardrobeNotice } from "./wardrobe-notice";
 
-type Blocked = "off" | "closed";
-
-const WardrobeBlocked = ({ reason }: { reason: Blocked }) => {
+/** Picks cannot be made mid-game until the option is on; it never turns on here. */
+const WardrobeOffNotice = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  return reason === "off" ? (
+  return (
     <WardrobeNotice
       action={
         <Button
@@ -37,17 +36,6 @@ const WardrobeBlocked = ({ reason }: { reason: Blocked }) => {
       icon={<FlaskConical className='h-6 w-6' />}
       title={t("wardrobe.off.title")}
     />
-  ) : (
-    <WardrobeNotice
-      action={
-        <Button onClick={() => navigate("/my-mods")} variant='outline'>
-          {t("wardrobe.closed.action")}
-        </Button>
-      }
-      description={t("wardrobe.closed.description")}
-      icon={<Gamepad2 className='h-6 w-6' />}
-      title={t("wardrobe.closed.title")}
-    />
   );
 };
 
@@ -59,11 +47,7 @@ export const WardrobeDialog = () => {
   const hide = useWardrobeDialog((s) => s.hide);
   const enabled = usePersistedStore((state) => state.hotSwapEnabled);
   const gameRunning = useGameRunning();
-  const blocked: Blocked | null = !enabled
-    ? "off"
-    : gameRunning
-      ? null
-      : "closed";
+  const mode = wardrobeMode(gameRunning, enabled);
   const { key } = useLocation();
   const leftPage = useRef(false);
 
@@ -76,13 +60,8 @@ export const WardrobeDialog = () => {
   return (
     <Dialog onOpenChange={(next) => !next && hide()} open={open}>
       <DialogContent
-        className={cn(
-          "flex w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none",
-          // A fixed height keeps the pop-up still while heroes and picks change.
-          blocked
-            ? "max-h-[88vh] sm:max-w-2xl"
-            : "h-[min(88vh,920px)] sm:max-w-6xl",
-        )}
+        // A fixed height keeps the pop-up still while heroes and picks change.
+        className='flex h-[min(88vh,920px)] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none sm:max-w-6xl'
         onCloseAutoFocus={(event) => {
           // The new page owns focus, such as the option's switch on Squads.
           if (leftPage.current) {
@@ -105,11 +84,24 @@ export const WardrobeDialog = () => {
             <DialogTitle className='font-bold font-primary text-2xl'>
               {t("wardrobe.title")}
             </DialogTitle>
-            <DialogDescription>{t("wardrobe.subtitle")}</DialogDescription>
+            <DialogDescription>
+              {t(
+                mode === "now"
+                  ? "wardrobe.subtitleNow"
+                  : mode === "view"
+                    ? "wardrobe.subtitleView"
+                    : "wardrobe.subtitle",
+              )}
+            </DialogDescription>
           </div>
         </DialogHeader>
         <div className='min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6 [scrollbar-gutter:stable]'>
-          {blocked ? <WardrobeBlocked reason={blocked} /> : <WardrobeBoard />}
+          {mode === "view" && (
+            <div className='mb-5'>
+              <WardrobeOffNotice />
+            </div>
+          )}
+          <WardrobeBoard mode={mode} />
         </div>
       </DialogContent>
     </Dialog>

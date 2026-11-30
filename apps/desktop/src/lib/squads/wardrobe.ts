@@ -89,7 +89,24 @@ export const wardrobeHeroState = (
   return { cards: [null, ...skinIds].map(card), pending };
 };
 
+/**
+ * What a pick does: with the game closed it goes on right away; while the game
+ * runs it shows from the next match, or not at all with the option off.
+ * The swap itself still refuses while the game runs, whatever the mode said.
+ */
+export type WardrobeMode = "now" | "nextMatch" | "view";
+
+export const wardrobeMode = (
+  gameRunning: boolean,
+  hotSwapEnabled: boolean,
+): WardrobeMode =>
+  !gameRunning ? "now" : hotSwapEnabled ? "nextMatch" : "view";
+
 export type PickStatus =
+  | { kind: "applying" }
+  | { kind: "applied" }
+  | { kind: "notApplied" }
+  | { kind: "gameStarted" }
   | { kind: "preparing" }
   | { kind: "ready" }
   | { kind: "inMatch" }
@@ -110,6 +127,45 @@ export const pickApplyProblem = (
     : after !== before && after?.kind === "failed"
       ? { kind: "failed" }
       : null;
+
+/** Whether a pick made with the game closed is what the hero now wears. */
+export const pickWornStatus = (
+  pick: string | null,
+  wornIds: readonly string[],
+): PickStatus =>
+  (
+    pick === null
+      ? wornIds.length === 0
+      : wornIds.length === 1 && wornIds[0] === pick
+  )
+    ? { kind: "applied" }
+    : { kind: "notApplied" };
+
+type PickNowOutcome = { status: PickStatus; drop: boolean };
+
+/**
+ * How a pick made with the game closed went, from what the hero wore before
+ * and after its apply. A pick that changed nothing is dropped, so it never
+ * lands later; one stopped halfway stays saved to finish at the next close.
+ */
+export const pickNowOutcome = (
+  pick: string | null,
+  wornBefore: readonly string[],
+  wornAfter: readonly string[],
+  stillSaved: boolean,
+): PickNowOutcome => {
+  const status = pickWornStatus(pick, wornAfter);
+  if (status.kind === "applied") return { status, drop: false };
+  const changed =
+    wornAfter.length !== wornBefore.length ||
+    wornAfter.some((id) => !wornBefore.includes(id));
+  return changed && stillSaved
+    ? { status: { kind: "waitsForClose" }, drop: false }
+    : { status, drop: !changed };
+};
+
+/** One toast per hero, shared by the wardrobe and the apply at game close. */
+export const pickToastId = (heroKey: string) => `wardrobe-pick:${heroKey}`;
 
 /**
  * How far a pending pick got. Only an apply that names the hero confirms it:

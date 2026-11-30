@@ -11,6 +11,10 @@ import type { PickStatus } from "@/lib/squads/wardrobe";
 import { cn } from "@/lib/utils";
 
 const ICONS = {
+  applying: <Loader2 className='h-3.5 w-3.5 animate-spin' />,
+  applied: <CheckCircle2 className='h-3.5 w-3.5' />,
+  notApplied: <AlertTriangle className='h-3.5 w-3.5' />,
+  gameStarted: <AlertTriangle className='h-3.5 w-3.5' />,
   preparing: <Loader2 className='h-3.5 w-3.5 animate-spin' />,
   ready: <CheckCircle2 className='h-3.5 w-3.5' />,
   inMatch: <Clock className='h-3.5 w-3.5' />,
@@ -24,6 +28,14 @@ export const pickStatusText = (t: TFunction, status: PickStatus) =>
     ? t(`squadStatus.events.hotSwapRefused.${status.reason}`)
     : t(`wardrobe.status.${status.kind}`);
 
+/** A pick put on with the game closed has no game session to outlive. */
+const PUT_ON_NOW: ReadonlySet<PickStatus["kind"]> = new Set([
+  "applying",
+  "applied",
+  "notApplied",
+  "gameStarted",
+]);
+
 /** Where a pick stands, and that it outlives the game session. */
 export const WardrobePickStatus = ({ status }: { status: PickStatus }) => {
   const { t } = useTranslation();
@@ -34,10 +46,14 @@ export const WardrobePickStatus = ({ status }: { status: PickStatus }) => {
       <p
         className={cn(
           "flex items-center gap-1.5 font-medium",
-          status.kind === "ready" && "text-primary",
-          status.kind === "refused" && "text-amber-600 dark:text-amber-400",
-          status.kind === "failed" && "text-destructive",
-          (status.kind === "preparing" ||
+          (status.kind === "ready" || status.kind === "applied") &&
+            "text-primary",
+          (status.kind === "refused" || status.kind === "gameStarted") &&
+            "text-amber-600 dark:text-amber-400",
+          (status.kind === "failed" || status.kind === "notApplied") &&
+            "text-destructive",
+          (status.kind === "applying" ||
+            status.kind === "preparing" ||
             status.kind === "inMatch" ||
             status.kind === "waitsForClose") &&
             "text-foreground/80",
@@ -45,7 +61,11 @@ export const WardrobePickStatus = ({ status }: { status: PickStatus }) => {
         <span className='shrink-0'>{ICONS[status.kind]}</span>
         {text}
       </p>
-      <p className='pl-5 text-muted-foreground'>{t("wardrobe.status.keeps")}</p>
+      {!PUT_ON_NOW.has(status.kind) && (
+        <p className='pl-5 text-muted-foreground'>
+          {t("wardrobe.status.keeps")}
+        </p>
+      )}
     </div>
   );
 };

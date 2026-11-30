@@ -3,9 +3,12 @@ import type { SquadsSkinSource } from "@/types/generated/SquadsSkinSource";
 import type { HotSwapStatus } from "./hot-swap";
 import {
   pickApplyProblem,
+  pickNowOutcome,
   pickStatus,
+  pickWornStatus,
   wardrobeHeroes,
   wardrobeHeroState,
+  wardrobeMode,
 } from "./wardrobe";
 
 const badges = (state: ReturnType<typeof wardrobeHeroState>) =>
@@ -162,5 +165,63 @@ describe("pickApplyProblem", () => {
       null,
       null,
     ]);
+  });
+});
+
+describe("wardrobeMode", () => {
+  it("puts picks on now with the game closed, whatever the option says", () => {
+    expect(wardrobeMode(false, false)).toBe("now");
+    expect(wardrobeMode(false, true)).toBe("now");
+  });
+
+  it("keeps picks for the next match while the game runs with the option on", () => {
+    expect(wardrobeMode(true, true)).toBe("nextMatch");
+  });
+
+  it("only shows the skins while the game runs with the option off", () => {
+    expect(wardrobeMode(true, false)).toBe("view");
+  });
+});
+
+describe("pickWornStatus", () => {
+  it("is applied once the hero wears only the pick", () => {
+    expect(pickWornStatus("a", ["a"])).toEqual({ kind: "applied" });
+    expect(pickWornStatus(null, [])).toEqual({ kind: "applied" });
+  });
+
+  it("is not applied while the hero still wears something else", () => {
+    expect(pickWornStatus("a", [])).toEqual({ kind: "notApplied" });
+    expect(pickWornStatus("a", ["a", "b"])).toEqual({ kind: "notApplied" });
+    expect(pickWornStatus(null, ["b"])).toEqual({ kind: "notApplied" });
+  });
+});
+
+describe("pickNowOutcome", () => {
+  it("is applied once the hero wears the pick", () => {
+    expect(pickNowOutcome("a", ["b"], ["a"], false)).toEqual({
+      status: { kind: "applied" },
+      drop: false,
+    });
+  });
+
+  it("drops a pick that changed nothing, so it never lands later", () => {
+    expect(pickNowOutcome("a", ["b"], ["b"], true)).toEqual({
+      status: { kind: "notApplied" },
+      drop: true,
+    });
+  });
+
+  it("keeps a pick stopped halfway to finish at the next close", () => {
+    expect(pickNowOutcome("a", ["b"], [], true)).toEqual({
+      status: { kind: "waitsForClose" },
+      drop: false,
+    });
+  });
+
+  it("tells a failed pick the apply already dropped", () => {
+    expect(pickNowOutcome("a", ["b"], [], false)).toEqual({
+      status: { kind: "notApplied" },
+      drop: false,
+    });
   });
 });
