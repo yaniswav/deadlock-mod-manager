@@ -115,6 +115,7 @@ The `stats` family pins a Stats account and serves deadlock-api from fixtures wi
 - `stats-arrange-widgets`: adds a preset as a titled half-width table (checked in the preview and the grid), adds a second preset, reorders, widens, duplicates and removes, edits the title. After a restart order, widths, title, chart type and table values are unchanged; Reset to default stores no layout.
 - `stats-custom-tabs`: a tab from the Meta template with every widget loaded, an empty tab renamed and given an icon, a section moved there from Overview, and a tab deleted after confirmation. Tabs and moved sections survive a restart.
 - `stats-custom-queries`: own match queries whose winrate, match count and KDA per hero and per result are checked against the fixture history; an API query whose `{since_30d}` placeholder must reach the server resolved while the template stays saved; a path off deadlock-api is refused before any request.
+- `stats-season-filter`: two ranked seasons served oldest first and one match at local noon on each of six fixed days in October 2026. The season picker lists them newest first with the running one ending "present"; picking the past season, then a start date, then an end date each changes the trend record to exactly the matches in that window, and the global hero benchmark is asked for the season's window; Reset brings back every match.
 - `stats-broken-endpoints`: a saved layout meets a 404 that recovers on Try again (exactly one failing and one retried request), a renamed response field, a field the view no longer finds, and a preset this version no longer has. Each widget states its reason and endpoint, the tab is marked, a healthy widget beside them is unaffected, the editor re-fits the vanished field, and removing the rest clears the tab marker.
 
 `stats-items-error` independently fails the player's item stats, the global baseline and the item catalog with no cached fallback. Each must show “Couldn’t load item stats” with Try again instead of the patron CTA, and render the fixture items after retry. A fourth cold-cache process gets an empty successful player response and must show the patron empty state. HTTP response sequences, persisted item data and unchanged gameinfo bytes are checked after normal close; only the owned stats cache is cleared between these independent phases.
@@ -199,7 +200,7 @@ The first smoke flow uses WebDriver clicks to open Settings and the About dialog
 
 ## Settings, content, and launch scenarios
 
-Run `pnpm --filter @deadlock-mods/desktop e2e:test -- --suite settings --keep` to exercise eight scenarios through real settings controls and fresh application processes:
+Run `pnpm --filter @deadlock-mods/desktop e2e:test -- --suite settings --keep` to exercise nine scenarios through real settings controls and fresh application processes:
 
 | Case | Behavior checked |
 | --- | --- |
@@ -207,6 +208,7 @@ Run `pnpm --filter @deadlock-mods/desktop e2e:test -- --suite settings --keep` t
 | `settings-privacy` | Global hiding, likely-content preference, blur controls, per-item memory, and analytics preference persist |
 | `settings-backups-presence` | Automatic backups, retained backup count, and game presence preference persist |
 | `settings-language` | Language selection changes the interface and survives restart |
+| `settings-keybinds` | Default shortcuts navigate without leaving the Alt menu bar open; on Windows F11 maximizes and restores like the title bar and only leaves Alt+Enter fullscreen. The dialog rejects plain and reserved keys, keeps the old shortcut on Esc, moves a taken shortcut, and unbinds one. Recorded shortcuts replace the defaults, survive restart, and Reset all restores them |
 | `content-visibility` | Safe and synthetic adult fixtures across dashboard, catalog, library, skins, and direct mod links; global hiding survives restart without deleting installed mods |
 | `content-author-visibility` | Global hiding removes the synthetic adult mod from its author's page and result count, and still does after restart |
 | `content-blur` | Actual preview blur, remembered reveal after restart, ignoring per-item overrides, and disabling/re-enabling blur |
