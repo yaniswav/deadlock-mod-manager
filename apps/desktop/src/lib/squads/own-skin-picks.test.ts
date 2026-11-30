@@ -6,6 +6,7 @@ import { type LocalMod, ModStatus } from "@/types/mods";
 import { createProfileId, type VpkManifestEntry } from "@/types/profiles";
 import type { ProvenanceRecord } from "./provenance";
 import { dismissedKey } from "./reconcile";
+import type { SquadMemberState } from "./reconcile.types";
 import type { SquadProposal } from "./reception";
 
 const PROFILE = createProfileId("default");
@@ -42,14 +43,22 @@ type FakeState = {
 let state: FakeState;
 let proposals: SquadProposal[] = [];
 const calls: string[] = [];
-let installWorks = true;
+let failingInstalls = new Set<string>();
+let gameRunning = false;
+const kept: string[] = [];
+const toasts: string[] = [];
 
 const store = {
   getState: () => ({
     ...state,
     getActiveProfile: () => undefined,
-    clearOwnSkinPicks: () => {
-      state.ownSkinPicks = [];
+    dropOwnSkinPicks: (picks: readonly OwnSkinPick[]) => {
+      state.ownSkinPicks = state.ownSkinPicks.filter(
+        (pick) => !picks.includes(pick),
+      );
+    },
+    keepSquadDownload: (remoteId: string) => {
+      kept.push(remoteId);
     },
     dropFriendSkinRecord: (record: ProvenanceRecord) => {
       state.friendSkinRecords = state.friendSkinRecords.filter(
@@ -65,6 +74,17 @@ const store = {
 mock.module("@/lib/store", () => ({ usePersistedStore: store }));
 mock.module("@/lib/tauri-commands", () => ({
   getProfileVpkSnapshot: async () => ({ manifest: undefined }),
+  isGameRunning: async () => gameRunning,
+}));
+mock.module("@deadlock-mods/ui/components/sonner", () => ({
+  toast: {
+    warning: (message: string) => {
+      toasts.push(message);
+    },
+  },
+}));
+mock.module("@/lib/i18n", () => ({
+  default: { t: (key: string) => key },
 }));
 mock.module("@/hooks/use-unattended-mod-swap", () => ({
   silentFileTree: async (mod: LocalMod) =>
@@ -79,7 +99,8 @@ mock.module("./reception", () => ({
   useSquadProposals: { getState: () => ({ proposals }) },
 }));
 
-const { applyOwnSkinPicks } = await import("./own-skin-picks");
+const { applyOwnSkinPicks, releaseHeldOffers } =
+  await import("./own-skin-picks");
 
 const swap = {
   uninstallMod: async (mod: LocalMod) => {
@@ -88,7 +109,7 @@ const swap = {
   },
   installMod: async (mod: LocalMod) => {
     calls.push(`install:${mod.remoteId}`);
-    return installWorks;
+    return !failingInstalls.has(mod.remoteId);
   },
 };
 
@@ -97,6 +118,24 @@ const pick = (
   profileId = PROFILE,
   heroKey = "Haze",
 ): OwnSkinPick => ({ profileId, heroKey, remoteId });
+
+const offering = (memberId: string, ids: string[]): SquadMemberState => ({
+  memberId,
+  mode: "auto",
+  online: true,
+  published: {
+    revision: 1,
+    loadout: {
+      version: "1",
+      heroes: [
+        {
+          heroKey: "Haze",
+          mods: ids.map((remoteId) => ({ remoteId, submissionType: "mod" })),
+        },
+      ],
+    },
+  },
+});
 
 const friendRecord: ProvenanceRecord = {
   profileId: PROFILE,
@@ -110,7 +149,11 @@ const friendRecord: ProvenanceRecord = {
 describe("applyOwnSkinPicks", () => {
   beforeEach(() => {
     calls.length = 0;
-    installWorks = true;
+    failingInstalls = new Set();
+    gameRunning = false;
+    kept.length = 0;
+    toasts.length = 0;
+    releaseHeldOffers([]);
     proposals = [];
     state = {
       activeProfileId: PROFILE,
@@ -136,6 +179,8 @@ describe("applyOwnSkinPicks", () => {
 
     expect(calls).toEqual(["uninstall:haze-launch", "install:own-haze"]);
     expect(state.ownSkinPicks).toEqual([]);
+    // Picked by the user, a squad download is theirs to keep.
+    expect(kept).toEqual(["own-haze"]);
   });
 
   it("takes the hero's skin off for the game's own look and lets no friend skin take it back", async () => {
@@ -170,22 +215,55 @@ describe("applyOwnSkinPicks", () => {
     state.friendSkinRecords = [{ ...friendRecord, swapPending: false }];
 
     await applyOwnSkinPicks(swap, () => true);
+    releaseHeldOffers([offering("alice", ["friend-haze"])]);
 
     expect(calls).toEqual([]);
     expect(state.friendSkinRecords).toHaveLength(1);
     expect(state.dismissed).toEqual([]);
   });
 
-  it("tries a pick once, keeping friend skins when it fails", async () => {
-    installWorks = false;
+  it("tries a pick once, putting the previous skin back when it fails", async () => {
+    failingInstalls = new Set(["own-haze"]);
     state.ownSkinPicks = [pick("own-haze")];
     state.friendSkinRecords = [friendRecord];
 
     await applyOwnSkinPicks(swap, () => true);
 
-    expect(calls).toEqual(["uninstall:haze-launch", "install:own-haze"]);
+    expect(calls).toEqual([
+      "uninstall:haze-launch",
+      "install:own-haze",
+      "install:haze-launch",
+    ]);
     expect(state.ownSkinPicks).toEqual([]);
     expect(state.friendSkinRecords).toEqual([friendRecord]);
+    expect(toasts).toEqual(["wardrobe.pickFailed"]);
+  });
+
+  it("keeps the picks a relaunched game stopped for the next close", async () => {
+    failingInstalls = new Set(["own-haze"]);
+    gameRunning = true;
+    state.ownSkinPicks = [pick("own-haze"), pick(null, PROFILE, "Vindicta")];
+
+    await applyOwnSkinPicks(swap, () => true);
+
+    expect(calls).toEqual(["uninstall:haze-launch", "install:own-haze"]);
+    expect(state.ownSkinPicks).toEqual([
+      pick("own-haze"),
+      pick(null, PROFILE, "Vindicta"),
+    ]);
+    expect(toasts).toEqual([]);
+  });
+
+  it("dismisses every friend's offer for a hero dressed at close", async () => {
+    state.ownSkinPicks = [pick(null)];
+
+    await applyOwnSkinPicks(swap, () => true);
+    releaseHeldOffers([offering("carol", ["carol-haze"])]);
+    releaseHeldOffers([offering("dave", ["dave-haze"])]);
+
+    expect(state.dismissed).toEqual([
+      dismissedKey("carol", "Haze", "carol-haze"),
+    ]);
   });
 
   it("leaves alone picks that cannot go on without asking", async () => {

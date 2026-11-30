@@ -24,11 +24,11 @@ export const SquadsAdvanced = ({
   steamId,
 }: SquadsAdvancedProps) => {
   const { t } = useTranslation();
-  const { hash } = useLocation();
+  const { hash, key } = useLocation();
   const linkedToHotSwap = hash === `#${HOT_SWAP_TOGGLE_ID}`;
   const [open, setOpen] = useState(linkedToHotSwap);
 
-  // The wardrobe links here to the option it needs.
+  // The wardrobe links here to the option it needs, again on each visit.
   useEffect(() => {
     if (!linkedToHotSwap) return;
     setOpen(true);
@@ -38,7 +38,7 @@ export const SquadsAdvanced = ({
       toggle?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [linkedToHotSwap]);
+  }, [linkedToHotSwap, key]);
 
   return (
     <Collapsible

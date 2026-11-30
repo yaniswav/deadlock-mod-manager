@@ -790,6 +790,34 @@ fn hiding_the_launch_skin_backfills_only_the_paths_the_pick_lacks() {
 }
 
 #[test]
+fn a_launch_skin_shown_over_its_hidden_sibling_keeps_their_shared_paths() {
+  let fixture = fixture();
+  fixture.mount(None, "500", LAUNCH_SKIN);
+  fixture.mount(
+    None,
+    "600",
+    &[("models/heroes/hero/hero.vmdl_c", b"sibling model")],
+  );
+  let sibling = SquadsOverlaySkin {
+    mod_id: "600".into(),
+    vpk_names: Vec::new(),
+  };
+
+  assert_eq!(
+    fixture.apply_hiding(None, &[sibling], &["500"]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(
+    fixture.entry(None, "models/heroes/hero/hero.vmdl_c"),
+    b"sibling model"
+  );
+  assert_eq!(
+    fixture.entry(None, "materials/heroes/hero/skin.vmat_c"),
+    b"vanilla material"
+  );
+}
+
+#[test]
 fn the_default_skin_backfills_every_cosmetic_path_of_the_launch_skin() {
   let fixture = fixture();
   fixture.mount(None, "500", LAUNCH_SKIN);

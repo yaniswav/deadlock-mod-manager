@@ -32,8 +32,8 @@ export const WardrobePickStatus = ({ status }: { status: PickStatus }) => {
         className={cn(
           "flex items-center gap-1.5 font-medium",
           status.kind === "ready" && "text-primary",
-          (status.kind === "refused" || status.kind === "failed") &&
-            "text-secondary-foreground",
+          status.kind === "refused" && "text-amber-600 dark:text-amber-400",
+          status.kind === "failed" && "text-destructive",
           (status.kind === "preparing" ||
             status.kind === "inMatch" ||
             status.kind === "waitsForClose") &&

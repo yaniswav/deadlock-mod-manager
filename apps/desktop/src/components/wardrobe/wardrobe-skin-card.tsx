@@ -117,7 +117,7 @@ const OwnSkinCard = ({ mod, availability, ...state }: OwnSkinCardProps) => {
           className={cn(
             "text-xs",
             availability === "unavailable"
-              ? "line-clamp-2 text-secondary-foreground"
+              ? "line-clamp-2 text-amber-600 dark:text-amber-400"
               : "truncate text-muted-foreground",
           )}>
           {availability === "unavailable"

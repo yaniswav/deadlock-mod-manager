@@ -60,8 +60,12 @@ const StageLook = ({ hero, look }: { hero: string; look: Look }) => {
   const reducedMotion = usePrefersReducedMotion();
   const [shown, setShown] = useState(look);
   const [leaving, setLeaving] = useState<Look | null>(null);
+  // Outlives `leaving`: the glow runs longer than the swap.
+  const [landed, setLanded] = useState(false);
   if (shown.key !== look.key || shown.mod !== look.mod) {
-    setLeaving(reducedMotion || shown.key === look.key ? null : shown);
+    const animate = !reducedMotion && shown.key !== look.key;
+    setLeaving(animate ? shown : null);
+    setLanded(animate);
     setShown(look);
   }
 
@@ -69,9 +73,12 @@ const StageLook = ({ hero, look }: { hero: string; look: Look }) => {
     <div
       className={cn(
         "relative aspect-[16/10] w-full overflow-hidden rounded-lg border border-border/60 bg-muted shadow-[0_18px_40px_-20px_rgb(0_0_0/0.8)]",
-        leaving && "party-chip-land",
+        landed && "party-chip-land",
       )}
-      key={shown.key}>
+      key={shown.key}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget) setLanded(false);
+      }}>
       {leaving && (
         <div aria-hidden='true' className='absolute inset-0'>
           <LookImage hero={hero} mod={leaving.mod} />

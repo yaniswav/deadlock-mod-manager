@@ -72,6 +72,7 @@ mock.module("./own-skin-picks", () => ({
   ) => {
     steps.push(`own picks: may change files=${mayChangeFiles()}`);
   },
+  releaseHeldOffers: () => {},
 }));
 
 const { receptionCycle } = await import("./reception-cycle");

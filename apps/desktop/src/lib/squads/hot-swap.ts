@@ -61,10 +61,8 @@ export const NO_FRIEND_SKINS: NextMatchSkins = {
  */
 let lastFriendSkins: { skins: NextMatchSkins; removals: number } | null = null;
 
-const knownFriendSkins = (): NextMatchSkins =>
-  lastFriendSkins?.removals === removalCount()
-    ? lastFriendSkins.skins
-    : NO_FRIEND_SKINS;
+const knownFriendSkins = (): NextMatchSkins | null =>
+  lastFriendSkins?.removals === removalCount() ? lastFriendSkins.skins : null;
 
 const readManifest = (folder: string | null) =>
   getProfileVpkSnapshot(folder)
@@ -105,11 +103,11 @@ const overlaySkin = async (
 /**
  * Where each of the user's own skins would be read from by a next-match apply.
  * A skin an apply would skip (it needs a file choice, or touches critical
- * game files) is "unavailable". Throws when the running game mounted no profile.
+ * game files) is "unavailable". Null when the running game mounted no profile.
  */
 export const swappableOwnSkins = async (
   remoteIds: readonly string[],
-): Promise<Map<string, SquadsSkinSource>> => {
+): Promise<Map<string, SquadsSkinSource> | null> => {
   const manifest = readManifest(
     usePersistedStore.getState().getActiveProfile()?.folderName ?? null,
   );
@@ -119,6 +117,7 @@ export const swappableOwnSkins = async (
   const resolvable = skins.flatMap((skin) => (skin ? [skin] : []));
   const found =
     resolvable.length > 0 ? await getSquadsSwappableSkins(resolvable) : [];
+  if (found === null) return null;
   const sources = new Map<string, SquadsSkinSource>(
     remoteIds.map((remoteId) => [remoteId, "unavailable"]),
   );
@@ -214,7 +213,8 @@ type ResolvedHero = { hero: NextMatchHero; skin: SquadsOverlaySkin | null };
  * the next match while the game runs, or takes them out. A file the game
  * holds is retried next cycle. `next` is null when the cycle could not tell
  * the friend skins; own picks then go with the last ones known, unless the
- * cycle is `blocked`.
+ * cycle is `blocked` or none are known since the last removal, which would
+ * drop the friend skins already shown.
  */
 export const updateNextMatch = async (
   gameRunning: boolean,
@@ -222,7 +222,10 @@ export const updateNextMatch = async (
   next: NextMatchSkins | null,
   blocked: boolean,
 ): Promise<void> => {
-  if (next) lastFriendSkins = { skins: next, removals: removalCount() };
+  const rememberFriendSkins = () => {
+    if (next) lastFriendSkins = { skins: next, removals: removalCount() };
+  };
+  rememberFriendSkins();
   const state = usePersistedStore.getState();
   const picks = blocked
     ? []
@@ -254,6 +257,8 @@ export const updateNextMatch = async (
   if (step === "remove") {
     if (enabled) await showNoSkins(friends);
     else await removeNextMatchSkins();
+    // This cycle's own removal leaves the friend skins it was told current.
+    rememberFriendSkins();
     return;
   }
   if (step !== "apply" || !heroes) return;
@@ -312,6 +317,7 @@ export const updateNextMatch = async (
     }
     if (!outcome) {
       await showNoSkins(friends);
+      rememberFriendSkins();
       return;
     }
     recordOutcome(

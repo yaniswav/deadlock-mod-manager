@@ -21,9 +21,11 @@ export const applySquadsOverlay = (
     hidden,
   });
 
-/** Where each skin's files are in the profile the running game mounted; throws when it mounted none. */
+/** Where each skin's files are in the profile the running game mounted; null when it mounted none. */
 export const getSquadsSwappableSkins = (skins: SquadsOverlaySkin[]) =>
-  invoke<SquadsSwappableSkin[]>("get_squads_swappable_skins", { skins });
+  invoke<SquadsSwappableSkin[] | null>("get_squads_swappable_skins", {
+    skins,
+  });
 
 let removals = 0;
 

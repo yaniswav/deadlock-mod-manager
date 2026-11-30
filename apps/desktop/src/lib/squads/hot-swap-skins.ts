@@ -78,8 +78,10 @@ export type NextMatchHero = {
 /**
  * The heroes the next match changes. An own pick replaces a friend's skin for
  * its hero; a null pick is the game's own look. Each wanted skin hides the
- * skins mounted at launch for its hero, and a wanted skin that is already
- * mounted shows by itself.
+ * skins mounted at launch for its hero. A wanted skin that is already mounted
+ * shows by itself only when no other launch skin of its hero is hidden:
+ * otherwise it goes in too, so the base game's files that hide its sibling
+ * never cover the paths both ship.
  */
 export const nextMatchHeroes = (
   friends: readonly HotSwapSkin[],
@@ -99,7 +101,8 @@ export const nextMatchHeroes = (
   return [...wanted].flatMap(([heroKey, { show, friend }]) => {
     const launch = mounted.get(heroKey) ?? [];
     const hide = launch.filter((remoteId) => remoteId !== show);
-    const shown = show !== null && launch.includes(show) ? null : show;
+    const shown =
+      show !== null && launch.includes(show) && hide.length === 0 ? null : show;
     return shown === null && hide.length === 0
       ? []
       : [{ heroKey, show: shown, hide, friend }];

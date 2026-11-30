@@ -991,16 +991,19 @@ pub async fn apply_squads_overlay(
 
 /// Where each skin of the profile the game mounted would be read from, as
 /// `apply_squads_overlay` resolves it. `Mounted` is the skin shown since launch.
+/// `None` when the game did not mount a DMM profile.
 #[tauri::command]
 pub async fn get_squads_swappable_skins(
   skins: Vec<SquadsOverlaySkin>,
-) -> Result<Vec<SquadsSwappableSkin>, Error> {
+) -> Result<Option<Vec<SquadsSwappableSkin>>, Error> {
   let game = mounted_game()?;
-  let addons = game
+  let Some(addons) = game
     .profile
     .and_then(|profile| profile_addons(&game.game_path, profile.as_deref()))
-    .ok_or_else(|| Error::InvalidInput("The game did not mount a DMM profile".into()))?;
-  blocking(move || swappable_skins(&addons, &game.store, &skins)).await
+  else {
+    return Ok(None);
+  };
+  blocking(move || swappable_skins(&addons, &game.store, &skins).map(Some)).await
 }
 
 /// Removes every overlay DMM wrote, in any profile. Run it when the feature is

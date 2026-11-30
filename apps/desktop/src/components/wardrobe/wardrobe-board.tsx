@@ -1,6 +1,11 @@
 import { DeadlockHeroes } from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
-import { Plus, Unplug } from "@deadlock-mods/ui/icons";
+import {
+  AlertTriangle,
+  Plus,
+  RefreshCw,
+  Unplug,
+} from "@deadlock-mods/ui/icons";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -130,7 +135,7 @@ export const WardrobeBoard = () => {
   const state = wardrobeHeroState(
     skinIds,
     group?.activeSkins.map((mod) => mod.remoteId) ?? [],
-    sources.data,
+    sources.data ?? undefined,
     picks.get(hero),
   );
   const modById = new Map(skins.map((mod) => [mod.remoteId, mod]));
@@ -147,6 +152,11 @@ export const WardrobeBoard = () => {
         .join(", ")
     : null;
   const applying = pick.isPending && pick.variables?.hero === hero;
+  const hasVisibleSkin = skins.some((mod) => visible.has(mod.remoteId));
+  // A hidden skin worn now still gets the grid, so Default can take it off.
+  const wearsSkin = state.cards.some(
+    (card) => card.now && card.remoteId !== null,
+  );
 
   const browseSkins = () => {
     updateModsFilters({
@@ -177,43 +187,65 @@ export const WardrobeBoard = () => {
         }
         wearingNow={wearingNow}
       />
-      {sources.isError ? (
+      {sources.data === null ? (
         <WardrobeNotice
           description={t("wardrobe.unmounted.description")}
           icon={<Unplug className='h-6 w-6' />}
           title={t("wardrobe.unmounted.title")}
         />
-      ) : !skins.some((mod) => visible.has(mod.remoteId)) ? (
+      ) : sources.isError ? (
         <WardrobeNotice
           action={
-            <Button icon={<Plus />} onClick={browseSkins}>
-              {t("wardrobe.emptyHero.action")}
+            <Button
+              icon={<RefreshCw />}
+              isLoading={sources.isFetching}
+              onClick={() => sources.refetch()}>
+              {t("wardrobe.checkFailed.action")}
             </Button>
           }
-          description={t("wardrobe.emptyHero.description", { hero })}
-          icon={<Plus className='h-6 w-6' />}
-          title={t("wardrobe.emptyHero.title", { hero })}
+          description={t("wardrobe.checkFailed.description")}
+          icon={<AlertTriangle className='h-6 w-6' />}
+          title={t("wardrobe.checkFailed.title")}
         />
       ) : (
-        <div className='grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3'>
-          {state.cards
-            .filter(
-              (card) => card.remoteId === null || visible.has(card.remoteId),
-            )
-            .map((card) => (
-              <WardrobeSkinCard
-                card={card}
-                hero={hero}
-                key={card.remoteId ?? "default"}
-                mod={
-                  card.remoteId === null
-                    ? null
-                    : (modById.get(card.remoteId) ?? null)
-                }
-                onPick={() => pick.mutate({ hero, remoteId: card.remoteId })}
-              />
-            ))}
-        </div>
+        <>
+          {(hasVisibleSkin || wearsSkin) && (
+            <div className='grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3'>
+              {state.cards
+                .filter(
+                  (card) =>
+                    card.remoteId === null || visible.has(card.remoteId),
+                )
+                .map((card) => (
+                  <WardrobeSkinCard
+                    card={card}
+                    hero={hero}
+                    key={card.remoteId ?? "default"}
+                    mod={
+                      card.remoteId === null
+                        ? null
+                        : (modById.get(card.remoteId) ?? null)
+                    }
+                    onPick={() =>
+                      pick.mutate({ hero, remoteId: card.remoteId })
+                    }
+                  />
+                ))}
+            </div>
+          )}
+          {!hasVisibleSkin && (
+            <WardrobeNotice
+              action={
+                <Button icon={<Plus />} onClick={browseSkins}>
+                  {t("wardrobe.emptyHero.action")}
+                </Button>
+              }
+              description={t("wardrobe.emptyHero.description", { hero })}
+              icon={<Plus className='h-6 w-6' />}
+              title={t("wardrobe.emptyHero.title", { hero })}
+            />
+          )}
+        </>
       )}
     </div>
   );

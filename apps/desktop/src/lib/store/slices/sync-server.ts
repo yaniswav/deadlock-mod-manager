@@ -99,7 +99,7 @@ export type SyncServerState = {
   setHotSwapEnabled: (enabled: boolean) => void;
   /** Replaces the pick for the same profile and hero. */
   setOwnSkinPick: (pick: OwnSkinPick) => void;
-  clearOwnSkinPicks: () => void;
+  dropOwnSkinPicks: (picks: readonly OwnSkinPick[]) => void;
   setKeepOwnSkin: (heroKey: string, keep: boolean) => void;
   dismissOffRosterHeroes: (heroKeys: readonly string[]) => void;
   dismissSquadPick: (squadId: string, remoteId: string) => void;
@@ -225,7 +225,18 @@ export const createSyncServerSlice: StateCreator<
       ],
     })),
 
-  clearOwnSkinPicks: () => set({ ownSkinPicks: [] }),
+  dropOwnSkinPicks: (picks) =>
+    set((state) => ({
+      ownSkinPicks: state.ownSkinPicks.filter(
+        (kept) =>
+          !picks.some(
+            (pick) =>
+              pick.profileId === kept.profileId &&
+              pick.heroKey === kept.heroKey &&
+              pick.remoteId === kept.remoteId,
+          ),
+      ),
+    })),
 
   setKeepOwnSkin: (heroKey, keep) =>
     set((state) => ({

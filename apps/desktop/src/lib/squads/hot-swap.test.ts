@@ -17,6 +17,7 @@ let removals = 0;
 let unavailable = new Set<string>();
 let duringApply = () => {};
 let removalFails = false;
+let unmounted = false;
 
 mock.module("@/lib/store", () => ({
   usePersistedStore: {
@@ -60,8 +61,9 @@ mock.module("./next-match-commands", () => ({
   },
   getSquadsSwappableSkins: async (
     skins: SquadsOverlaySkin[],
-  ): Promise<SquadsSwappableSkin[]> => {
+  ): Promise<SquadsSwappableSkin[] | null> => {
     queried.push(skins.map((skin) => skin.modId));
+    if (unmounted) return null;
     return skins.map((skin) => ({ modId: skin.modId, source: "mounted" }));
   },
   removalCount: () => removals,
@@ -263,6 +265,32 @@ describe("updateNextMatch", () => {
     expect({ applied, removals }).toEqual({ applied: [], removals: 0 });
   });
 
+  it("leaves the friend skins shown while none are known since a removal", async () => {
+    await updateNextMatch(true, true, next([skin("Vindicta", "b")]), false);
+    removals++;
+    ownSkinPicks = [
+      { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
+    ];
+
+    await updateNextMatch(true, true, null, false);
+
+    expect({ applied, removals }).toEqual({ applied: [["b"]], removals: 1 });
+  });
+
+  it("applies a pick with the friend skins of a cycle that showed none", async () => {
+    await updateNextMatch(true, true, next([]), false);
+    ownSkinPicks = [
+      { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
+    ];
+
+    await updateNextMatch(true, true, null, false);
+
+    expect({ applied, removals }).toEqual({
+      applied: [["own-haze"]],
+      removals: 1,
+    });
+  });
+
   it("ignores picks of another profile", async () => {
     ownSkinPicks = [
       {
@@ -290,12 +318,19 @@ describe("swappableOwnSkins", () => {
 
     const sources = await swappableOwnSkins(["a", "not-in-library"]);
 
-    expect({ queried, sources: [...sources] }).toEqual({
+    expect({ queried, sources: [...(sources ?? [])] }).toEqual({
       queried: [["a"]],
       sources: [
         ["a", "mounted"],
         ["not-in-library", "unavailable"],
       ],
     });
+  });
+
+  it("says when the game mounted no profile", async () => {
+    unmounted = true;
+
+    expect(await swappableOwnSkins(["a"])).toBeNull();
+    unmounted = false;
   });
 });

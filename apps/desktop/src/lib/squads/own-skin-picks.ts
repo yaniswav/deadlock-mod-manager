@@ -1,3 +1,4 @@
+import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   dependentsOf,
   type SwapAnalytics,
@@ -5,14 +6,18 @@ import {
   silentFileTree,
   type useUnattendedModSwap,
 } from "@/hooks/use-unattended-mod-swap";
+import i18n from "@/lib/i18n";
 import { createLogger } from "@/lib/logger";
 import { applyHeroSelection } from "@/lib/mods/hero-selection";
 import { usePersistedStore } from "@/lib/store";
-import { getProfileVpkSnapshot } from "@/lib/tauri-commands";
+import type { OwnSkinPick } from "@/lib/store/slices/sync-server";
+import { getProfileVpkSnapshot, isGameRunning } from "@/lib/tauri-commands";
+import type { LocalMod } from "@/types/mods";
 import type { ProfileId } from "@/types/profiles";
 import { changingFiles, settleProposal, useSquadProposals } from "./reception";
 import { activeSkinsByHero } from "./reception-input";
 import { dismissedKey } from "./reconcile";
+import type { SquadMemberState } from "./reconcile.types";
 
 const logger = createLogger("own-skin-picks");
 
@@ -26,10 +31,44 @@ type Swap = Pick<
   "installMod" | "uninstallMod"
 >;
 
+const drop = (pick: OwnSkinPick) =>
+  usePersistedStore.getState().dropOwnSkinPicks([pick]);
+
 const findMod = (remoteId: string) =>
   usePersistedStore
     .getState()
     .localMods.find((mod) => mod.remoteId === remoteId);
+
+/**
+ * Picks that went on at close, until the squads are known: an auto friend's
+ * skin waiting for the game to close has no record or proposal yet, so only
+ * the offers themselves can be dismissed.
+ */
+let heldPicks: Pick<OwnSkinPick, "heroKey" | "remoteId">[] = [];
+
+/**
+ * Dismisses what each member offers for a hero the user dressed at close, so
+ * no friend's skin takes it back and nobody asks again. A friend's skin the
+ * user picked stays offered.
+ */
+export const releaseHeldOffers = (members: readonly SquadMemberState[]) => {
+  const state = usePersistedStore.getState();
+  for (const { heroKey, remoteId } of heldPicks) {
+    for (const member of members) {
+      const offered =
+        member.published?.loadout.heroes.find(
+          (hero) => hero.heroKey === heroKey,
+        )?.mods ?? [];
+      for (const mod of offered) {
+        if (mod.remoteId === remoteId) continue;
+        state.dismissFriendSkin(
+          dismissedKey(member.memberId, heroKey, mod.remoteId),
+        );
+      }
+    }
+  }
+  heldPicks = [];
+};
 
 /**
  * The user chose their own look for the hero, so no friend's skin takes it
@@ -67,12 +106,36 @@ const releaseFriendSkins = (
   }
 };
 
+const readManifest = (folder: string | null) =>
+  getProfileVpkSnapshot(folder)
+    .then((snapshot) => snapshot.manifest)
+    .catch(() => undefined);
+
+/** Puts back the skins a failed pick took off, as they were. */
+const putBack = async (
+  removed: readonly LocalMod[],
+  swap: Swap,
+  profile: SwapProfile,
+  onProfile: () => boolean,
+) => {
+  const manifest = readManifest(profile.folder);
+  for (const { remoteId } of removed) {
+    const mod = findMod(remoteId);
+    const tree =
+      mod && (await silentFileTree(mod, await manifest).catch(() => null));
+    if (!mod || !tree || !onProfile()) continue;
+    await swap.installMod(mod, tree, ANALYTICS, profile);
+  }
+};
+
 /**
  * Once the game has closed, puts on the skins picked while it ran, as the
  * user would in My Mods: the pick goes on and the hero's other skins come
- * off; a null pick takes them all off. Every profile's picks are cleared
- * first, so a failing pick is tried once and never lands days later.
- * `mayChangeFiles` says whether the active profile may still change.
+ * off; a null pick takes them all off. Another profile's picks are dropped.
+ * Each pick is dropped once tried, so a failing one never lands days later,
+ * unless the game or a profile change stopped it: it then stays for the next
+ * match and the next close. `mayChangeFiles` says whether the active profile
+ * may still change.
  */
 export const applyOwnSkinPicks = async (
   swap: Swap,
@@ -84,22 +147,27 @@ export const applyOwnSkinPicks = async (
     id: state.activeProfileId,
     folder: state.getActiveProfile()?.folderName ?? null,
   };
+  state.dropOwnSkinPicks(
+    state.ownSkinPicks.filter((pick) => pick.profileId !== profile.id),
+  );
   const picks = state.ownSkinPicks.filter(
     (pick) => pick.profileId === profile.id,
   );
-  state.clearOwnSkinPicks();
   // An install goes into whichever profile is active.
   const onProfile = () =>
     mayChangeFiles() &&
     usePersistedStore.getState().activeProfileId === profile.id;
-  const manifest = getProfileVpkSnapshot(profile.folder)
-    .then((snapshot) => snapshot.manifest)
-    .catch(() => undefined);
+  const manifest = readManifest(profile.folder);
 
-  for (const { heroKey, remoteId } of picks) {
+  for (const pick of picks) {
+    if (!onProfile()) return;
+    const { heroKey, remoteId } = pick;
     const target = remoteId === null ? null : findMod(remoteId);
     // Such a mod never goes on unattended.
-    if (target === undefined || target?.usesCriticalPaths) continue;
+    if (target === undefined || target?.usesCriticalPaths) {
+      drop(pick);
+      continue;
+    }
     const tree =
       target &&
       (await silentFileTree(target, await manifest).catch(() => null));
@@ -112,24 +180,46 @@ export const applyOwnSkinPicks = async (
       logger
         .withMetadata({ heroKey, remoteId })
         .warn("A skin picked in game cannot go on without asking");
+      drop(pick);
       continue;
     }
+    let stopped = false;
     await changingFiles(async () => {
+      const removed: LocalMod[] = [];
       const result = await applyHeroSelection(active, target ? [target] : [], {
-        uninstall: async (mod) =>
-          onProfile() && swap.uninstallMod(mod, profile),
+        uninstall: async (mod) => {
+          const done = onProfile() && (await swap.uninstallMod(mod, profile));
+          if (done) removed.push(mod);
+          return done;
+        },
         install: async (mod) =>
           onProfile() &&
           !!tree &&
           swap.installMod(mod, tree, ANALYTICS, profile),
       });
-      if (result === "aborted") {
-        logger
-          .withMetadata({ heroKey, remoteId })
-          .warn("Could not put on a skin picked in game");
+      if (result !== "aborted") {
+        drop(pick);
+        if (result === "applied" && remoteId !== null) {
+          usePersistedStore.getState().keepSquadDownload(remoteId);
+        }
+        releaseFriendSkins(profile.id, heroKey, remoteId);
+        heldPicks.push({ heroKey, remoteId });
         return;
       }
-      releaseFriendSkins(profile.id, heroKey, remoteId);
+      stopped = !onProfile() || (await isGameRunning().catch(() => true));
+      if (stopped) {
+        logger
+          .withMetadata({ heroKey, remoteId })
+          .info("A skin picked in game waits for the game to close again");
+        return;
+      }
+      drop(pick);
+      await putBack(removed, swap, profile, onProfile);
+      logger
+        .withMetadata({ heroKey, remoteId })
+        .warn("Could not put on a skin picked in game");
+      toast.warning(i18n.t("wardrobe.pickFailed", { hero: heroKey }));
     });
+    if (stopped) return;
   }
 };

@@ -196,4 +196,14 @@ describe("nextMatchHeroes", () => {
       ),
     ).toEqual(["Paradox:own-paradox-"]);
   });
+
+  it("ships a launch skin picked over its mounted sibling", () => {
+    expect(
+      nextMatchHeroes(
+        [],
+        [{ heroKey: "Haze", remoteId: "a" }],
+        new Map([["Haze", ["a", "b"]]]),
+      ).map((hero) => `${hero.heroKey}:${hero.show}-${hero.hide.join(",")}`),
+    ).toEqual(["Haze:a-b"]);
+  });
 });

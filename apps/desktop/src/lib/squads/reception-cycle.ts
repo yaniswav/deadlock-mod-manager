@@ -97,7 +97,7 @@ import type {
   SquadMemberState,
 } from "./reconcile.types";
 import { memberLabel } from "./member-label";
-import { applyOwnSkinPicks } from "./own-skin-picks";
+import { applyOwnSkinPicks, releaseHeldOffers } from "./own-skin-picks";
 import { useSquadActivity } from "./squad-activity";
 import {
   mayQueueSquadDownload,
@@ -671,6 +671,7 @@ const planAndApply = async (
     if (stale.length > 0) {
       usePersistedStore.getState().forgetFriendSkinDismissals(stale);
     }
+    releaseHeldOffers(members);
     settleWithdrawnProposals(publishedOffers(members));
     settleKeptHeroProposals(
       new Set(usePersistedStore.getState().keepOwnSkinHeroes),
