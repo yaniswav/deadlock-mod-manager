@@ -3,10 +3,12 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from "react";
 import type { EditorDraft } from "@/lib/performance/editor/draft";
+import { useUnappliedDrafts } from "@/lib/performance/editor/unapplied-drafts";
 
 type DraftUpdater = (current: EditorDraft | undefined) => EditorDraft | null;
 
@@ -41,6 +43,13 @@ export const EditorDraftsProvider = ({ children }: { children: ReactNode }) => {
   );
 
   const value = useMemo(() => ({ drafts, updateDraft }), [drafts, updateDraft]);
+
+  const unapplied = Object.keys(drafts).length > 0;
+  useEffect(() => {
+    useUnappliedDrafts.setState({ unapplied });
+    // Leaving the Performance page drops the drafts with this provider.
+    return () => useUnappliedDrafts.setState({ unapplied: false });
+  }, [unapplied]);
 
   return (
     <EditorDraftsContext.Provider value={value}>
