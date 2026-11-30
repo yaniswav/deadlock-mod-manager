@@ -141,6 +141,12 @@ describe("useSmartBuild", () => {
     expect(result.isStale).toBe(true);
   });
 
+  it("waits for the item catalog that shows the key items", () => {
+    const client = seededClient(null);
+    client.removeQueries({ queryKey: ["stats", "assets:items"] });
+    expect(render(client, [HAZE]).status).toBe("loading");
+  });
+
   it("keeps the advice when a refetch fails over data already loaded", async () => {
     const client = seededClient(null);
     await client
