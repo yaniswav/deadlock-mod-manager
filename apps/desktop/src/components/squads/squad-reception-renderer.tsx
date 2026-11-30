@@ -37,6 +37,7 @@ const RECEPTION_INPUTS = [
   "allowNsfwFromSquads",
   "downloadInBackground",
   "hotSwapEnabled",
+  "ownSkinPicks",
   "keepOwnSkinHeroes",
 ] as const satisfies readonly (keyof State)[];
 

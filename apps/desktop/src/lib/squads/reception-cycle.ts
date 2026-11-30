@@ -39,6 +39,7 @@ import {
 } from "./execute-plan";
 import { hotSwapSkins } from "./hot-swap-skins";
 import {
+  NO_FRIEND_SKINS,
   type NextMatchSkins,
   removeNextMatchSkins,
   updateNextMatch,
@@ -96,6 +97,7 @@ import type {
   SquadMemberState,
 } from "./reconcile.types";
 import { memberLabel } from "./member-label";
+import { applyOwnSkinPicks } from "./own-skin-picks";
 import { useSquadActivity } from "./squad-activity";
 import {
   mayQueueSquadDownload,
@@ -616,12 +618,6 @@ const removeUnusedSquadDownloads = async (
   }
 };
 
-const NO_FRIEND_SKINS: NextMatchSkins = {
-  skins: { ready: [], notDownloaded: [] },
-  memberNames: new Map(),
-  profileFolder: null,
-};
-
 /** Set by a cycle that could tell which friend skins the next match should show. */
 type NextMatch = { skins: NextMatchSkins | null };
 
@@ -780,12 +776,14 @@ export const receptionCycle = async (
   swap: Swap,
 ): Promise<void> => {
   if (!(await storageReady()).ok) return;
-  // The next-match skins go before the installs that waited for the game to close.
-  if (
-    !(await isGameRunning().catch(() => true)) &&
-    !(await removeNextMatchSkins())
-  ) {
-    return;
+  // The next-match skins go before the installs that waited for the game to
+  // close; the skins picked in game go on before friends' skins are planned.
+  if (!(await isGameRunning().catch(() => true))) {
+    if (!(await removeNextMatchSkins())) return;
+    await applyOwnSkinPicks(
+      swap,
+      () => !isBlocked(usePersistedStore.getState(), trigger),
+    );
   }
   const nextMatch: NextMatch = { skins: null };
   try {
@@ -801,6 +799,7 @@ export const receptionCycle = async (
         await isGameRunning().catch(() => false),
         usePersistedStore.getState().hotSwapEnabled,
         nextMatch.skins,
+        isBlocked(usePersistedStore.getState(), trigger),
       );
     }
   }

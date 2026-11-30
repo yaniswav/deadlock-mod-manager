@@ -6,11 +6,18 @@ import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
 
 const NEXT_MATCH_MAP: SquadsOverlayMap = "start";
 
-/** Friends' skins the running game shows from its next match; an empty list removes them. */
-export const applySquadsOverlay = (skins: SquadsOverlaySkin[]) =>
+/**
+ * Skins the running game shows from its next match, and mounted skins whose
+ * files the game's own hide. Two empty lists remove them.
+ */
+export const applySquadsOverlay = (
+  skins: SquadsOverlaySkin[],
+  hidden: string[],
+) =>
   invoke<SquadsOverlayOutcome>("apply_squads_overlay", {
     map: NEXT_MATCH_MAP,
     skins,
+    hidden,
   });
 
 let removals = 0;

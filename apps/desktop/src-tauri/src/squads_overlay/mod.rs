@@ -1,4 +1,5 @@
-//! Squads hot swap: friends' skins the running game picks up on its next match.
+//! Squads hot swap: friends' skins and the player's own picks, which the
+//! running game picks up on its next match.
 //!
 //! The game opens map VPKs by name on every world load and searches the mounted
 //! addons folder before `citadel/maps`, so `<profile addons>/maps/start.vpk`
@@ -11,13 +12,9 @@
 //! temp file. Deletion is further limited to paths in the record DMM keeps in
 //! its app data folder.
 //!
-//! shortcut: a friend restoring or removing a skin mid-session waits until the
-//! game closes. Their old pak was mounted at launch and cannot be unmounted;
-//! hiding it would need the vanilla files backfilled from pak01 into the overlay.
-//!
-//! shortcut: a hero whose previous skin pak was mounted at launch can show a mix
-//! of both skins when the new skin does not ship every path the old one did.
-//! Backfill the old skin's extra paths from pak01 if this shows up in practice.
+//! A skin pak mounted at launch cannot be unmounted. The overlay hides one by
+//! shipping the game's own file, read from pak01, for every cosmetic path the
+//! mounted pak ships and the new skin does not; the map file wins over addons.
 
 mod build;
 
@@ -51,7 +48,7 @@ const TEMP_FILE: &str = ".dmm-squads-overlay.tmp";
 const WORK_DIR: &str = "squads-overlay-work";
 const WORK_PREFIX: &str = "build-";
 /// Bump when the build changes, so existing overlays are rebuilt.
-const BUILD_VERSION: u32 = 1;
+const BUILD_VERSION: u32 = 2;
 
 /// One overlay operation at a time: the reception poll, launch and the
 /// settings toggle can all reach these files.
@@ -87,6 +84,43 @@ pub struct SquadsOverlaySkin {
   pub vpk_names: Vec<String>,
 }
 
+/// Where a skin's VPKs are found, as the overlay reads them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub enum SquadsSkinSource {
+  /// Enabled in the profile the game mounted: on screen since launch.
+  Mounted,
+  /// Downloaded or disabled, in that profile's folder.
+  Profile,
+  /// Only in DMM's mod library.
+  Library,
+  /// Cannot show without installing it: files missing, an archive not
+  /// unpacked yet, or a file pick that matches no single VPK.
+  Unavailable,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct SquadsSwappableSkin {
+  pub mod_id: String,
+  pub source: SquadsSkinSource,
+}
+
+/// What one overlay shows, and the mounted mods whose cosmetic files it hides.
+#[derive(Clone, Copy)]
+struct Wanted<'a> {
+  skins: &'a [SquadsOverlaySkin],
+  hidden: &'a [String],
+}
+
+impl Wanted<'_> {
+  fn is_empty(&self) -> bool {
+    self.skins.is_empty() && self.hidden.is_empty()
+  }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(
@@ -103,8 +137,8 @@ pub enum SquadsOverlayRefusal {
   SkinCollision {
     path: String,
   },
-  /// The mod's VPKs are not in the profile folder: neither installed nor
-  /// placed there by a download.
+  /// The mod's VPKs are neither in the profile folder nor ready in the mod
+  /// library.
   MissingSkin {
     mod_id: String,
   },
@@ -253,14 +287,26 @@ fn mounted_profile(marker_paths: &[String]) -> Option<Option<String>> {
   })
 }
 
+fn profile_addons(game_path: &Path, profile: Option<&str>) -> Option<PathBuf> {
+  match profile {
+    None => Some(addons_dir(game_path)),
+    Some(folder) if is_profile_folder(folder) => Some(addons_dir(game_path).join(folder)),
+    Some(_) => None,
+  }
+}
+
 /// The only place an overlay is ever written.
 fn overlay_path(game_path: &Path, profile: Option<&str>, map: SquadsOverlayMap) -> Option<PathBuf> {
-  let base = match profile {
-    None => addons_dir(game_path),
-    Some(folder) if is_profile_folder(folder) => addons_dir(game_path).join(folder),
-    Some(_) => return None,
-  };
-  Some(base.join(OVERLAY_DIR).join(map.file_name()))
+  Some(
+    profile_addons(game_path, profile)?
+      .join(OVERLAY_DIR)
+      .join(map.file_name()),
+  )
+}
+
+/// Only ever read: the base game's files that hide a mounted skin.
+fn vanilla_pak(game_path: &Path) -> PathBuf {
+  game_path.join("game").join("citadel").join("pak01_dir.vpk")
 }
 
 /// Whether `path` is exactly an overlay path of some profile of `game_path`.
@@ -377,42 +423,157 @@ fn install(built: &Path, destination: &Path) -> Result<bool, Error> {
   }
 }
 
-/// The VPKs of each skin, as `install_mod` would mount them.
-fn resolve_skins(
-  addons: &Path,
-  skins: &[SquadsOverlaySkin],
-) -> Result<Result<Vec<PathBuf>, SquadsOverlayRefusal>, Error> {
-  let base = ProfileBase::new(addons.to_path_buf())?;
-  let manifest = ProfileVpkManifest::load(addons)?;
-  let mut resolved = Vec::new();
-  for skin in skins {
+/// A profile folder and its manifest, read once per overlay or query.
+struct SkinLookup<'a> {
+  addons: &'a Path,
+  store: &'a Path,
+  base: ProfileBase,
+  manifest: ProfileVpkManifest,
+}
+
+impl<'a> SkinLookup<'a> {
+  fn load(addons: &'a Path, store: &'a Path) -> Result<Self, Error> {
+    Ok(Self {
+      addons,
+      store,
+      base: ProfileBase::new(addons.to_path_buf())?,
+      manifest: ProfileVpkManifest::load(addons)?,
+    })
+  }
+
+  /// A skin's VPKs as `install_mod` would mount them: the enabled files, else
+  /// the prefixed copies in the profile, else the mod library's copies.
+  fn resolve(&self, skin: &SquadsOverlaySkin) -> Result<(SquadsSkinSource, Vec<PathBuf>), Error> {
     ModManager::ensure_safe_mod_id(&skin.mod_id)?;
     if let Some(name) = skin.vpk_names.iter().find(|name| !is_plain_vpk_name(name)) {
       return Err(Error::InvalidInput(format!("Invalid VPK name: {name}")));
     }
-    let paths = match manifest.mods.get(&skin.mod_id) {
-      Some(entry) if entry.enabled => entry.file_paths(&base),
-      _ => downloaded_vpks(addons, skin)?,
-    };
-    if paths.is_empty() || !paths.iter().all(|path| path.is_file()) {
+    let unavailable = (SquadsSkinSource::Unavailable, Vec::new());
+    if let Some(entry) = self.manifest.mods.get(&skin.mod_id)
+      && entry.enabled
+    {
+      let paths = entry.file_paths(&self.base);
+      let found = !paths.is_empty() && paths.iter().all(|path| path.is_file());
+      return Ok(if found {
+        (SquadsSkinSource::Mounted, paths)
+      } else {
+        unavailable
+      });
+    }
+    let paths = downloaded_vpks(self.addons, skin)?;
+    if !paths.is_empty() {
+      return Ok((SquadsSkinSource::Profile, paths));
+    }
+    let library = self.store.join(&skin.mod_id);
+    for folder in ["files", "extracted"] {
+      let paths = library_vpks(&library.join(folder), &skin.vpk_names)?;
+      if !paths.is_empty() {
+        return Ok((SquadsSkinSource::Library, paths));
+      }
+    }
+    Ok(unavailable)
+  }
+
+  /// The files of the `hidden` mods the game mounted at launch; a mod it did
+  /// not mount has nothing to hide.
+  fn mounted(&self, hidden: &[String]) -> Result<Vec<PathBuf>, Error> {
+    let mut paths = Vec::new();
+    for mod_id in hidden {
+      ModManager::ensure_safe_mod_id(mod_id)?;
+      if let Some(entry) = self.manifest.mods.get(mod_id)
+        && entry.enabled
+      {
+        paths.extend(
+          entry
+            .file_paths(&self.base)
+            .into_iter()
+            .filter(|path| path.is_file()),
+        );
+      }
+    }
+    Ok(paths)
+  }
+}
+
+/// The shown and the hidden VPKs.
+type ResolvedSkins = (Vec<PathBuf>, Vec<PathBuf>);
+
+/// The shown and the hidden VPKs of `wanted`.
+fn resolve_skins(
+  lookup: &SkinLookup,
+  wanted: Wanted,
+) -> Result<Result<ResolvedSkins, SquadsOverlayRefusal>, Error> {
+  let mut shown = Vec::new();
+  for skin in wanted.skins {
+    let (source, paths) = lookup.resolve(skin)?;
+    if source == SquadsSkinSource::Unavailable {
       return Ok(Err(SquadsOverlayRefusal::MissingSkin {
         mod_id: skin.mod_id.clone(),
       }));
     }
-    resolved.extend(paths);
+    shown.extend(paths);
   }
-  resolved.sort();
-  resolved.dedup();
-  Ok(Ok(resolved))
+  let mut hidden = lookup.mounted(wanted.hidden)?;
+  for paths in [&mut shown, &mut hidden] {
+    paths.sort();
+    paths.dedup();
+  }
+  Ok(Ok((shown, hidden)))
+}
+
+fn collect_vpks(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), Error> {
+  let entries = match fs::read_dir(dir) {
+    Ok(entries) => entries,
+    Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+    Err(error) => return Err(error.into()),
+  };
+  for entry in entries {
+    let entry = entry?;
+    // Links are not followed out of the library.
+    let kind = entry.file_type()?;
+    let path = entry.path();
+    if kind.is_dir() {
+      collect_vpks(&path, out)?;
+    } else if kind.is_file()
+      && path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("vpk"))
+    {
+      out.push(path);
+    }
+  }
+  Ok(())
+}
+
+/// The VPKs of a library folder named `names`, each matching exactly one
+/// file, or all of them when `names` is empty. Empty when a name matches none
+/// or several.
+///
+/// shortcut: an archive holding two VPKs with the same file name gets
+/// qualified names in its file tree, which match nothing here, so that pick is
+/// unavailable until it is installed. Resolve through the download's file tree
+/// if such skins turn up.
+fn library_vpks(dir: &Path, names: &[String]) -> Result<Vec<PathBuf>, Error> {
+  let mut found = Vec::new();
+  collect_vpks(dir, &mut found)?;
+  if names.is_empty() {
+    return Ok(found);
+  }
+  let mut picked = Vec::new();
+  for name in names {
+    let mut matches = found
+      .iter()
+      .filter(|path| path.file_name().and_then(|file| file.to_str()) == Some(name.as_str()));
+    match (matches.next(), matches.next()) {
+      (Some(path), None) => picked.push(path.clone()),
+      _ => return Ok(Vec::new()),
+    }
+  }
+  Ok(picked)
 }
 
 /// A downloaded, not yet installed mod's `<mod id>_<name>.vpk` files. Names
 /// come from listing the folder; `vpk_names` only filters them.
-///
-/// shortcut: a download whose archive holds several VPKs keeps them in the mod
-/// store until install picks one, so such a skin is `MissingSkin` and waits
-/// until the game closes. Showing it would mean resolving the file-tree paths
-/// in the store's `extracted` folder here, without taking paths from the webview.
 fn downloaded_vpks(addons: &Path, skin: &SquadsOverlaySkin) -> Result<Vec<PathBuf>, Error> {
   let prefix = format!("{}_", skin.mod_id);
   let mut paths = Vec::new();
@@ -438,16 +599,27 @@ fn fingerprint(
   record: &mut Record,
   map: SquadsOverlayMap,
   original_sha256: &str,
-  skins: &[PathBuf],
+  (shown, hidden): (&[PathBuf], &[PathBuf]),
+  vanilla: &Path,
 ) -> Result<String, Error> {
   let mut hasher = Sha256::new();
   hasher.update(format!("{BUILD_VERSION}\n{map:?}\n{original_sha256}\n"));
-  let mut hashes = BTreeSet::new();
-  for skin in skins {
-    hashes.insert(record.skin_sha256(skin)?);
+  for (tag, paths) in [("show", shown), ("hide", hidden)] {
+    let mut hashes = BTreeSet::new();
+    for path in paths {
+      hashes.insert(record.skin_sha256(path)?);
+    }
+    for hash in hashes {
+      hasher.update(format!("{tag}:{hash}\n"));
+    }
   }
-  for hash in hashes {
-    hasher.update(format!("{hash}\n"));
+  if !hidden.is_empty() {
+    // Size and time rather than a hash: pak01's directory is large and every
+    // patch rewrites it.
+    let identity = fs::metadata(vanilla)
+      .and_then(|metadata| Ok((metadata.len(), metadata.modified()?)))
+      .ok();
+    hasher.update(format!("vanilla:{identity:?}\n"));
   }
   Ok(format!("{:x}", hasher.finalize()))
 }
@@ -485,17 +657,19 @@ fn sweep_work(record_path: &Path) {
   }
 }
 
-/// Builds the overlay of `profile` for exactly `skins`, removing overlays
-/// left in other profiles or built from an older map.
+/// Builds the overlay of `profile` for exactly `wanted`, removing overlays
+/// left in other profiles or built from an older map. `store` is the mod
+/// library.
 fn apply(
   game_path: &Path,
   record_path: &Path,
+  store: &Path,
   profile: Option<&str>,
   map: SquadsOverlayMap,
-  skins: &[SquadsOverlaySkin],
+  wanted: Wanted,
 ) -> Result<SquadsOverlayOutcome, Error> {
   let _lock = lock();
-  if skins.is_empty() {
+  if wanted.is_empty() {
     return remove_all_locked(game_path, record_path);
   }
   let Some(destination) = overlay_path(game_path, profile, map) else {
@@ -511,8 +685,8 @@ fn apply(
     &mut record,
     record_path,
     &destination,
-    map,
-    skins,
+    (map, store),
+    wanted,
   );
   record.skin_hashes.retain(|path, _| path.is_file());
   if record != loaded {
@@ -526,8 +700,8 @@ fn apply_with_record(
   record: &mut Record,
   record_path: &Path,
   destination: &Path,
-  map: SquadsOverlayMap,
-  skins: &[SquadsOverlaySkin],
+  (map, store): (SquadsOverlayMap, &Path),
+  wanted: Wanted,
 ) -> Result<SquadsOverlayOutcome, Error> {
   // Built from a copy outside the game folder; the original is hashed again
   // before install to catch a game update during the build.
@@ -575,11 +749,12 @@ fn apply_with_record(
     .parent()
     .and_then(Path::parent)
     .ok_or_else(|| Error::InvalidInput("Overlay path has no profile folder".into()))?;
-  let skins = match resolve_skins(addons, skins)? {
-    Ok(skins) => skins,
+  let (shown, hidden) = match resolve_skins(&SkinLookup::load(addons, store)?, wanted)? {
+    Ok(resolved) => resolved,
     Err(reason) => return Ok(SquadsOverlayOutcome::Refused { reason }),
   };
-  let fingerprint = fingerprint(record, map, &original_sha256, &skins)?;
+  let vanilla = vanilla_pak(game_path);
+  let fingerprint = fingerprint(record, map, &original_sha256, (&shown, &hidden), &vanilla)?;
   if let Some(Some(built)) = record.overlays.get(destination)
     && built.fingerprint == fingerprint
     && fs::metadata(destination).is_ok_and(|metadata| metadata.len() == built.size)
@@ -600,7 +775,7 @@ fn apply_with_record(
     return Ok(SquadsOverlayOutcome::Deferred);
   }
 
-  let built = match build::build_overlay(&copy, &skins, work.path()) {
+  let built = match build::build_overlay(&copy, (&shown, &hidden), &vanilla, work.path()) {
     Ok(built) => built,
     Err(BuildError::Refused(reason)) => {
       record.failed_build = Some((fingerprint, Ok(reason.clone())));
@@ -632,7 +807,11 @@ fn apply_with_record(
     }),
   );
   record.failed_build = None;
-  log::info!("Squads overlay written for {} skins", skins.len());
+  log::info!(
+    "Squads overlay written: {} skin files shown, {} hidden",
+    shown.len(),
+    hidden.len()
+  );
   Ok(SquadsOverlayOutcome::Applied)
 }
 
@@ -722,45 +901,106 @@ async fn blocking<T: Send + 'static>(
     .map_err(|error| Error::BackgroundTaskFailed(format!("Squads overlay task failed: {error}")))?
 }
 
-/// Rebuilds the active profile's overlay for exactly `skins` (one per hero).
-/// An empty list removes it.
+fn swappable_skins(
+  addons: &Path,
+  store: &Path,
+  skins: &[SquadsOverlaySkin],
+) -> Result<Vec<SquadsSwappableSkin>, Error> {
+  let lookup = SkinLookup::load(addons, store)?;
+  skins
+    .iter()
+    .map(|skin| {
+      Ok(SquadsSwappableSkin {
+        mod_id: skin.mod_id.clone(),
+        source: lookup.resolve(skin)?.0,
+      })
+    })
+    .collect()
+}
+
+struct MountedGame {
+  game_path: PathBuf,
+  running: bool,
+  /// `None` when the game did not mount the default profile or a `profile_*` folder.
+  profile: Option<Option<String>>,
+  store: PathBuf,
+}
+
+fn mounted_game() -> Result<MountedGame, Error> {
+  let mut manager = MANAGER
+    .lock()
+    .map_err(|_| Error::BackgroundTaskFailed("Mod manager lock poisoned".into()))?;
+  let game_path = manager
+    .get_steam_manager()
+    .get_game_path()
+    .cloned()
+    .ok_or(Error::GamePathNotSet)?;
+  let running = manager.is_game_running()?;
+  let markers = manager
+    .get_config_manager()
+    .marker_addons_paths(&game_path)?;
+  Ok(MountedGame {
+    store: manager.get_mods_store_path()?,
+    profile: mounted_profile(&markers),
+    game_path,
+    running,
+  })
+}
+
+/// Rebuilds the mounted profile's overlay to show exactly `skins` (one per
+/// hero) and hide the mounted mods in `hidden`. Two empty lists remove it.
 #[tauri::command]
 pub async fn apply_squads_overlay(
   app: AppHandle,
   map: SquadsOverlayMap,
   skins: Vec<SquadsOverlaySkin>,
+  hidden: Vec<String>,
 ) -> Result<SquadsOverlayOutcome, Error> {
   let record = record_path(&app)?;
-  if skins.is_empty() {
+  if skins.is_empty() && hidden.is_empty() {
     let game_path = crate::commands::state::game_path()?;
     return blocking(move || remove_all(&game_path, &record)).await;
   }
-  let (game_path, running, markers) = {
-    let mut manager = MANAGER
-      .lock()
-      .map_err(|_| Error::BackgroundTaskFailed("Mod manager lock poisoned".into()))?;
-    let game_path = manager
-      .get_steam_manager()
-      .get_game_path()
-      .cloned()
-      .ok_or(Error::GamePathNotSet)?;
-    let running = manager.is_game_running()?;
-    let markers = manager
-      .get_config_manager()
-      .marker_addons_paths(&game_path)?;
-    (game_path, running, markers)
-  };
-  if !running {
+  let game = mounted_game()?;
+  if !game.running {
     return Ok(SquadsOverlayOutcome::Refused {
       reason: SquadsOverlayRefusal::GameNotRunning,
     });
   }
-  let Some(profile) = mounted_profile(&markers) else {
+  let Some(profile) = game.profile else {
     return Ok(SquadsOverlayOutcome::Refused {
       reason: SquadsOverlayRefusal::UnsupportedProfile,
     });
   };
-  blocking(move || apply(&game_path, &record, profile.as_deref(), map, &skins)).await
+  blocking(move || {
+    let wanted = Wanted {
+      skins: &skins,
+      hidden: &hidden,
+    };
+    apply(
+      &game.game_path,
+      &record,
+      &game.store,
+      profile.as_deref(),
+      map,
+      wanted,
+    )
+  })
+  .await
+}
+
+/// Where each skin of the profile the game mounted would be read from, as
+/// `apply_squads_overlay` resolves it. `Mounted` is the skin shown since launch.
+#[tauri::command]
+pub async fn get_squads_swappable_skins(
+  skins: Vec<SquadsOverlaySkin>,
+) -> Result<Vec<SquadsSwappableSkin>, Error> {
+  let game = mounted_game()?;
+  let addons = game
+    .profile
+    .and_then(|profile| profile_addons(&game.game_path, profile.as_deref()))
+    .ok_or_else(|| Error::InvalidInput("The game did not mount a DMM profile".into()))?;
+  blocking(move || swappable_skins(&addons, &game.store, &skins)).await
 }
 
 /// Removes every overlay DMM wrote, in any profile. Run it when the feature is
