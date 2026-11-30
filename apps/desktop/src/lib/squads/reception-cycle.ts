@@ -37,6 +37,12 @@ import {
   executePlan,
   type Readiness,
 } from "./execute-plan";
+import { hotSwapSkins } from "./hot-swap-skins";
+import {
+  type NextMatchSkins,
+  removeNextMatchSkins,
+  updateNextMatch,
+} from "./hot-swap";
 import {
   awaitsDownload,
   offeredAtLaunch,
@@ -610,17 +616,28 @@ const removeUnusedSquadDownloads = async (
   }
 };
 
+const NO_FRIEND_SKINS: NextMatchSkins = {
+  skins: { ready: [], notDownloaded: [] },
+  memberNames: new Map(),
+  profileFolder: null,
+};
+
+/** Set by a cycle that could tell which friend skins the next match should show. */
+type NextMatch = { skins: NextMatchSkins | null };
+
 /** One plan and its execution; null when nothing may be planned now. */
 const planAndApply = async (
   trigger: ReceptionTrigger,
   signal: AbortSignal | undefined,
   swap: Swap,
+  nextMatch: NextMatch,
 ): Promise<ExecutionResult | null> => {
   const before = usePersistedStore.getState();
   if (isBlocked(before, trigger)) return null;
   releaseOutdatedRecords(before);
   const { friendSkinRecords } = usePersistedStore.getState();
   if (!hasSquadWork(before.syncServerUrl, friendSkinRecords)) {
+    nextMatch.skins = NO_FRIEND_SKINS;
     if (useSquadProposals.getState().proposals.length > 0) {
       useSquadProposals.getState().setProposals([]);
     }
@@ -637,7 +654,10 @@ const planAndApply = async (
     .friendSkinRecords.filter((record) => record.profileId === profileId);
   if (signedIn === null) {
     useSquadProposals.getState().setProposals([]);
-    if (records.length === 0) return null;
+    if (records.length === 0) {
+      nextMatch.skins = NO_FRIEND_SKINS;
+      return null;
+    }
   }
   const members = signedIn
     ? squadMembers(
@@ -707,6 +727,25 @@ const planAndApply = async (
       ...receptionSession.failed,
     ]),
   });
+  const memberNames = new Map(
+    signedIn?.squads.flatMap((squad) =>
+      squad.members.map((member) => [member.steamId, memberLabel(member)]),
+    ),
+  );
+  const profileFolder = state.getActiveProfile()?.folderName ?? null;
+  nextMatch.skins = {
+    skins: hotSwapSkins(
+      plan,
+      (key) =>
+        isProposalAccepted(useSquadProposals.getState().accepted, {
+          profileId,
+          key,
+        }),
+      state.localMods,
+    ),
+    memberNames,
+    profileFolder,
+  };
   if (plan.length === 0) {
     if (signedIn) useSquadProposals.getState().setProposals([]);
     return null;
@@ -716,16 +755,9 @@ const planAndApply = async (
     trigger,
     signal,
     swap,
-    profile: {
-      id: profileId,
-      folder: state.getActiveProfile()?.folderName ?? null,
-    },
+    profile: { id: profileId, folder: profileFolder },
     catalog,
-    memberNames: new Map(
-      signedIn?.squads.flatMap((squad) =>
-        squad.members.map((member) => [member.steamId, memberLabel(member)]),
-      ),
-    ),
+    memberNames,
     proposals: [],
     plan,
     gameRunning,
@@ -748,8 +780,23 @@ export const receptionCycle = async (
   swap: Swap,
 ): Promise<void> => {
   if (!(await storageReady()).ok) return;
-  for (let pass = 0; pass < MAX_PASSES; pass++) {
-    const result = await planAndApply(trigger, signal, swap);
-    if (!result?.failed) return;
+  // The next-match skins go before the installs that waited for the game to close.
+  if (
+    !(await isGameRunning().catch(() => true)) &&
+    !(await removeNextMatchSkins())
+  ) {
+    return;
   }
+  const nextMatch: NextMatch = { skins: null };
+  for (let pass = 0; pass < MAX_PASSES; pass++) {
+    nextMatch.skins = null;
+    const result = await planAndApply(trigger, signal, swap, nextMatch);
+    if (!result?.failed) break;
+  }
+  if (trigger === "launch") return;
+  await updateNextMatch(
+    await isGameRunning().catch(() => false),
+    usePersistedStore.getState().hotSwapEnabled,
+    nextMatch.skins,
+  );
 };
