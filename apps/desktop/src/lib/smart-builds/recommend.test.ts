@@ -43,6 +43,19 @@ const names = (keys: KeyItem[]) => keys.map((key) => nameById.get(key.itemId));
 const reservoirFor = (heroId: number) =>
   buildReservoir(heroId, buildStatsByHero[String(heroId)] ?? []);
 
+const minaBuild = (hero_build_id: number, itemIds: number[]) =>
+  communityBuildSchema.parse({
+    hero_build: {
+      hero_id: 63,
+      hero_build_id,
+      details: {
+        mod_categories: [
+          { mods: itemIds.map((ability_id) => ({ ability_id })) },
+        ],
+      },
+    },
+  });
+
 const HAZE = 13;
 const INFERNUS = 1;
 const SIX_ENEMIES = [HAZE, INFERNUS, 4, 7, 15, 87];
@@ -120,6 +133,40 @@ describe("keyItems", () => {
   });
 });
 
+describe("purchaseLifts", () => {
+  const HERO = 1;
+  const RARE = 10;
+  const BROKEN = 11;
+  const COMMON = [20, 21, 22, 23, 24, 25];
+  const matchupRows = heroMatchupCountSchema.array().parse([
+    { hero_id: HERO, enemy_hero_id: RARE, matches_played: 300 },
+    { hero_id: HERO, enemy_hero_id: BROKEN },
+    ...COMMON.map((enemy_hero_id) => ({
+      hero_id: HERO,
+      enemy_hero_id,
+      matches_played: 10_000,
+    })),
+  ]);
+  const boughtAgainst = (item_id: number, rare: number) => [
+    { item_id, bucket: RARE, matches: rare },
+    { item_id, bucket: BROKEN, matches: 100 },
+    ...COMMON.map((bucket) => ({ item_id, bucket, matches: 100 })),
+  ];
+  const lifts = purchaseLifts(
+    HERO,
+    [...boughtAgainst(1, 99), ...boughtAgainst(2, 100)],
+    matchupRows,
+  );
+
+  test("an item bought under 100 times against an enemy gets no lift there", () => {
+    expect(lifts.get(1)?.has(RARE)).toBe(false);
+    expect(lifts.get(2)?.get(RARE)).toBeGreaterThan(STRONG_LIFT);
+  });
+
+  test("an enemy without a match count gets no lift", () =>
+    expect(lifts.get(2)?.has(BROKEN)).toBe(false));
+});
+
 describe("pickBuild", () => {
   test("reservoir: ten most played Mina builds", () =>
     expect(reservoirFor(63).map((s) => s.hero_build_id)).toEqual([
@@ -175,6 +222,33 @@ describe("pickBuild", () => {
     });
     expect(build.hero_build.details.mod_categories[0]?.mods).toEqual([
       { ability_id: 1378931225 },
+    ]);
+  });
+
+  test("reservoir: only this hero's builds with 1000 matches or more", () => {
+    const rows = heroBuildStatsSchema.array().parse([
+      { hero_id: 63, hero_build_id: 1, wins: 600, matches: 999 },
+      { hero_id: 63, hero_build_id: 2, wins: 500, matches: 1000 },
+      { hero_id: 6, hero_build_id: 3, wins: 2500, matches: 5000 },
+    ]);
+    expect(buildReservoir(63, rows).map((s) => s.hero_build_id)).toEqual([2]);
+  });
+
+  test("coverage outranks a better win rate", () => {
+    const KEY = 1378931225;
+    const reservoir = heroBuildStatsSchema.array().parse([
+      { hero_id: 63, hero_build_id: 1, wins: 500, matches: 1000 },
+      { hero_id: 63, hero_build_id: 2, wins: 600, matches: 1000 },
+    ]);
+    const keys: KeyItem[] = [{ itemId: KEY, threat: 1, against: [] }];
+    const withKey = minaBuild(1, [KEY]);
+    const withoutKey = minaBuild(2, []);
+    expect(
+      pickBuild(63, reservoir, [withKey, withoutKey], keys)?.build.hero_build
+        .hero_build_id,
+    ).toBe(1);
+    expect(pickBuild(63, reservoir, [withoutKey], keys)?.missing).toEqual([
+      KEY,
     ]);
   });
 

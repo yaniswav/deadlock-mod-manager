@@ -55,7 +55,8 @@ export const purchaseLifts = (
     const itemLifts = new Map<number, number>();
     for (const [enemyId, bought] of byEnemy) {
       const matches = matchesAgainst.get(enemyId);
-      if (matches === undefined || bought < MIN_ITEM_MATCHES) continue;
+      // A zero count is a malformed row, and as a denominator it would inflate the lift.
+      if (!matches || bought < MIN_ITEM_MATCHES) continue;
       const matchesWithout = totalMatches - matches;
       const boughtWithout = totalBought - bought;
       if (matchesWithout <= 0 || boughtWithout <= 0) continue;
