@@ -46,7 +46,9 @@ export const HeroPicker = ({
   const isFull = selected.length >= max;
 
   return (
-    <Card className='stats-surface flex flex-col gap-3.5 p-5 shadow-none'>
+    <Card
+      className='stats-surface flex flex-col gap-3.5 p-5 shadow-none'
+      data-hero-picker>
       <div className='flex h-6 items-center gap-3'>
         <h2 className='mr-auto truncate font-semibold text-[15px]'>{title}</h2>
         <span className='flex shrink-0 gap-1'>
@@ -57,7 +59,16 @@ export const HeroPicker = ({
                 aria-label={t("stats.party.remove", { hero: name })}
                 className='group relative rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
                 key={heroId}
-                onClick={() => onToggle(heroId)}
+                onClick={(event) => {
+                  const chip = event.currentTarget;
+                  // The pressed chip unmounts; keep keyboard focus in the picker.
+                  const next =
+                    chip.nextElementSibling ??
+                    chip.previousElementSibling ??
+                    chip.closest("[data-hero-picker]")?.querySelector("input");
+                  onToggle(heroId);
+                  if (next instanceof HTMLElement) next.focus();
+                }}
                 title={t("stats.party.remove", { hero: name })}
                 type='button'>
                 <HeroAvatar
