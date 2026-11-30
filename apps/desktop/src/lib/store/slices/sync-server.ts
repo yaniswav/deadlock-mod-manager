@@ -51,6 +51,8 @@ export type SyncServerState = {
   launchMissingSkins: LaunchMissingSkins;
   /** Friends' skins that pass the filters download ahead of any answer; downloading puts nothing on. */
   downloadInBackground: boolean;
+  /** Experimental: friends' skins that change while the game runs show from the next match instead of waiting for it to close. */
+  hotSwapEnabled: boolean;
   /** Heroes where the user's own skin always stays on: friends' skins are never offered or put on there. */
   keepOwnSkinHeroes: string[];
   /** Heroes outside the roster the user was last warned about; a hero not listed brings the warning back. */
@@ -83,6 +85,7 @@ export type SyncServerState = {
   ) => void;
   setLaunchMissingSkins: (choice: LaunchMissingSkins) => void;
   setDownloadInBackground: (download: boolean) => void;
+  setHotSwapEnabled: (enabled: boolean) => void;
   setKeepOwnSkin: (heroKey: string, keep: boolean) => void;
   dismissOffRosterHeroes: (heroKeys: readonly string[]) => void;
   dismissSquadPick: (squadId: string, remoteId: string) => void;
@@ -141,6 +144,7 @@ export const createSyncServerSlice: StateCreator<
   mainPriorities: {},
   launchMissingSkins: "download",
   downloadInBackground: true,
+  hotSwapEnabled: false,
   keepOwnSkinHeroes: [],
   dismissedOffRosterHeroes: [],
   dismissedSquadPicks: {},
@@ -186,6 +190,8 @@ export const createSyncServerSlice: StateCreator<
 
   setDownloadInBackground: (download) =>
     set({ downloadInBackground: download }),
+
+  setHotSwapEnabled: (enabled) => set({ hotSwapEnabled: enabled }),
 
   setKeepOwnSkin: (heroKey, keep) =>
     set((state) => ({

@@ -100,10 +100,9 @@ const eventLine = (
   event: SquadActivityEvent,
   now: number,
 ): SquadStatusLine => ({
-  key:
-    event.kind === "skipped" && event.reason
-      ? `squadStatus.events.skipped.${event.reason}`
-      : `squadStatus.events.${event.kind}`,
+  key: event.reason
+    ? `squadStatus.events.${event.kind}.${event.reason}`
+    : `squadStatus.events.${event.kind}`,
   params: {
     name: event.memberName ?? "",
     hero: event.heroKey,
