@@ -28,7 +28,6 @@ interface LiveScoutingProps {
   board: ResolvedBoard;
   lobby: LiveLobby;
   rankAssets: RankAsset[];
-  /** Shown under the header, above the team tables. */
   advice: ReactNode;
 }
 
