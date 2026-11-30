@@ -1,0 +1,473 @@
+//! Manual case these tests cannot cover: a friend removes or restores a skin
+//! mid-session. The next overlay drops it, but the pak mounted at launch keeps
+//! showing it until the game closes (see the shortcut in `mod.rs`).
+
+use super::*;
+use source2_model::vpk_extract::VpkArchive;
+
+const MAP_FILES: &[(&str, &[u8])] = &[
+  ("maps/start/world.vwrld_c", b"world"),
+  ("materials/map/floor.vmat_c", b"floor"),
+];
+
+struct Fixture {
+  _temp: tempfile::TempDir,
+  game: PathBuf,
+  record: PathBuf,
+}
+
+fn pack(path: &Path, files: &[(&str, &[u8])]) {
+  let tree = tempfile::tempdir().unwrap();
+  for (name, bytes) in files {
+    let file = tree.path().join(name);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(file, bytes).unwrap();
+  }
+  fs::create_dir_all(path.parent().unwrap()).unwrap();
+  vpkmanager::pack_directory(tree.path(), path).unwrap();
+}
+
+fn fixture() -> Fixture {
+  let temp = tempfile::tempdir().unwrap();
+  let game = temp.path().join("Deadlock");
+  pack(&original_map(&game, SquadsOverlayMap::Start), MAP_FILES);
+  fs::create_dir_all(addons_dir(&game).join("profile_a")).unwrap();
+  let record = temp.path().join("appdata").join(RECORD_FILE);
+  Fixture {
+    _temp: temp,
+    game,
+    record,
+  }
+}
+
+impl Fixture {
+  fn addons(&self, profile: Option<&str>) -> PathBuf {
+    profile.map_or_else(
+      || addons_dir(&self.game),
+      |p| addons_dir(&self.game).join(p),
+    )
+  }
+
+  /// A downloaded skin: `<addons>/<id>_skin.vpk`.
+  fn skin(
+    &self,
+    profile: Option<&str>,
+    mod_id: &str,
+    files: &[(&str, &[u8])],
+  ) -> SquadsOverlaySkin {
+    pack(
+      &self.addons(profile).join(format!("{mod_id}_skin.vpk")),
+      files,
+    );
+    SquadsOverlaySkin {
+      mod_id: mod_id.to_string(),
+      vpk_names: Vec::new(),
+    }
+  }
+
+  fn apply(&self, profile: Option<&str>, skins: &[SquadsOverlaySkin]) -> SquadsOverlayOutcome {
+    apply(
+      &self.game,
+      &self.record,
+      profile,
+      SquadsOverlayMap::Start,
+      skins,
+    )
+    .unwrap()
+  }
+
+  fn overlay(&self, profile: Option<&str>) -> PathBuf {
+    overlay_path(&self.game, profile, SquadsOverlayMap::Start).unwrap()
+  }
+
+  fn files(&self) -> BTreeMap<PathBuf, Vec<u8>> {
+    fn walk(dir: &Path, out: &mut BTreeMap<PathBuf, Vec<u8>>) {
+      for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+          walk(&path, out);
+        } else {
+          out.insert(path.clone(), fs::read(&path).unwrap());
+        }
+      }
+    }
+    let mut out = BTreeMap::new();
+    walk(self._temp.path(), &mut out);
+    out.retain(|path, _| !path.starts_with(self.record.parent().unwrap()));
+    out
+  }
+}
+
+fn refused(reason: SquadsOverlayRefusal) -> SquadsOverlayOutcome {
+  SquadsOverlayOutcome::Refused { reason }
+}
+
+const HERO: &[(&str, &[u8])] = &[
+  ("models/heroes/hero/hero.vmdl_c", b"model"),
+  ("materials/heroes/hero/skin.vmat_c", b"material"),
+  ("panorama/images/heroes/hero_card.png", b"card"),
+  ("panorama/layout/hud.vxml_c", b"layout"),
+  ("sounds/hero/voice.vsnd_c", b"voice"),
+];
+
+#[test]
+fn applies_only_cosmetic_files_with_the_map_intact() {
+  let fixture = fixture();
+  let skin = fixture.skin(Some("profile_a"), "100", HERO);
+
+  assert_eq!(
+    fixture.apply(Some("profile_a"), &[skin]),
+    SquadsOverlayOutcome::Applied
+  );
+
+  let overlay = VpkArchive::open(&fixture.overlay(Some("profile_a"))).unwrap();
+  let mut entries = overlay.list_entries();
+  entries.sort();
+  assert_eq!(
+    entries,
+    [
+      "maps/start/world.vwrld_c",
+      "materials/heroes/hero/skin.vmat_c",
+      "materials/map/floor.vmat_c",
+      "models/heroes/hero/hero.vmdl_c",
+      "panorama/images/heroes/hero_card.png",
+    ]
+  );
+  for (path, bytes) in MAP_FILES {
+    assert_eq!(overlay.extract_entry(path).unwrap(), *bytes);
+  }
+}
+
+#[test]
+fn unchanged_skins_do_not_rewrite_the_overlay() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  assert_eq!(
+    fixture.apply(None, std::slice::from_ref(&skin)),
+    SquadsOverlayOutcome::Applied
+  );
+  let overlay = fixture.overlay(None);
+  let written = fs::metadata(&overlay).unwrap().modified().unwrap();
+
+  assert_eq!(
+    fixture.apply(None, std::slice::from_ref(&skin)),
+    SquadsOverlayOutcome::Unchanged
+  );
+  assert_eq!(fs::metadata(&overlay).unwrap().modified().unwrap(), written);
+
+  fs::remove_file(&overlay).unwrap();
+  assert_eq!(fixture.apply(None, &[skin]), SquadsOverlayOutcome::Applied);
+}
+
+#[test]
+fn refuses_a_skin_that_overlaps_a_map_file() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", &[("materials/map/floor.vmat_c", b"other")]);
+
+  assert_eq!(
+    fixture.apply(None, &[skin]),
+    refused(SquadsOverlayRefusal::MapOverlap {
+      path: "materials/map/floor.vmat_c".into()
+    })
+  );
+  assert!(!fixture.overlay(None).exists());
+}
+
+#[test]
+fn refuses_two_skins_shipping_the_same_file() {
+  let fixture = fixture();
+  let first = fixture.skin(None, "100", HERO);
+  let second = fixture.skin(None, "200", &[("models/heroes/hero/hero.vmdl_c", b"other")]);
+
+  assert_eq!(
+    fixture.apply(None, &[first, second]),
+    refused(SquadsOverlayRefusal::SkinCollision {
+      path: "models/heroes/hero/hero.vmdl_c".into()
+    })
+  );
+}
+
+#[test]
+fn refuses_a_skin_that_is_not_on_disk() {
+  let fixture = fixture();
+  let missing = SquadsOverlaySkin {
+    mod_id: "300".into(),
+    vpk_names: Vec::new(),
+  };
+  assert_eq!(
+    fixture.apply(None, &[missing]),
+    refused(SquadsOverlayRefusal::MissingSkin {
+      mod_id: "300".into()
+    })
+  );
+
+  let skin = fixture.skin(None, "100", HERO);
+  let wrong_variant = SquadsOverlaySkin {
+    vpk_names: vec!["other.vpk".into()],
+    ..skin
+  };
+  assert_eq!(
+    fixture.apply(None, &[wrong_variant]),
+    refused(SquadsOverlayRefusal::MissingSkin {
+      mod_id: "100".into()
+    })
+  );
+}
+
+#[test]
+fn rejects_unsafe_mod_ids_and_vpk_names() {
+  let fixture = fixture();
+  let traversal = SquadsOverlaySkin {
+    mod_id: "../100".into(),
+    vpk_names: Vec::new(),
+  };
+  assert!(
+    apply(
+      &fixture.game,
+      &fixture.record,
+      None,
+      SquadsOverlayMap::Start,
+      &[traversal]
+    )
+    .is_err()
+  );
+  let name = SquadsOverlaySkin {
+    mod_id: "100".into(),
+    vpk_names: vec!["../skin.vpk".into()],
+  };
+  assert!(
+    apply(
+      &fixture.game,
+      &fixture.record,
+      None,
+      SquadsOverlayMap::Start,
+      &[name]
+    )
+    .is_err()
+  );
+}
+
+#[test]
+fn writes_only_the_overlay_of_a_supported_profile() {
+  let fixture = fixture();
+  let skin = fixture.skin(Some("profile_a"), "100", HERO);
+  for profile in ["maps", "../x", "profile_a/b", "server_1", "profile_", ""] {
+    assert_eq!(
+      fixture.apply(Some(profile), std::slice::from_ref(&skin)),
+      refused(SquadsOverlayRefusal::UnsupportedProfile),
+      "{profile}"
+    );
+  }
+
+  let before = fixture.files();
+  assert_eq!(
+    fixture.apply(Some("profile_a"), &[skin]),
+    SquadsOverlayOutcome::Applied
+  );
+  let after = fixture.files();
+  let added: Vec<&PathBuf> = after
+    .keys()
+    .filter(|path| !before.contains_key(*path))
+    .collect();
+  assert_eq!(added, [&fixture.overlay(Some("profile_a"))]);
+  assert!(
+    before
+      .iter()
+      .all(|(path, bytes)| after.get(path) == Some(bytes))
+  );
+  assert!(
+    fixture
+      .overlay(Some("profile_a"))
+      .ends_with("game/citadel/addons/profile_a/maps/start.vpk")
+  );
+}
+
+#[test]
+fn removes_only_recorded_overlay_files() {
+  let fixture = fixture();
+  let skin = fixture.skin(Some("profile_a"), "100", HERO);
+  assert_eq!(
+    fixture.apply(Some("profile_a"), &[skin]),
+    SquadsOverlayOutcome::Applied
+  );
+
+  // Not written by DMM, and paths outside the overlay folders.
+  let foreign = fixture.overlay(None);
+  pack(&foreign, MAP_FILES);
+  let original = original_map(&fixture.game, SquadsOverlayMap::Start);
+  let mut record = Record::load(&fixture.record).unwrap();
+  record.overlays.insert(original.clone(), None);
+  record.overlays.insert(
+    addons_dir(&fixture.game).join("maps").join("other.vpk"),
+    None,
+  );
+  record.save(&fixture.record).unwrap();
+  let other = addons_dir(&fixture.game).join("maps").join("other.vpk");
+  fs::write(&other, b"other").unwrap();
+
+  assert_eq!(
+    remove_all(&fixture.game, &fixture.record).unwrap(),
+    SquadsOverlayOutcome::Removed
+  );
+  assert!(!fixture.overlay(Some("profile_a")).exists());
+  assert!(!addons_dir(&fixture.game).join("profile_a/maps").exists());
+  assert!(foreign.exists() && other.exists() && original.exists());
+  assert_eq!(
+    remove_all(&fixture.game, &fixture.record).unwrap(),
+    SquadsOverlayOutcome::Unchanged
+  );
+}
+
+#[test]
+fn an_overlay_restored_from_a_backup_is_swept_again() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  fixture.apply(None, &[skin]);
+  let overlay = fixture.overlay(None);
+  let bytes = fs::read(&overlay).unwrap();
+  remove_all(&fixture.game, &fixture.record).unwrap();
+
+  fs::create_dir_all(overlay.parent().unwrap()).unwrap();
+  fs::write(&overlay, bytes).unwrap();
+  assert_eq!(
+    remove_all(&fixture.game, &fixture.record).unwrap(),
+    SquadsOverlayOutcome::Removed
+  );
+}
+
+#[test]
+fn an_overlay_of_an_updated_map_is_removed() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  fixture.apply(None, std::slice::from_ref(&skin));
+  let status =
+    |fixture: &Fixture| status(&fixture.game, &fixture.record, SquadsOverlayMap::Start).unwrap();
+  assert_eq!(
+    status(&fixture),
+    SquadsOverlayStatus {
+      installed: true,
+      stale: false
+    }
+  );
+
+  // The game update now ships one of the skin's files, so no rebuild is possible.
+  pack(
+    &original_map(&fixture.game, SquadsOverlayMap::Start),
+    &[("models/heroes/hero/hero.vmdl_c", b"map model")],
+  );
+  assert!(status(&fixture).stale);
+  assert_eq!(
+    fixture.apply(None, &[skin]),
+    refused(SquadsOverlayRefusal::MapOverlap {
+      path: "models/heroes/hero/hero.vmdl_c".into()
+    })
+  );
+  assert!(!fixture.overlay(None).exists());
+  assert!(!status(&fixture).installed);
+}
+
+#[test]
+fn switching_profile_removes_the_other_profiles_overlay() {
+  let fixture = fixture();
+  let a = fixture.skin(Some("profile_a"), "100", HERO);
+  fixture.apply(Some("profile_a"), &[a]);
+  let b = fixture.skin(None, "100", HERO);
+
+  assert_eq!(fixture.apply(None, &[b]), SquadsOverlayOutcome::Applied);
+  assert!(!fixture.overlay(Some("profile_a")).exists());
+  assert!(fixture.overlay(None).exists());
+}
+
+#[test]
+fn an_empty_skin_list_removes_the_overlay() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  fixture.apply(None, &[skin]);
+  assert_eq!(fixture.apply(None, &[]), SquadsOverlayOutcome::Removed);
+  assert!(!fixture.overlay(None).exists());
+}
+
+#[cfg(windows)]
+#[test]
+fn an_overlay_the_game_holds_open_is_deferred() {
+  use std::os::windows::fs::OpenOptionsExt;
+
+  let fixture = fixture();
+  let first = fixture.skin(None, "100", HERO);
+  fixture.apply(None, std::slice::from_ref(&first));
+  let overlay = fixture.overlay(None);
+  let bytes = fs::read(&overlay).unwrap();
+  let second = fixture.skin(
+    None,
+    "200",
+    &[("models/heroes/other/other.vmdl_c", b"other")],
+  );
+
+  let held = fs::OpenOptions::new()
+    .read(true)
+    .share_mode(0)
+    .open(&overlay)
+    .unwrap();
+  assert_eq!(
+    fixture.apply(None, &[first.clone(), second.clone()]),
+    SquadsOverlayOutcome::Deferred
+  );
+  assert_eq!(
+    remove_all(&fixture.game, &fixture.record).unwrap(),
+    SquadsOverlayOutcome::Deferred
+  );
+  drop(held);
+  assert_eq!(fs::read(&overlay).unwrap(), bytes);
+  assert!(!overlay.with_file_name(TEMP_FILE).exists());
+
+  assert_eq!(
+    fixture.apply(None, &[first, second]),
+    SquadsOverlayOutcome::Applied
+  );
+}
+
+/// The game opens the file after the probe but before the rename.
+#[cfg(windows)]
+#[test]
+fn install_reports_a_destination_opened_after_the_probe() {
+  use std::os::windows::fs::OpenOptionsExt;
+
+  let temp = tempfile::tempdir().unwrap();
+  let destination = temp.path().join("maps").join("start.vpk");
+  fs::create_dir_all(destination.parent().unwrap()).unwrap();
+  fs::write(&destination, b"old").unwrap();
+  let built = temp.path().join("built.vpk");
+  fs::write(&built, b"new").unwrap();
+
+  // A reader that shares reads, as a game streaming a map would.
+  let held = fs::OpenOptions::new()
+    .read(true)
+    .share_mode(1)
+    .open(&destination)
+    .unwrap();
+  assert!(!install(&built, &destination).unwrap());
+  drop(held);
+  assert_eq!(fs::read(&destination).unwrap(), b"old");
+  assert!(!destination.with_file_name(TEMP_FILE).exists());
+}
+
+#[test]
+fn finds_the_profile_the_game_mounted() {
+  let paths = |list: &[&str]| list.iter().map(ToString::to_string).collect::<Vec<_>>();
+  assert_eq!(mounted_profile(&paths(&["citadel/addons"])), Some(None));
+  assert_eq!(
+    mounted_profile(&paths(&[
+      "citadel/addons/server_1",
+      "citadel/addons/profile_a",
+      "citadel/addons2/profile_a",
+    ])),
+    Some(Some("profile_a".into()))
+  );
+  assert_eq!(mounted_profile(&paths(&["citadel/addons/server_1"])), None);
+  assert_eq!(mounted_profile(&paths(&["citadel/addons/maps"])), None);
+  assert_eq!(
+    mounted_profile(&paths(&["citadel/addons2/profile_a"])),
+    None
+  );
+  assert_eq!(mounted_profile(&[]), None);
+}

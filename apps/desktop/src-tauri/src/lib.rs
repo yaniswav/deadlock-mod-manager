@@ -41,6 +41,7 @@ pub use mod_manager::vdata_history::encode_history_index;
 pub mod proxy;
 mod reports;
 pub mod runtime_environment;
+mod squads_overlay;
 mod staged_files;
 mod state_file;
 mod steam_user;
@@ -459,6 +460,9 @@ pub fn run() {
       hero_detector::clear_vpk_entry_cache,
       commands::vpk::check_addons_exist,
       commands::vpk::analyze_local_addons,
+      squads_overlay::apply_squads_overlay,
+      squads_overlay::remove_squads_overlays,
+      squads_overlay::get_squads_overlay_status,
       commands::foundry::foundry_analyze_vpk,
       commands::foundry::foundry_analyze_default_hero,
       commands::foundry::foundry_resolve_mod_vpk,
