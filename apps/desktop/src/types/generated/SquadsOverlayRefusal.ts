@@ -5,6 +5,7 @@ export type SquadsOverlayRefusal =
   | { kind: "skinCollision"; path: string }
   | { kind: "missingSkin"; modId: string }
   | { kind: "originalChanged" }
+  | { kind: "foreignFile" }
   | { kind: "unsupportedProfile" }
   | { kind: "gameNotRunning" }
   | { kind: "tooLarge" };

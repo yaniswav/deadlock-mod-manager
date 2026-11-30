@@ -17,8 +17,9 @@ const COSMETIC_PREFIXES: [&str; 4] = [
   "panorama/images/heroes/",
 ];
 
-/// `pack_directory` holds the whole archive in memory twice while writing it.
-const MAX_SKIN_BYTES: u64 = 1 << 30;
+/// `pack_directory` holds the whole archive in memory twice while writing it,
+/// next to a running game. The `tooLarge` refusal text names this cap.
+const MAX_SKIN_BYTES: u64 = 384 << 20;
 
 pub(super) enum BuildError {
   Refused(SquadsOverlayRefusal),
@@ -60,20 +61,11 @@ pub(super) fn build_overlay(
   let map = open(original)?;
   let map_entries = map.list_entries();
   let map_keys: HashSet<String> = map_entries.iter().map(|path| entry_key(path)).collect();
-  let tree = work.join("tree");
 
-  let extracted = map
-    .extract_all_to(&tree)
-    .map_err(|error| failed(format!("Could not unpack the map: {error}")))?;
-  if extracted != map_entries.len() || map_keys.len() != map_entries.len() {
-    return Err(failed(format!(
-      "The map has {} entries but only {extracted} unpack to distinct files",
-      map_entries.len()
-    )));
-  }
-
+  // Every skin is checked from its directory before anything is unpacked.
   let mut skin_keys = HashSet::new();
   let mut skin_bytes = 0u64;
+  let mut selections = Vec::new();
   for skin in skins {
     let archive = open(skin)?;
     let mut selected = Vec::new();
@@ -92,8 +84,26 @@ pub(super) fn build_overlay(
           path: key,
         }));
       }
+      skin_bytes += archive.entry_size(&entry).unwrap_or(0);
       selected.push(entry);
     }
+    selections.push((skin, archive, selected));
+  }
+  if skin_bytes > MAX_SKIN_BYTES {
+    return Err(BuildError::Refused(SquadsOverlayRefusal::TooLarge));
+  }
+
+  let tree = work.join("tree");
+  let extracted = map
+    .extract_all_to(&tree)
+    .map_err(|error| failed(format!("Could not unpack the map: {error}")))?;
+  if extracted != map_entries.len() || map_keys.len() != map_entries.len() {
+    return Err(failed(format!(
+      "The map has {} entries but only {extracted} unpack to distinct files",
+      map_entries.len()
+    )));
+  }
+  for (skin, archive, selected) in selections {
     let written = archive
       .extract_entries_to(&tree, &selected)
       .map_err(|error| failed(format!("Could not unpack {}: {error}", skin.display())))?;
@@ -102,14 +112,6 @@ pub(super) fn build_overlay(
         "{} has entries that cannot be unpacked safely",
         skin.display()
       )));
-    }
-    skin_bytes += selected
-      .iter()
-      .filter_map(|entry| std::fs::metadata(tree.join(entry)).ok())
-      .map(|metadata| metadata.len())
-      .sum::<u64>();
-    if skin_bytes > MAX_SKIN_BYTES {
-      return Err(BuildError::Refused(SquadsOverlayRefusal::TooLarge));
     }
   }
 

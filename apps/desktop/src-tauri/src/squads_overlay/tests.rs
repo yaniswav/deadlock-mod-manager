@@ -160,6 +160,186 @@ fn unchanged_skins_do_not_rewrite_the_overlay() {
 }
 
 #[test]
+fn a_skin_updated_in_place_rebuilds_the_overlay() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  assert_eq!(
+    fixture.apply(None, std::slice::from_ref(&skin)),
+    SquadsOverlayOutcome::Applied
+  );
+
+  fixture.skin(
+    None,
+    "100",
+    &[("models/heroes/hero/hero.vmdl_c", b"new model, longer")],
+  );
+  assert_eq!(fixture.apply(None, &[skin]), SquadsOverlayOutcome::Applied);
+  let overlay = VpkArchive::open(&fixture.overlay(None)).unwrap();
+  assert_eq!(
+    overlay
+      .extract_entry("models/heroes/hero/hero.vmdl_c")
+      .unwrap(),
+    b"new model, longer"
+  );
+  assert!(!overlay.contains_entry("materials/heroes/hero/skin.vmat_c"));
+}
+
+#[test]
+fn a_game_update_that_keeps_skins_apart_rebuilds_the_overlay() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  fixture.apply(None, std::slice::from_ref(&skin));
+
+  let updated: &[(&str, &[u8])] = &[
+    ("maps/start/world.vwrld_c", b"updated world"),
+    ("materials/map/wall.vmat_c", b"wall"),
+  ];
+  pack(
+    &original_map(&fixture.game, SquadsOverlayMap::Start),
+    updated,
+  );
+  assert_eq!(fixture.apply(None, &[skin]), SquadsOverlayOutcome::Applied);
+  let overlay = VpkArchive::open(&fixture.overlay(None)).unwrap();
+  for (path, bytes) in updated {
+    assert_eq!(overlay.extract_entry(path).unwrap(), *bytes);
+  }
+  assert!(!overlay.contains_entry("materials/map/floor.vmat_c"));
+}
+
+#[test]
+fn a_refused_build_is_not_redone_until_a_skin_changes() {
+  let fixture = fixture();
+  let first = fixture.skin(None, "100", HERO);
+  let second = fixture.skin(None, "200", &[("models/heroes/hero/hero.vmdl_c", b"other")]);
+  let skins = [first, second];
+  let collision = refused(SquadsOverlayRefusal::SkinCollision {
+    path: "models/heroes/hero/hero.vmdl_c".into(),
+  });
+  assert_eq!(fixture.apply(None, &skins), collision);
+
+  // A cached outcome comes back as recorded, so this one proves no rebuild ran.
+  let mut record = Record::load(&fixture.record).unwrap();
+  let (fingerprint, _) = record.failed_build.clone().unwrap();
+  record.failed_build = Some((fingerprint, Ok(SquadsOverlayRefusal::TooLarge)));
+  record.save(&fixture.record).unwrap();
+  assert_eq!(
+    fixture.apply(None, &skins),
+    refused(SquadsOverlayRefusal::TooLarge)
+  );
+  assert!(!fixture.overlay(None).exists());
+
+  fixture.skin(
+    None,
+    "200",
+    &[("models/heroes/other/other.vmdl_c", b"other")],
+  );
+  assert_eq!(fixture.apply(None, &skins), SquadsOverlayOutcome::Applied);
+  assert_eq!(Record::load(&fixture.record).unwrap().failed_build, None);
+}
+
+#[test]
+fn a_removal_lets_a_refused_build_run_again() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", &[("materials/map/floor.vmat_c", b"other")]);
+  fixture.apply(None, std::slice::from_ref(&skin));
+  assert!(
+    Record::load(&fixture.record)
+      .unwrap()
+      .failed_build
+      .is_some()
+  );
+
+  remove_all(&fixture.game, &fixture.record).unwrap();
+  assert_eq!(Record::load(&fixture.record).unwrap().failed_build, None);
+}
+
+#[test]
+fn never_overwrites_a_map_file_dmm_did_not_write() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  let foreign = fixture.overlay(None);
+  pack(&foreign, MAP_FILES);
+  let bytes = fs::read(&foreign).unwrap();
+
+  assert_eq!(
+    fixture.apply(None, std::slice::from_ref(&skin)),
+    refused(SquadsOverlayRefusal::ForeignFile)
+  );
+  remove_all(&fixture.game, &fixture.record).unwrap();
+  assert_eq!(fs::read(&foreign).unwrap(), bytes);
+}
+
+#[test]
+fn removal_sweeps_build_folders_a_crash_left() {
+  let fixture = fixture();
+  let leftover = work_root(&fixture.record).join(format!("{WORK_PREFIX}crashed"));
+  fs::create_dir_all(leftover.join("tree")).unwrap();
+  fs::write(leftover.join("tree").join("big.vpk"), b"data").unwrap();
+  let unrelated = work_root(&fixture.record).join("keep");
+  fs::create_dir_all(&unrelated).unwrap();
+
+  remove_all(&fixture.game, &fixture.record).unwrap();
+  assert!(!leftover.exists());
+  assert!(unrelated.exists());
+
+  let skin = fixture.skin(None, "100", HERO);
+  fixture.apply(None, &[skin]);
+  let builds = fs::read_dir(work_root(&fixture.record))
+    .unwrap()
+    .filter(|entry| {
+      entry
+        .as_ref()
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .starts_with(WORK_PREFIX)
+    })
+    .count();
+  assert_eq!(builds, 0);
+}
+
+#[test]
+fn removal_goes_on_past_a_path_it_cannot_remove() {
+  let fixture = fixture();
+  let skin = fixture.skin(Some("profile_a"), "100", HERO);
+  fixture.apply(Some("profile_a"), &[skin]);
+  // Recorded and sorted first, but a folder: removing it fails.
+  let blocked = fixture.overlay(None);
+  fs::create_dir_all(&blocked).unwrap();
+  let mut record = Record::load(&fixture.record).unwrap();
+  record.overlays.insert(blocked.clone(), None);
+  record.save(&fixture.record).unwrap();
+
+  assert!(remove_all(&fixture.game, &fixture.record).is_err());
+  assert!(blocked.is_dir());
+  assert!(!fixture.overlay(Some("profile_a")).exists());
+  assert_eq!(
+    Record::load(&fixture.record).unwrap().overlays[&fixture.overlay(Some("profile_a"))],
+    None
+  );
+}
+
+#[test]
+fn a_download_whose_vpks_are_still_in_the_mod_store_is_missing() {
+  let fixture = fixture();
+  let store = fixture.record.with_file_name("mods").join("100");
+  pack(&store.join("extracted").join("a").join("skin.vpk"), HERO);
+  pack(&store.join("extracted").join("b").join("skin.vpk"), HERO);
+  let skin = SquadsOverlaySkin {
+    mod_id: "100".into(),
+    vpk_names: vec!["skin.vpk".into()],
+  };
+
+  assert_eq!(
+    fixture.apply(None, &[skin]),
+    refused(SquadsOverlayRefusal::MissingSkin {
+      mod_id: "100".into()
+    })
+  );
+  assert!(!fixture.overlay(None).exists());
+}
+
+#[test]
 fn refuses_a_skin_that_overlaps_a_map_file() {
   let fixture = fixture();
   let skin = fixture.skin(None, "100", &[("materials/map/floor.vmat_c", b"other")]);
@@ -443,6 +623,33 @@ fn install_reports_a_destination_opened_after_the_probe() {
   let held = fs::OpenOptions::new()
     .read(true)
     .share_mode(1)
+    .open(&destination)
+    .unwrap();
+  assert!(!install(&built, &destination).unwrap());
+  drop(held);
+  assert_eq!(fs::read(&destination).unwrap(), b"old");
+  assert!(!destination.with_file_name(TEMP_FILE).exists());
+}
+
+/// A rename succeeds over a reader that shares delete access, so install must
+/// probe again rather than rely on the rename failing.
+#[cfg(windows)]
+#[test]
+fn install_leaves_a_destination_held_with_shared_delete() {
+  use std::os::windows::fs::OpenOptionsExt;
+  const FILE_SHARE_READ: u32 = 1;
+  const FILE_SHARE_DELETE: u32 = 4;
+
+  let temp = tempfile::tempdir().unwrap();
+  let destination = temp.path().join("maps").join("start.vpk");
+  fs::create_dir_all(destination.parent().unwrap()).unwrap();
+  fs::write(&destination, b"old").unwrap();
+  let built = temp.path().join("built.vpk");
+  fs::write(&built, b"new").unwrap();
+
+  let held = fs::OpenOptions::new()
+    .read(true)
+    .share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE)
     .open(&destination)
     .unwrap();
   assert!(!install(&built, &destination).unwrap());
