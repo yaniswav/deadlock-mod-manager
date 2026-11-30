@@ -5,7 +5,7 @@ import { formatDistanceToNow } from "date-fns";
 import { useTranslation } from "react-i18next";
 import { KeyItemRow } from "@/components/builds/key-item-row";
 import { RecommendedBuildCard } from "@/components/builds/recommended-build-card";
-import { useItemCatalog } from "@/hooks/use-player-stats";
+import { useItemCatalog, useRankAssets } from "@/hooks/use-player-stats";
 import type { SmartBuildResult } from "@/hooks/use-smart-build";
 import type { RankRange } from "@/lib/stats/party";
 
@@ -13,15 +13,25 @@ interface BuildResultProps {
   result: SmartBuildResult;
   heroName: string;
   rankRange: RankRange;
+  /** Whether the page has a rank range picker to widen the search with. */
+  canWidenRange: boolean;
 }
 
 export const BuildResult = ({
   result,
   heroName,
   rankRange,
+  canWidenRange,
 }: BuildResultProps) => {
   const { t } = useTranslation();
   const { itemsById } = useItemCatalog();
+  const rankAssets = useRankAssets().data?.data ?? [];
+  const tierName = (tier: number) =>
+    rankAssets.find((asset) => asset.tier === tier)?.name ?? String(tier);
+  const ranks = rankRange && {
+    from: tierName(rankRange.minTier),
+    to: tierName(rankRange.maxTier),
+  };
 
   const retry = (
     <Button onClick={result.refetch} size='sm' variant='outline'>
@@ -62,7 +72,7 @@ export const BuildResult = ({
             {result.fetchedAt !== null && (
               <p className='text-muted-foreground text-xs'>
                 {t(
-                  result.isStale ? "smartBuilds.stale" : "smartBuilds.updated",
+                  result.isStale ? "stats.offlineData" : "smartBuilds.updated",
                   {
                     ago: formatDistanceToNow(result.fetchedAt, {
                       addSuffix: true,
@@ -71,7 +81,14 @@ export const BuildResult = ({
                 )}
               </p>
             )}
-            {result.hasReservoir && result.pick === null ? (
+            {result.pick ? (
+              <RecommendedBuildCard
+                authorName={result.authorName}
+                key={result.pick.build.hero_build.hero_build_id}
+                keyCount={result.keyItems.length}
+                pick={result.pick}
+              />
+            ) : result.hasReservoir ? (
               <div className='flex flex-col items-start gap-3'>
                 <p className='text-sm' role='alert'>
                   {t("smartBuilds.error")}
@@ -79,13 +96,19 @@ export const BuildResult = ({
                 {retry}
               </div>
             ) : (
-              <RecommendedBuildCard
-                allRanks={rankRange === null}
-                authorName={result.authorName}
-                key={result.pick?.build.hero_build.hero_build_id}
-                keyCount={result.keyItems.length}
-                pick={result.pick}
-              />
+              <section className='flex flex-col gap-2'>
+                <h2 className='font-semibold text-sm'>
+                  {t("smartBuilds.build.heading")}
+                </h2>
+                <p className='text-muted-foreground text-sm'>
+                  {ranks
+                    ? t("smartBuilds.build.noReservoir", ranks)
+                    : t("smartBuilds.build.noReservoirAllRanks")}
+                  {ranks &&
+                    canWidenRange &&
+                    ` ${t("smartBuilds.build.widenRange")}`}
+                </p>
+              </section>
             )}
             <section className='flex flex-col gap-3'>
               <h2 className='font-semibold text-sm'>
@@ -119,12 +142,9 @@ export const BuildResult = ({
               )}
             </section>
             <p className='border-border/60 border-t pt-3 text-muted-foreground text-xs leading-relaxed'>
-              {t(
-                rankRange === null
-                  ? "smartBuilds.disclaimerAllRanks"
-                  : "smartBuilds.disclaimer",
-                { hero: heroName },
-              )}
+              {ranks
+                ? t("smartBuilds.disclaimer", { hero: heroName, ...ranks })
+                : t("smartBuilds.disclaimerAllRanks", { hero: heroName })}
             </p>
           </>
         );

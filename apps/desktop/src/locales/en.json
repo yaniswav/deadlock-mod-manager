@@ -9482,14 +9482,15 @@
     "error": "Couldn’t load build stats from deadlock-api.",
     "retry": "Try again",
     "updated": "Updated {{ago}}",
-    "stale": "Offline: showing data from {{ago}}",
-    "disclaimer": "Based on what {{hero}} players buy in matches at this rank over the last 30 days. It shows what players buy, not proof of what wins.",
+    "disclaimer": "Based on what {{hero}} players buy in matches at ranks {{from}} to {{to}} over the last 30 days. It shows what players buy, not proof of what wins.",
     "disclaimerAllRanks": "Based on what {{hero}} players buy in matches at all ranks over the last 30 days. It shows what players buy, not proof of what wins.",
     "live": {
       "title_zero": "Match in progress: fill in your hero.",
       "title_one": "Match in progress: fill in the heroes seen so far ({{count}} enemy).",
       "title_other": "Match in progress: fill in the heroes seen so far ({{count}} enemies).",
-      "fill": "Fill in"
+      "fill": "Fill in",
+      "unrecognised_one": "{{count}} enemy hero wasn’t recognised, so this advice leaves it out.",
+      "unrecognised_other": "{{count}} enemy heroes weren’t recognised, so this advice leaves them out."
     },
     "build": {
       "heading": "Recommended build",
@@ -9503,15 +9504,16 @@
       "covers": "Has {{count}} of the {{total}} key items",
       "updated": "Version {{version}}, updated {{date}}",
       "howTo": "In game, open the shop (B), choose Browse Builds and paste the ID.",
-      "noReservoir": "Not enough matches with a known build at this rank. Try a wider rank range.",
+      "noReservoir": "Not enough matches with a known build at ranks {{from}} to {{to}}.",
+      "widenRange": "Try a wider rank range.",
       "noReservoirAllRanks": "Not enough recent matches with a known build for this hero.",
-      "noSignal": "No item stands out against this team, so this is the build with the best win rate among the 10 most played."
+      "noSignal": "This is the build with the best win rate among the most played builds."
     },
     "items": {
       "heading": "Key items",
-      "reason": "Bought {{factor}}× as often against {{enemy}}",
+      "reason": "Bought {{factor}}× as often against {{enemy}} as in other matches",
       "inBuild": "In this build",
-      "toAdd": "Add to the build",
+      "notInBuild": "Not in this build",
       "none": "No item stands out against this team.",
       "traits": {
         "antiBullet": "Counters bullets",

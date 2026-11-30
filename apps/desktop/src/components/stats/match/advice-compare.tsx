@@ -91,7 +91,7 @@ export const AdviceCompare = ({
           <>
             {result.isStale && result.fetchedAt !== null && (
               <p className='text-muted-foreground text-xs'>
-                {t("smartBuilds.stale", {
+                {t("stats.offlineData", {
                   ago: formatDistanceToNow(result.fetchedAt, {
                     addSuffix: true,
                   }),

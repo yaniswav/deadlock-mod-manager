@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { DeadlockHero } from "@/lib/deadlock-api";
 import type { LiveBoard } from "@/lib/stats/live-view";
 import type { LiveScoreboardPlayer } from "@/types/generated/LiveScoreboardPlayer";
-import { applyPrefill, livePrefill } from "./live-prefill";
+import { applyPrefill, livePrefill, unrecognisedEnemies } from "./live-prefill";
 
 const hero = (id: number, name: string): DeadlockHero => ({
   id,
@@ -137,6 +137,23 @@ describe("livePrefill", () => {
       prefill(live([player(null, { isLocal: true })], [player(13)])),
     ).toEqual({ heroId: null, enemyIds: [13] });
     expect(prefill(live([player(null, { isLocal: true })], []))).toBeNull();
+  });
+});
+
+describe("unrecognisedEnemies", () => {
+  it("counts enemies whose hero the catalog cannot match, not those still picking", () => {
+    const board = live(
+      [player(63, { isLocal: true }), player(null, { heroName: "Unknown" })],
+      [
+        player(13),
+        player(null, { heroName: "Haze" }),
+        player(null, { heroName: "Unknown" }),
+        player(99),
+        player(null),
+      ],
+    ).board;
+    if (!board) throw new Error("fixture has a board");
+    expect(unrecognisedEnemies(board, heroesById, heroByName)).toBe(2);
   });
 });
 

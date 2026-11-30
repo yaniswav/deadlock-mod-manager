@@ -1,14 +1,20 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { BuildResult } from "@/components/builds/build-result";
 import { useHeroCatalog } from "@/hooks/use-player-stats";
 import { useSmartBuild } from "@/hooks/use-smart-build";
-import { boardPrefill } from "@/lib/smart-builds/live-prefill";
-import { DEFAULT_RANK_RANGE } from "@/lib/smart-builds/match-advice";
+import { useBuildsPage } from "@/lib/smart-builds/builds-page";
+import {
+  boardPrefill,
+  unrecognisedEnemies,
+} from "@/lib/smart-builds/live-prefill";
 import type { LiveScoreboard } from "@/types/generated/LiveScoreboard";
 
-/** The Builds page's advice for the local hero against the enemies on the board. */
+/** The Builds page's advice, at its rank range, for the local hero against the enemies on the board. */
 export const LiveBuildAdvice = ({ board }: { board: LiveScoreboard }) => {
+  const { t } = useTranslation();
   const { heroesById, heroByName } = useHeroCatalog();
+  const rankRange = useBuildsPage((state) => state.rankRange);
   const prefill = boardPrefill(board, heroesById, heroByName);
   const heroId = prefill?.heroId ?? null;
   // A new array every poll; the joined ids keep the key item and build memos stable.
@@ -20,15 +26,24 @@ export const LiveBuildAdvice = ({ board }: { board: LiveScoreboard }) => {
   const result = useSmartBuild({
     heroId,
     enemyIds,
-    rankRange: DEFAULT_RANK_RANGE,
+    rankRange,
   });
   if (heroId === null || result.status === "idle") return null;
+  const unrecognised = unrecognisedEnemies(board, heroesById, heroByName);
 
   return (
-    <BuildResult
-      heroName={heroesById.get(heroId)?.name ?? ""}
-      rankRange={DEFAULT_RANK_RANGE}
-      result={result}
-    />
+    <div className='flex flex-col gap-2'>
+      {unrecognised > 0 && (
+        <p className='text-muted-foreground text-xs'>
+          {t("smartBuilds.live.unrecognised", { count: unrecognised })}
+        </p>
+      )}
+      <BuildResult
+        canWidenRange={false}
+        heroName={heroesById.get(heroId)?.name ?? ""}
+        rankRange={rankRange}
+        result={result}
+      />
+    </div>
   );
 };
