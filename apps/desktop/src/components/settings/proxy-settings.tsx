@@ -23,6 +23,7 @@ import { useMutation } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useUnappliedDrafts } from "@/lib/performance/editor/unapplied-drafts";
 import { syncProxyConfigToBackend } from "@/lib/proxy";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -79,6 +80,10 @@ export const ProxySettings = () => {
     () => !isEqual(draft, proxyConfig),
     [draft, proxyConfig],
   );
+  useEffect(() => {
+    useUnappliedDrafts.setState({ proxyUnsaved: dirty });
+    return () => useUnappliedDrafts.setState({ proxyUnsaved: false });
+  }, [dirty]);
   const validation = useMemo(() => validate(draft), [draft]);
 
   const update = (updates: Partial<ProxyConfig>) =>
