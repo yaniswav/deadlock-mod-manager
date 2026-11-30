@@ -7,11 +7,13 @@ import type { HotSwapSkin } from "./hot-swap-skins";
 const applied: string[][] = [];
 let removals = 0;
 let unavailable = new Set<string>();
+let duringApply = () => {};
 
 mock.module("@/lib/store", () => ({
   usePersistedStore: {
     getState: () => ({
       gamePath: "game",
+      hotSwapEnabled: true,
       localMods: ["a", "b"].map((remoteId) => ({
         remoteId,
         status: ModStatus.Installed,
@@ -24,6 +26,7 @@ mock.module("./next-match-commands", () => ({
     skins: SquadsOverlaySkin[],
   ): Promise<SquadsOverlayOutcome> => {
     applied.push(skins.map((skin) => skin.modId));
+    duringApply();
     const missing = skins.find((skin) => unavailable.has(skin.modId));
     return missing
       ? {
@@ -32,6 +35,7 @@ mock.module("./next-match-commands", () => ({
         }
       : { status: skins.length > 0 ? "applied" : "removed" };
   },
+  removalCount: () => removals,
   removeSquadsOverlays: async (): Promise<SquadsOverlayOutcome> => {
     removals++;
     return { status: "removed" };
@@ -71,6 +75,7 @@ describe("updateNextMatch", () => {
     applied.length = 0;
     removals = 0;
     unavailable = new Set();
+    duringApply = () => {};
     useSquadActivity.setState({ events: [] });
     useHotSwapStatus.setState({ status: null });
   });
@@ -91,7 +96,7 @@ describe("updateNextMatch", () => {
     });
     expect(activity()).toEqual([
       "hotSwapApplied:Haze",
-      "hotSwapRefused:Vindicta",
+      "hotSwapSkinWaits:Vindicta",
     ]);
   });
 
@@ -103,6 +108,55 @@ describe("updateNextMatch", () => {
       removals: 1,
       activity: ["hotSwapNeedsDownload:Haze"],
     });
+    expect(useHotSwapStatus.getState().status).toEqual({
+      kind: "needsDownload",
+    });
+  });
+
+  it("shows nothing rather than an empty set when every skin is missing", async () => {
+    unavailable = new Set(["a", "b"]);
+
+    await updateNextMatch(
+      true,
+      true,
+      next([skin("Haze", "a"), skin("Vindicta", "b")]),
+    );
+
+    expect({ applied, removals, activity: activity() }).toEqual({
+      applied: [["a", "b"], ["b"]],
+      removals: 1,
+      activity: ["hotSwapSkinWaits:Haze", "hotSwapSkinWaits:Vindicta"],
+    });
+    expect(useHotSwapStatus.getState().status).toEqual({ kind: "nothing" });
+  });
+
+  it("takes its skins back out when a removal ran during the apply", async () => {
+    duringApply = () => {
+      removals++;
+    };
+
+    await updateNextMatch(true, true, next([skin("Haze", "a")]));
+
+    expect({ applied, removals, activity: activity() }).toEqual({
+      applied: [["a"]],
+      removals: 2,
+      activity: [],
+    });
+    expect(useHotSwapStatus.getState().status).toBeNull();
+  });
+
+  it("announces a skin once across rebuilds", async () => {
+    await updateNextMatch(true, true, next([skin("Haze", "a")]));
+    await updateNextMatch(
+      true,
+      true,
+      next([skin("Haze", "a"), skin("Vindicta", "b")]),
+    );
+
+    expect(activity()).toEqual([
+      "hotSwapApplied:Haze",
+      "hotSwapApplied:Vindicta",
+    ]);
   });
 
   it("only removes once the option is off", async () => {

@@ -13,6 +13,7 @@ type SquadActivityKind =
   | "deferred"
   | "hotSwapApplied"
   | "hotSwapNeedsDownload"
+  | "hotSwapSkinWaits"
   | "hotSwapRefused";
 
 export type SquadActivityEvent = {

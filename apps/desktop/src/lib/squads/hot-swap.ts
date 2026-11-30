@@ -14,6 +14,7 @@ import {
 } from "./hot-swap-skins";
 import {
   applySquadsOverlay,
+  removalCount,
   removeSquadsOverlays,
 } from "./next-match-commands";
 import { receptionSession } from "./reception";
@@ -26,6 +27,7 @@ export type HotSwapStatus =
   | { kind: "inUse" }
   | { kind: "refused"; reason: SquadsOverlayRefusal["kind"] }
   | { kind: "nothing" }
+  | { kind: "needsDownload" }
   | { kind: "failed" };
 
 /** What the latest attempt left for the next match; null before any this session. */
@@ -86,6 +88,7 @@ const recordOutcome = (
           kind: "hotSwapApplied",
           heroKey: skin.heroKey,
           memberName: memberName(skin.memberId),
+          key: `hotSwapApplied:${skin.memberId}:${skin.heroKey}:${skin.mod.remoteId}`,
         });
       }
       return;
@@ -125,16 +128,29 @@ const recordOutcome = (
   }
 };
 
-/** False while the game holds the file; a later cycle retries. A failure is logged and counts as done. */
+/** False while the game holds the file or the removal failed; a later cycle retries. */
 export const removeNextMatchSkins = async (): Promise<boolean> => {
   if (!usePersistedStore.getState().gamePath) return true;
   const outcome = await removeSquadsOverlays();
-  if (outcome?.status === "deferred") {
+  if (outcome === null) {
+    setStatus({ kind: "failed" });
+    return false;
+  }
+  if (outcome.status === "deferred") {
     setStatus({ kind: "inUse" });
     return false;
   }
-  if (outcome) setStatus(null);
+  setStatus(null);
   return true;
+};
+
+/** Takes the skins out and says why none show, unless the game still holds them. */
+const showNoSkins = async (next: NextMatchSkins | null) => {
+  if (!(await removeNextMatchSkins())) return;
+  setStatus({
+    kind:
+      (next?.skins.notDownloaded.length ?? 0) > 0 ? "needsDownload" : "nothing",
+  });
 };
 
 /**
@@ -160,22 +176,44 @@ export const updateNextMatch = async (
     }
   }
   const step = hotSwapStep(gameRunning, enabled, next?.skins.ready ?? null);
-  if (step === "remove") await removeNextMatchSkins();
+  if (step === "remove") {
+    if (enabled) await showNoSkins(next);
+    else await removeNextMatchSkins();
+    return;
+  }
   if (step !== "apply" || !next) return;
+  // A removal outside this cycle (option off, sign-out, profile switch) wins
+  // over an apply that was already under way.
+  const removalsBefore = removalCount();
+  const wanted = () =>
+    usePersistedStore.getState().hotSwapEnabled &&
+    removalCount() === removalsBefore;
+  const skinWaits = (skin: HotSwapSkin) =>
+    recordActivity({
+      kind: "hotSwapSkinWaits",
+      heroKey: skin.heroKey,
+      memberName: memberName(skin.memberId),
+      key: `hotSwapSkinWaits:${skin.memberId}:${skin.heroKey}:${skin.mod.remoteId}`,
+    });
   const manifest = readManifest(next.profileFolder);
   const shown: HotSwapSkin[] = [];
   const skins: SquadsOverlaySkin[] = [];
   for (const skin of next.skins.ready) {
     const overlay = await overlaySkin(skin, manifest);
-    if (!overlay) continue;
+    if (!overlay) {
+      skinWaits(skin);
+      continue;
+    }
     shown.push(skin);
     skins.push(overlay);
   }
+  const applyIfWanted = () =>
+    skins.length > 0 && wanted() ? applySquadsOverlay(skins) : null;
   try {
-    let outcome = await applySquadsOverlay(skins);
+    let outcome = await applyIfWanted();
     // One skin the profile cannot provide refuses the set; the others still show.
     while (
-      outcome.status === "refused" &&
+      outcome?.status === "refused" &&
       outcome.reason.kind === "missingSkin"
     ) {
       const { modId } = outcome.reason;
@@ -184,13 +222,17 @@ export const updateNextMatch = async (
       const [missing] = shown.splice(index, 1);
       skins.splice(index, 1);
       if (!missing) break;
-      recordActivity({
-        kind: "hotSwapRefused",
-        heroKey: missing.heroKey,
-        reason: "missingSkin",
-        key: `hotSwapRefused:missingSkin:${missing.memberId}:${modId}`,
-      });
-      outcome = await applySquadsOverlay(skins);
+      skinWaits(missing);
+      outcome = await applyIfWanted();
+    }
+    if (!wanted()) {
+      // Takes back what this cycle may have written after that removal.
+      if (outcome) await removeNextMatchSkins();
+      return;
+    }
+    if (!outcome) {
+      await showNoSkins(next);
+      return;
     }
     recordOutcome(outcome, shown, memberName);
   } catch (error) {

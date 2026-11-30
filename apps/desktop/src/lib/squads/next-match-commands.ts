@@ -13,9 +13,15 @@ export const applySquadsOverlay = (skins: SquadsOverlaySkin[]) =>
     skins,
   });
 
+let removals = 0;
+
+/** How many removals have started, so an apply can tell one ran while it worked. */
+export const removalCount = (): number => removals;
+
 /** Removes the next-match skins from every profile. Null when that failed, which is logged. */
 export const removeSquadsOverlays =
   async (): Promise<SquadsOverlayOutcome | null> => {
+    removals++;
     try {
       return await invoke<SquadsOverlayOutcome>("remove_squads_overlays");
     } catch (error) {
