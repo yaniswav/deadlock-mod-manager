@@ -18,6 +18,7 @@ import { changingFiles, settleProposal, useSquadProposals } from "./reception";
 import { activeSkinsByHero } from "./reception-input";
 import { dismissedKey } from "./reconcile";
 import type { SquadMemberState } from "./reconcile.types";
+import { pickToastId } from "./wardrobe";
 
 const logger = createLogger("own-skin-picks");
 
@@ -218,7 +219,9 @@ export const applyOwnSkinPicks = async (
       logger
         .withMetadata({ heroKey, remoteId })
         .warn("Could not put on a skin picked in game");
-      toast.warning(i18n.t("wardrobe.pickFailed", { hero: heroKey }));
+      toast.warning(i18n.t("wardrobe.pickFailed", { hero: heroKey }), {
+        id: pickToastId(heroKey),
+      });
     });
     if (stopped) return;
   }

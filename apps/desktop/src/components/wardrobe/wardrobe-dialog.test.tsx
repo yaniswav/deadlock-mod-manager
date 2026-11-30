@@ -85,6 +85,8 @@ describe("wardrobe dialog", () => {
     const html = await render();
 
     expect(html).toContain(en.wardrobe.off.title);
+    expect(html).toContain(en.wardrobe.subtitleView);
+    expect(html).not.toContain(en.wardrobe.subtitle);
     expect(html).toContain("board:view");
     expect(store.hotSwapEnabled).toBe(false);
   });

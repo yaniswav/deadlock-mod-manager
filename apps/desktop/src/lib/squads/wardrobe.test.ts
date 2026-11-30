@@ -3,6 +3,7 @@ import type { SquadsSkinSource } from "@/types/generated/SquadsSkinSource";
 import type { HotSwapStatus } from "./hot-swap";
 import {
   pickApplyProblem,
+  pickNowOutcome,
   pickStatus,
   pickWornStatus,
   wardrobeHeroes,
@@ -192,5 +193,35 @@ describe("pickWornStatus", () => {
     expect(pickWornStatus("a", [])).toEqual({ kind: "notApplied" });
     expect(pickWornStatus("a", ["a", "b"])).toEqual({ kind: "notApplied" });
     expect(pickWornStatus(null, ["b"])).toEqual({ kind: "notApplied" });
+  });
+});
+
+describe("pickNowOutcome", () => {
+  it("is applied once the hero wears the pick", () => {
+    expect(pickNowOutcome("a", ["b"], ["a"], false)).toEqual({
+      status: { kind: "applied" },
+      drop: false,
+    });
+  });
+
+  it("drops a pick that changed nothing, so it never lands later", () => {
+    expect(pickNowOutcome("a", ["b"], ["b"], true)).toEqual({
+      status: { kind: "notApplied" },
+      drop: true,
+    });
+  });
+
+  it("keeps a pick stopped halfway to finish at the next close", () => {
+    expect(pickNowOutcome("a", ["b"], [], true)).toEqual({
+      status: { kind: "waitsForClose" },
+      drop: false,
+    });
+  });
+
+  it("tells a failed pick the apply already dropped", () => {
+    expect(pickNowOutcome("a", ["b"], [], false)).toEqual({
+      status: { kind: "notApplied" },
+      drop: false,
+    });
   });
 });

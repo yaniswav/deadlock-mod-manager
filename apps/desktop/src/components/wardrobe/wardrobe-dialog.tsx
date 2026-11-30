@@ -85,7 +85,13 @@ export const WardrobeDialog = () => {
               {t("wardrobe.title")}
             </DialogTitle>
             <DialogDescription>
-              {t(mode === "now" ? "wardrobe.subtitleNow" : "wardrobe.subtitle")}
+              {t(
+                mode === "now"
+                  ? "wardrobe.subtitleNow"
+                  : mode === "view"
+                    ? "wardrobe.subtitleView"
+                    : "wardrobe.subtitle",
+              )}
             </DialogDescription>
           </div>
         </DialogHeader>

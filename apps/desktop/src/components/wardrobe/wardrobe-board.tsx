@@ -23,13 +23,15 @@ import { requestReception } from "@/lib/squads/reception";
 import {
   type PickStatus,
   pickApplyProblem,
+  pickNowOutcome,
   pickStatus,
-  pickWornStatus,
+  pickToastId,
   type WardrobeMode,
   wardrobeHeroes,
   wardrobeHeroState,
 } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
+import { isGameRunning } from "@/lib/tauri-commands";
 import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
 import { WardrobeHeroRail } from "./wardrobe-hero-rail";
 import { WardrobeNotice } from "./wardrobe-notice";
@@ -162,18 +164,49 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
       hero: heroKey,
       remoteId,
       mode: pickMode,
-    }: HeroPick) => {
-      const before = useHotSwapStatus.getState().status;
-      setOwnSkinPick({ profileId, heroKey, remoteId });
+    }: HeroPick): Promise<PickStatus | null> => {
+      const saved = { profileId, heroKey, remoteId };
+      if (pickMode !== "now") {
+        const before = useHotSwapStatus.getState().status;
+        setOwnSkinPick(saved);
+        await requestReception("change");
+        return pickApplyProblem(before, useHotSwapStatus.getState().status);
+      }
+      // The mode follows a 5 s poll, so the game may have started since.
+      if (await isGameRunning().catch(() => true)) {
+        return { kind: "gameStarted" };
+      }
+      const wornBefore = wornSkinIds(heroKey);
+      setOwnSkinPick(saved);
       await requestReception("change");
-      return pickMode === "now"
-        ? pickWornStatus(remoteId, wornSkinIds(heroKey))
-        : pickApplyProblem(before, useHotSwapStatus.getState().status);
+      const store = usePersistedStore.getState();
+      const { status, drop } = pickNowOutcome(
+        remoteId,
+        wornBefore,
+        wornSkinIds(heroKey),
+        store.ownSkinPicks.some(
+          (kept) =>
+            kept.profileId === profileId &&
+            kept.heroKey === heroKey &&
+            kept.remoteId === remoteId,
+        ),
+      );
+      if (drop) store.dropOwnSkinPicks([saved]);
+      return status;
     },
     onSuccess: (status, { hero: heroKey, mode: pickMode }) => {
-      // A failed swap with the game closed already raised its own toast.
-      if (pickMode === "now") setPutOn(status && { hero: heroKey, status });
-      else if (status) toast.warning(pickStatusText(t, status));
+      if (pickMode === "now" && status) setPutOn({ hero: heroKey, status });
+      if (!status || status.kind === "applied") return;
+      // The apply at game close toasts a failed pick with the same id.
+      toast.warning(
+        status.kind === "notApplied"
+          ? t("wardrobe.pickFailed", { hero: heroKey })
+          : pickStatusText(t, status),
+        {
+          id:
+            pickMode === "now" ? pickToastId(heroKey) : "wardrobe-pick-problem",
+        },
+      );
     },
   });
 
@@ -273,7 +306,7 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
                 )
                 .map((card) => (
                   <WardrobeSkinCard
-                    busy={mode === "now" && applying}
+                    busy={mode === "now" && pick.isPending}
                     card={card}
                     hero={hero}
                     key={card.remoteId ?? "default"}

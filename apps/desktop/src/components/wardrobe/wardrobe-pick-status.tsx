@@ -14,6 +14,7 @@ const ICONS = {
   applying: <Loader2 className='h-3.5 w-3.5 animate-spin' />,
   applied: <CheckCircle2 className='h-3.5 w-3.5' />,
   notApplied: <AlertTriangle className='h-3.5 w-3.5' />,
+  gameStarted: <AlertTriangle className='h-3.5 w-3.5' />,
   preparing: <Loader2 className='h-3.5 w-3.5 animate-spin' />,
   ready: <CheckCircle2 className='h-3.5 w-3.5' />,
   inMatch: <Clock className='h-3.5 w-3.5' />,
@@ -32,6 +33,7 @@ const PUT_ON_NOW: ReadonlySet<PickStatus["kind"]> = new Set([
   "applying",
   "applied",
   "notApplied",
+  "gameStarted",
 ]);
 
 /** Where a pick stands, and that it outlives the game session. */
@@ -46,7 +48,8 @@ export const WardrobePickStatus = ({ status }: { status: PickStatus }) => {
           "flex items-center gap-1.5 font-medium",
           (status.kind === "ready" || status.kind === "applied") &&
             "text-primary",
-          status.kind === "refused" && "text-amber-600 dark:text-amber-400",
+          (status.kind === "refused" || status.kind === "gameStarted") &&
+            "text-amber-600 dark:text-amber-400",
           (status.kind === "failed" || status.kind === "notApplied") &&
             "text-destructive",
           (status.kind === "applying" ||
