@@ -164,6 +164,18 @@ describe("applyOwnSkinPicks", () => {
     ]);
   });
 
+  it("keeps the record of a friend's skin the user picks back", async () => {
+    state.localMods = [skin("friend-haze", ModStatus.Installed)];
+    state.ownSkinPicks = [pick("friend-haze")];
+    state.friendSkinRecords = [{ ...friendRecord, swapPending: false }];
+
+    await applyOwnSkinPicks(swap, () => true);
+
+    expect(calls).toEqual([]);
+    expect(state.friendSkinRecords).toHaveLength(1);
+    expect(state.dismissed).toEqual([]);
+  });
+
   it("tries a pick once, keeping friend skins when it fails", async () => {
     installWorks = false;
     state.ownSkinPicks = [pick("own-haze")];

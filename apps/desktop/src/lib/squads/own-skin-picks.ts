@@ -31,11 +31,25 @@ const findMod = (remoteId: string) =>
     .getState()
     .localMods.find((mod) => mod.remoteId === remoteId);
 
-/** The user chose their own look for the hero, so no friend's skin takes it back. */
-const releaseFriendSkins = (profileId: ProfileId, heroKey: string) => {
+/**
+ * The user chose their own look for the hero, so no friend's skin takes it
+ * back. A friend's skin the user picked keeps its record, so it still comes
+ * off when the friend withdraws it.
+ */
+const releaseFriendSkins = (
+  profileId: ProfileId,
+  heroKey: string,
+  picked: string | null,
+) => {
   const state = usePersistedStore.getState();
   for (const record of state.friendSkinRecords) {
-    if (record.profileId !== profileId || record.heroKey !== heroKey) continue;
+    if (
+      record.profileId !== profileId ||
+      record.heroKey !== heroKey ||
+      record.placedRemoteId === picked
+    ) {
+      continue;
+    }
     state.dropFriendSkinRecord(record);
     state.dismissFriendSkin(
       dismissedKey(record.memberId, heroKey, record.placedRemoteId),
@@ -115,7 +129,7 @@ export const applyOwnSkinPicks = async (
           .warn("Could not put on a skin picked in game");
         return;
       }
-      releaseFriendSkins(profile.id, heroKey);
+      releaseFriendSkins(profile.id, heroKey, remoteId);
     });
   }
 };
