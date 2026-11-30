@@ -8,6 +8,7 @@ const applied: string[][] = [];
 let removals = 0;
 let unavailable = new Set<string>();
 let duringApply = () => {};
+let removalFails = false;
 
 mock.module("@/lib/store", () => ({
   usePersistedStore: {
@@ -36,9 +37,9 @@ mock.module("./next-match-commands", () => ({
       : { status: skins.length > 0 ? "applied" : "removed" };
   },
   removalCount: () => removals,
-  removeSquadsOverlays: async (): Promise<SquadsOverlayOutcome> => {
+  removeSquadsOverlays: async (): Promise<SquadsOverlayOutcome | null> => {
     removals++;
-    return { status: "removed" };
+    return removalFails ? null : { status: "removed" };
   },
 }));
 mock.module("@/hooks/use-unattended-mod-swap", () => ({
@@ -49,7 +50,8 @@ mock.module("@/lib/tauri-commands", () => ({
   getProfileVpkSnapshot: async () => ({ manifest: undefined }),
 }));
 
-const { updateNextMatch, useHotSwapStatus } = await import("./hot-swap");
+const { removeNextMatchSkins, updateNextMatch, useHotSwapStatus } =
+  await import("./hot-swap");
 const { useSquadActivity } = await import("./squad-activity");
 
 const skin = (heroKey: string, remoteId: string): HotSwapSkin => ({
@@ -76,6 +78,7 @@ describe("updateNextMatch", () => {
     removals = 0;
     unavailable = new Set();
     duringApply = () => {};
+    removalFails = false;
     useSquadActivity.setState({ events: [] });
     useHotSwapStatus.setState({ status: null });
   });
@@ -143,6 +146,13 @@ describe("updateNextMatch", () => {
       activity: [],
     });
     expect(useHotSwapStatus.getState().status).toBeNull();
+  });
+
+  it("keeps the deferred installs waiting while a removal fails", async () => {
+    removalFails = true;
+
+    expect(await removeNextMatchSkins()).toBe(false);
+    expect(useHotSwapStatus.getState().status).toEqual({ kind: "failed" });
   });
 
   it("announces a skin once across rebuilds", async () => {

@@ -238,6 +238,35 @@ fn a_refused_build_is_not_redone_until_a_skin_changes() {
 }
 
 #[test]
+fn a_failed_build_is_remembered_until_a_skin_changes() {
+  let fixture = fixture();
+  let path = fixture.addons(None).join("100_skin.vpk");
+  fs::write(&path, b"not a vpk").unwrap();
+  let skin = SquadsOverlaySkin {
+    mod_id: "100".into(),
+    vpk_names: Vec::new(),
+  };
+  let apply = || {
+    apply(
+      &fixture.game,
+      &fixture.record,
+      None,
+      SquadsOverlayMap::Start,
+      std::slice::from_ref(&skin),
+    )
+  };
+
+  assert!(apply().is_err());
+  let failed = Record::load(&fixture.record).unwrap().failed_build;
+  assert!(matches!(failed, Some((_, Err(_)))));
+  assert!(apply().is_err());
+  assert_eq!(Record::load(&fixture.record).unwrap().failed_build, failed);
+
+  fixture.skin(None, "100", HERO);
+  assert_eq!(apply().unwrap(), SquadsOverlayOutcome::Applied);
+}
+
+#[test]
 fn a_removal_lets_a_refused_build_run_again() {
   let fixture = fixture();
   let skin = fixture.skin(None, "100", &[("materials/map/floor.vmat_c", b"other")]);
