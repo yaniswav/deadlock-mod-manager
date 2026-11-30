@@ -40,7 +40,7 @@ const QUEUED_INTERVAL_MS = 2_000;
 /** The bridge reports every couple of seconds while numbers change. */
 const IN_MATCH_INTERVAL_MS = 2_000;
 
-export const useLiveMatchDetection = (enabled: boolean) =>
+export const useLiveMatchDetection = (enabled: boolean, inBackground = false) =>
   useQuery({
     queryKey: ["live-match"],
     queryFn: () => invoke<LiveMatchStatus>("get_live_match"),
@@ -54,6 +54,7 @@ export const useLiveMatchDetection = (enabled: boolean) =>
         ? QUEUED_INTERVAL_MS
         : DETECT_INTERVAL_MS;
     },
+    refetchIntervalInBackground: inBackground,
     enabled,
     meta: { skipGlobalErrorHandler: true },
   });

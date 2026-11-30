@@ -22,6 +22,9 @@ export type StatsState = {
   setPartyMembers: (members: number[][]) => void;
   partyRankRange: RankRange;
   setPartyRankRange: (range: RankRange) => void;
+  /** Whether a new match takes the app to the Stats page's Live tab. */
+  autoOpenLive: boolean;
+  setAutoOpenLive: (enabled: boolean) => void;
 };
 
 export const statsDeepMergeKeys =
@@ -34,6 +37,7 @@ export const createStatsSlice: StateCreator<State, [], [], StatsState> = (
   statsDashboard: null,
   partyMembers: [[]],
   partyRankRange: null,
+  autoOpenLive: true,
 
   setStatsAccountId: (accountId) => set({ statsAccountId: accountId }),
 
@@ -42,4 +46,6 @@ export const createStatsSlice: StateCreator<State, [], [], StatsState> = (
   setPartyMembers: (members) => set({ partyMembers: members }),
 
   setPartyRankRange: (range) => set({ partyRankRange: range }),
+
+  setAutoOpenLive: (enabled) => set({ autoOpenLive: enabled }),
 });

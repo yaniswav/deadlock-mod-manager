@@ -1269,6 +1269,7 @@
       "tierSlot": "T{{tier}} {{slot}}"
     },
     "live": {
+      "autoOpen": "Open Live when a match starts",
       "checking": "Checking the console log…",
       "condebugTitle": "Console log is off",
       "condebugDescription": "The live scoreboard reads your match from the game's console log, which Deadlock only writes with the -condebug launch option. Turn it on, then restart the game.",
