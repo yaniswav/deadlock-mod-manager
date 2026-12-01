@@ -3,7 +3,7 @@ import { tolerateWriteFailure } from "./database";
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
-const LOGIN_TTL_MS = 10 * MINUTE_MS;
+export const LOGIN_TTL_MS = 10 * MINUTE_MS;
 const LOGIN_CODE_TTL_MS = MINUTE_MS;
 const MAX_PENDING_LOGINS = 10_000;
 const MAX_PENDING_LOGINS_PER_CLIENT = 10;

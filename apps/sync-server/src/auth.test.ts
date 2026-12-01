@@ -314,11 +314,22 @@ describe("steam login", () => {
       expect(await codeIn(retry)).toBeNull();
     }
 
-    const rejected = await start();
+    const replayed = await start();
     answerFromSteam(false);
-    expect((await callback(rejected, assertion(rejected, ALICE))).status).toBe(
+    expect((await callback(replayed, assertion(replayed, ALICE))).status).toBe(
       400,
     );
+    answerFromSteam(true);
+    expect(
+      await codeIn(await callback(replayed, assertion(replayed, ALICE))),
+    ).not.toBeNull();
+
+    const rejected = await start();
+    answerFromSteam(false);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const page = await callback(rejected, assertion(rejected, ALICE));
+      expect(page.status).toBe(400);
+    }
     answerFromSteam(true);
     expect(
       await codeIn(await callback(rejected, assertion(rejected, ALICE))),
@@ -504,6 +515,11 @@ describe("rate limits", () => {
         contentType: "text/plain",
       });
 
+    const refused = await crossSite("/auth/login/start");
+    expect(refused.status).toBe(415);
+    expect(await refused.json()).toEqual(
+      expect.objectContaining({ error: expect.any(String) }),
+    );
     for (let attempt = 0; attempt < 40; attempt++) {
       expect((await crossSite("/auth/login/start")).status).toBe(415);
       expect((await crossSite("/auth/login/exchange")).status).toBe(415);

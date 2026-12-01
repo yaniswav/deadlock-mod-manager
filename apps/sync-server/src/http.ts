@@ -2,8 +2,8 @@ import { isIPv6 } from "node:net";
 import { ValidationError } from "@deadlock-mods/common";
 import type { Context, Next } from "hono";
 import { getConnInfo } from "hono/bun";
-import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import { UnsupportedMediaTypeError } from "./errors";
 
 export interface AppEnv {
   Variables: { steamId: string };
@@ -13,7 +13,7 @@ export interface AppEnv {
 export const requireJsonContentType = async (c: Context, next: Next) => {
   const type = c.req.header("content-type")?.split(";")[0]?.trim();
   if (c.req.method === "POST" && type?.toLowerCase() !== "application/json") {
-    throw new HTTPException(415, { message: "Send application/json" });
+    throw new UnsupportedMediaTypeError("Send application/json");
   }
   await next();
 };

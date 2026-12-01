@@ -21,7 +21,11 @@ import {
   ensureUser,
   touchUser,
 } from "./db/squads";
-import { LimitReachedError, RateLimitError } from "./errors";
+import {
+  LimitReachedError,
+  RateLimitError,
+  UnsupportedMediaTypeError,
+} from "./errors";
 import type { AppEnv } from "./http";
 import { logger } from "./logger";
 import { createAuthRoutes } from "./routes/auth";
@@ -82,7 +86,8 @@ const errorResponse = (error: Error, c: Context) => {
     error instanceof ForbiddenError ||
     error instanceof NotFoundError ||
     error instanceof LimitReachedError ||
-    error instanceof RateLimitError
+    error instanceof RateLimitError ||
+    error instanceof UnsupportedMediaTypeError
   ) {
     return c.json({ error: error.message, code: error.code }, error.status);
   }

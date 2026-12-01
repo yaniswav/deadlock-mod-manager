@@ -15,6 +15,7 @@ import {
   insertPendingLogin,
   insertToken,
   isAwaitingSteam,
+  LOGIN_TTL_MS,
   redeemLoginCode,
   touchToken,
 } from "../db/logins";
@@ -42,6 +43,7 @@ import {
 const LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const MAX_LOGIN_STARTS = 30;
 const MAX_FAILED_LOGINS = 10;
+const MAX_REJECTIONS_PER_LOGIN = 3;
 /** An IPv6 /48, the block one site is usually given. */
 const NETWORK_PREFIX_GROUPS = 3;
 
@@ -112,6 +114,10 @@ export const createAuthRoutes = ({
 }: AuthRouteOptions) => {
   const loginStarts = createAttemptLimiter(MAX_LOGIN_STARTS, LIMIT_WINDOW_MS);
   const failedLogins = createAttemptLimiter(MAX_FAILED_LOGINS, LIMIT_WINDOW_MS);
+  const rejectedLogins = createAttemptLimiter(
+    MAX_REJECTIONS_PER_LOGIN,
+    LOGIN_TTL_MS,
+  );
   const clientKey = (c: Context) =>
     `ip:${rateLimitAddress(resolveClientIp(c))}`;
   const clientKeys = (c: Context) => [clientKey(c)];
@@ -189,7 +195,12 @@ export const createAuthRoutes = ({
       }
       if (verdict === "rejected") {
         logger.warn("Steam did not confirm an assertion");
-        discardPendingLogin(db, state.data);
+        // Steam also rejects a replay of the callback, which can race the real one, so a single rejection keeps the sign-in.
+        const loginKeys = [`state:${state.data}`];
+        rejectedLogins.record(loginKeys, now);
+        if (rejectedLogins.isBlocked(loginKeys, now)) {
+          discardPendingLogin(db, state.data);
+        }
         return signInErrorPage(c, 400, NOT_CONFIRMED);
       }
 
