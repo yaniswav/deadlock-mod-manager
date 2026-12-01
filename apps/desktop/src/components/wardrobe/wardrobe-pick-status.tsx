@@ -40,7 +40,15 @@ const PUT_ON_NOW: ReadonlySet<PickStatus["kind"]> = new Set([
   "gameStarted",
 ]);
 
-/** Where a pick stands, that it outlives the game session, and that icons wait for a restart. */
+/** Picks on their way into the next match, where the model and the icons arrive at different times. */
+const ON_THE_WAY: ReadonlySet<PickStatus["kind"]> = new Set([
+  "preparing",
+  "ready",
+  "readyHideoutLater",
+  "inMatch",
+]);
+
+/** Where a pick stands, that it outlives the game session, and when its model and icons show. */
 export const WardrobePickStatus = ({ status }: { status: PickStatus }) => {
   const { t } = useTranslation();
   const text = pickStatusText(t, status);
@@ -77,7 +85,11 @@ export const WardrobePickStatus = ({ status }: { status: PickStatus }) => {
             {t("wardrobe.status.keeps")}
           </p>
           <p className='pl-5 text-muted-foreground'>
-            {t("wardrobe.status.iconsNextLaunch")}
+            {t(
+              ON_THE_WAY.has(status.kind)
+                ? "wardrobe.status.whenShown"
+                : "wardrobe.status.iconsNextLaunch",
+            )}
           </p>
         </>
       )}
