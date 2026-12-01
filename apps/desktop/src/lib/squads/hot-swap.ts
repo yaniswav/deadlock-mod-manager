@@ -1,13 +1,13 @@
 import { create } from "zustand";
 import { silentFileTreeOrDisabled } from "@/hooks/use-unattended-mod-swap";
 import { createLogger } from "@/lib/logger";
+import { readModFileTree } from "@/lib/mods/read-mod-file-tree";
 import { usePersistedStore } from "@/lib/store";
 import { getProfileVpkSnapshot } from "@/lib/tauri-commands";
 import type { SquadsOverlayMap } from "@/types/generated/SquadsOverlayMap";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlayRefusal } from "@/types/generated/SquadsOverlayRefusal";
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
-import type { SquadsSkinSource } from "@/types/generated/SquadsSkinSource";
 import { ModStatus } from "@/types/mods";
 import {
   type HotSwapSkin,
@@ -28,6 +28,7 @@ import {
 import { receptionSession } from "./reception";
 import { activeSkinsByHero } from "./reception-input";
 import { useSquadActivity } from "./squad-activity";
+import { type OwnSkinSource, unavailableReason } from "./wardrobe";
 
 const logger = createLogger("squad-hot-swap");
 
@@ -128,15 +129,18 @@ const readSnapshot = (folder: string | null) =>
 
 type Snapshot = Awaited<ReturnType<typeof readSnapshot>>;
 
+const findLocal = (remoteId: string) =>
+  usePersistedStore
+    .getState()
+    .localMods.find((entry) => entry.remoteId === remoteId);
+
 /** The VPKs an install would pick; null when they cannot be picked without asking. */
 const overlaySkin = async (
   remoteId: string,
   snapshot: Snapshot,
   friend: HotSwapSkin | null,
 ): Promise<SquadsOverlaySkin | null> => {
-  const local = usePersistedStore
-    .getState()
-    .localMods.find((entry) => entry.remoteId === remoteId);
+  const local = findLocal(remoteId);
   if (!local || local.usesCriticalPaths) return null;
   if (local.status === ModStatus.Installed) {
     return { modId: local.remoteId, vpkNames: [] };
@@ -151,6 +155,7 @@ const overlaySkin = async (
           chosen: receptionSession.chosen.get(remoteId),
         }
       : undefined,
+    receptionSession.chosen.get(remoteId),
   );
   return (
     tree && {
@@ -162,14 +167,24 @@ const overlaySkin = async (
   );
 };
 
+/** Why `overlaySkin` found no files for one of the user's own skins. */
+const unresolved = async (remoteId: string): Promise<OwnSkinSource> => {
+  const local = findLocal(remoteId);
+  const tree =
+    local &&
+    (local.installedFileTree ??
+      (await readModFileTree(local).catch(() => undefined)));
+  return { source: "unavailable", ...unavailableReason(local, tree) };
+};
+
 /**
  * Where each of the user's own skins would be read from by a next-match apply.
- * A skin an apply would skip (it needs a file choice, or touches critical
- * game files) is "unavailable". Null when the running game mounted no profile.
+ * A skin an apply would skip is "unavailable", with the reason. Null when the
+ * running game mounted no profile.
  */
 export const swappableOwnSkins = async (
   remoteIds: readonly string[],
-): Promise<Map<string, SquadsSkinSource> | null> => {
+): Promise<Map<string, OwnSkinSource> | null> => {
   const snapshot = await readSnapshot(
     usePersistedStore.getState().getActiveProfile()?.folderName ?? null,
   );
@@ -180,10 +195,25 @@ export const swappableOwnSkins = async (
   const found =
     resolvable.length > 0 ? await getSquadsSwappableSkins(resolvable) : [];
   if (found === null) return null;
-  const sources = new Map<string, SquadsSkinSource>(
-    remoteIds.map((remoteId) => [remoteId, "unavailable"]),
+  const sources = new Map<string, OwnSkinSource>(
+    await Promise.all(
+      remoteIds.map(
+        async (remoteId, index): Promise<[string, OwnSkinSource]> => [
+          remoteId,
+          skins[index]
+            ? { source: "unavailable", reason: "missing" }
+            : await unresolved(remoteId),
+        ],
+      ),
+    ),
   );
-  for (const { modId, source } of found) sources.set(modId, source);
+  for (const { modId, source } of found) {
+    // The profile and DMM's library hold no file for the pick.
+    sources.set(
+      modId,
+      source === "unavailable" ? { source, reason: "missing" } : { source },
+    );
+  }
   return sources;
 };
 
@@ -193,7 +223,7 @@ export const swappableOwnSkins = async (
  */
 export const ownSkinSourcesWhileClosed = async (
   remoteIds: readonly string[],
-): Promise<Map<string, SquadsSkinSource>> => {
+): Promise<Map<string, OwnSkinSource>> => {
   const snapshot = await readSnapshot(
     usePersistedStore.getState().getActiveProfile()?.folderName ?? null,
   );
@@ -206,13 +236,13 @@ export const ownSkinSourcesWhileClosed = async (
   return new Map(
     await Promise.all(
       remoteIds.map(
-        async (remoteId): Promise<[string, SquadsSkinSource]> => [
+        async (remoteId): Promise<[string, OwnSkinSource]> => [
           remoteId,
           installed.has(remoteId)
-            ? "mounted"
+            ? { source: "mounted" }
             : (await overlaySkin(remoteId, snapshot, null))
-              ? "profile"
-              : "unavailable",
+              ? { source: "profile" }
+              : await unresolved(remoteId),
         ],
       ),
     ),

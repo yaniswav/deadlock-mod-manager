@@ -1,6 +1,7 @@
+import { requiresFileSelection } from "@/lib/mods/mod-variants";
 import type { SquadsOverlayMap } from "@/types/generated/SquadsOverlayMap";
 import type { SquadsSkinSource } from "@/types/generated/SquadsSkinSource";
-import type { LocalMod } from "@/types/mods";
+import type { LocalMod, ModFileTree } from "@/types/mods";
 import type { HotSwapStatus, OverlayPicks } from "./hot-swap";
 
 /** What a wardrobe card shows of one of the user's skins. */
@@ -30,6 +31,32 @@ export const wardrobeHeroes = (
 
 type WardrobeAvailability = "ready" | "checking" | "unavailable";
 
+/** Why a skin cannot go on from the wardrobe, so the card can say what to do. */
+export type Unavailable =
+  | { reason: "criticalPaths" | "missing" }
+  | { reason: "chooseVersion"; tree: ModFileTree };
+
+/** Where a skin would be read from, and why not when it cannot be. */
+export type OwnSkinSource =
+  | { source: Exclude<SquadsSkinSource, "unavailable"> }
+  | ({ source: "unavailable" } & Unavailable);
+
+/**
+ * Why a skin whose files could not be resolved without asking is unavailable.
+ * `tree` is every file the download offers; several mean the user must pick.
+ */
+export const unavailableReason = (
+  mod: Pick<LocalMod, "usesCriticalPaths"> | undefined,
+  tree: ModFileTree | undefined,
+): Unavailable =>
+  mod?.usesCriticalPaths
+    ? { reason: "criticalPaths" }
+    : tree && (tree.has_multiple_files || requiresFileSelection(tree))
+      ? { reason: "chooseVersion", tree }
+      : { reason: "missing" };
+
+const MISSING: Unavailable = { reason: "missing" };
+
 export type WardrobeCard = {
   /** Null is the hero's default look. */
   remoteId: string | null;
@@ -42,6 +69,8 @@ export type WardrobeCard = {
   /** The pick that differs from what the game started with. */
   next: boolean;
   availability: WardrobeAvailability;
+  /** Set when `availability` is "unavailable". */
+  unavailable?: Unavailable;
 };
 
 export type WardrobeHeroState = {
@@ -80,12 +109,12 @@ export const loadedLook = (
 export const wardrobeHeroState = (
   skinIds: readonly string[],
   installedIds: readonly string[],
-  sources: ReadonlyMap<string, SquadsSkinSource> | undefined,
+  sources: ReadonlyMap<string, OwnSkinSource> | undefined,
   pick: string | null | undefined,
   worn?: string | null,
 ): WardrobeHeroState => {
   const mounted = sources
-    ? skinIds.filter((id) => sources.get(id) === "mounted")
+    ? skinIds.filter((id) => sources.get(id)?.source === "mounted")
     : installedIds.filter((id) => skinIds.includes(id));
   const wearing = worn === undefined ? mounted : worn === null ? [] : [worn];
   const pending =
@@ -97,6 +126,14 @@ export const wardrobeHeroState = (
     const now =
       remoteId === null ? wearing.length === 0 : wearing.includes(remoteId);
     const source = remoteId === null ? undefined : sources?.get(remoteId);
+    const unavailable =
+      remoteId === null || !sources
+        ? undefined
+        : source === undefined
+          ? MISSING
+          : source.source === "unavailable"
+            ? source
+            : undefined;
     return {
       remoteId,
       now,
@@ -112,9 +149,10 @@ export const wardrobeHeroState = (
           ? "ready"
           : !sources
             ? "checking"
-            : source === undefined || source === "unavailable"
+            : unavailable
               ? "unavailable"
               : "ready",
+      unavailable,
     };
   };
   return {

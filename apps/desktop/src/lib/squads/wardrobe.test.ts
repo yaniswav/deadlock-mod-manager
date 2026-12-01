@@ -1,12 +1,14 @@
 import { describe, expect, it } from "bun:test";
-import type { SquadsSkinSource } from "@/types/generated/SquadsSkinSource";
+import type { ModFileTree } from "@/types/mods";
 import type { HotSwapStatus } from "./hot-swap";
 import {
   loadedLook,
+  type OwnSkinSource,
   pickApplyProblem,
   pickNowOutcome,
   pickStatus,
   pickWornStatus,
+  unavailableReason,
   wardrobeHeroes,
   wardrobeHeroState,
   wardrobeMode,
@@ -66,12 +68,50 @@ describe("loadedLook", () => {
   });
 });
 
+const file = (name: string, archive_name: string) => ({
+  name,
+  path: name,
+  size: 1,
+  is_selected: true,
+  archive_name,
+});
+
+describe("unavailableReason", () => {
+  const variants: ModFileTree = {
+    files: [file("red_dir.vpk", "mina.zip"), file("blue_dir.vpk", "mina.zip")],
+    total_files: 2,
+    has_multiple_files: true,
+  };
+  const single: ModFileTree = {
+    files: [file("pak01_dir.vpk", "mina.zip")],
+    total_files: 1,
+    has_multiple_files: false,
+  };
+
+  it("asks for a version only when the download offers several", () => {
+    expect(unavailableReason({}, variants)).toEqual({
+      reason: "chooseVersion",
+      tree: variants,
+    });
+    expect(unavailableReason({}, single)).toEqual({ reason: "missing" });
+    expect(unavailableReason(undefined, undefined)).toEqual({
+      reason: "missing",
+    });
+  });
+
+  it("names critical game files before any version choice", () => {
+    expect(unavailableReason({ usesCriticalPaths: true }, variants)).toEqual({
+      reason: "criticalPaths",
+    });
+  });
+});
+
 describe("wardrobeHeroState", () => {
-  const sources = new Map<string, SquadsSkinSource>([
-    ["launch", "mounted"],
-    ["other", "profile"],
-    ["third", "profile"],
-    ["broken", "unavailable"],
+  const sources = new Map<string, OwnSkinSource>([
+    ["launch", { source: "mounted" }],
+    ["other", { source: "profile" }],
+    ["third", { source: "profile" }],
+    ["broken", { source: "unavailable", reason: "missing" }],
   ]);
 
   it("marks the launch skin as now and selected without a pick", () => {
