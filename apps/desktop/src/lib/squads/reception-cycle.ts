@@ -640,7 +640,6 @@ const removeUnusedSquadDownloads = async (
         .withMetadata({ remoteId })
         .info("Removed an unused squad skin download");
     } catch (error) {
-      current.setModStatus(remoteId, ModStatus.FailedToRemove);
       current.setModStatus(remoteId, ModStatus.Downloaded);
       logger
         .withMetadata({ remoteId })
