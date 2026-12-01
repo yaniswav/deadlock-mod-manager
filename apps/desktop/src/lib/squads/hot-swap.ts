@@ -308,17 +308,30 @@ const readMatchmakingPause = async (): Promise<MatchmakingPause | null> => {
   return matchmakingPause(guard);
 };
 
-/** Takes the skins out for the pause and says so, over a removal that waits for the game. */
-export const pauseNextMatch = async (pause: MatchmakingPause) => {
-  await removeNextMatchSkins();
+/**
+ * Takes the skins out for the pause and says so, over a removal that waits for
+ * the game. False while a file is still in, so the caller retries.
+ */
+export const pauseNextMatch = async (
+  pause: MatchmakingPause,
+): Promise<boolean> => {
+  const removed = await removeNextMatchSkins();
   setStatus({ kind: pause === "matchmaking" ? "paused" : "pausedNoLog" });
+  return removed;
 };
 
 /** Pauses when it must; true when it did, so the caller writes nothing. */
 const pausedForMatchmaking = async (): Promise<boolean> => {
   const pause = await readMatchmakingPause();
-  if (pause) await pauseNextMatch(pause);
-  return pause !== null;
+  if (pause) {
+    await pauseNextMatch(pause);
+    return true;
+  }
+  const { status } = useHotSwapStatus.getState();
+  if (status?.kind === "paused" || status?.kind === "pausedNoLog") {
+    setStatus(null);
+  }
+  return false;
 };
 
 /** Takes the skins out and says why none show, unless the game still holds them. */

@@ -149,8 +149,14 @@ fn written_by_running_game(path: &Path) -> bool {
   let since = *GAME_RUNNING_SINCE
     .lock()
     .unwrap_or_else(|error| error.into_inner());
-  let modified = std::fs::metadata(path).and_then(|metadata| metadata.modified());
-  matches!((since, modified), (Some(since), Ok(modified)) if modified >= since)
+  let modified = std::fs::metadata(path)
+    .and_then(|metadata| metadata.modified())
+    .ok();
+  written_since(since, modified)
+}
+
+fn written_since(game_started: Option<SystemTime>, modified: Option<SystemTime>) -> bool {
+  matches!((game_started, modified), (Some(started), Some(modified)) if modified >= started)
 }
 
 /// Matches from this session are worth remembering even after the lobby closes:
@@ -604,6 +610,19 @@ mod tests {
     "12/01 10:20:00 [GCClient] Recv msg 9097 (k_EMsgGCToClientMatchmakingStopped), 6 bytes";
   const MATCH_MAP: &str = "12/01 10:13:03 [Client] Map: \"start\"";
   const HIDEOUT_MAP: &str = "12/01 10:14:01 [Client] Map: \"dl_hideout\"";
+
+  #[test]
+  fn only_a_log_written_since_the_game_started_can_tell() {
+    let started = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000);
+    let before = started - std::time::Duration::from_secs(1);
+    let after = started + std::time::Duration::from_secs(1);
+
+    assert!(written_since(Some(started), Some(after)));
+    // Left from an earlier run: the game does not write it this time.
+    assert!(!written_since(Some(started), Some(before)));
+    assert!(!written_since(None, Some(after)));
+    assert!(!written_since(Some(started), None));
+  }
 
   #[test]
   fn starting_matchmaking_holds_the_guard() {

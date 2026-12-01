@@ -636,6 +636,17 @@ describe("updateNextMatch", () => {
     }
   });
 
+  it("drops the paused status once the pause ends, even with nothing to apply", async () => {
+    matchmaking = "active";
+    await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+    expect(useHotSwapStatus.getState().status).toEqual({ kind: "paused" });
+
+    matchmaking = "idle";
+    await updateNextMatch(true, true, null, false);
+
+    expect(useHotSwapStatus.getState().status).toBeNull();
+  });
+
   it("applies during matchmaking once the pause is turned off", async () => {
     guardOn = false;
     matchmaking = "active";

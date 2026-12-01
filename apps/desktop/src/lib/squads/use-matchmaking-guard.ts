@@ -22,11 +22,18 @@ export const useMatchmakingGuard = (gameRunning: boolean) => {
     (state) =>
       gameRunning && state.hotSwapEnabled && state.hotSwapMatchmakingGuard,
   );
-  const { data: guard, isError } = useQuery({
+  const {
+    data: guard,
+    isError,
+    dataUpdatedAt,
+    errorUpdatedAt,
+  } = useQuery({
     queryKey: ["matchmaking-guard"],
     queryFn: getMatchmakingGuard,
     enabled: watching,
     refetchInterval: watching ? GUARD_INTERVAL_MS : false,
+    // The app is usually minimized or in the tray while the player queues.
+    refetchIntervalInBackground: true,
     meta: { skipGlobalErrorHandler: true },
   });
   // Undefined until the first read, so app start does not count as a pause.
@@ -36,12 +43,23 @@ export const useMatchmakingGuard = (gameRunning: boolean) => {
       ? matchmakingPause(null)
       : guard && matchmakingPause(guard);
   const previous = useRef<MatchmakingPause | null>(null);
+  const removed = useRef(false);
+  const removing = useRef(false);
 
+  // Runs on every read, so a removal the game made wait is retried while the pause lasts.
   useEffect(() => {
     if (pause === undefined) return;
     const transition = pauseTransition(previous.current, pause);
     previous.current = pause;
-    if (pause && transition === "pause") void pauseNextMatch(pause);
     if (transition === "resume") void requestReception("change");
-  }, [pause]);
+    if (!pause) return;
+    if (transition !== "pause" && (removing.current || removed.current)) {
+      return;
+    }
+    removing.current = true;
+    void pauseNextMatch(pause).then((done) => {
+      removed.current = done;
+      removing.current = false;
+    });
+  }, [pause, dataUpdatedAt, errorUpdatedAt]);
 };

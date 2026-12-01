@@ -4830,7 +4830,7 @@
         "failed": "Couldn't get your next match ready. Try again in a moment.",
         "removing": "New skins come off once the game lets go of them, in a match or in the hideout, or when you close the game.",
         "paused": "Paused while you are in matchmaking.",
-        "pausedNoLog": "Paused: the game's console log is off, so the app can't tell a private match from matchmaking. Turn on \"Automatically add -condebug when needed\" in Settings, then restart the game."
+        "pausedNoLog": "Paused: the game's console log is off, so the app can't tell a private match from matchmaking. Turn on \"Automatically add -condebug when needed\" in Settings, or add -condebug to the game's Steam launch options, then restart the game."
       },
       "launchMissingSkins": "When friends' skins are missing at launch",
       "launchMissingOptions": {
@@ -4886,7 +4886,7 @@
       "readyHideoutLater": "Ready: shows from your next match, and back in the hideout after your next match.",
       "inMatch": "Waiting: you're in a match. It applies once you're back in the hideout.",
       "paused": "Paused while you are in matchmaking. It applies once you're back in the hideout.",
-      "pausedNoLog": "Paused: the game's console log is off, so the app can't tell a private match from matchmaking. Turn on -condebug in Settings.",
+      "pausedNoLog": "Paused: the game's console log is off, so the app can't tell a private match from matchmaking. Turn on -condebug in Settings, then restart the game.",
       "waitsForClose": "This one can't show mid-game. It goes on when you close the game.",
       "failed": "Couldn't get your next match ready. Try again in a moment.",
       "live": "Showing in game now.",
