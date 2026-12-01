@@ -276,8 +276,12 @@ mod tests {
       .iter()
       .filter(|entry| Path::new(entry.as_str()).extension().is_none())
       .count();
+    let cosmetic = entries
+      .iter()
+      .filter(|entry| is_cosmetic(&entry_key(entry)))
+      .count();
     println!(
-      "{map}: {} entries, {uppercase} with uppercase, {no_extension} without extension",
+      "{map}: {} entries, {uppercase} with uppercase, {no_extension} without extension, {cosmetic} cosmetic",
       entries.len()
     );
 

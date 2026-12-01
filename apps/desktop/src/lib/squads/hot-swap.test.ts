@@ -204,6 +204,18 @@ describe("updateNextMatch", () => {
     });
   });
 
+  it("takes the skins back out when a removal ran during the hideout's apply", async () => {
+    hideoutOutcome = async () => {
+      removals++;
+      return { status: "applied" };
+    };
+
+    await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+
+    expect(removals).toBe(2);
+    expect(useHotSwapStatus.getState().status).toBeNull();
+  });
+
   it("leaves the hideout alone when no skin can show", async () => {
     unavailable = new Set(["a"]);
     await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
