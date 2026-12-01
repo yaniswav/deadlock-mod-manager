@@ -36,6 +36,8 @@ When a game update changes `panorama/layout/hud.vxml_c`:
 
 Current build, from game build 11287645:
 
+> The source is ahead of this build: `squads_icons.vjs` gained a corrected header comment and a `DEBUG` flag (off) that gates the 30 s `[SQUADS]` counters line. The bundled pak still prints that line until it is rebuilt with `build.ps1`; update the size and SHA-256 below then.
+
 | | |
 | --- | --- |
 | Game `hud.vxml_c` CRC32 | `0x0362d47e` |

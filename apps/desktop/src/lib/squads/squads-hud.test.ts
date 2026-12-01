@@ -12,7 +12,7 @@ const plan = (
   input: Partial<Parameters<typeof planSquadsHud>[0]> = {},
 ): ReturnType<typeof planSquadsHud> =>
   planSquadsHud({
-    nextMatchSkins: true,
+    wanted: true,
     check: current,
     inLibrary: false,
     enabledInProfile: false,
@@ -47,18 +47,18 @@ describe("planSquadsHud", () => {
     ).toEqual(["remove", "add", "enable"]);
   });
 
-  it("removes it once next-match skins are off, whatever the check says", () => {
+  it("removes it once it is not wanted, whatever the check says", () => {
     for (const check of [current, null]) {
       expect(
         plan({
-          nextMatchSkins: false,
+          wanted: false,
           check,
           inLibrary: true,
           enabledInProfile: true,
         }),
       ).toEqual({ steps: ["remove"], notice: null });
     }
-    expect(plan({ nextMatchSkins: false }).steps).toEqual([]);
+    expect(plan({ wanted: false }).steps).toEqual([]);
   });
 
   it("keeps it out after a game update changed the HUD layout", () => {

@@ -63,6 +63,8 @@ export type SyncServerState = {
   hotSwapEnabled: boolean;
   /** Keeps next-match skins off from the start of matchmaking until back in the hideout after the match. */
   hotSwapMatchmakingGuard: boolean;
+  /** Loads the Squads icon HUD with next-match skins; off once the user disables or deletes it. */
+  squadsIconHud: boolean;
   /** Picked while the game runs; installed for real once it closes, then cleared. */
   ownSkinPicks: OwnSkinPick[];
   /** Heroes where the user's own skin always stays on: friends' skins are never offered or put on there. */
@@ -100,6 +102,7 @@ export type SyncServerState = {
   /** Turning it off also drops the picks: nothing would show or undo them any more. */
   setHotSwapEnabled: (enabled: boolean) => void;
   setHotSwapMatchmakingGuard: (enabled: boolean) => void;
+  setSquadsIconHud: (enabled: boolean) => void;
   /** Replaces the pick for the same profile and hero. */
   setOwnSkinPick: (pick: OwnSkinPick) => void;
   dropOwnSkinPicks: (picks: readonly OwnSkinPick[]) => void;
@@ -163,6 +166,7 @@ export const createSyncServerSlice: StateCreator<
   downloadInBackground: true,
   hotSwapEnabled: false,
   hotSwapMatchmakingGuard: true,
+  squadsIconHud: true,
   ownSkinPicks: [],
   keepOwnSkinHeroes: [],
   dismissedOffRosterHeroes: [],
@@ -219,6 +223,8 @@ export const createSyncServerSlice: StateCreator<
 
   setHotSwapMatchmakingGuard: (enabled) =>
     set({ hotSwapMatchmakingGuard: enabled }),
+
+  setSquadsIconHud: (enabled) => set({ squadsIconHud: enabled }),
 
   setOwnSkinPick: (pick) =>
     set((state) => ({

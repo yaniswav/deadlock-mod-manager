@@ -70,8 +70,9 @@ pub struct SquadsHudCheck {
   pub base: SquadsHudBase,
   /// False when the library's copy is not this app version's pak.
   pub library_copy_current: bool,
-  /// Other enabled mods of the profile that ship their own HUD layout. They
-  /// load before the icon HUD, so theirs is the one the game uses.
+  /// Other enabled mods of the profile that ship their own HUD layout, then
+  /// mounted VPKs no mod owns that do, by file name. They load before the icon
+  /// HUD, so theirs is the one the game uses.
   pub hud_mods: Vec<String>,
 }
 
@@ -388,6 +389,49 @@ mod tests {
     let cache = root.path().join("cache.json");
     let found = check(None, &cache, None, Some(&base), Some("squads-hud"));
     assert_eq!(found.hud_mods, ["hud-overhaul"]);
+  }
+
+  #[test]
+  fn names_unmanaged_paks_with_a_hud_layout_and_skips_unreadable_ones() {
+    let root = tempfile::tempdir().unwrap();
+    let base_dir = root.path().join("citadel").join("addons").join("profile");
+    fs::create_dir_all(&base_dir).unwrap();
+    let base = ProfileBase::new(&base_dir).unwrap();
+    fs::write(base_dir.join("pak01_dir.vpk"), b"not a vpk").unwrap();
+    pack(
+      &base_dir.join("pak02_dir.vpk"),
+      &[(HUD_LAYOUT, b"a hud overhaul")],
+    );
+    pack(
+      &base_dir.join("pak03_dir.vpk"),
+      &[(HUD_LAYOUT, b"a hud the user copied in")],
+    );
+    pack(
+      &base_dir.join("pak04_dir.vpk"),
+      &[("models/hat.vmdl_c", b"hat")],
+    );
+    pack(
+      &base_dir.join("_disabled_pak05_dir.vpk"),
+      &[(HUD_LAYOUT, b"a disabled hud")],
+    );
+    let mut manifest = ProfileVpkManifest::default();
+    for (id, vpk) in [
+      ("broken", "pak01_dir.vpk"),
+      ("hud-overhaul", "pak02_dir.vpk"),
+    ] {
+      manifest.mark_enabled(
+        id,
+        vec![vpk.to_string()],
+        Vec::new(),
+        None,
+        ShardIndex::FIRST,
+      );
+    }
+    manifest.save(&base).unwrap();
+
+    let cache = root.path().join("cache.json");
+    let found = check(None, &cache, None, Some(&base), None);
+    assert_eq!(found.hud_mods, ["hud-overhaul", "pak03_dir.vpk"]);
   }
 
   fn crc32_of(bytes: &[u8]) -> u32 {

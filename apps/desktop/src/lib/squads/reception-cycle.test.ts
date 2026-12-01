@@ -65,6 +65,9 @@ mock.module("./hot-swap", () => ({
     );
   },
 }));
+mock.module("./squads-hud-library", () => ({
+  cleanUpSquadsHud: async () => {},
+}));
 mock.module("./own-skin-picks", () => ({
   applyOwnSkinPicks: async (
     _swap: typeof swap,

@@ -233,7 +233,9 @@ export const useLaunch = () => {
         : (activeProfile?.folderName ?? null);
 
       // After squad skins, which may add mods the HUD must load after.
-      if (!vanilla) await prepareSquadsHud(profileFolder);
+      const finishSquadsHud = vanilla
+        ? null
+        : await prepareSquadsHud(profileFolder);
 
       // Dialogs replace the checklist; starting the game brings it back.
       if (!vanilla && !(await prepareModFixes(profileFolder, clearProgress))) {
@@ -272,6 +274,8 @@ export const useLaunch = () => {
             // A squad swap still running must finish before the game starts.
             await squadSkins.settle();
             if (isCancelled()) return false;
+            // Last, so mods enabled by any step above still win over it.
+            await finishSquadsHud?.();
             return startGame(args);
           },
           () => {
