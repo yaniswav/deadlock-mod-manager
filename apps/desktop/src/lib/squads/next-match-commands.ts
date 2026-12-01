@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import logger from "@/lib/logger";
+import type { LiveMatchStatus } from "@/types/generated/LiveMatchStatus";
+import type { MatchmakingGuard } from "@/types/generated/MatchmakingGuard";
 import type { SquadsOverlayMap } from "@/types/generated/SquadsOverlayMap";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
@@ -35,6 +37,10 @@ export const getSquadsSwappableSkins = (skins: SquadsOverlaySkin[]) =>
 /** Which overlays exist, and which of them the running game has loaded. */
 export const getSquadsOverlayStatus = () =>
   invoke<SquadsOverlayStatus>("get_squads_overlay_status");
+
+/** Whether matchmaking may be under way, read fresh from the game's console log. */
+export const getMatchmakingGuard = async (): Promise<MatchmakingGuard> =>
+  (await invoke<LiveMatchStatus>("get_live_match")).matchmaking;
 
 let removals = 0;
 

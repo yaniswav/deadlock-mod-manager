@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, jest, mock } from "bun:test";
+import type { MatchmakingGuard } from "@/types/generated/MatchmakingGuard";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
 import type { SquadsSwappableSkin } from "@/types/generated/SquadsSwappableSkin";
@@ -26,12 +27,15 @@ let unmounted = false;
 let silentTree: { files: { name: string; is_selected: boolean }[] } | null =
   null;
 let snapshotFails = false;
+let guardOn = true;
+let matchmaking: MatchmakingGuard | "unreadable" = "idle";
 
 mock.module("@/lib/store", () => ({
   usePersistedStore: {
     getState: () => ({
       gamePath: "game",
       hotSwapEnabled: true,
+      hotSwapMatchmakingGuard: guardOn,
       activeProfileId: PROFILE,
       ownSkinPicks,
       getActiveProfile: () => undefined,
@@ -80,6 +84,10 @@ mock.module("./next-match-commands", () => ({
     queried.push(skins.map((skin) => skin.modId));
     if (unmounted) return null;
     return skins.map((skin) => ({ modId: skin.modId, source: "mounted" }));
+  },
+  getMatchmakingGuard: async (): Promise<MatchmakingGuard> => {
+    if (matchmaking === "unreadable") throw new Error("console log");
+    return matchmaking;
   },
   removalCount: () => removals,
   removeSquadsOverlays: async (): Promise<SquadsOverlayOutcome | null> => {
@@ -152,6 +160,8 @@ describe("updateNextMatch", () => {
     useOverlayPicks.setState({ picks: {} });
     silentTree = null;
     snapshotFails = false;
+    guardOn = true;
+    matchmaking = "idle";
   });
 
   it("keeps a cleaned-up download's pick when a cycle cannot read the profile", async () => {
@@ -331,11 +341,9 @@ describe("updateNextMatch", () => {
   });
 
   it("shows the pick before the hideout's copy is done", async () => {
-    let finishHideout = () => {};
-    hideoutOutcome = () =>
-      new Promise((resolve) => {
-        finishHideout = () => resolve({ status: "applied" });
-      });
+    // Settled from outside, whether or not the hideout's apply started yet.
+    const hideout = Promise.withResolvers<SquadsOverlayOutcome>();
+    hideoutOutcome = () => hideout.promise;
 
     await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
     expect(useHotSwapStatus.getState().status).toMatchObject({
@@ -343,7 +351,7 @@ describe("updateNextMatch", () => {
       hideoutPending: true,
     });
 
-    finishHideout();
+    hideout.resolve({ status: "applied" });
     await hideoutSettled();
     expect(useHotSwapStatus.getState().status).toMatchObject({
       kind: "applied",
@@ -558,6 +566,94 @@ describe("updateNextMatch", () => {
     await updateNextMatch(true, true, next([skin("Vindicta", "b")]), false);
 
     expect(applied).toEqual([["b"]]);
+  });
+
+  it("removes instead of applying while the player is in matchmaking", async () => {
+    matchmaking = "active";
+
+    await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+    await hideoutSettled();
+
+    expect(applied).toEqual([]);
+    expect(hideoutApplied).toEqual([]);
+    expect(removals).toBe(1);
+    expect(useHotSwapStatus.getState().status).toEqual({ kind: "paused" });
+  });
+
+  it("pauses when the console log cannot tell or cannot be read", async () => {
+    for (const state of ["unknown", "unreadable"] as const) {
+      matchmaking = state;
+      await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+
+      expect(applied).toEqual([]);
+      expect(useHotSwapStatus.getState().status).toEqual({
+        kind: "pausedNoLog",
+      });
+    }
+  });
+
+  it("stays paused over a removal the game makes wait", async () => {
+    matchmaking = "active";
+    removalDeferred = true;
+
+    await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+
+    expect(useHotSwapStatus.getState().status).toEqual({ kind: "paused" });
+  });
+
+  it("takes the skins back out when matchmaking starts during the apply", async () => {
+    duringApply = () => {
+      matchmaking = "active";
+    };
+
+    await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+    await hideoutSettled();
+
+    expect(applied).toEqual([["a"]]);
+    expect(hideoutApplied).toEqual([]);
+    expect(removals).toBe(1);
+    expect(useHotSwapStatus.getState().status).toEqual({ kind: "paused" });
+  });
+
+  it("stops copying the hideout once matchmaking starts", async () => {
+    jest.useFakeTimers();
+    try {
+      hideoutOutcome = async () => ({ status: "deferred" });
+      await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+      await hideoutSettled();
+      expect(hideoutApplied).toEqual([["a"]]);
+
+      matchmaking = "active";
+      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      await hideoutSettled();
+      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      await hideoutSettled();
+
+      expect(hideoutApplied).toEqual([["a"]]);
+      expect(useHotSwapStatus.getState().status).toEqual({ kind: "paused" });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("drops the paused status once the pause ends, even with nothing to apply", async () => {
+    matchmaking = "active";
+    await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+    expect(useHotSwapStatus.getState().status).toEqual({ kind: "paused" });
+
+    matchmaking = "idle";
+    await updateNextMatch(true, true, null, false);
+
+    expect(useHotSwapStatus.getState().status).toBeNull();
+  });
+
+  it("applies during matchmaking once the pause is turned off", async () => {
+    guardOn = false;
+    matchmaking = "active";
+
+    await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+
+    expect(applied).toEqual([["a"]]);
   });
 
   it("only removes once the option is off", async () => {

@@ -19,6 +19,8 @@ const ICONS = {
   ready: <CheckCircle2 className='h-3.5 w-3.5' />,
   readyHideoutLater: <CheckCircle2 className='h-3.5 w-3.5' />,
   inMatch: <Clock className='h-3.5 w-3.5' />,
+  paused: <Clock className='h-3.5 w-3.5' />,
+  pausedNoLog: <AlertTriangle className='h-3.5 w-3.5' />,
   waitsForClose: <Clock className='h-3.5 w-3.5' />,
   refused: <AlertTriangle className='h-3.5 w-3.5' />,
   failed: <AlertTriangle className='h-3.5 w-3.5' />,
@@ -38,7 +40,15 @@ const PUT_ON_NOW: ReadonlySet<PickStatus["kind"]> = new Set([
   "gameStarted",
 ]);
 
-/** Where a pick stands, that it outlives the game session, and that icons wait for a restart. */
+/** Picks on their way into the next match, where the model and the icons arrive at different times. */
+const ON_THE_WAY: ReadonlySet<PickStatus["kind"]> = new Set([
+  "preparing",
+  "ready",
+  "readyHideoutLater",
+  "inMatch",
+]);
+
+/** Where a pick stands, that it outlives the game session, and when its model and icons show. */
 export const WardrobePickStatus = ({ status }: { status: PickStatus }) => {
   const { t } = useTranslation();
   const text = pickStatusText(t, status);
@@ -53,13 +63,16 @@ export const WardrobePickStatus = ({ status }: { status: PickStatus }) => {
             status.kind === "applied" ||
             status.kind === "live") &&
             "text-primary",
-          (status.kind === "refused" || status.kind === "gameStarted") &&
+          (status.kind === "refused" ||
+            status.kind === "gameStarted" ||
+            status.kind === "pausedNoLog") &&
             "text-amber-600 dark:text-amber-400",
           (status.kind === "failed" || status.kind === "notApplied") &&
             "text-destructive",
           (status.kind === "applying" ||
             status.kind === "preparing" ||
             status.kind === "inMatch" ||
+            status.kind === "paused" ||
             status.kind === "waitsForClose") &&
             "text-foreground/80",
         )}>
@@ -72,7 +85,11 @@ export const WardrobePickStatus = ({ status }: { status: PickStatus }) => {
             {t("wardrobe.status.keeps")}
           </p>
           <p className='pl-5 text-muted-foreground'>
-            {t("wardrobe.status.iconsNextLaunch")}
+            {t(
+              ON_THE_WAY.has(status.kind)
+                ? "wardrobe.status.whenShown"
+                : "wardrobe.status.iconsNextLaunch",
+            )}
           </p>
         </>
       )}

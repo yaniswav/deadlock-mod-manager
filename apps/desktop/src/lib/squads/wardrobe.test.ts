@@ -232,6 +232,13 @@ describe("pickStatus", () => {
     );
   });
 
+  it("says a pick waits out a matchmaking pause", () => {
+    expect(pickStatus("Haze", { kind: "paused" }, false).kind).toBe("paused");
+    expect(pickStatus("Haze", { kind: "pausedNoLog" }, false).kind).toBe(
+      "pausedNoLog",
+    );
+  });
+
   it("tells why the hideout's copy cannot go in when the user can fix it", () => {
     const status: HotSwapStatus = {
       kind: "applied",

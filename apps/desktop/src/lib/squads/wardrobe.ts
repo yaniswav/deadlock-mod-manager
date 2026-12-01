@@ -146,6 +146,8 @@ export type PickStatus =
   | { kind: "ready" }
   | { kind: "readyHideoutLater" }
   | { kind: "inMatch" }
+  | { kind: "paused" }
+  | { kind: "pausedNoLog" }
   | { kind: "waitsForClose" }
   | { kind: "refused"; reason: string }
   | { kind: "failed" }
@@ -223,6 +225,9 @@ export const pickStatus = (
       return { kind: status.hideoutPending ? "readyHideoutLater" : "ready" };
     case "inUse":
       return { kind: "inMatch" };
+    case "paused":
+    case "pausedNoLog":
+      return { kind: status.kind };
     case "refused":
       return { kind: "refused", reason: status.reason };
     case "failed":

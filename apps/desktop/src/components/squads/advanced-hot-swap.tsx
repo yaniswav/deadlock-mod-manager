@@ -40,6 +40,10 @@ export const AdvancedHotSwap = () => {
   const { t, i18n } = useTranslation();
   const enabled = usePersistedStore((state) => state.hotSwapEnabled);
   const setEnabled = usePersistedStore((state) => state.setHotSwapEnabled);
+  const guard = usePersistedStore((state) => state.hotSwapMatchmakingGuard);
+  const setGuard = usePersistedStore(
+    (state) => state.setHotSwapMatchmakingGuard,
+  );
   const gamePath = usePersistedStore((state) => state.gamePath);
   const status = useHotSwapStatus((state) => state.status);
   const [confirming, setConfirming] = useState(false);
@@ -98,6 +102,15 @@ export const AdvancedHotSwap = () => {
         }}
         title={t("squads.advanced.hotSwap")}
       />
+      {enabled && (
+        <SettingToggleRow
+          checked={guard}
+          description={t("squads.advanced.hotSwapMatchmakingGuardDescription")}
+          id='toggle-squads-hot-swap-matchmaking-guard'
+          onCheckedChange={setGuard}
+          title={t("squads.advanced.hotSwapMatchmakingGuard")}
+        />
+      )}
       <ConfirmSquadActionDialog
         actionLabel={t("squads.advanced.hotSwapConfirmAction")}
         description={t("squads.advanced.hotSwapConfirmDescription")}
