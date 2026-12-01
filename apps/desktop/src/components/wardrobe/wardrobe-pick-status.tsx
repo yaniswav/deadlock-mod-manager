@@ -38,7 +38,7 @@ const PUT_ON_NOW: ReadonlySet<PickStatus["kind"]> = new Set([
   "gameStarted",
 ]);
 
-/** Where a pick stands, and that it outlives the game session. */
+/** Where a pick stands, that it outlives the game session, and that icons wait for a restart. */
 export const WardrobePickStatus = ({ status }: { status: PickStatus }) => {
   const { t } = useTranslation();
   const text = pickStatusText(t, status);
@@ -67,9 +67,14 @@ export const WardrobePickStatus = ({ status }: { status: PickStatus }) => {
         {text}
       </p>
       {!PUT_ON_NOW.has(status.kind) && (
-        <p className='pl-5 text-muted-foreground'>
-          {t("wardrobe.status.keeps")}
-        </p>
+        <>
+          <p className='pl-5 text-muted-foreground'>
+            {t("wardrobe.status.keeps")}
+          </p>
+          <p className='pl-5 text-muted-foreground'>
+            {t("wardrobe.status.iconsNextLaunch")}
+          </p>
+        </>
       )}
     </div>
   );

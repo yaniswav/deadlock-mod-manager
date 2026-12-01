@@ -29,6 +29,16 @@ import { useSquadActivity } from "./squad-activity";
 
 const logger = createLogger("squad-hot-swap");
 
+/** Hideout refusals the user can act on: free disk space, or pick smaller skins. */
+type HideoutRefusal = Extract<
+  SquadsOverlayRefusal["kind"],
+  "lowDiskSpace" | "tooLarge"
+>;
+
+const isHideoutRefusal = (
+  kind: SquadsOverlayRefusal["kind"],
+): kind is HideoutRefusal => kind === "lowDiskSpace" || kind === "tooLarge";
+
 export type HotSwapStatus =
   | {
       kind: "applied";
@@ -36,6 +46,8 @@ export type HotSwapStatus =
       at: number;
       /** The hideout's copy waits for the game to let go of it, during the next match. */
       hideoutPending?: boolean;
+      /** Why the hideout's copy cannot go in, when the user can act on it. */
+      hideoutRefused?: HideoutRefusal;
     }
   | { kind: "inUse" }
   /** A removal waits for the game to let go of a map, the hideout's for a whole hideout stay. */
@@ -291,10 +303,17 @@ const showNoSkins = async (next: NextMatchSkins | null) => {
 
 type ResolvedHero = { hero: NextMatchHero; skin: SquadsOverlaySkin | null };
 
-const setHideoutPending = (hideoutPending: boolean) => {
+const setHideoutState = (
+  hideoutPending: boolean,
+  hideoutRefused?: HideoutRefusal,
+) => {
   const { status } = useHotSwapStatus.getState();
-  if (status?.kind === "applied" && status.hideoutPending !== hideoutPending) {
-    setStatus({ ...status, hideoutPending });
+  if (
+    status?.kind === "applied" &&
+    (status.hideoutPending !== hideoutPending ||
+      status.hideoutRefused !== hideoutRefused)
+  ) {
+    setStatus({ ...status, hideoutPending, hideoutRefused });
   }
 };
 
@@ -315,7 +334,7 @@ const updateHideout = async (
     outcome = await applyHideoutOverlay(skins, hidden);
   } catch (error) {
     logger.withError(error).warn("Could not prepare skins for the hideout");
-    setHideoutPending(false);
+    setHideoutState(false);
     return false;
   }
   if (!wanted()) {
@@ -328,7 +347,12 @@ const updateHideout = async (
       .info("Skins cannot show in the hideout");
   }
   setOverlayPicks("dlHideout", outcome, heroes);
-  setHideoutPending(outcome.status === "deferred");
+  setHideoutState(
+    outcome.status === "deferred",
+    outcome.status === "refused" && isHideoutRefusal(outcome.reason.kind)
+      ? outcome.reason.kind
+      : undefined,
+  );
   return outcome.status === "deferred";
 };
 

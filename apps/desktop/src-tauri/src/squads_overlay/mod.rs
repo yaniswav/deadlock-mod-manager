@@ -22,6 +22,8 @@
 //! mounted pak ships and the new skin does not; the map file wins over addons.
 
 mod build;
+mod probe;
+mod space;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -45,6 +47,8 @@ use crate::mod_manager::shard::ProfileBase;
 use crate::mod_manager::vpk_manager::VpkManager;
 use crate::mod_manager::vpk_manifest::ProfileVpkManifest;
 use build::BuildError;
+use probe::in_use;
+use space::SpaceProbe;
 
 const RECORD_FILE: &str = "squads-overlay.json";
 const OVERLAY_DIR: &str = "maps";
@@ -56,7 +60,7 @@ const WORK_PREFIX: &str = "build-";
 /// A built overlay waiting for its destination, beside the build folders.
 const PENDING_PREFIX: &str = "pending-";
 /// Bump when the build changes, so existing overlays are rebuilt.
-const BUILD_VERSION: u32 = 3;
+const BUILD_VERSION: u32 = 4;
 
 /// One overlay operation at a time: the reception poll, launch and the
 /// settings toggle can all reach these files.
@@ -191,6 +195,14 @@ pub enum SquadsOverlayRefusal {
   UnsupportedProfile,
   GameNotRunning,
   TooLarge,
+  /// A volume lacks the free space the copies of a build and its install
+  /// need at once.
+  LowDiskSpace {
+    #[ts(type = "number")]
+    needed: u64,
+    #[ts(type = "number")]
+    available: u64,
+  },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -376,8 +388,7 @@ fn is_symlink(path: &Path) -> bool {
   fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink())
 }
 
-/// Whether the game holds `path` open: an exclusive open fails with a sharing
-/// violation. A missing file is free.
+/// A failed open, rename or delete because another process holds the file.
 fn is_sharing_violation(error: &std::io::Error) -> bool {
   const ERROR_SHARING_VIOLATION: i32 = 32;
   const ERROR_LOCK_VIOLATION: i32 = 33;
@@ -386,26 +397,6 @@ fn is_sharing_violation(error: &std::io::Error) -> bool {
       error.raw_os_error(),
       Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)
     )
-}
-
-fn in_use(path: &Path) -> Result<bool, Error> {
-  #[cfg(windows)]
-  {
-    use std::os::windows::fs::OpenOptionsExt;
-    match fs::OpenOptions::new().read(true).share_mode(0).open(path) {
-      Ok(_) => Ok(false),
-      Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
-      Err(error) if is_sharing_violation(&error) => Ok(true),
-      Err(error) => Err(error.into()),
-    }
-  }
-  // shortcut: only Windows is probed; elsewhere replacing an open file is safe
-  // for the reader, but the game may keep reading the old inode.
-  #[cfg(not(windows))]
-  {
-    let _ = path;
-    Ok(false)
-  }
 }
 
 enum Removal {
@@ -426,13 +417,13 @@ fn remove_overlay(game_path: &Path, path: &Path) -> Result<Removal, Error> {
     );
     return Ok(Removal::Absent);
   }
-  if in_use(path)? {
+  if in_use(path) {
     return Ok(Removal::InUse);
   }
   let removal = match fs::remove_file(path) {
     Ok(()) => Removal::Removed,
     Err(error) if error.kind() == ErrorKind::NotFound => Removal::Absent,
-    Err(_) if in_use(path)? => return Ok(Removal::InUse),
+    Err(error) if is_sharing_violation(&error) || in_use(path) => return Ok(Removal::InUse),
     Err(error) => return Err(error.into()),
   };
   let _ = fs::remove_file(dir.join(TEMP_FILE));
@@ -455,18 +446,15 @@ fn install(built: &Path, destination: &Path) -> Result<bool, Error> {
   fs::copy(built, &temp)?;
   // The game may have opened the file since the first probe, and a rename
   // succeeds over a reader that shares delete access.
-  match in_use(destination) {
-    Ok(false) => {}
-    busy => {
-      let _ = fs::remove_file(&temp);
-      return busy.map(|_| false);
-    }
+  if in_use(destination) {
+    let _ = fs::remove_file(&temp);
+    return Ok(false);
   }
   match fs::rename(&temp, destination) {
     Ok(()) => Ok(true),
     Err(error) => {
       let _ = fs::remove_file(&temp);
-      if in_use(destination)? {
+      if is_sharing_violation(&error) || in_use(destination) {
         Ok(false)
       } else {
         Err(error.into())
@@ -718,6 +706,19 @@ fn fingerprint(
   Ok(format!("{:x}", hasher.finalize()))
 }
 
+/// About the size of the built overlay: the map plus what skins and the base
+/// game may add, which the build caps.
+fn expected_size(
+  original: &Path,
+  (shown, hidden): (&[Vec<PathBuf>], &[PathBuf]),
+) -> Result<u64, Error> {
+  let mut added = 0u64;
+  for path in shown.iter().flatten().chain(hidden) {
+    added = added.saturating_add(fs::metadata(path)?.len());
+  }
+  Ok(fs::metadata(original)?.len() + added.min(build::MAX_SKIN_BYTES))
+}
+
 fn original_map(game_path: &Path, map: SquadsOverlayMap) -> PathBuf {
   game_path
     .join("game")
@@ -765,6 +766,7 @@ fn apply(
   profile: Option<&str>,
   map: SquadsOverlayMap,
   wanted: Wanted,
+  space: SpaceProbe,
 ) -> Result<SquadsOverlayOutcome, Error> {
   let _lock = lock();
   if wanted.is_empty() {
@@ -785,6 +787,7 @@ fn apply(
     &destination,
     (map, store),
     wanted,
+    space,
   );
   if let Ok(SquadsOverlayOutcome::Refused { reason }) = &outcome {
     log_outcome(map.file_name(), &format!("refused: {reason:?}"));
@@ -803,6 +806,7 @@ fn apply_with_record(
   destination: &Path,
   (map, store): (SquadsOverlayMap, &Path),
   wanted: Wanted,
+  space: SpaceProbe,
 ) -> Result<SquadsOverlayOutcome, Error> {
   // Read in place, sharing it with the game; checked again before install to
   // catch a game update during the build.
@@ -898,6 +902,15 @@ fn apply_with_record(
         let _ = fs::remove_file(&pending);
       }
       let root = work_root(record_path);
+      // The build unpacks the map beside its archive, and the install copies
+      // that archive into the addons folder later.
+      let expected = expected_size(&original, (&shown, &hidden))?;
+      if let Some(reason) = space::check(
+        space,
+        &[(&root, expected.saturating_mul(2)), (destination, expected)],
+      ) {
+        return Ok(SquadsOverlayOutcome::Refused { reason });
+      }
       fs::create_dir_all(&root)?;
       let work = tempfile::Builder::new()
         .prefix(WORK_PREFIX)
@@ -942,9 +955,12 @@ fn apply_with_record(
   }
   // Probed before the copy: the game holds the hideout's file for as long as
   // the player stays there, and each retry would copy 300 MB for nothing.
-  if in_use(destination)? {
+  if in_use(destination) {
     log_outcome(map.file_name(), "deferred: the game holds the destination");
     return Ok(SquadsOverlayOutcome::Deferred);
+  }
+  if let Some(reason) = space::check(space, &[(destination, built.size)]) {
+    return Ok(SquadsOverlayOutcome::Refused { reason });
   }
   // Recorded before the file exists, so a crash mid-install still leaves a
   // path the next sweep removes.
@@ -1056,7 +1072,7 @@ fn status(game_path: &Path, record_path: &Path) -> Result<SquadsOverlayStatus, E
     };
     if let Some(built) = built
       && fs::metadata(path).is_ok_and(|metadata| metadata.len() == built.size)
-      && matches!(in_use(path), Ok(true))
+      && in_use(path)
     {
       loaded_by_game.push(map);
     }
@@ -1175,6 +1191,7 @@ pub async fn apply_squads_overlay(
       profile.as_deref(),
       map,
       wanted,
+      &space::disk_volume,
     )
   })
   .await

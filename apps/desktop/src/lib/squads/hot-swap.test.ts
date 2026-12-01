@@ -278,6 +278,30 @@ describe("updateNextMatch", () => {
     });
   });
 
+  it("says when the hideout's copy lacks disk space", async () => {
+    hideoutOutcome = async () => ({
+      status: "refused",
+      reason: { kind: "lowDiskSpace", needed: 3, available: 1 },
+    });
+
+    await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+    await hideoutSettled();
+
+    expect(useHotSwapStatus.getState().status).toMatchObject({
+      kind: "applied",
+      heroes: ["Haze"],
+      hideoutRefused: "lowDiskSpace",
+    });
+
+    hideoutOutcome = async () => ({ status: "applied" });
+    await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+    await hideoutSettled();
+    expect(useHotSwapStatus.getState().status).toMatchObject({
+      kind: "applied",
+      hideoutRefused: undefined,
+    });
+  });
+
   it("keeps the next match's status when the hideout fails", async () => {
     hideoutOutcome = async () => {
       throw new Error("hideout");

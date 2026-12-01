@@ -10,12 +10,19 @@ use source2_model::vpk_extract::VpkArchive;
 use super::SquadsOverlayRefusal;
 use crate::errors::Error;
 
-/// Only what draws a hero goes in; never sounds, scripts or the rest of panorama.
-const COSMETIC_PREFIXES: [&str; 4] = [
+/// What draws or voices a hero; never scripts, vdata or the rest of panorama.
+/// Hero and ability icons that heroes.vdata and abilities.vdata name stay as
+/// loaded at startup; other hero images may load lazily and update.
+///
+/// Experiment, not verified in game: sounds and sound events, on the
+/// assumption that the game reads them again at world load as it does models.
+const COSMETIC_PREFIXES: [&str; 6] = [
   "models/",
   "materials/",
   "particles/",
   "panorama/images/heroes/",
+  "sounds/",
+  "soundevents/",
 ];
 
 /// The skin and base-game bytes one overlay may add to its map; the map's own
