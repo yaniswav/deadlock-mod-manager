@@ -161,7 +161,7 @@ pub async fn start_game(
   let cancel = CancellationToken::new();
   *LAUNCH_CANCEL.lock().unwrap() = Some(cancel.clone());
 
-  crate::squads_overlay::remove_before_launch(&app_handle).await?;
+  crate::squads_overlay::remove_before_launch(&app_handle).await;
   let request = prepare_game_launch(vanilla, additional_args, profile_folder).await?;
 
   // Preparation can't be interrupted, but Steam must not be asked to start
@@ -219,7 +219,7 @@ pub async fn launch_game_direct(
 ) -> Result<(), Error> {
   let _gameinfo_launch = GAMEINFO_LAUNCH.lock().await;
   log::info!("Launching game without search path changes, args: {additional_args:?}");
-  crate::squads_overlay::remove_before_launch(&app_handle).await?;
+  crate::squads_overlay::remove_before_launch(&app_handle).await;
   crate::game_session::note_launch_requested(&additional_args);
   crate::match_sync::release_for_game_launch().await;
 
