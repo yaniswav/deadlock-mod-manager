@@ -92,7 +92,7 @@ export const syncRequest = async <T>(
   const parsed = schema.safeParse(response.body);
   if (!parsed.success) {
     throw new ValidationError(
-      `Invalid sync response for ${route}`,
+      `Invalid sync server response to ${method}`,
       parsed.error,
     );
   }

@@ -133,7 +133,9 @@ describe("squads api", () => {
 
   test("rejects a response that is not a squad list", async () => {
     answer = { status: 200, body: [{ id: "squad-1" }] };
-    await expect(listSquads(SERVER)).rejects.toThrow("Invalid sync response");
+    await expect(listSquads(SERVER)).rejects.toThrow(
+      "Invalid sync server response",
+    );
   });
 
   test("creates a squad and returns its first invite", async () => {

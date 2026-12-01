@@ -444,7 +444,6 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
     logger
       .withMetadata({
         heroKey: action.heroKey,
-        memberId: action.memberId,
         remoteId: action.remoteId,
         reason: action.reason,
       })
