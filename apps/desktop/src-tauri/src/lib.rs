@@ -679,6 +679,11 @@ pub fn run() {
       #[cfg(feature = "e2e-harness")]
       commands::e2e::e2e_status
     ])
-    .run(context)
-    .expect("error while running tauri application");
+    .build(context)
+    .expect("error while building tauri application")
+    .run(|app, event| {
+      if let tauri::RunEvent::Exit = event {
+        squads_overlay::remove_on_exit(app);
+      }
+    });
 }

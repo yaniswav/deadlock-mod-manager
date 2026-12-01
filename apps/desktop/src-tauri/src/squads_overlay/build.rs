@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+use source2_model::Source2Error;
 use source2_model::vpk_extract::VpkArchive;
 
 use super::SquadsOverlayRefusal;
@@ -124,9 +125,32 @@ fn failed(message: String) -> BuildError {
   BuildError::Failed(Error::InvalidInput(message))
 }
 
+/// Keeps an IO cause as `Error::Io`, so the caller can tell a full disk or a
+/// locked file from an archive that will never read.
+fn failed_with(context: String, error: Source2Error) -> BuildError {
+  match error {
+    Source2Error::Io(io) => BuildError::Failed(Error::Io(std::io::Error::new(
+      io.kind(),
+      format!("{context}: {io}"),
+    ))),
+    other => failed(format!("{context}: {other}")),
+  }
+}
+
+/// An entry at the root of every overlay DMM packs, so its own files are known
+/// without the record.
+pub(super) const MARKER: &str = "dmm_squads_overlay.txt";
+const MARKER_TEXT: &[u8] = b"Squads next-match skins, written by Deadlock Mod Manager.
+";
+
+/// Whether `path` is an overlay DMM packed; false when it cannot be read.
+pub(super) fn has_marker(path: &Path) -> bool {
+  VpkArchive::open(path).is_ok_and(|archive| archive.entry_size(MARKER).is_some())
+}
+
 fn open(path: &Path) -> Result<VpkArchive, BuildError> {
   VpkArchive::open(path)
-    .map_err(|error| failed(format!("Could not read {}: {error}", path.display())))
+    .map_err(|error| failed_with(format!("Could not read {}", path.display()), error))
 }
 
 fn entry_key(path: &str) -> String {
@@ -249,7 +273,7 @@ pub(super) fn build_overlay(
   let tree = work.join("tree");
   let extracted = map
     .extract_all_to(&tree)
-    .map_err(|error| failed(format!("Could not unpack the map: {error}")))?;
+    .map_err(|error| failed_with("Could not unpack the map".into(), error))?;
   if extracted != map_entries.len() || map_keys.len() != map_entries.len() {
     return Err(failed(format!(
       "The map has {} entries but only {extracted} unpack to distinct files",
@@ -259,7 +283,7 @@ pub(super) fn build_overlay(
   for (skin, archive, selected) in &selections {
     let written = archive
       .extract_entries_to(&tree, selected)
-      .map_err(|error| failed(format!("Could not unpack {}: {error}", skin.display())))?;
+      .map_err(|error| failed_with(format!("Could not unpack {}", skin.display()), error))?;
     if written != selected.len() {
       return Err(failed(format!(
         "{} has entries that cannot be unpacked safely",
@@ -270,7 +294,7 @@ pub(super) fn build_overlay(
   if let Some(base_game) = &base_game {
     let written = base_game
       .extract_entries_to(&tree, &vanilla_entries)
-      .map_err(|error| failed(format!("Could not read the base game's files: {error}")))?;
+      .map_err(|error| failed_with("Could not read the base game's files".into(), error))?;
     if written != vanilla_entries.len() {
       return Err(failed(
         "Some of the base game's files cannot be unpacked safely".into(),
@@ -281,18 +305,24 @@ pub(super) fn build_overlay(
     let bytes = source_archive(from)
       .ok_or_else(|| failed(format!("No archive ships {from}")))?
       .extract_entry(from)
-      .map_err(|error| failed(format!("Could not read {from}: {error}")))?;
+      .map_err(|error| failed_with(format!("Could not read {from}"), error))?;
     let file = tree.join(to);
     if let Some(parent) = file.parent() {
       std::fs::create_dir_all(parent).map_err(Error::from)?;
     }
     std::fs::write(file, bytes).map_err(Error::from)?;
   }
+  std::fs::write(tree.join(MARKER), MARKER_TEXT).map_err(Error::from)?;
+  // Packing holds the whole archive in memory; the skins' and pak01's indexes need not stay beside it.
+  drop(selections);
+  drop(base_game);
 
   let output = work.join("overlay.vpk");
-  let expected = map_entries.len() + skin_keys.len() + vanilla_entries.len() + portraits.len();
-  let packed_count = vpkmanager::pack_directory(&tree, &output)
-    .map_err(|error| failed(format!("Could not pack the overlay: {error}")))?;
+  let expected = map_entries.len() + skin_keys.len() + vanilla_entries.len() + portraits.len() + 1;
+  let packed_count = vpkmanager::pack_directory(&tree, &output).map_err(|error| match error {
+    vpkmanager::VpkManagerError::Io(io) => BuildError::Failed(Error::Io(io)),
+    other => failed(format!("Could not pack the overlay: {other}")),
+  })?;
   if packed_count != expected {
     return Err(failed(format!(
       "Packed {packed_count} files, expected {expected}"
@@ -389,12 +419,10 @@ fn verify_map_entries(
   for entry in entries {
     let original = map
       .extract_entry(entry)
-      .map_err(|error| failed(format!("Could not read map entry {entry}: {error}")))?;
-    let repacked = packed.extract_entry(entry).map_err(|error| {
-      failed(format!(
-        "Map entry {entry} is missing after packing: {error}"
-      ))
-    })?;
+      .map_err(|error| failed_with(format!("Could not read map entry {entry}"), error))?;
+    let repacked = packed
+      .extract_entry(entry)
+      .map_err(|error| failed_with(format!("Map entry {entry} is missing after packing"), error))?;
     if original != repacked {
       return Err(failed(format!("Map entry {entry} changed while packing")));
     }

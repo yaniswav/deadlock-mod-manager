@@ -15,8 +15,9 @@
 //! confinement is their protection. They take no path from the webview, and
 //! only ever write or delete `<addons>[/profile_*]/maps/{start,dl_hideout}.vpk`,
 //! `<addons>[/profile_*]/maps/ui/{hero_prefabs,hero_postgame_portrait}/*.vpk`
-//! and their temp file. Deletion is further limited to paths in the record DMM
-//! keeps in its app data folder.
+//! and their temp file. Deletion and overwriting are further limited to files
+//! DMM wrote: a map overlay carries DMM's marker entry, and a hero scene has
+//! a hash the record DMM keeps in its app data folder lists for its path.
 //!
 //! The hero scene of Select Hero, the loading screen and the post-game screen
 //! is a VPK of `maps/ui` the game opens by name when it shows it. A pick's
@@ -67,7 +68,7 @@ const WORK_PREFIX: &str = "build-";
 /// A built overlay waiting for its destination, beside the build folders.
 const PENDING_PREFIX: &str = "pending-";
 /// Bump when the build changes, so existing overlays are rebuilt.
-const BUILD_VERSION: u32 = 8;
+const BUILD_VERSION: u32 = 9;
 /// The HUD script looks for portraits in `g0` to `g63`.
 const GENERATIONS: u8 = 64;
 
@@ -202,6 +203,8 @@ pub enum SquadsOverlayRefusal {
   ForeignFile,
   /// The game did not mount the default profile or a `profile_*` folder.
   UnsupportedProfile,
+  /// Only Windows can tell whether the game holds an overlay file open.
+  UnsupportedPlatform,
   GameNotRunning,
   TooLarge,
   /// A volume lacks the free space the copies of a build and its install
@@ -286,6 +289,11 @@ struct Record {
   /// Every hero scene path DMM has written, kept after removal like `overlays`.
   #[serde(default)]
   scenes: BTreeSet<PathBuf>,
+  /// Per hero scene path, the SHA-256 of what DMM wrote there: a file with
+  /// another hash is not DMM's. A path missing here predates the hashes and
+  /// is DMM's by its path alone.
+  #[serde(default)]
+  scene_sha256: BTreeMap<PathBuf, BTreeSet<String>>,
   /// The `content_key` and profile folder the scenes were last fully written
   /// for, so the polls do not reopen every skin. Cleared by every removal.
   #[serde(default)]
@@ -293,19 +301,25 @@ struct Record {
 }
 
 impl Record {
+  /// An unparsable record is moved aside and a new one started: map
+  /// overlays are still found by their marker, hero scenes are not.
   fn load(path: &Path) -> Result<Self, Error> {
-    match fs::read(path) {
-      Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
-        Error::InvalidInput(format!(
-          "The Squads hot swap record {} is unreadable ({error}). With the game closed, \
-           delete start.vpk, dl_hideout.vpk and the ui folder from the maps folders in the \
-           game's addons folders, then delete this file.",
-          path.display()
-        ))
-      }),
-      Err(error) if error.kind() == ErrorKind::NotFound => Ok(Self::default()),
-      Err(error) => Err(error.into()),
-    }
+    let bytes = match fs::read(path) {
+      Ok(bytes) => bytes,
+      Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Self::default()),
+      Err(error) => return Err(error.into()),
+    };
+    serde_json::from_slice(&bytes).or_else(|error| {
+      let mut corrupt = path.as_os_str().to_owned();
+      corrupt.push(".corrupt");
+      fs::rename(path, &corrupt)?;
+      log::warn!(
+        "The Squads hot swap record was unreadable ({error}); moved to {} and started anew. \
+         Hero scenes it listed stay in the maps/ui folders of the game's addons folders",
+        Path::new(&corrupt).display()
+      );
+      Ok(Self::default())
+    })
   }
 
   fn save(&self, path: &Path) -> Result<(), Error> {
@@ -440,10 +454,11 @@ fn is_symlink(path: &Path) -> bool {
 fn is_sharing_violation(error: &std::io::Error) -> bool {
   const ERROR_SHARING_VIOLATION: i32 = 32;
   const ERROR_LOCK_VIOLATION: i32 = 33;
+  const ERROR_USER_MAPPED_FILE: i32 = 1224;
   cfg!(windows)
     && matches!(
       error.raw_os_error(),
-      Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)
+      Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION | ERROR_USER_MAPPED_FILE)
     )
 }
 
@@ -453,7 +468,29 @@ enum Removal {
   InUse,
 }
 
-fn remove_overlay(game_path: &Path, path: &Path) -> Result<Removal, Error> {
+/// Whether the map overlay at `path` is DMM's: it carries the marker, or it
+/// is a recorded overlay from before the marker, matched by size.
+fn owns_map(path: &Path, recorded: Option<&BuiltOverlay>) -> bool {
+  build::has_marker(path)
+    || recorded
+      .is_some_and(|built| fs::metadata(path).is_ok_and(|metadata| metadata.len() == built.size))
+}
+
+/// Whether the hero scene at `path` is DMM's, by the hashes recorded for it.
+fn owns_scene(record: &Record, path: &Path) -> bool {
+  match record.scene_sha256.get(path) {
+    Some(hashes) => sha256_file(path).is_ok_and(|sha256| hashes.contains(&sha256)),
+    None => record.scenes.contains(path),
+  }
+}
+
+/// Removes the file at `path` when `owned` says it is DMM's; any other file
+/// there is left alone.
+fn remove_overlay(
+  game_path: &Path,
+  path: &Path,
+  owned: impl FnOnce() -> bool,
+) -> Result<Removal, Error> {
   let Some(dir) = path.parent().filter(|_| is_overlay_path(game_path, path)) else {
     log::warn!("Squads overlay record names a path outside the overlay folders; leaving it");
     return Ok(Removal::Absent);
@@ -463,6 +500,10 @@ fn remove_overlay(game_path: &Path, path: &Path) -> Result<Removal, Error> {
       "Squads overlay folder {} is a link; leaving it",
       dir.display()
     );
+    return Ok(Removal::Absent);
+  }
+  if path.exists() && !owned() {
+    log::warn!("{} is not a file DMM wrote; leaving it", path.display());
     return Ok(Removal::Absent);
   }
   if in_use(path) {
@@ -498,7 +539,24 @@ fn install(built: &Path, destination: &Path) -> Result<bool, Error> {
   }
   fs::create_dir_all(dir)?;
   let temp = dir.join(TEMP_FILE);
-  fs::copy(built, &temp)?;
+  // Removed, then created new: a link planted at the temp name is never followed.
+  match fs::remove_file(&temp) {
+    Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
+    _ => {}
+  }
+  let copied = fs::OpenOptions::new()
+    .write(true)
+    .create_new(true)
+    .open(&temp)
+    .and_then(|mut file| {
+      std::io::copy(&mut fs::File::open(built)?, &mut file)?;
+      // On disk before the rename makes it the game's file.
+      file.sync_all()
+    });
+  if let Err(error) = copied {
+    let _ = fs::remove_file(&temp);
+    return Err(error.into());
+  }
   // The game may have opened the file since the first probe, and a rename
   // succeeds over a reader that shares delete access.
   if in_use(destination) {
@@ -815,12 +873,24 @@ fn sweep_work(record_path: &Path) {
     return;
   };
   for entry in entries.flatten() {
-    if entry.file_name().to_string_lossy().starts_with(WORK_PREFIX)
-      && let Err(error) = fs::remove_dir_all(entry.path())
-    {
-      log::warn!("Could not delete an old Squads overlay build folder: {error}");
+    if !entry.file_name().to_string_lossy().starts_with(WORK_PREFIX) {
+      continue;
+    }
+    let removed = if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+      fs::remove_dir_all(entry.path())
+    } else {
+      fs::remove_file(entry.path())
+    };
+    if let Err(error) = removed {
+      log::warn!("Could not delete an old Squads overlay build file: {error}");
     }
   }
+}
+
+/// An IO failure that may pass on its own, such as a full disk or a file
+/// another program locks, so it is not remembered as the build's outcome.
+fn is_transient(error: &Error) -> bool {
+  matches!(error, Error::Io(io) if !matches!(io.kind(), ErrorKind::UnexpectedEof | ErrorKind::InvalidData))
 }
 
 /// Builds the overlay of `profile` for exactly `wanted`, removing overlays
@@ -903,7 +973,8 @@ fn apply_with_record(
     }
   }
   for path in leftovers {
-    match remove_overlay(game_path, &path)? {
+    let recorded = record.overlays.get(&path).cloned().flatten();
+    match remove_overlay(game_path, &path, || owns_map(&path, recorded.as_ref()))? {
       Removal::InUse => log::warn!(
         "Squads overlay {} is in use; removing it later",
         path.display()
@@ -913,9 +984,10 @@ fn apply_with_record(
       }
     }
   }
-  // Recorded paths are DMM's; anything else there is the user's, and every
-  // later sweep would delete it once overwritten.
-  if !record.overlays.contains_key(destination) && fs::symlink_metadata(destination).is_ok() {
+  // A file there DMM did not write is the user's, and every later sweep would
+  // delete it once overwritten.
+  let recorded = record.overlays.get(destination).cloned().flatten();
+  if fs::symlink_metadata(destination).is_ok() && !owns_map(destination, recorded.as_ref()) {
     return Ok(SquadsOverlayOutcome::Refused {
       reason: SquadsOverlayRefusal::ForeignFile,
     });
@@ -939,15 +1011,16 @@ fn apply_with_record(
   let content = record.generation_content.clone();
   // shortcut: scenes go in before the map build, so a map refused below leaves
   // them until the next removal; check the maps first if that shows wrong scenes.
-  if let Err(reason) = sync_scenes(
+  // A scene problem never holds the map back.
+  if let Err(error) = sync_scenes(
     game_path,
     record,
-    record_path,
+    (record_path, space),
     addons,
     (&shown, &hidden),
     &content,
-  )? {
-    return Ok(SquadsOverlayOutcome::Refused { reason });
+  ) {
+    log_outcome(SCENES, &format!("failed: {error}"));
   }
   let fingerprint = fingerprint(
     map,
@@ -960,6 +1033,7 @@ fn apply_with_record(
   if let Some(Some(built)) = record.overlays.get(destination)
     && built.fingerprint == fingerprint
     && fs::metadata(destination).is_ok_and(|metadata| metadata.len() == built.size)
+    && build::has_marker(destination)
   {
     // A pick taken back before its build could go in.
     if record.pending.remove(&name).is_some() {
@@ -1022,9 +1096,11 @@ fn apply_with_record(
           return Ok(SquadsOverlayOutcome::Refused { reason });
         }
         Err(BuildError::Failed(error)) => {
-          record
-            .failed_builds
-            .insert(name, (fingerprint, Err(error.to_string())));
+          if !is_transient(&error) {
+            record
+              .failed_builds
+              .insert(name, (fingerprint, Err(error.to_string())));
+          }
           return Err(error);
         }
       };
@@ -1092,38 +1168,43 @@ fn apply_with_record(
 const SCENES: &str = "hero scenes";
 
 /// Writes into `addons` the hero scenes the picks ship and removes the recorded
-/// ones no longer wanted, in any profile. One the game holds is left for the
-/// next call; the map's outcome does not wait for it.
+/// ones no longer wanted, in any profile. One the game holds, or that lacks
+/// free space, is left for the next call. A plan refused or failed for good
+/// is remembered until the picks change, and takes out the scenes written
+/// before it.
 fn sync_scenes(
   game_path: &Path,
   record: &mut Record,
-  record_path: &Path,
+  (record_path, space): (&Path, SpaceProbe),
   addons: &Path,
   resolved: (&[Vec<PathBuf>], &[PathBuf]),
   content: &str,
-) -> Result<Result<(), SquadsOverlayRefusal>, Error> {
+) -> Result<(), Error> {
   let synced = format!("{content}\n{}", addons.display());
-  if record.scenes_synced == synced {
-    return Ok(Ok(()));
+  if record.scenes_synced == synced
+    || record
+      .failed_builds
+      .get(SCENES)
+      .is_some_and(|(failed_for, _)| *failed_for == synced)
+  {
+    return Ok(());
   }
-  let plan = match build::plan_scenes(resolved, build::MAX_SCENE_BYTES) {
-    Ok(plan) => plan,
-    Err(BuildError::Refused(reason)) => return Ok(Err(reason)),
-    // The map build reports an unreadable skin, and remembers it.
-    Err(BuildError::Failed(error)) => {
-      log_outcome(SCENES, &format!("failed: {error}"));
-      return Ok(Ok(()));
-    }
+  let (plan, problem) = match build::plan_scenes(resolved, build::MAX_SCENE_BYTES) {
+    Ok(plan) => (plan, None),
+    Err(BuildError::Refused(reason)) => (BTreeMap::new(), Some(Ok(reason))),
+    Err(BuildError::Failed(error)) if is_transient(&error) => return Err(error),
+    Err(BuildError::Failed(error)) => (BTreeMap::new(), Some(Err(error.to_string()))),
   };
   let ui = addons.join(OVERLAY_DIR).join(UI_DIR);
   let wanted: BTreeMap<PathBuf, (PathBuf, String)> = plan
     .into_iter()
     .map(|(scene, source)| (ui.join(scene), source))
     .collect();
-  let mut held = false;
+  let mut retry = false;
   for path in record.scenes.clone() {
     if !wanted.contains_key(&path) && fs::symlink_metadata(&path).is_ok() {
-      held |= matches!(remove_overlay(game_path, &path)?, Removal::InUse);
+      let removal = remove_overlay(game_path, &path, || owns_scene(record, &path))?;
+      retry |= matches!(removal, Removal::InUse);
     }
   }
   if !wanted.is_empty() && (is_symlink(&addons.join(OVERLAY_DIR)) || is_symlink(&ui)) {
@@ -1133,7 +1214,7 @@ fn sync_scenes(
     if !is_scene_path(game_path, path) {
       return Err(Error::UnauthorizedPath(path.display().to_string()));
     }
-    if !record.scenes.contains(path) && fs::symlink_metadata(path).is_ok() {
+    if fs::symlink_metadata(path).is_ok() && !owns_scene(record, path) {
       log_outcome(SCENES, "left a hero scene DMM did not write in place");
       continue;
     }
@@ -1145,32 +1226,68 @@ fn sync_scenes(
           skin.display()
         ))
       })?;
+    let sha256 = format!("{:x}", Sha256::digest(&bytes));
     // Checked before the probe: the scene on screen is held and already right.
     if fs::read(path).is_ok_and(|current| current == bytes) {
+      record
+        .scene_sha256
+        .insert(path.clone(), BTreeSet::from([sha256]));
       continue;
     }
     if in_use(path) {
-      held = true;
+      retry = true;
       continue;
     }
     let root = work_root(record_path);
+    let size = bytes.len() as u64;
+    if space::check(space, &[(&root, size), (path, size)]).is_some() {
+      retry = true;
+      continue;
+    }
     fs::create_dir_all(&root)?;
-    let mut built = tempfile::NamedTempFile::new_in(&root)?;
+    // Named like a build folder, so a crash leaves nothing the next sweep misses.
+    let mut built = tempfile::Builder::new()
+      .prefix(WORK_PREFIX)
+      .tempfile_in(&root)?;
     built.write_all(&bytes)?;
     built.as_file().sync_all()?;
-    // Recorded before the file exists, as the maps are.
+    // Recorded before the file exists, as the maps are; the hash it replaces
+    // stays DMM's until the install goes through.
     record.scenes.insert(path.clone());
+    record
+      .scene_sha256
+      .entry(path.clone())
+      .or_default()
+      .insert(sha256.clone());
     record.save(record_path)?;
-    held |= !install(built.path(), path)?;
+    if install(built.path(), path)? {
+      record
+        .scene_sha256
+        .insert(path.clone(), BTreeSet::from([sha256]));
+    } else {
+      retry = true;
+    }
   }
-  if held {
-    log_outcome(SCENES, "deferred: the game holds a hero scene");
+  if retry {
+    log_outcome(
+      SCENES,
+      "deferred: the game holds a hero scene or its volume is full",
+    );
+  } else if let Some(problem) = problem {
+    let outcome = match &problem {
+      Ok(reason) => format!("refused: {reason:?}"),
+      Err(message) => format!("failed: {message}"),
+    };
+    log_outcome(SCENES, &outcome);
+    record
+      .failed_builds
+      .insert(SCENES.to_string(), (synced, problem));
   } else {
     record.scenes_synced = synced;
     forget_logged(SCENES);
     log_outcome(SCENES, &format!("written: {} shown", wanted.len()));
   }
-  Ok(Ok(()))
+  Ok(())
 }
 
 fn remove_all(game_path: &Path, record_path: &Path) -> Result<SquadsOverlayOutcome, Error> {
@@ -1178,9 +1295,44 @@ fn remove_all(game_path: &Path, record_path: &Path) -> Result<SquadsOverlayOutco
   remove_all_locked(game_path, record_path)
 }
 
+/// The map overlay paths of every profile that the record lacks but whose file
+/// carries DMM's marker: left by a record that was lost or unreadable.
+fn unrecorded_overlays(game_path: &Path, record: &Record) -> Vec<PathBuf> {
+  let mut profiles = vec![None];
+  if let Ok(entries) = fs::read_dir(addons_dir(game_path)) {
+    profiles.extend(
+      entries
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| is_profile_folder(name))
+        .map(Some),
+    );
+  }
+  profiles
+    .iter()
+    .flat_map(|profile| {
+      SquadsOverlayMap::ALL.map(|map| overlay_path(game_path, profile.as_deref(), map))
+    })
+    .flatten()
+    .filter(|path| {
+      !record.overlays.contains_key(path)
+        && !is_symlink(path)
+        && path.is_file()
+        && build::has_marker(path)
+    })
+    .collect()
+}
+
 fn remove_all_locked(game_path: &Path, record_path: &Path) -> Result<SquadsOverlayOutcome, Error> {
   let mut record = Record::load(record_path)?;
   let loaded = record.clone();
+  for path in unrecorded_overlays(game_path, &record) {
+    log::warn!(
+      "Squads overlay {} is not in the record; removing it by its marker",
+      path.display()
+    );
+    record.overlays.insert(path, None);
+  }
   let (mut removed, mut deferred) = (false, false);
   let mut first_error = None;
   // Scenes first, so their removal can take the `maps` folder the maps leave.
@@ -1191,8 +1343,13 @@ fn remove_all_locked(game_path: &Path, record_path: &Path) -> Result<SquadsOverl
     .cloned()
     .collect();
   for path in paths {
-    let map = record.overlays.contains_key(&path);
-    match remove_overlay(game_path, &path) {
+    let recorded = record.overlays.get(&path).cloned();
+    let map = recorded.is_some();
+    let owned = || match &recorded {
+      Some(built) => owns_map(&path, built.as_ref()),
+      None => owns_scene(&record, &path),
+    };
+    match remove_overlay(game_path, &path, owned) {
       Ok(Removal::InUse) => deferred = true,
       Ok(Removal::Removed) => {
         removed = true;
@@ -1352,6 +1509,12 @@ pub async fn apply_squads_overlay(
     let game_path = crate::commands::state::game_path()?;
     return blocking(move || remove_all(&game_path, &record)).await;
   }
+  if !cfg!(windows) {
+    log_outcome(map.file_name(), "refused: only Windows is supported");
+    return Ok(SquadsOverlayOutcome::Refused {
+      reason: SquadsOverlayRefusal::UnsupportedPlatform,
+    });
+  }
   let game = mounted_game()?;
   if !game.running {
     log_outcome(map.file_name(), "refused: the game is not running");
@@ -1421,21 +1584,79 @@ pub async fn get_squads_overlay_status(app: AppHandle) -> Result<SquadsOverlaySt
 }
 
 /// Overlays are for the session they were built in: none may reach a new
-/// launch, modded or vanilla. One the game still holds open means the game is
-/// already running, so the launch only focuses it.
-pub(crate) async fn remove_before_launch(app: &AppHandle) -> Result<(), Error> {
-  let record = record_path(app)?;
-  let Ok(game_path) = crate::commands::state::game_path() else {
-    return Ok(());
+/// launch, modded or vanilla. A launch while the game runs only focuses it, so
+/// that session keeps its overlays. A removal that fails is logged and never
+/// stops the launch.
+pub(crate) async fn remove_before_launch(app: &AppHandle) {
+  let (Ok(record), Ok(game_path)) = (record_path(app), crate::commands::state::game_path()) else {
+    return;
   };
-  match blocking(move || remove_all(&game_path, &record)).await? {
-    SquadsOverlayOutcome::Deferred => {
+  // A failed check still removes: an overlay the game holds is left anyway.
+  let running = MANAGER
+    .lock()
+    .ok()
+    .and_then(|mut manager| manager.is_game_running().ok())
+    .unwrap_or(false);
+  let removal = blocking(move || {
+    sweep_before_launch(&game_path, &record, running);
+    Ok(())
+  });
+  if let Err(error) = removal.await {
+    log::warn!("Could not remove Squads overlays before launch; launching anyway: {error}");
+  }
+}
+
+fn sweep_before_launch(game_path: &Path, record_path: &Path, game_running: bool) {
+  if game_running {
+    log::info!("The game is running; its Squads overlays stay for this session");
+    return;
+  }
+  match remove_all(game_path, record_path) {
+    Ok(SquadsOverlayOutcome::Deferred) => {
       log::warn!("A Squads overlay is in use by the game and stays until it closes");
     }
-    SquadsOverlayOutcome::Removed => log::info!("Removed Squads overlays before launch"),
-    _ => {}
+    Ok(SquadsOverlayOutcome::Removed) => log::info!("Removed Squads overlays before launch"),
+    Ok(_) => {}
+    Err(error) => {
+      log::warn!("Could not remove Squads overlays before launch; launching anyway: {error}");
+    }
   }
-  Ok(())
+}
+
+/// What the log tells the player when DMM closes with overlays the game holds.
+const LEFT_IN_GAME: &str = "Next-match skins are still in the game folder; open DMM after \
+                            closing the game to remove them";
+
+/// Removes every overlay as DMM exits, so none reaches a launch from Steam. One
+/// the game holds stays recorded for the next start to remove. Gives up rather
+/// than wait on a running overlay operation or the mod manager.
+pub(crate) fn remove_on_exit(app: &AppHandle) {
+  let Ok(record) = record_path(app) else {
+    return;
+  };
+  let game_path = MANAGER
+    .try_lock()
+    .ok()
+    .and_then(|manager| manager.get_steam_manager().get_game_path().cloned());
+  let lock = match OVERLAY_LOCK.try_lock() {
+    Ok(guard) => Some(guard),
+    Err(std::sync::TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
+    Err(std::sync::TryLockError::WouldBlock) => None,
+  };
+  let (Some(game_path), Some(_lock)) = (game_path, lock) else {
+    if record.is_file() {
+      log::warn!("Squads overlays were busy as DMM closed. {LEFT_IN_GAME}");
+    }
+    return;
+  };
+  match remove_all_locked(&game_path, &record) {
+    Ok(SquadsOverlayOutcome::Deferred) => log::warn!("{LEFT_IN_GAME}"),
+    Ok(SquadsOverlayOutcome::Removed) => log::info!("Removed Squads overlays as DMM closed"),
+    Ok(_) => {}
+    Err(error) => {
+      log::warn!("Could not remove Squads overlays as DMM closed ({error}). {LEFT_IN_GAME}")
+    }
+  }
 }
 
 #[cfg(test)]
