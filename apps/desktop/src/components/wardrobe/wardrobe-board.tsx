@@ -259,7 +259,7 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
   };
 
   return (
-    <div className='flex min-h-0 flex-1 flex-col gap-5'>
+    <div className='flex flex-col gap-5'>
       <WardrobeHeroRail
         heroes={heroes}
         onSelect={setChosenHero}
@@ -272,9 +272,7 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
         status={status && <WardrobePickStatus status={status} />}
         wearingNow={wearingNow}
       />
-      {/* Only the cards scroll, so the stage stays in view and never covers one.
-          Below their floor, a short window scrolls the whole pop-up instead. */}
-      <div className='-mx-6 flex min-h-[240px] flex-1 flex-col gap-5 overflow-y-auto px-6 pt-1 pb-6 [scrollbar-gutter:stable]'>
+      <div className='flex flex-col gap-5 pt-1 pb-6'>
         {sources.data === null ? (
           <WardrobeNotice
             description={t("wardrobe.unmounted.description")}
