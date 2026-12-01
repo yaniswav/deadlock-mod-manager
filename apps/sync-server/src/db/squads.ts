@@ -94,13 +94,14 @@ const HOUR_MS = 60 * 60 * 1000;
 
 const toIso = (timestamp: number) => new Date(timestamp).toISOString();
 
+/** A new account starts hidden from friend lookups; the column default of 1 only covers accounts from before opt-in. */
 export const ensureUser = (
   db: Database,
   steamId: string,
   now: number,
 ): void => {
   db.run(
-    "INSERT INTO users (steam_id, created_at) VALUES (?, ?) ON CONFLICT DO NOTHING",
+    "INSERT INTO users (steam_id, created_at, discoverable) VALUES (?, ?, 0) ON CONFLICT DO NOTHING",
     [steamId, now],
   );
 };
@@ -188,13 +189,13 @@ export const updateProfile = (
     ]);
   })();
 
-/** A caller the middleware could not record reads as discoverable, the column default. */
+/** A caller the middleware could not record reads as hidden, like a new account. */
 export const isDiscoverable = (db: Database, steamId: string): boolean =>
   db
     .query<{ discoverable: number }, [string]>(
       "SELECT discoverable FROM users WHERE steam_id = ?",
     )
-    .get(steamId)?.discoverable !== 0;
+    .get(steamId)?.discoverable === 1;
 
 /** The ids among `steamIds` with an account that lets friends see it, in the order given. */
 export const findSquadUsers = (

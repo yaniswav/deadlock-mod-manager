@@ -2249,24 +2249,32 @@ const ownProfileOf = async (
 };
 
 describe("discoverable", () => {
-  it("starts on, and a request with only discoverable switches it without touching the name", async () => {
+  it("starts off, and a request with only discoverable switches it without touching the name", async () => {
     const { call, createSquad, squadsOf } = setup();
     await createSquad(ALICE);
     expect(await ownProfileOf(call, ALICE)).toStrictEqual({
-      discoverable: true,
+      discoverable: false,
     });
     await call(ALICE, "PUT", "/v1/me", { displayName: "Alice" });
 
     expect(
-      (await call(ALICE, "PUT", "/v1/me", { discoverable: false })).status,
+      (await call(ALICE, "PUT", "/v1/me", { discoverable: true })).status,
     ).toBe(204);
     expect(await ownProfileOf(call, ALICE)).toStrictEqual({
-      discoverable: false,
+      discoverable: true,
     });
     expect((await squadsOf(ALICE))[0]?.members[0]?.displayName).toBe("Alice");
 
-    await call(ALICE, "PUT", "/v1/me", { discoverable: true });
+    await call(ALICE, "PUT", "/v1/me", { discoverable: false });
     expect(await ownProfileOf(call, ALICE)).toStrictEqual({
+      discoverable: false,
+    });
+  });
+
+  it("keeps an account recorded before the opt-in default as it was", async () => {
+    const { db, call } = setup();
+    db.run("INSERT INTO users (steam_id, created_at) VALUES (?, 1)", [BOB]);
+    expect(await ownProfileOf(call, BOB)).toStrictEqual({
       discoverable: true,
     });
   });
@@ -2296,10 +2304,10 @@ describe("squad user lookup", () => {
 
   it("returns accounts that let friends see them, never the caller, once each in the order asked", async () => {
     const { call } = setup();
-    for (const caller of [ALICE, BOB, CAROL]) {
-      await call(caller, "GET", "/v1/squads");
+    for (const caller of [ALICE, BOB]) {
+      await call(caller, "PUT", "/v1/me", { discoverable: true });
     }
-    await call(CAROL, "PUT", "/v1/me", { discoverable: false });
+    await call(CAROL, "GET", "/v1/squads");
     const unknown = steamId(77);
 
     expect(
@@ -2399,13 +2407,14 @@ describe("squad user lookup", () => {
     expect((await lookUp(closed.call, UNLISTED, [ALICE])).status).toBe(403);
     const { invite } = await closed.createSquad(ALICE);
     await closed.join(UNLISTED, invite.code);
+    await closed.call(UNLISTED, "PUT", "/v1/me", { discoverable: true });
     expect((await lookUp(closed.call, UNLISTED, [ALICE])).status).toBe(403);
     expect(
       await squadUsersOf(await lookUp(closed.call, ALICE, [UNLISTED])),
     ).toEqual([UNLISTED]);
 
     const strict = setup("strict");
-    await strict.call(BOB, "GET", "/v1/squads");
+    await strict.call(BOB, "PUT", "/v1/me", { discoverable: true });
     expect((await lookUp(strict.call, UNLISTED, [BOB])).status).toBe(403);
     expect(await squadUsersOf(await lookUp(strict.call, ALICE, [BOB]))).toEqual(
       [BOB],
@@ -2422,12 +2431,15 @@ describe("squad user lookup", () => {
     ).toEqual([]);
     const outsider = steamId(98);
     await closed.call(outsider, "GET", "/v1/invitations");
+    closed.db.run("UPDATE users SET discoverable = 1 WHERE steam_id = ?", [
+      outsider,
+    ]);
     expect(
       await squadUsersOf(await lookUp(closed.call, ALICE, [outsider])),
     ).toEqual([]);
 
     const open = setup("open");
-    await open.call(ALICE, "GET", "/v1/squads");
+    await open.call(ALICE, "PUT", "/v1/me", { discoverable: true });
     expect(
       await squadUsersOf(await lookUp(open.call, UNLISTED, [ALICE])),
     ).toEqual([ALICE]);
