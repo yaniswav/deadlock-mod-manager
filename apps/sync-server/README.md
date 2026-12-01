@@ -2,7 +2,7 @@
 
 The sync server powers the squad skin sync feature of Deadlock Mod Manager. Friends join a squad, share the skins they have on, and see which friends are online or in game. Anyone can host one.
 
-It is a single container with a single SQLite file. It stores catalog mod ids and file names only. It never receives or stores mod files.
+It is a single container with a single SQLite file. It stores catalog mod ids, the download file names a player picked and the paths of the VPKs they ticked inside those archives. It never receives or stores mod files.
 
 ## Requirements
 
@@ -68,7 +68,7 @@ When the owner of a squad leaves, the longest-standing member who may create squ
 
 ### Find a SteamID64
 
-A SteamID64 is 17 digits starting with `7656119`. Open the profile in Steam or a browser. If the profile URL is `https://steamcommunity.com/profiles/76561198000000000`, the number is the ID. If it is a custom URL (`/id/name`), paste it into [steamid.io](https://steamid.io) and copy the `steamID64` value.
+A SteamID64 is 17 digits starting with `7656119`. Open the profile in Steam or a browser. If the profile URL is `https://steamcommunity.com/profiles/<17 digits>`, the number is the ID. If it is a custom URL (`/id/name`), paste it into [steamid.io](https://steamid.io) and copy the `steamID64` value.
 
 ## HTTPS and reverse proxy
 
@@ -82,7 +82,7 @@ sync.example.com {
 }
 ```
 
-For nginx, terminate TLS as usual and forward to the container with the client address appended. `deploy.example/nginx.conf` also turns the access log off for `/join/` and `/auth/`:
+For nginx, terminate TLS as usual and forward to the container with the client address appended. `deploy.example/nginx.conf` also turns the access log off for `/join/` and `/auth/` and keeps only critical entries in their error log, because nginx writes the request line, query string included, into error entries:
 
 ```nginx
 location / {
@@ -110,10 +110,11 @@ Public:
 
 Authenticated with `Authorization: Bearer <token>`:
 
-- `/v1/me`: display name and online and in-game status.
+- `/v1/me`: display name, mains, online and in-game status, and `discoverable`, which lets Steam friends who use the server see that you do. It is off for a new account.
 - `/v1/squads`: create, list, join, invite, leave, delete, remove members, per-squad sharing, squad picks (up to 30 recommended mods per squad), and invitations the owner sends to Steam accounts.
 - `/v1/invitations`: list, accept and decline the invitations sent to you. In `closed` mode an unlisted account may use these before it belongs to a squad. Every answer is the same whether or not the invited account exists, and the owner cannot tell a declined invitation from one not answered yet.
 - `/v1/loadout`: read and publish your own active skins.
+- `POST /v1/users/lookup`: which of up to 100 given Steam IDs use the server and are discoverable. Only accounts fully admitted by the access mode may call it, and it is rate limited per account and per client address.
 
 ## Data and backups
 
@@ -143,10 +144,11 @@ Database migrations run at startup and are never rewritten. The volume is kept. 
 - Sign-in uses Steam OpenID. The server never sees a Steam password, and it has no passwords of its own.
 - Sessions use opaque random tokens, stored only as hashes. Tokens last 30 days and renew when used. An account keeps at most 10.
 - Invite codes are random and stored as hashes. Failed joins and failed sign-ins are rate limited. A sign-in link with an unknown state is not counted as a failure, because any page can send a visitor's browser to it.
-- Sign-in limits are per client address; an IPv6 client counts as its whole `/64`. One address can have at most 10 sign-ins in progress, and the server at most 10,000.
-- The example nginx config does not log `/join/` and `/auth/` requests, whose paths and query strings carry invite codes and Steam sign-in data.
-- You, the operator, can see Steam IDs, display names, which squads exist and who is in them, each member's active skins (catalog mod ids), when they were last seen, and whether they are in game and in which game phase and hero.
-- You never see mod files, file paths or the player's Steam credentials.
+- Sign-in limits are per client address; an IPv6 client counts as its whole `/64`. One address can have at most 10 sign-ins in progress, one IPv6 `/48` at most 100, and the server at most 10,000. Sign-in requests must be `application/json`, so a page in the player's browser cannot spend their limits, and a callback Steam does not confirm ends that sign-in instead of counting against the visitor.
+- The example nginx config does not log `/join/` and `/auth/` requests, whose paths and query strings carry invite codes and Steam sign-in data, except in critical error entries.
+- You, the operator, can see Steam IDs, display names, which squads exist and who is in them, each member's active skins (catalog mod ids, the download file names they picked and the VPK paths they ticked inside those archives), when they were last seen, and whether they are in game and in which game phase and hero.
+- You never see mod files, paths on the player's disk or the player's Steam credentials.
+- `discoverable` is off for accounts created by this version on. Accounts recorded by an earlier version, which turned it on for everyone, keep their value: the server cannot tell who chose it. Each player can switch it off in the app's Squads settings.
 - Use `ACCESS_MODE=strict` for a private group.
 
 ## Connect the manager
