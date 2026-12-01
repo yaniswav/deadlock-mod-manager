@@ -1089,6 +1089,19 @@ describe("caps", () => {
 });
 
 describe("own loadout", () => {
+  it("throttles publishes per Steam account until the window passes", async () => {
+    const { advance, createSquad, publish } = setup();
+    await createSquad(ALICE);
+    for (let attempt = 0; attempt < 60; attempt++) {
+      expect((await publish(ALICE, hazeSkin)).status).toBe(200);
+    }
+    expect((await publish(ALICE, hazeSkin)).status).toBe(429);
+    expect((await publish(BOB, hazeSkin)).status).toBe(200);
+
+    advance(PICK_WINDOW_MS);
+    expect((await publish(ALICE, hazeSkin)).status).toBe(200);
+  });
+
   it("bumps the revision on every publish, including a clearing one", async () => {
     const { call, publish } = setup();
     expect((await call(ALICE, "GET", "/v1/loadout")).status).toBe(404);
