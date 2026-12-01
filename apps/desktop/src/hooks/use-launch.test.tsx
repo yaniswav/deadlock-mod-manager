@@ -77,6 +77,12 @@ mock.module("@/hooks/use-launch-fixes", () => ({
 mock.module("@/hooks/use-squads-hud", () => ({
   useSquadsHudLaunch: () => prepareSquadsHud,
 }));
+const scheduleSquadsHudCleanup = mock(() => undefined);
+const actualHudLibrary = await import("@/lib/squads/squads-hud-library");
+mock.module("@/lib/squads/squads-hud-library", () => ({
+  ...actualHudLibrary,
+  scheduleSquadsHudCleanup,
+}));
 mock.module("@/hooks/use-launch-randomizer", () => ({
   useLaunchRandomizer: () => ({ randomize: async () => undefined }),
   launchRandomizerStep: () => null,
@@ -236,6 +242,8 @@ describe("useLaunch cancel", () => {
 describe("useLaunch icon HUD", () => {
   beforeEach(() => {
     order.length = 0;
+    scheduleSquadsHudCleanup.mockClear();
+    prepareModFixes.mockClear();
     usePersistedStore.setState({ syncServerUrl: null });
   });
 
@@ -250,5 +258,16 @@ describe("useLaunch icon HUD", () => {
       "finishSquadsHud",
       "startGame",
     ]);
+    expect(scheduleSquadsHudCleanup).not.toHaveBeenCalled();
+  });
+
+  it("takes a prepared HUD back out when the launch stops before the game starts", async () => {
+    budgets.push(budget(async () => ({ kind: "none" })));
+    prepareModFixes.mockImplementationOnce(async () => false);
+
+    await renderLaunch()();
+
+    expect(order).toEqual(["prepareSquadsHud"]);
+    expect(scheduleSquadsHudCleanup).toHaveBeenCalledTimes(1);
   });
 });

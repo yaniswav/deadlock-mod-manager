@@ -506,8 +506,17 @@ pub(crate) fn enabled_mods_shipping(
 
   let mut unmanaged = Vec::new();
   for (shard, dir) in base.existing_shards() {
-    for item in fs::read_dir(&dir)? {
-      let path = item?.path();
+    let items = match fs::read_dir(&dir) {
+      Ok(items) => items,
+      Err(error) => {
+        log::warn!(
+          "Skipping unreadable addons folder {}: {error}",
+          dir.display()
+        );
+        continue;
+      }
+    };
+    for path in items.filter_map(|item| item.ok().map(|item| item.path())) {
       let Some(filename) = path.file_name().and_then(|name| name.to_str()) else {
         continue;
       };
