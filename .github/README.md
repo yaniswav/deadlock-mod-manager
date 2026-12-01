@@ -66,20 +66,23 @@ Owners can also invite Steam friends directly. The app reads your friend list fr
 
 The invite list shows your friends' Steam avatars, loaded from Steam's image servers. On a server limited to an allow-list, invited friends must be on that list to sign in. Steam friends who use Squads get a badge, unless they turned off **Let my Steam friends see that I use Squads**.
 
-### Friends' new skins from your next match (experimental, off by default)
+### Change skins while the game runs (experimental, off by default)
 
-Normally a friend's new skin waits until you close the game. With **Show friends' new skins without restarting the game (experimental)** on (under Advanced), the app puts the skins of friends who changed skin while you play into a temporary copy of the game file that Deadlock reads at the start of each match. The new skins then show from your next match, without restarting the game.
+Normally a skin change waits until you close the game. With **Show friends' new skins without restarting the game (experimental)** on (under Advanced), the app puts new skins into a temporary copy of the map files Deadlock reads when a match starts and when you go back to the hideout. They then show from your next match, without restarting the game.
 
-- It was only tried in private matches and bot matches, never in matchmaking. Valve can check game files remotely, so a penalty from the game can't be ruled out. Use it at your own risk.
-- The app never touches a file the game has open, never changes the game's own files, and refuses rather than overwrite a file it did not create.
-- The copy is removed when the game closes, before every launch, when you turn the option off, when you switch profile or sign out, and when the app starts. If the game updates while the app is closed, the copy can be out of date until the app starts again.
-- Limits: a friend removing a skin still waits until the game closes, and everyone playing a hero sees the same skin, as with any skin mod.
+- **Wardrobe.** Press Ctrl+Shift+W (or Change skin) to pick your own skins mid-session in a pop-up. Each card says when the pick shows, and why a skin can't be picked (for example a skin with several versions asks you to choose one first).
+- **Friends.** A friend who changes skin while you play is downloaded in the background and shows from your next match.
+- **Icon HUD.** While the option is on, the app adds a small "Squads icon HUD" mod at launch so the top bar and kill feed portraits follow the pick too. It is checked against the game's HUD on every launch from the app and taken out after the game closes, so a game update never runs an outdated HUD. You can turn it off on its own.
+- **What still waits for a restart:** the loading screen and the large Select Hero art keep your launch skin when that skin ships its own hero scene.
+- **Matchmaking pause (on by default).** When you press PLAY, or a match you did not start privately is created, the copies are removed before the map loads. They come back in the hideout. Skin changes therefore only work in private lobbies you host and in bot matches you start; as a party member the option stays off until you leave the party.
+- It was only tried in private matches and bot matches. Valve can check game files remotely, so a penalty from the game can't be ruled out. Use it at your own risk.
+- The app never touches a file the game has open, never changes the game's own files, and never deletes or overwrites a file it did not create. The copies are removed when the game closes, before every launch, when the app exits, when you turn the option off, when you switch profile or sign out, and when the app starts. Windows only.
 
 ### Privacy and safety built in
 
 - **Opt-in.** Nothing happens until you sign in to a server and join a squad. Your skins are shared only after you say yes.
 - **NSFW blocked by default.** Skins that are NSFW or not rated are blocked unless you allow them for squads and also show NSFW content in the app settings.
-- **Nothing changes while the game runs.** Skin changes and background downloads wait until the game closes or until your next launch. The only exception is the experimental next-match option above, which is off unless you turn it on.
+- **Nothing changes while the game runs.** Skin changes and background downloads wait until the game closes or until your next launch. The only exception is the experimental option above, which is off unless you turn it on.
 - **Your skin comes first.** In automatic mode, a friend's skin never replaces a skin you put on yourself. Replacing one needs your choice in Ask mode.
 
 ![First use: two questions, nothing preselected](../docs/squads/first-use.png)
@@ -198,7 +201,7 @@ Leave a squad from its card, or turn off sharing for one squad or for all of the
 
 ## Status and roadmap
 
-**Done:** squads with invite links, sharing and receiving skins (Ask or Auto, per friend), the main heroes roster with priorities, online, hideout and in-match status, background download of friends' skins with a progress bar, the launch step for missing skins, file-choice notices, and automatic updates from this fork. New in sync.11: keeping your own skin per hero, the warning for skins outside your roster, squad picks with notes and Used by, Steam friend invitations, the exact file choice inside multi-file archives, Steam avatars and the Squads badge. New in sync.12: the Builds page, the Live tab that opens when a match starts with the advised build, Advised vs bought in match details, the experimental next-match skins option, and the latest official updates (keyboard shortcuts, stats by season or date range).
+**Done:** squads with invite links, sharing and receiving skins (Ask or Auto, per friend), the main heroes roster with priorities, online, hideout and in-match status, background download of friends' skins with a progress bar, the launch step for missing skins, file-choice notices, and automatic updates from this fork. New in sync.11: keeping your own skin per hero, the warning for skins outside your roster, squad picks with notes and Used by, Steam friend invitations, the exact file choice inside multi-file archives, Steam avatars and the Squads badge. New in sync.12: the Builds page, the Live tab that opens when a match starts with the advised build, Advised vs bought in match details, the experimental option to change skins while the game runs (wardrobe, matchmaking pause, icon HUD), and the latest official updates (keyboard shortcuts, stats by season or date range).
 
 **Next:**
 
