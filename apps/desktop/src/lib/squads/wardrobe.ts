@@ -186,6 +186,7 @@ export type PickStatus =
   | { kind: "inMatch" }
   | { kind: "paused" }
   | { kind: "pausedNoLog" }
+  | { kind: "pausedMember" }
   | { kind: "waitsForClose" }
   | { kind: "refused"; reason: string }
   | { kind: "failed" }
@@ -299,6 +300,7 @@ export const pickStatus = (
       return { kind: "inMatch" };
     case "paused":
     case "pausedNoLog":
+    case "pausedMember":
       return { kind: status.kind };
     case "refused":
       return { kind: "refused", reason: status.reason };

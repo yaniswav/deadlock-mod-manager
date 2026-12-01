@@ -62,6 +62,8 @@ export type HotSwapStatus =
   | { kind: "paused" }
   /** Off because the console log cannot tell matchmaking from a private match. */
   | { kind: "pausedNoLog" }
+  /** Off while in a party someone else leads, whose matches start without a log line. */
+  | { kind: "pausedMember" }
   | { kind: "failed" };
 
 /** What the latest attempt left for the next match; null before any this session. */
@@ -338,16 +340,33 @@ const readMatchmakingPause = async (): Promise<MatchmakingPause | null> => {
   return matchmakingPause(guard);
 };
 
+const PAUSE_STATUS = {
+  matchmaking: { kind: "paused" },
+  partyMember: { kind: "pausedMember" },
+  noConsoleLog: { kind: "pausedNoLog" },
+} satisfies Record<MatchmakingPause, HotSwapStatus>;
+
 /**
- * Takes the skins out for the pause and says so, over a removal that waits for
- * the game. False while a file is still in, so the caller retries.
+ * Says the skins are out for the pause. The backend's guard removes them and
+ * retries while the game holds a file, so a removal that waits keeps the notice.
+ */
+export const showPause = (pause: MatchmakingPause) => {
+  setStatus(PAUSE_STATUS[pause]);
+  useOverlayPicks.setState({ picks: {} });
+};
+
+/**
+ * Says the skins are out for the pause, then takes them out. The notice stays
+ * over a removal that waits for the game, and a status an apply sets meanwhile
+ * is newer than it. False while a file is still in, so the caller retries.
  */
 export const pauseNextMatch = async (
   pause: MatchmakingPause,
 ): Promise<boolean> => {
-  const removed = await removeNextMatchSkins();
-  setStatus({ kind: pause === "matchmaking" ? "paused" : "pausedNoLog" });
-  return removed;
+  showPause(pause);
+  if (!usePersistedStore.getState().gamePath) return true;
+  const outcome = await removeSquadsOverlays();
+  return outcome !== null && outcome.status !== "deferred";
 };
 
 /** Pauses when it must; true when it did, so the caller writes nothing. */
@@ -358,7 +377,11 @@ const pausedForMatchmaking = async (): Promise<boolean> => {
     return true;
   }
   const { status } = useHotSwapStatus.getState();
-  if (status?.kind === "paused" || status?.kind === "pausedNoLog") {
+  if (
+    status?.kind === "paused" ||
+    status?.kind === "pausedNoLog" ||
+    status?.kind === "pausedMember"
+  ) {
     setStatus(null);
   }
   return false;
@@ -547,6 +570,7 @@ export const updateNextMatch = async (
     logger.info(
       "Next-match skins stay as they are: the profile could not be read",
     );
+    setStatus({ kind: "failed" });
     return;
   }
   const resolved: ResolvedHero[] = [];

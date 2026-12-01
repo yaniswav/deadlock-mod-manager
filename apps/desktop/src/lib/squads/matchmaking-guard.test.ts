@@ -5,6 +5,7 @@ describe("matchmakingPause", () => {
   it("pauses for matchmaking and whenever the log cannot tell", () => {
     expect(matchmakingPause("idle")).toBeNull();
     expect(matchmakingPause("active")).toBe("matchmaking");
+    expect(matchmakingPause("member")).toBe("partyMember");
     expect(matchmakingPause("unknown")).toBe("noConsoleLog");
     expect(matchmakingPause(null)).toBe("noConsoleLog");
   });

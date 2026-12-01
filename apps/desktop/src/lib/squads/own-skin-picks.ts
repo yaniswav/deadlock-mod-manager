@@ -208,6 +208,9 @@ export const applyOwnSkinPicks = async (
         .withMetadata({ heroKey, remoteId })
         .warn("A skin picked in game cannot go on without asking");
       drop(pick);
+      toast.warning(i18n.t("wardrobe.pickFailed", { hero: heroKey }), {
+        id: pickToastId(heroKey),
+      });
       continue;
     }
     let stopped = false;

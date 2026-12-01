@@ -203,6 +203,8 @@ pub enum SquadsOverlayRefusal {
   /// The game did not mount the default profile or a `profile_*` folder.
   UnsupportedProfile,
   GameNotRunning,
+  /// The matchmaking guard holds the skins out until back in the hideout.
+  Matchmaking,
   TooLarge,
   /// A volume lacks the free space the copies of a build and its install
   /// need at once.
@@ -839,6 +841,11 @@ fn apply(
   if wanted.is_empty() {
     return remove_all_locked(game_path, record_path);
   }
+  if crate::live_match::guard::holds() {
+    return Ok(SquadsOverlayOutcome::Refused {
+      reason: SquadsOverlayRefusal::Matchmaking,
+    });
+  }
   let Some(destination) = overlay_path(game_path, profile, map) else {
     return Ok(SquadsOverlayOutcome::Refused {
       reason: SquadsOverlayRefusal::UnsupportedProfile,
@@ -1043,6 +1050,12 @@ fn apply_with_record(
     let _ = fs::remove_file(&pending);
     return Ok(SquadsOverlayOutcome::Refused {
       reason: SquadsOverlayRefusal::OriginalChanged,
+    });
+  }
+  // The guard may have started a hold during the build.
+  if crate::live_match::guard::holds() {
+    return Ok(SquadsOverlayOutcome::Refused {
+      reason: SquadsOverlayRefusal::Matchmaking,
     });
   }
   // Probed before the copy: the game holds the hideout's file for as long as
@@ -1418,6 +1431,24 @@ pub async fn get_squads_overlay_status(app: AppHandle) -> Result<SquadsOverlaySt
   let record = record_path(&app)?;
   let game_path = crate::commands::state::game_path()?;
   blocking(move || status(&game_path, &record)).await
+}
+
+/// Removes every overlay for the matchmaking guard, on its own thread. True
+/// once none is left; a file the game holds or a failed delete is retried.
+pub(crate) fn remove_for_guard(app: &AppHandle, game_path: &Path) -> bool {
+  let outcome = record_path(app).and_then(|record| remove_all(game_path, &record));
+  match outcome {
+    Ok(SquadsOverlayOutcome::Removed) => {
+      log::info!("Squads overlays removed for the matchmaking guard");
+      true
+    }
+    Ok(SquadsOverlayOutcome::Deferred) => false,
+    Ok(_) => true,
+    Err(error) => {
+      log::warn!("The matchmaking guard could not remove the Squads overlays: {error}");
+      false
+    }
+  }
 }
 
 /// Overlays are for the session they were built in: none may reach a new
