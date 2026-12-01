@@ -74,7 +74,13 @@ const knownFriendSkins = (): NextMatchSkins | null =>
   lastFriendSkins?.removals === removalCount() ? lastFriendSkins.skins : null;
 
 const readSnapshot = (folder: string | null) =>
-  getProfileVpkSnapshot(folder).catch(() => undefined);
+  getProfileVpkSnapshot(folder).catch((error) => {
+    logger
+      .withMetadata({ profileFolder: folder })
+      .withError(error)
+      .warn("Could not read the profile's files for next-match skins");
+    return undefined;
+  });
 
 type Snapshot = Awaited<ReturnType<typeof readSnapshot>>;
 

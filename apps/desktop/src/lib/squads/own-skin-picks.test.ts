@@ -3,7 +3,11 @@ import { ModCategory } from "@/lib/constants";
 import type { OwnSkinPick } from "@/lib/store/slices/sync-server";
 import { placeholderModFromManifest } from "@/lib/store/utils/manifest-install-state";
 import { type LocalMod, ModStatus } from "@/types/mods";
-import { createProfileId, type VpkManifestEntry } from "@/types/profiles";
+import {
+  createProfileId,
+  type ProfileVpkSnapshot,
+  type VpkManifestEntry,
+} from "@/types/profiles";
 import type { ProvenanceRecord } from "./provenance";
 import { dismissedKey } from "./reconcile";
 import type { SquadMemberState } from "./reconcile.types";
@@ -45,6 +49,7 @@ let proposals: SquadProposal[] = [];
 const calls: string[] = [];
 let failingInstalls = new Set<string>();
 let gameRunning = false;
+let snapshotFails = false;
 const kept: string[] = [];
 const toasts: string[] = [];
 
@@ -73,7 +78,10 @@ const store = {
 
 mock.module("@/lib/store", () => ({ usePersistedStore: store }));
 mock.module("@/lib/tauri-commands", () => ({
-  getProfileVpkSnapshot: async () => ({ manifest: undefined }),
+  getProfileVpkSnapshot: async () => {
+    if (snapshotFails) throw new Error("snapshot");
+    return { manifest: undefined };
+  },
   isGameRunning: async () => gameRunning,
 }));
 mock.module("@deadlock-mods/ui/components/sonner", () => ({
@@ -87,8 +95,12 @@ mock.module("@/lib/i18n", () => ({
   default: { t: (key: string) => key },
 }));
 mock.module("@/hooks/use-unattended-mod-swap", () => ({
-  silentFileTreeOrDisabled: async (mod: LocalMod) =>
-    mod.remoteId === "needs-a-pick"
+  // Like the real one: a download that was cleaned up resolves through the snapshot.
+  silentFileTreeOrDisabled: async (
+    mod: LocalMod,
+    snapshot: ProfileVpkSnapshot | undefined,
+  ) =>
+    !snapshot || mod.remoteId === "needs-a-pick"
       ? null
       : { files: [], total_files: 0, has_multiple_files: false },
   dependentsOf: () => [],
@@ -277,6 +289,17 @@ describe("applyOwnSkinPicks", () => {
 
     expect(calls).toEqual([]);
     expect(state.ownSkinPicks).toEqual([]);
+  });
+
+  it("keeps the picks while the profile cannot be read", async () => {
+    state.ownSkinPicks = [pick("own-haze")];
+    snapshotFails = true;
+
+    await applyOwnSkinPicks(swap, () => true);
+    snapshotFails = false;
+
+    expect(calls).toEqual([]);
+    expect(state.ownSkinPicks).toEqual([pick("own-haze")]);
   });
 
   it("keeps the picks while files may not change", async () => {

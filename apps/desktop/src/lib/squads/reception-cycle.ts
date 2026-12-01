@@ -321,7 +321,9 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
     }
     const tree =
       mod.installedFileTree ?? (await readModFileTree(mod).catch(() => null));
-    if (tree) markNeedsVariantChoice(mod.remoteId, mod.name, tree, friend);
+    if (tree && tree.files.length > 0) {
+      markNeedsVariantChoice(mod.remoteId, mod.name, tree, friend);
+    }
   };
   const readinessOf = async (remoteId: string): Promise<Readiness> => {
     const mod = findMod(remoteId);
