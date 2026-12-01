@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, mock } from "bun:test";
+import { beforeEach, describe, expect, it, jest, mock } from "bun:test";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
 import type { SquadsSwappableSkin } from "@/types/generated/SquadsSwappableSkin";
@@ -106,6 +106,7 @@ mock.module("@/lib/tauri-commands", () => ({
 }));
 
 const {
+  HIDEOUT_RETRY_MS,
   hideoutSettled,
   ownSkinSourcesWhileClosed,
   removeNextMatchSkins,
@@ -169,6 +170,53 @@ describe("updateNextMatch", () => {
       ["b", "off-skin"],
       ["b", "off-skin"],
     ]);
+  });
+
+  it("copies a held hideout map as soon as a match frees it", async () => {
+    jest.useFakeTimers();
+    try {
+      let held = true;
+      hideoutOutcome = async () => ({ status: held ? "deferred" : "applied" });
+      await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+      await hideoutSettled();
+      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      await hideoutSettled();
+      expect(hideoutApplied).toEqual([["a"], ["a"]]);
+
+      held = false;
+      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      await hideoutSettled();
+      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      await hideoutSettled();
+
+      expect(hideoutApplied).toEqual([["a"], ["a"], ["a"]]);
+      expect(useHotSwapStatus.getState().status).toMatchObject({
+        kind: "applied",
+        hideoutPending: false,
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("retries only the newest hideout set, and none after a removal", async () => {
+    jest.useFakeTimers();
+    try {
+      hideoutOutcome = async () => ({ status: "deferred" });
+      await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+      await updateNextMatch(true, true, next([skin("Haze", "b")]), false);
+      await hideoutSettled();
+      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      await hideoutSettled();
+      expect(hideoutApplied).toEqual([["a"], ["b"], ["b"]]);
+
+      await removeNextMatchSkins();
+      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      await hideoutSettled();
+      expect(hideoutApplied).toEqual([["a"], ["b"], ["b"]]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("drops a skin the profile cannot provide and shows the others", async () => {
