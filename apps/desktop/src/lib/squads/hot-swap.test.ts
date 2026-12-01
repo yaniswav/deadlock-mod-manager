@@ -23,6 +23,7 @@ let unavailable = new Set<string>();
 let duringApply = () => {};
 let removalFails = false;
 let removalDeferred = false;
+let duringRemoval = () => {};
 let unmounted = false;
 let silentTree: { files: { name: string; is_selected: boolean }[] } | null =
   null;
@@ -113,6 +114,7 @@ mock.module("./next-match-commands", () => ({
   removalCount: () => removals,
   removeSquadsOverlays: async (): Promise<SquadsOverlayOutcome | null> => {
     removals++;
+    duringRemoval();
     if (removalFails) return null;
     return { status: removalDeferred ? "deferred" : "removed" };
   },
@@ -146,6 +148,7 @@ const {
   HIDEOUT_RETRY_MS,
   hideoutSettled,
   ownSkinSourcesWhileClosed,
+  pauseNextMatch,
   removeNextMatchSkins,
   swappableOwnSkins,
   updateNextMatch,
@@ -184,6 +187,7 @@ describe("updateNextMatch", () => {
     duringApply = () => {};
     removalFails = false;
     removalDeferred = false;
+    duringRemoval = () => {};
     useSquadActivity.setState({ events: [] });
     useHotSwapStatus.setState({ status: null });
     useOverlayPicks.setState({ picks: {} });
@@ -204,6 +208,8 @@ describe("updateNextMatch", () => {
     await cycle();
     snapshotFails = true;
     await cycle();
+    // The last cycle's status no longer describes what this one did.
+    expect(useHotSwapStatus.getState().status).toEqual({ kind: "failed" });
     snapshotFails = false;
     await cycle();
 
@@ -619,6 +625,29 @@ describe("updateNextMatch", () => {
         kind: "pausedNoLog",
       });
     }
+  });
+
+  it("tells a party member why the skins stay off", async () => {
+    matchmaking = "member";
+
+    await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+
+    expect(applied).toEqual([]);
+    expect(useHotSwapStatus.getState().status).toEqual({
+      kind: "pausedMember",
+    });
+  });
+
+  it("keeps an apply that finished during the pause's removal", async () => {
+    const fresh = { kind: "applied" as const, heroes: ["Haze"], at: 1 };
+    duringRemoval = () => useHotSwapStatus.setState({ status: fresh });
+
+    await pauseNextMatch("matchmaking");
+    expect(useHotSwapStatus.getState().status).toBe(fresh);
+
+    duringRemoval = () => {};
+    await pauseNextMatch("matchmaking");
+    expect(useHotSwapStatus.getState().status).toEqual({ kind: "paused" });
   });
 
   it("stays paused over a removal the game makes wait", async () => {

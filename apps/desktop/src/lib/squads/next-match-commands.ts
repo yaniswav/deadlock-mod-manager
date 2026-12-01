@@ -42,6 +42,10 @@ export const getSquadsOverlayStatus = () =>
 export const getMatchmakingGuard = async (): Promise<MatchmakingGuard> =>
   (await invoke<LiveMatchStatus>("get_live_match")).matchmaking;
 
+/** Turns the backend's guard on while hot swap and its matchmaking pause are both on. */
+export const setMatchmakingGuard = (enabled: boolean) =>
+  invoke<void>("set_matchmaking_guard", { enabled });
+
 let removals = 0;
 
 /** How many removals have started, so an apply can tell one ran while it worked. */

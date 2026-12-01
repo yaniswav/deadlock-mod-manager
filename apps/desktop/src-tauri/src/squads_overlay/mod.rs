@@ -101,6 +101,30 @@ fn forget_logged(subject: &'static str) {
 
 const REMOVAL: &str = "removal";
 
+/// The matchmaking guard retries a failed removal every few hundred
+/// milliseconds; a failure that lasts is logged this often.
+const FAILURE_LOG_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
+
+static PATH_FAILURE_LOGGED: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+static GUARD_FAILURE_LOGGED: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+
+fn failure_log_due(last: Option<std::time::Instant>, now: std::time::Instant) -> bool {
+  last.is_none_or(|at| now.duration_since(at) >= FAILURE_LOG_EVERY)
+}
+
+/// Whether a failure may be logged now, taking the slot when it may.
+fn take_failure_log(slot: &Mutex<Option<std::time::Instant>>) -> bool {
+  let mut last = slot
+    .lock()
+    .unwrap_or_else(std::sync::PoisonError::into_inner);
+  let now = std::time::Instant::now();
+  let due = failure_log_due(*last, now);
+  if due {
+    *last = Some(now);
+  }
+  due
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
@@ -206,6 +230,8 @@ pub enum SquadsOverlayRefusal {
   /// Only Windows can tell whether the game holds an overlay file open.
   UnsupportedPlatform,
   GameNotRunning,
+  /// The matchmaking guard holds the skins out until back in the hideout.
+  Matchmaking,
   TooLarge,
   /// A volume lacks the free space the copies of a build and its install
   /// need at once.
@@ -909,6 +935,11 @@ fn apply(
   if wanted.is_empty() {
     return remove_all_locked(game_path, record_path);
   }
+  if crate::live_match::guard::holds() {
+    return Ok(SquadsOverlayOutcome::Refused {
+      reason: SquadsOverlayRefusal::Matchmaking,
+    });
+  }
   let Some(destination) = overlay_path(game_path, profile, map) else {
     return Ok(SquadsOverlayOutcome::Refused {
       reason: SquadsOverlayRefusal::UnsupportedProfile,
@@ -1120,6 +1151,12 @@ fn apply_with_record(
     let _ = fs::remove_file(&pending);
     return Ok(SquadsOverlayOutcome::Refused {
       reason: SquadsOverlayRefusal::OriginalChanged,
+    });
+  }
+  // The guard may have started a hold during the build.
+  if crate::live_match::guard::holds() {
+    return Ok(SquadsOverlayOutcome::Refused {
+      reason: SquadsOverlayRefusal::Matchmaking,
     });
   }
   // Probed before the copy: the game holds the hideout's file for as long as
@@ -1336,6 +1373,7 @@ fn remove_all_locked(game_path: &Path, record_path: &Path) -> Result<SquadsOverl
   }
   let (mut removed, mut deferred) = (false, false);
   let mut first_error = None;
+  let mut warn_failures = None;
   // Scenes first, so their removal can take the `maps` folder the maps leave.
   let paths: Vec<PathBuf> = record
     .scenes
@@ -1364,10 +1402,12 @@ fn remove_all_locked(game_path: &Path, record_path: &Path) -> Result<SquadsOverl
         }
       }
       Err(error) => {
-        log::warn!(
-          "Could not remove Squads overlay {}: {error}",
-          path.display()
-        );
+        if *warn_failures.get_or_insert_with(|| take_failure_log(&PATH_FAILURE_LOGGED)) {
+          log::warn!(
+            "Could not remove Squads overlay {}: {error}",
+            path.display()
+          );
+        }
         first_error.get_or_insert(error);
       }
     }
@@ -1582,6 +1622,26 @@ pub async fn get_squads_overlay_status(app: AppHandle) -> Result<SquadsOverlaySt
   let record = record_path(&app)?;
   let game_path = crate::commands::state::game_path()?;
   blocking(move || status(&game_path, &record)).await
+}
+
+/// Removes every overlay for the matchmaking guard, on its own thread. True
+/// once none is left; a file the game holds or a failed delete is retried.
+pub(crate) fn remove_for_guard(app: &AppHandle, game_path: &Path) -> bool {
+  let outcome = record_path(app).and_then(|record| remove_all(game_path, &record));
+  match outcome {
+    Ok(SquadsOverlayOutcome::Removed) => {
+      log::info!("Squads overlays removed for the matchmaking guard");
+      true
+    }
+    Ok(SquadsOverlayOutcome::Deferred) => false,
+    Ok(_) => true,
+    Err(error) => {
+      if take_failure_log(&GUARD_FAILURE_LOGGED) {
+        log::warn!("The matchmaking guard could not remove the Squads overlays: {error}");
+      }
+      false
+    }
+  }
 }
 
 /// Overlays are for the session they were built in: none may reach a new

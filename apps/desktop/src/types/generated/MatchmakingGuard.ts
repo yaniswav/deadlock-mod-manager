@@ -4,4 +4,4 @@
  * Whether the player may be in matchmaking or in a match it found. Next-match
  * skins stay off while it is anything but `Idle`.
  */
-export type MatchmakingGuard = "idle" | "active" | "unknown";
+export type MatchmakingGuard = "idle" | "active" | "member" | "unknown";
