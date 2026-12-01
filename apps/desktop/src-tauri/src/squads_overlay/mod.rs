@@ -62,6 +62,31 @@ const BUILD_VERSION: u32 = 3;
 /// settings toggle can all reach these files.
 static OVERLAY_LOCK: Mutex<()> = Mutex::new(());
 
+/// The last outcome logged per map file, so a wait the reception poll and the
+/// hideout retry repeat is logged once.
+static LOGGED: Mutex<BTreeMap<&'static str, String>> = Mutex::new(BTreeMap::new());
+
+/// Logs `outcome` for `subject`, a map file or the removal, unless it was the last one logged.
+fn log_outcome(subject: &'static str, outcome: &str) {
+  let mut logged = LOGGED
+    .lock()
+    .unwrap_or_else(std::sync::PoisonError::into_inner);
+  if logged.get(subject).map(String::as_str) != Some(outcome) {
+    log::info!("Squads overlay {subject} {outcome}");
+    logged.insert(subject, outcome.to_string());
+  }
+}
+
+/// A later outcome of `subject` is logged even when it repeats an earlier one.
+fn forget_logged(subject: &'static str) {
+  LOGGED
+    .lock()
+    .unwrap_or_else(std::sync::PoisonError::into_inner)
+    .remove(subject);
+}
+
+const REMOVAL: &str = "removal";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
@@ -758,6 +783,9 @@ fn apply(
     (map, store),
     wanted,
   );
+  if let Ok(SquadsOverlayOutcome::Refused { reason }) = &outcome {
+    log_outcome(map.file_name(), &format!("refused: {reason:?}"));
+  }
   record.skin_hashes.retain(|path, _| path.is_file());
   if record != loaded {
     record.save(record_path)?;
@@ -779,6 +807,7 @@ fn apply_with_record(
   if let Err(error) = fs::File::open(&original)
     && is_sharing_violation(&error)
   {
+    log_outcome(map.file_name(), "deferred: the game holds the original map");
     return Ok(SquadsOverlayOutcome::Deferred);
   }
   let original_sha256 = record.file_sha256(&original)?;
@@ -838,6 +867,7 @@ fn apply_with_record(
     if record.pending.remove(&name).is_some() {
       let _ = fs::remove_file(&pending);
     }
+    forget_logged(map.file_name());
     return Ok(SquadsOverlayOutcome::Unchanged);
   }
   if let Some((failed_for, result)) = record.failed_builds.get(&name)
@@ -910,6 +940,7 @@ fn apply_with_record(
   // Probed before the copy: the game holds the hideout's file for as long as
   // the player stays there, and each retry would copy 300 MB for nothing.
   if in_use(destination)? {
+    log_outcome(map.file_name(), "deferred: the game holds the destination");
     return Ok(SquadsOverlayOutcome::Deferred);
   }
   // Recorded before the file exists, so a crash mid-install still leaves a
@@ -920,6 +951,10 @@ fn apply_with_record(
     .or_insert(None);
   record.save(record_path)?;
   if !install(&pending, destination)? {
+    log_outcome(
+      map.file_name(),
+      "deferred: the game opened the destination during the copy",
+    );
     return Ok(SquadsOverlayOutcome::Deferred);
   }
   record
@@ -930,10 +965,15 @@ fn apply_with_record(
   if let Err(error) = fs::remove_file(&pending) {
     log::warn!("Could not delete a built Squads overlay: {error}");
   }
-  log::info!(
-    "Squads overlay {name} written: {} skin files shown, {} hidden",
-    shown.iter().map(Vec::len).sum::<usize>(),
-    hidden.len()
+  // Every write is logged, even one that repeats the last counts.
+  forget_logged(map.file_name());
+  log_outcome(
+    map.file_name(),
+    &format!(
+      "written: {} skin files shown, {} hidden",
+      shown.iter().map(Vec::len).sum::<usize>(),
+      hidden.len()
+    ),
   );
   Ok(SquadsOverlayOutcome::Applied)
 }
@@ -985,9 +1025,16 @@ fn remove_all_locked(game_path: &Path, record_path: &Path) -> Result<SquadsOverl
   if let Some(error) = first_error {
     return Err(error);
   }
-  Ok(if deferred {
-    SquadsOverlayOutcome::Deferred
-  } else if removed {
+  if deferred {
+    log_outcome(REMOVAL, "deferred: the game holds an overlay");
+    return Ok(SquadsOverlayOutcome::Deferred);
+  }
+  for map in SquadsOverlayMap::ALL {
+    forget_logged(map.file_name());
+  }
+  forget_logged(REMOVAL);
+  Ok(if removed {
+    log::info!("Squads overlays removed");
     SquadsOverlayOutcome::Removed
   } else {
     SquadsOverlayOutcome::Unchanged
@@ -1089,11 +1136,16 @@ pub async fn apply_squads_overlay(
   }
   let game = mounted_game()?;
   if !game.running {
+    log_outcome(map.file_name(), "refused: the game is not running");
     return Ok(SquadsOverlayOutcome::Refused {
       reason: SquadsOverlayRefusal::GameNotRunning,
     });
   }
   let Some(profile) = game.profile else {
+    log_outcome(
+      map.file_name(),
+      "refused: the game did not mount a DMM profile",
+    );
     return Ok(SquadsOverlayOutcome::Refused {
       reason: SquadsOverlayRefusal::UnsupportedProfile,
     });

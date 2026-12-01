@@ -46,7 +46,7 @@ mock.module("./use-squads", () => ({
 }));
 mock.module("@/hooks/use-unattended-mod-swap", () => ({
   dependentsOf: () => [],
-  silentFileTree: async () => null,
+  silentFileTreeOrDisabled: async () => null,
 }));
 mock.module("./hot-swap", () => ({
   NO_FRIEND_SKINS: { skins: { ready: [], notDownloaded: [] } },
@@ -75,7 +75,9 @@ mock.module("./own-skin-picks", () => ({
   releaseHeldOffers: () => {},
 }));
 
-const { receptionCycle } = await import("./reception-cycle");
+const { receptionCycle, squadDownloadOptions } =
+  await import("./reception-cycle");
+const { requestReception, setReceptionCycle } = await import("./reception");
 
 describe("receptionCycle", () => {
   beforeEach(() => {
@@ -122,5 +124,21 @@ describe("receptionCycle", () => {
     expect(steps).toEqual([
       "next match: running=true known=false blocked=true",
     ]);
+  });
+
+  it("plans again once a download started while the game runs lands, so it can show from a later match", async () => {
+    const cycles: string[] = [];
+    setReceptionCycle(async (trigger) => {
+      cycles.push(trigger);
+    });
+    const midGame = squadDownloadOptions([], "profile", true);
+    const closed = squadDownloadOptions([], "profile", false);
+
+    expect([midGame.forSquad, closed.forSquad]).toEqual([true, true]);
+    expect(closed.onComplete).toBeUndefined();
+    midGame.onComplete?.();
+    await requestReception("poll");
+    expect(cycles).toEqual(["change"]);
+    setReceptionCycle(null);
   });
 });

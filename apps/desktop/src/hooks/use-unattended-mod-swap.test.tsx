@@ -328,4 +328,12 @@ describe("silentFileTreeOrDisabled", () => {
     ).toBeNull();
     readFails = false;
   });
+
+  it("gives nothing when no file is selected, as the next-match overlay reads it", async () => {
+    treeOnDisk = {
+      ...SINGLE_FILE,
+      files: [{ ...file("pak01_dir.vpk", ""), is_selected: false }],
+    };
+    expect(await silentFileTreeOrDisabled(mod, snapshot)).toBeNull();
+  });
 });

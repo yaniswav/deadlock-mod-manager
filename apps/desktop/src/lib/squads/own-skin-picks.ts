@@ -108,7 +108,13 @@ const releaseFriendSkins = (
 };
 
 const readSnapshot = (folder: string | null) =>
-  getProfileVpkSnapshot(folder).catch(() => undefined);
+  getProfileVpkSnapshot(folder).catch((error) => {
+    logger
+      .withMetadata({ profileFolder: folder })
+      .withError(error)
+      .warn("Could not read the profile's files for skins picked in game");
+    return undefined;
+  });
 
 /** Puts back the skins a failed pick took off, as they were. */
 const putBack = async (
@@ -155,7 +161,13 @@ export const applyOwnSkinPicks = async (
   const onProfile = () =>
     mayChangeFiles() &&
     usePersistedStore.getState().activeProfileId === profile.id;
-  const snapshot = readSnapshot(profile.folder);
+  const snapshot = await readSnapshot(profile.folder);
+  // Without it a pick whose download was cleaned up would read as needing the
+  // user and be dropped; the picks wait for the next cycle instead.
+  if (!snapshot && picks.some((pick) => pick.remoteId !== null)) {
+    logger.info("Skins picked in game wait: the profile could not be read");
+    return;
+  }
 
   for (const pick of picks) {
     if (!onProfile()) return;
@@ -166,8 +178,7 @@ export const applyOwnSkinPicks = async (
       drop(pick);
       continue;
     }
-    const tree =
-      target && (await silentFileTreeOrDisabled(target, await snapshot));
+    const tree = target && (await silentFileTreeOrDisabled(target, snapshot));
     const { localMods } = usePersistedStore.getState();
     const active = (activeSkinsByHero(localMods).get(heroKey) ?? []).flatMap(
       (id) => findMod(id) ?? [],

@@ -10,7 +10,7 @@ import {
   dependentsOf,
   type SwapAnalytics,
   type SwapProfile,
-  silentFileTree,
+  silentFileTreeOrDisabled,
   type useUnattendedModSwap,
 } from "@/hooks/use-unattended-mod-swap";
 import { queryClient } from "@/lib/client";
@@ -29,8 +29,13 @@ import { selectAllowNsfwFromSquads } from "@/lib/store/slices/sync-server";
 import { confirmPendingWrites, storageReady } from "@/lib/store/storage";
 import { getSyncLoginStatus, syncLoginStatusKey } from "@/lib/sync/sync-client";
 import { getProfileVpkSnapshot, isGameRunning } from "@/lib/tauri-commands";
-import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
-import type { ProfileId, VpkManifest } from "@/types/profiles";
+import {
+  type LocalMod,
+  type ModDownloadItem,
+  type ModFileTree,
+  ModStatus,
+} from "@/types/mods";
+import type { ProfileId } from "@/types/profiles";
 import {
   type ExecutionResult,
   type ExecutorDeps,
@@ -61,6 +66,7 @@ import {
   type ReceptionTrigger,
   receptionSession,
   reportLaunchMissing,
+  requestReception,
   retrySharedFileChoices,
   type SquadProposal,
   settleKeptHeroProposals,
@@ -205,21 +211,36 @@ type CycleContext = {
   gameRunning: boolean;
 };
 
+/**
+ * How a friend's skin is queued. One that lands while the game runs can still
+ * show from a later match, so reception plans again once it is on disk: the
+ * store's own trigger skips changes made during a cycle.
+ */
+export const squadDownloadOptions = (
+  allFiles: ModDownloadItem[],
+  profileFolder: string | null,
+  gameRunning: boolean,
+): Parameters<typeof queueModDownload>[2] => ({
+  allFiles,
+  profileFolder,
+  analyticsEntryPoint: "other",
+  forSquad: true,
+  ...(gameRunning && { onComplete: () => void requestReception("change") }),
+});
+
 const findMod = (remoteId: string): LocalMod | undefined =>
   usePersistedStore
     .getState()
     .localMods.find((mod) => mod.remoteId === remoteId);
 
-const readManifest = (folder: string | null) =>
-  getProfileVpkSnapshot(folder)
-    .then((snapshot) => snapshot.manifest)
-    .catch((error) => {
-      logger
-        .withMetadata({ profileFolder: folder })
-        .withError(error)
-        .warn("Picking squad skin files without the profile manifest");
-      return undefined;
-    });
+const readSnapshot = (folder: string | null) =>
+  getProfileVpkSnapshot(folder).catch((error) => {
+    logger
+      .withMetadata({ profileFolder: folder })
+      .withError(error)
+      .warn("Picking squad skin files without the profile manifest");
+    return undefined;
+  });
 
 const executorDeps = (context: CycleContext): ExecutorDeps => {
   const { trigger, signal, swap, profile, catalog, plan, gameRunning } =
@@ -261,21 +282,21 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       .getState()
       .friendSkinRecords.filter((record) => record.profileId === profile.id),
   );
-  let manifest: Promise<VpkManifest | undefined> | undefined;
+  let snapshot: ReturnType<typeof readSnapshot> | undefined;
   const trees = new Map<string, ModFileTree | null>();
   // Read once the first time, with the user's own skins still installed, so
   // their file choice can be reused when they go back on.
   const installTree = async (mod: LocalMod) => {
     if (!trees.has(mod.remoteId)) {
-      manifest ??= readManifest(profile.folder);
+      snapshot ??= readSnapshot(profile.folder);
       const friend = friendSkins.get(mod.remoteId);
       trees.set(
         mod.remoteId,
         mod.usesCriticalPaths
           ? null
-          : await silentFileTree(
+          : await silentFileTreeOrDisabled(
               mod,
-              await manifest,
+              await snapshot,
               friend && {
                 selectedFiles: friend.selectedFiles,
                 selectedVpks: friend.selectedVpks,
@@ -300,7 +321,9 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
     }
     const tree =
       mod.installedFileTree ?? (await readModFileTree(mod).catch(() => null));
-    if (tree) markNeedsVariantChoice(mod.remoteId, mod.name, tree, friend);
+    if (tree && tree.files.length > 0) {
+      markNeedsVariantChoice(mod.remoteId, mod.name, tree, friend);
+    }
   };
   const readinessOf = async (remoteId: string): Promise<Readiness> => {
     const mod = findMod(remoteId);
@@ -334,23 +357,23 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       }
       clearFileChoice(mod.remoteId);
       // A launch may have begun, the game started, the profile changed or the mod been added while the files were listed.
+      const running = await isGameRunning().catch(() => true);
       if (
         !mayStartSquadDownload(
           usePersistedStore.getState(),
           profile.id,
           launchHoldsReception(useLaunchProgress.getState()),
           mod.remoteId,
-          await isGameRunning().catch(() => true),
+          running,
         )
       ) {
         return;
       }
-      queueModDownload(listed, files, {
-        allFiles: downloads,
-        profileFolder: profile.folder,
-        analyticsEntryPoint: "other",
-        forSquad: true,
-      });
+      queueModDownload(
+        listed,
+        files,
+        squadDownloadOptions(downloads, profile.folder, running),
+      );
     } catch (error) {
       logger
         .withMetadata({ remoteId: mod.remoteId })
@@ -477,7 +500,11 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       );
     },
     fileUnit: changingFiles,
-    download: trigger === "launch" || gameRunning ? null : download,
+    download:
+      trigger === "launch" ||
+      (gameRunning && !usePersistedStore.getState().hotSwapEnabled)
+        ? null
+        : download,
     downloadAhead: usePersistedStore.getState().downloadInBackground,
     saveRecord: (record) => {
       usePersistedStore.getState().saveFriendSkinRecord(record);

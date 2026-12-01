@@ -1,11 +1,11 @@
-import { beforeEach, describe, expect, it, mock } from "bun:test";
+import { beforeEach, describe, expect, it, jest, mock } from "bun:test";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
 import type { SquadsSwappableSkin } from "@/types/generated/SquadsSwappableSkin";
 import { ModCategory } from "@/lib/constants";
 import type { OwnSkinPick } from "@/lib/store/slices/sync-server";
-import { ModStatus } from "@/types/mods";
-import { createProfileId } from "@/types/profiles";
+import { type LocalMod, ModStatus } from "@/types/mods";
+import { createProfileId, type ProfileVpkSnapshot } from "@/types/profiles";
 import type { HotSwapSkin } from "./hot-swap-skins";
 
 const applied: string[][] = [];
@@ -25,6 +25,7 @@ let removalDeferred = false;
 let unmounted = false;
 let silentTree: { files: { name: string; is_selected: boolean }[] } | null =
   null;
+let snapshotFails = false;
 
 mock.module("@/lib/store", () => ({
   usePersistedStore: {
@@ -88,16 +89,24 @@ mock.module("./next-match-commands", () => ({
   },
 }));
 mock.module("@/hooks/use-unattended-mod-swap", () => ({
-  silentFileTreeOrDisabled: async () => silentTree,
+  // Like the real one: a download that was cleaned up resolves through the snapshot.
+  silentFileTreeOrDisabled: async (
+    _mod: LocalMod,
+    snapshot: ProfileVpkSnapshot | undefined,
+  ) => (snapshot ? silentTree : null),
 }));
 mock.module("./reception", () => ({
   receptionSession: { chosen: new Map() },
 }));
 mock.module("@/lib/tauri-commands", () => ({
-  getProfileVpkSnapshot: async () => ({ manifest: undefined }),
+  getProfileVpkSnapshot: async () => {
+    if (snapshotFails) throw new Error("snapshot");
+    return { manifest: undefined };
+  },
 }));
 
 const {
+  HIDEOUT_RETRY_MS,
   hideoutSettled,
   ownSkinSourcesWhileClosed,
   removeNextMatchSkins,
@@ -139,6 +148,75 @@ describe("updateNextMatch", () => {
     removalDeferred = false;
     useSquadActivity.setState({ events: [] });
     useHotSwapStatus.setState({ status: null });
+    silentTree = null;
+    snapshotFails = false;
+  });
+
+  it("keeps a cleaned-up download's pick when a cycle cannot read the profile", async () => {
+    ownSkinPicks = [
+      { profileId: PROFILE, heroKey: "Haze", remoteId: "off-skin" },
+    ];
+    silentTree = { files: [{ name: "pak01_dir.vpk", is_selected: true }] };
+    const cycle = () =>
+      updateNextMatch(true, true, next([skin("Vindicta", "b")]), false);
+
+    await cycle();
+    snapshotFails = true;
+    await cycle();
+    snapshotFails = false;
+    await cycle();
+
+    expect(applied).toEqual([
+      ["b", "off-skin"],
+      ["b", "off-skin"],
+    ]);
+  });
+
+  it("copies a held hideout map as soon as a match frees it", async () => {
+    jest.useFakeTimers();
+    try {
+      let held = true;
+      hideoutOutcome = async () => ({ status: held ? "deferred" : "applied" });
+      await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+      await hideoutSettled();
+      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      await hideoutSettled();
+      expect(hideoutApplied).toEqual([["a"], ["a"]]);
+
+      held = false;
+      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      await hideoutSettled();
+      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      await hideoutSettled();
+
+      expect(hideoutApplied).toEqual([["a"], ["a"], ["a"]]);
+      expect(useHotSwapStatus.getState().status).toMatchObject({
+        kind: "applied",
+        hideoutPending: false,
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("retries only the newest hideout set, and none after a removal", async () => {
+    jest.useFakeTimers();
+    try {
+      hideoutOutcome = async () => ({ status: "deferred" });
+      await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+      await updateNextMatch(true, true, next([skin("Haze", "b")]), false);
+      await hideoutSettled();
+      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      await hideoutSettled();
+      expect(hideoutApplied).toEqual([["a"], ["b"], ["b"]]);
+
+      await removeNextMatchSkins();
+      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      await hideoutSettled();
+      expect(hideoutApplied).toEqual([["a"], ["b"], ["b"]]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("drops a skin the profile cannot provide and shows the others", async () => {

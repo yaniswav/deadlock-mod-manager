@@ -74,12 +74,20 @@ const knownFriendSkins = (): NextMatchSkins | null =>
   lastFriendSkins?.removals === removalCount() ? lastFriendSkins.skins : null;
 
 const readSnapshot = (folder: string | null) =>
-  getProfileVpkSnapshot(folder).catch(() => undefined);
+  getProfileVpkSnapshot(folder).catch((error) => {
+    logger
+      .withMetadata({ profileFolder: folder })
+      .withError(error)
+      .warn("Could not read the profile's files for next-match skins");
+    return undefined;
+  });
+
+type Snapshot = Awaited<ReturnType<typeof readSnapshot>>;
 
 /** The VPKs an install would pick; null when they cannot be picked without asking. */
 const overlaySkin = async (
   remoteId: string,
-  snapshot: ReturnType<typeof readSnapshot>,
+  snapshot: Snapshot,
   friend: HotSwapSkin | null,
 ): Promise<SquadsOverlaySkin | null> => {
   const local = usePersistedStore
@@ -91,7 +99,7 @@ const overlaySkin = async (
   }
   const tree = await silentFileTreeOrDisabled(
     local,
-    await snapshot,
+    snapshot,
     friend
       ? {
           selectedFiles: friend.mod.selectedFiles,
@@ -100,11 +108,14 @@ const overlaySkin = async (
         }
       : undefined,
   );
-  const vpkNames =
-    tree?.files.filter((file) => file.is_selected).map((file) => file.name) ??
-    [];
-  // No names means every VPK, which is not what the install would put on.
-  return vpkNames.length > 0 ? { modId: local.remoteId, vpkNames } : null;
+  return (
+    tree && {
+      modId: local.remoteId,
+      vpkNames: tree.files
+        .filter((file) => file.is_selected)
+        .map((file) => file.name),
+    }
+  );
 };
 
 /**
@@ -115,7 +126,7 @@ const overlaySkin = async (
 export const swappableOwnSkins = async (
   remoteIds: readonly string[],
 ): Promise<Map<string, SquadsSkinSource> | null> => {
-  const snapshot = readSnapshot(
+  const snapshot = await readSnapshot(
     usePersistedStore.getState().getActiveProfile()?.folderName ?? null,
   );
   const skins = await Promise.all(
@@ -139,7 +150,7 @@ export const swappableOwnSkins = async (
 export const ownSkinSourcesWhileClosed = async (
   remoteIds: readonly string[],
 ): Promise<Map<string, SquadsSkinSource>> => {
-  const snapshot = readSnapshot(
+  const snapshot = await readSnapshot(
     usePersistedStore.getState().getActiveProfile()?.folderName ?? null,
   );
   const installed = new Set(
@@ -263,24 +274,25 @@ const setHideoutPending = (hideoutPending: boolean) => {
 /**
  * Puts the same skins in the hideout's map. Only the next match depends on
  * it, so a problem here is logged and only drops the hideout from the status.
+ * True when the game holds the map, so the copy waits.
  */
 const updateHideout = async (
   skins: SquadsOverlaySkin[],
   hidden: string[],
   wanted: () => boolean,
-) => {
-  if (!wanted()) return;
+): Promise<boolean> => {
+  if (!wanted()) return false;
   let outcome: SquadsOverlayOutcome;
   try {
     outcome = await applyHideoutOverlay(skins, hidden);
   } catch (error) {
     logger.withError(error).warn("Could not prepare skins for the hideout");
     setHideoutPending(false);
-    return;
+    return false;
   }
   if (!wanted()) {
     await removeNextMatchSkins();
-    return;
+    return false;
   }
   if (outcome.status === "refused") {
     logger
@@ -288,9 +300,42 @@ const updateHideout = async (
       .info("Skins cannot show in the hideout");
   }
   setHideoutPending(outcome.status === "deferred");
+  return outcome.status === "deferred";
 };
 
+/**
+ * The game frees the hideout's map only while a match runs, which can be
+ * shorter than a reception cycle; a built copy that waits is retried this often.
+ */
+export const HIDEOUT_RETRY_MS = 2_000;
+
 let hideoutQueue: Promise<void> = Promise.resolve();
+let hideoutRequest = 0;
+let hideoutRetry: ReturnType<typeof setTimeout> | undefined;
+
+/** Copies the skins into the hideout, retrying while the game holds it, until a newer set replaces them. */
+const queueHideout = (
+  skins: SquadsOverlaySkin[],
+  hidden: string[],
+  wanted: () => boolean,
+) => {
+  const request = ++hideoutRequest;
+  clearTimeout(hideoutRetry);
+  const attempt = () => {
+    hideoutQueue = hideoutQueue
+      .then(async () => {
+        if (request !== hideoutRequest) return;
+        const waits = await updateHideout(skins, hidden, wanted);
+        if (waits && request === hideoutRequest) {
+          hideoutRetry = setTimeout(attempt, HIDEOUT_RETRY_MS);
+        }
+      })
+      .catch((error) => {
+        logger.withError(error).warn("Could not prepare skins for the hideout");
+      });
+  };
+  attempt();
+};
 
 /** Settles once the hideout copies started so far are done; a cycle does not wait for them. */
 export const hideoutSettled = (): Promise<void> => hideoutQueue;
@@ -362,7 +407,17 @@ export const updateNextMatch = async (
       memberName: memberName(skin.memberId),
       key: `hotSwapSkinWaits:${skin.memberId}:${skin.heroKey}:${skin.mod.remoteId}`,
     });
-  const snapshot = readSnapshot(state.getActiveProfile()?.folderName ?? null);
+  const snapshot = await readSnapshot(
+    state.getActiveProfile()?.folderName ?? null,
+  );
+  if (!snapshot && heroes.some((hero) => hero.show !== null)) {
+    // Without it a pick whose download was cleaned up would drop from the set,
+    // and the next cycle that reads it would put it back.
+    logger.info(
+      "Next-match skins stay as they are: the profile could not be read",
+    );
+    return;
+  }
   const resolved: ResolvedHero[] = [];
   for (const hero of heroes) {
     const skin =
@@ -413,15 +468,7 @@ export const updateNextMatch = async (
     );
     if (outcome.status !== "refused") {
       // Building the hideout's 300 MB map takes seconds; a pick shows as soon as the match's map is in.
-      const hideoutSkins = skins();
-      const hideoutHidden = hidden();
-      hideoutQueue = hideoutQueue
-        .then(() => updateHideout(hideoutSkins, hideoutHidden, wanted))
-        .catch((error) => {
-          logger
-            .withError(error)
-            .warn("Could not prepare skins for the hideout");
-        });
+      queueHideout(skins(), hidden(), wanted);
     }
   } catch (error) {
     setStatus({ kind: "failed" });
