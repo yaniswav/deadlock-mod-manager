@@ -4906,8 +4906,8 @@
       "failed": "Couldn't get your next match ready. Try again in a moment.",
       "live": "Showing in game now.",
       "keeps": "Kept after you close the game.",
-      "iconsNextLaunch": "Hero and ability icons update the next time you start the game.",
-      "whenShown": "Model: from your next match · Icons: next time you start the game"
+      "iconsNextLaunch": "Most hero portraits update after a match. Some icons, like the in-match top bar, update the next time you start the game.",
+      "whenShown": "Model and voice: from your next match · Some icons: next time you start the game"
     },
     "emptyHero": {
       "title": "No {{hero}} skins yet",
