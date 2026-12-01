@@ -1,5 +1,7 @@
-//! Manual case these tests cannot cover: whether the game really prefers the
-//! map's files over a skin pak mounted at launch, which hiding relies on.
+//! Manual cases these tests cannot cover: whether the game really prefers the
+//! map's files over a skin pak mounted at launch, which hiding relies on, and
+//! whether a loose hero scene in `maps/ui` shows (launch with a skin shipping
+//! no scene, pick one that ships it, then open Select Hero).
 
 use super::*;
 use crate::mod_manager::shard::ShardIndex;
@@ -1869,4 +1871,239 @@ fn a_record_without_a_generation_loads() {
     (record.generation, record.generation_content.as_str()),
     (0, "")
   );
+}
+
+const SCENE: &str = "maps/ui/hero_prefabs/hero.vpk";
+const POSTGAME: &str = "maps/ui/hero_postgame_portrait/hero.vpk";
+
+impl Fixture {
+  fn scene(&self, profile: Option<&str>, path: &str) -> PathBuf {
+    let mut file = self.addons(profile);
+    file.extend(path.split('/'));
+    file
+  }
+}
+
+#[test]
+fn a_picks_hero_scenes_are_written_loose() {
+  let fixture = fixture();
+  let skin = fixture.skin(
+    Some("profile_a"),
+    "100",
+    &[
+      (MODEL, b"model"),
+      (SCENE, b"scene"),
+      (POSTGAME, b"postgame"),
+      ("maps/ui/other/hero.vpk", b"not a scene"),
+    ],
+  );
+  assert_eq!(
+    fixture.apply(Some("profile_a"), &[skin]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(
+    fs::read(fixture.scene(Some("profile_a"), SCENE)).unwrap(),
+    b"scene"
+  );
+  assert_eq!(
+    fs::read(fixture.scene(Some("profile_a"), POSTGAME)).unwrap(),
+    b"postgame"
+  );
+  assert!(!fixture.scene(Some("profile_a"), "maps/ui/other").exists());
+  assert!(
+    !fixture
+      .entries(Some("profile_a"))
+      .iter()
+      .any(|entry| entry.starts_with("maps/ui"))
+  );
+}
+
+#[test]
+fn a_scene_a_launch_mounted_pak_ships_is_left_out() {
+  let fixture = fixture();
+  fixture.mount(
+    None,
+    "500",
+    &[(MODEL, b"launch model"), (SCENE, b"launch scene")],
+  );
+  let pick = fixture.skin(None, "100", &[(SCENE, b"scene"), (POSTGAME, b"postgame")]);
+  assert_eq!(
+    fixture.apply_hiding(None, &[pick], &["500"]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert!(!fixture.scene(None, SCENE).exists());
+  assert_eq!(
+    fs::read(fixture.scene(None, POSTGAME)).unwrap(),
+    b"postgame"
+  );
+}
+
+#[test]
+fn hiding_a_launch_skin_writes_no_scene() {
+  let fixture = fixture();
+  fixture.mount(
+    None,
+    "500",
+    &[(MODEL, b"launch model"), (SCENE, b"launch scene")],
+  );
+  let plain = fixture.skin(None, "100", HERO);
+  assert_eq!(
+    fixture.apply_hiding(None, &[plain], &["500"]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert!(!fixture.scene(None, "maps/ui").exists());
+}
+
+#[test]
+fn refuses_two_picks_shipping_the_same_scene() {
+  let fixture = fixture();
+  let first = fixture.skin(None, "100", &[(MODEL, b"model"), (SCENE, b"first")]);
+  let second = fixture.skin(None, "200", &[(SCENE, b"second")]);
+  assert_eq!(
+    fixture.apply(None, &[first, second]),
+    refused(SquadsOverlayRefusal::SkinCollision { path: SCENE.into() })
+  );
+  assert!(!fixture.scene(None, "maps/ui").exists());
+}
+
+#[test]
+fn a_scene_over_the_cap_is_left_out() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", &[(SCENE, b"scene"), (POSTGAME, b"postgame")]);
+  let (shown, hidden) = resolve_skins(
+    &SkinLookup::load(&fixture.addons(None), &fixture.store()).unwrap(),
+    Wanted {
+      skins: &[skin],
+      hidden: &[],
+    },
+  )
+  .unwrap()
+  .unwrap();
+  let Ok(plan) = build::plan_scenes((&shown, &hidden), 6) else {
+    panic!("planning failed");
+  };
+  // "postgame" is 8 bytes and over 6; "scene" is 5 and fits.
+  assert_eq!(
+    plan.keys().cloned().collect::<Vec<_>>(),
+    [Path::new("hero_prefabs").join("hero.vpk")]
+  );
+}
+
+#[test]
+fn a_pick_change_removes_the_scene_no_longer_needed() {
+  let fixture = fixture();
+  let first = fixture.skin(None, "100", &[(SCENE, b"scene")]);
+  fixture.apply(None, &[first]);
+  let second = fixture.skin(None, "200", &[(POSTGAME, b"postgame")]);
+  assert_eq!(
+    fixture.apply(None, &[second]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert!(!fixture.scene(None, SCENE).exists());
+  assert!(!fixture.scene(None, "maps/ui/hero_prefabs").exists());
+  assert_eq!(
+    fs::read(fixture.scene(None, POSTGAME)).unwrap(),
+    b"postgame"
+  );
+}
+
+#[test]
+fn every_removal_takes_the_scenes() {
+  let fixture = fixture();
+  let skin = fixture.skin(Some("profile_a"), "100", &[(SCENE, b"scene")]);
+  fixture.apply(Some("profile_a"), std::slice::from_ref(&skin));
+  assert_eq!(
+    remove_all(&fixture.game, &fixture.record).unwrap(),
+    SquadsOverlayOutcome::Removed
+  );
+  assert!(!fixture.scene(Some("profile_a"), "maps").exists());
+
+  // Written again after a removal, then taken by an empty list.
+  fixture.apply(Some("profile_a"), std::slice::from_ref(&skin));
+  assert!(fixture.scene(Some("profile_a"), SCENE).exists());
+  assert_eq!(
+    fixture.apply(Some("profile_a"), &[]),
+    SquadsOverlayOutcome::Removed
+  );
+  assert!(!fixture.scene(Some("profile_a"), "maps").exists());
+
+  // A profile switch takes the other profile's scene.
+  fixture.apply(Some("profile_a"), &[skin]);
+  let other = fixture.skin(None, "100", &[(SCENE, b"default scene")]);
+  fixture.apply(None, &[other]);
+  assert!(!fixture.scene(Some("profile_a"), "maps").exists());
+  assert_eq!(
+    fs::read(fixture.scene(None, SCENE)).unwrap(),
+    b"default scene"
+  );
+}
+
+#[test]
+fn never_overwrites_a_scene_dmm_did_not_write() {
+  let fixture = fixture();
+  let foreign = fixture.scene(None, SCENE);
+  fs::create_dir_all(foreign.parent().unwrap()).unwrap();
+  fs::write(&foreign, b"the user's").unwrap();
+  let skin = fixture.skin(None, "100", &[(SCENE, b"scene")]);
+  assert_eq!(fixture.apply(None, &[skin]), SquadsOverlayOutcome::Applied);
+  remove_all(&fixture.game, &fixture.record).unwrap();
+  assert_eq!(fs::read(&foreign).unwrap(), b"the user's");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_held_scene_waits_without_holding_the_map_back() {
+  use std::os::windows::fs::OpenOptionsExt;
+
+  let fixture = fixture();
+  let first = fixture.skin(None, "100", &[(SCENE, b"first")]);
+  fixture.apply(None, &[first]);
+  let second = fixture.skin(None, "200", &[(MODEL, b"model"), (SCENE, b"second")]);
+  let path = fixture.scene(None, SCENE);
+
+  let held = fs::OpenOptions::new()
+    .read(true)
+    .share_mode(1)
+    .open(&path)
+    .unwrap();
+  assert_eq!(
+    fixture.apply(None, std::slice::from_ref(&second)),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(
+    remove_all(&fixture.game, &fixture.record).unwrap(),
+    SquadsOverlayOutcome::Deferred
+  );
+  fixture.apply(None, std::slice::from_ref(&second));
+  drop(held);
+  assert_eq!(fs::read(&path).unwrap(), b"first");
+
+  fixture.apply(None, &[second]);
+  assert_eq!(fs::read(&path).unwrap(), b"second");
+}
+
+#[test]
+fn scene_paths_are_the_two_scene_folders_only() {
+  let fixture = fixture();
+  let ui = |profile: Option<&str>| fixture.scene(profile, "maps/ui");
+  for path in [
+    ui(Some("profile_a")).join("hero_prefabs").join("hero.vpk"),
+    ui(None).join("hero_postgame_portrait").join("hero.vpk"),
+  ] {
+    assert!(is_overlay_path(&fixture.game, &path), "{}", path.display());
+  }
+  for path in [
+    ui(None).join("other").join("hero.vpk"),
+    ui(None).join("hero_prefabs").join("hero.txt"),
+    ui(None).join("hero_prefabs").join("sub").join("hero.vpk"),
+    ui(None).join("hero_prefabs").join("..").join("hero.vpk"),
+    ui(Some("not_a_profile"))
+      .join("hero_prefabs")
+      .join("hero.vpk"),
+    fixture
+      .game
+      .join("game/citadel/maps/ui/hero_prefabs/hero.vpk"),
+  ] {
+    assert!(!is_overlay_path(&fixture.game, &path), "{}", path.display());
+  }
 }

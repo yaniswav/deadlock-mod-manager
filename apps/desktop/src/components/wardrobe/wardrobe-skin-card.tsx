@@ -161,7 +161,7 @@ const OwnSkinCard = ({
           className={cn(
             "text-xs",
             availability === "unavailable"
-              ? "line-clamp-2 text-amber-600 dark:text-amber-400"
+              ? "text-amber-600 dark:text-amber-400"
               : "truncate text-muted-foreground",
           )}>
           {unavailable?.reason === "chooseVersion"

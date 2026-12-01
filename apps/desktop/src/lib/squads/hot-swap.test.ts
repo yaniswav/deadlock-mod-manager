@@ -5,7 +5,7 @@ import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
 import type { SquadsSwappableSkin } from "@/types/generated/SquadsSwappableSkin";
 import { ModCategory } from "@/lib/constants";
 import type { OwnSkinPick } from "@/lib/store/slices/sync-server";
-import { type LocalMod, ModStatus } from "@/types/mods";
+import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
 import { createProfileId, type ProfileVpkSnapshot } from "@/types/profiles";
 import type { HotSwapSkin } from "./hot-swap-skins";
 
@@ -122,15 +122,18 @@ mock.module("@/hooks/use-unattended-mod-swap", () => ({
   silentFileTreeOrDisabled: async (
     _mod: LocalMod,
     snapshot: ProfileVpkSnapshot | undefined,
-  ) => (snapshot ? silentTree : null),
+    _friend: object | undefined,
+    chosen?: ModFileTree,
+  ) => (snapshot ? (chosen ?? silentTree) : null),
 }));
 mock.module("@/lib/mods/read-mod-file-tree", () => ({
   readModFileTree: async () => {
     throw new Error("cleaned up");
   },
 }));
+const chosen = new Map<string, ModFileTree>();
 mock.module("./reception", () => ({
-  receptionSession: { chosen: new Map() },
+  receptionSession: { chosen },
 }));
 mock.module("@/lib/tauri-commands", () => ({
   getProfileVpkSnapshot: async () => {
@@ -701,6 +704,19 @@ describe("swappableOwnSkins", () => {
         ["a", { source: "mounted" }],
         ["not-in-library", { source: "unavailable", reason: "missing" }],
       ],
+    });
+  });
+
+  it("reads a skin with several versions once the user chose one", async () => {
+    queried.length = 0;
+    chosen.set("variants", VARIANTS);
+
+    const sources = await swappableOwnSkins(["variants"]);
+    chosen.clear();
+
+    expect({ queried, sources: [...(sources ?? [])] }).toEqual({
+      queried: [["variants"]],
+      sources: [["variants", { source: "mounted" }]],
     });
   });
 
