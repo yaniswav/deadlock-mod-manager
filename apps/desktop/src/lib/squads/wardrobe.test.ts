@@ -136,12 +136,14 @@ describe("pickStatus", () => {
       pickStatus("Haze", null, false).kind,
       pickStatus("Haze", { kind: "inUse" }, false).kind,
       pickStatus("Haze", { kind: "nothing" }, false).kind,
+      pickStatus("Haze", { kind: "removing" }, false).kind,
     ]).toEqual([
       "ready",
       "waitsForClose",
       "preparing",
       "preparing",
       "inMatch",
+      "waitsForClose",
       "waitsForClose",
     ]);
   });

@@ -37,6 +37,8 @@ export type HotSwapStatus =
       hideoutPending?: boolean;
     }
   | { kind: "inUse" }
+  /** A removal waits for the game to let go of a map, the hideout's for a whole hideout stay. */
+  | { kind: "removing" }
   | { kind: "refused"; reason: SquadsOverlayRefusal["kind"] }
   | { kind: "nothing" }
   | { kind: "needsDownload" }
@@ -171,7 +173,13 @@ const recordOutcome = (
   const heroes = shown.map((hero) => hero.heroKey);
   switch (outcome.status) {
     case "applied":
-      setStatus({ kind: "applied", heroes, at: Date.now() });
+      // The hideout's copy is confirmed after it, since the game usually holds that map.
+      setStatus({
+        kind: "applied",
+        heroes,
+        at: Date.now(),
+        hideoutPending: true,
+      });
       for (const { friend: skin } of shown) {
         if (!skin) continue;
         recordActivity({
@@ -227,7 +235,7 @@ export const removeNextMatchSkins = async (): Promise<boolean> => {
     return false;
   }
   if (outcome.status === "deferred") {
-    setStatus({ kind: "inUse" });
+    setStatus({ kind: "removing" });
     return false;
   }
   setStatus(null);
@@ -245,20 +253,29 @@ const showNoSkins = async (next: NextMatchSkins | null) => {
 
 type ResolvedHero = { hero: NextMatchHero; skin: SquadsOverlaySkin | null };
 
+const setHideoutPending = (hideoutPending: boolean) => {
+  const { status } = useHotSwapStatus.getState();
+  if (status?.kind === "applied" && status.hideoutPending !== hideoutPending) {
+    setStatus({ ...status, hideoutPending });
+  }
+};
+
 /**
  * Puts the same skins in the hideout's map. Only the next match depends on
- * it, so a problem here is logged and leaves the status alone.
+ * it, so a problem here is logged and only drops the hideout from the status.
  */
 const updateHideout = async (
   skins: SquadsOverlaySkin[],
   hidden: string[],
   wanted: () => boolean,
 ) => {
+  if (!wanted()) return;
   let outcome: SquadsOverlayOutcome;
   try {
     outcome = await applyHideoutOverlay(skins, hidden);
   } catch (error) {
     logger.withError(error).warn("Could not prepare skins for the hideout");
+    setHideoutPending(false);
     return;
   }
   if (!wanted()) {
@@ -270,12 +287,13 @@ const updateHideout = async (
       .withMetadata({ reason: outcome.reason })
       .info("Skins cannot show in the hideout");
   }
-  const hideoutPending = outcome.status === "deferred";
-  const { status } = useHotSwapStatus.getState();
-  if (status?.kind === "applied" && status.hideoutPending !== hideoutPending) {
-    setStatus({ ...status, hideoutPending });
-  }
+  setHideoutPending(outcome.status === "deferred");
 };
+
+let hideoutQueue: Promise<void> = Promise.resolve();
+
+/** Settles once the hideout copies started so far are done; a cycle does not wait for them. */
+export const hideoutSettled = (): Promise<void> => hideoutQueue;
 
 /**
  * Puts the friend skins this session waits for and the user's own picks into
@@ -394,7 +412,16 @@ export const updateNextMatch = async (
       memberName,
     );
     if (outcome.status !== "refused") {
-      await updateHideout(skins(), hidden(), wanted);
+      // Building the hideout's 300 MB map takes seconds; a pick shows as soon as the match's map is in.
+      const hideoutSkins = skins();
+      const hideoutHidden = hidden();
+      hideoutQueue = hideoutQueue
+        .then(() => updateHideout(hideoutSkins, hideoutHidden, wanted))
+        .catch((error) => {
+          logger
+            .withError(error)
+            .warn("Could not prepare skins for the hideout");
+        });
     }
   } catch (error) {
     setStatus({ kind: "failed" });

@@ -190,6 +190,7 @@ export const pickStatus = (
       return { kind: "failed" };
     case "nothing":
     case "needsDownload":
+    case "removing":
       return { kind: "waitsForClose" };
   }
 };

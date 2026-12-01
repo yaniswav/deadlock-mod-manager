@@ -21,6 +21,7 @@ let removals = 0;
 let unavailable = new Set<string>();
 let duringApply = () => {};
 let removalFails = false;
+let removalDeferred = false;
 let unmounted = false;
 let silentTree: { files: { name: string; is_selected: boolean }[] } | null =
   null;
@@ -82,7 +83,8 @@ mock.module("./next-match-commands", () => ({
   removalCount: () => removals,
   removeSquadsOverlays: async (): Promise<SquadsOverlayOutcome | null> => {
     removals++;
-    return removalFails ? null : { status: "removed" };
+    if (removalFails) return null;
+    return { status: removalDeferred ? "deferred" : "removed" };
   },
 }));
 mock.module("@/hooks/use-unattended-mod-swap", () => ({
@@ -96,6 +98,7 @@ mock.module("@/lib/tauri-commands", () => ({
 }));
 
 const {
+  hideoutSettled,
   ownSkinSourcesWhileClosed,
   removeNextMatchSkins,
   swappableOwnSkins,
@@ -133,6 +136,7 @@ describe("updateNextMatch", () => {
     unavailable = new Set();
     duringApply = () => {};
     removalFails = false;
+    removalDeferred = false;
     useSquadActivity.setState({ events: [] });
     useHotSwapStatus.setState({ status: null });
   });
@@ -167,6 +171,7 @@ describe("updateNextMatch", () => {
       next([skin("Haze", "a"), skin("Vindicta", "b")]),
       false,
     );
+    await hideoutSettled();
 
     expect(hideoutApplied).toEqual([["a"]]);
     expect(useHotSwapStatus.getState().status).toMatchObject({
@@ -178,6 +183,7 @@ describe("updateNextMatch", () => {
   it("says the hideout waits while the game holds it", async () => {
     hideoutOutcome = async () => ({ status: "deferred" });
     await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+    await hideoutSettled();
     expect(useHotSwapStatus.getState().status).toMatchObject({
       kind: "applied",
       hideoutPending: true,
@@ -185,6 +191,7 @@ describe("updateNextMatch", () => {
 
     hideoutOutcome = async () => ({ status: "applied" });
     await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+    await hideoutSettled();
     expect(useHotSwapStatus.getState().status).toMatchObject({
       kind: "applied",
       hideoutPending: false,
@@ -197,10 +204,12 @@ describe("updateNextMatch", () => {
     };
 
     await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+    await hideoutSettled();
 
     expect(useHotSwapStatus.getState().status).toMatchObject({
       kind: "applied",
       heroes: ["Haze"],
+      hideoutPending: false,
     });
   });
 
@@ -211,9 +220,37 @@ describe("updateNextMatch", () => {
     };
 
     await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+    await hideoutSettled();
 
     expect(removals).toBe(2);
     expect(useHotSwapStatus.getState().status).toBeNull();
+  });
+
+  it("shows the pick before the hideout's copy is done", async () => {
+    let finishHideout = () => {};
+    hideoutOutcome = () =>
+      new Promise((resolve) => {
+        finishHideout = () => resolve({ status: "applied" });
+      });
+
+    await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+    expect(useHotSwapStatus.getState().status).toMatchObject({
+      kind: "applied",
+      hideoutPending: true,
+    });
+
+    finishHideout();
+    await hideoutSettled();
+    expect(useHotSwapStatus.getState().status).toMatchObject({
+      kind: "applied",
+      hideoutPending: false,
+    });
+  });
+
+  it("says skins come off later, not that a match runs, when a removal waits", async () => {
+    removalDeferred = true;
+    await removeNextMatchSkins();
+    expect(useHotSwapStatus.getState().status).toEqual({ kind: "removing" });
   });
 
   it("leaves the hideout alone when no skin can show", async () => {
