@@ -100,6 +100,30 @@ fn forget_logged(subject: &'static str) {
 
 const REMOVAL: &str = "removal";
 
+/// The matchmaking guard retries a failed removal every few hundred
+/// milliseconds; a failure that lasts is logged this often.
+const FAILURE_LOG_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
+
+static PATH_FAILURE_LOGGED: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+static GUARD_FAILURE_LOGGED: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+
+fn failure_log_due(last: Option<std::time::Instant>, now: std::time::Instant) -> bool {
+  last.is_none_or(|at| now.duration_since(at) >= FAILURE_LOG_EVERY)
+}
+
+/// Whether a failure may be logged now, taking the slot when it may.
+fn take_failure_log(slot: &Mutex<Option<std::time::Instant>>) -> bool {
+  let mut last = slot
+    .lock()
+    .unwrap_or_else(std::sync::PoisonError::into_inner);
+  let now = std::time::Instant::now();
+  let due = failure_log_due(*last, now);
+  if due {
+    *last = Some(now);
+  }
+  due
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
@@ -1196,6 +1220,7 @@ fn remove_all_locked(game_path: &Path, record_path: &Path) -> Result<SquadsOverl
   let loaded = record.clone();
   let (mut removed, mut deferred) = (false, false);
   let mut first_error = None;
+  let mut warn_failures = None;
   // Scenes first, so their removal can take the `maps` folder the maps leave.
   let paths: Vec<PathBuf> = record
     .scenes
@@ -1219,10 +1244,12 @@ fn remove_all_locked(game_path: &Path, record_path: &Path) -> Result<SquadsOverl
         }
       }
       Err(error) => {
-        log::warn!(
-          "Could not remove Squads overlay {}: {error}",
-          path.display()
-        );
+        if *warn_failures.get_or_insert_with(|| take_failure_log(&PATH_FAILURE_LOGGED)) {
+          log::warn!(
+            "Could not remove Squads overlay {}: {error}",
+            path.display()
+          );
+        }
         first_error.get_or_insert(error);
       }
     }
@@ -1445,7 +1472,9 @@ pub(crate) fn remove_for_guard(app: &AppHandle, game_path: &Path) -> bool {
     Ok(SquadsOverlayOutcome::Deferred) => false,
     Ok(_) => true,
     Err(error) => {
-      log::warn!("The matchmaking guard could not remove the Squads overlays: {error}");
+      if take_failure_log(&GUARD_FAILURE_LOGGED) {
+        log::warn!("The matchmaking guard could not remove the Squads overlays: {error}");
+      }
       false
     }
   }

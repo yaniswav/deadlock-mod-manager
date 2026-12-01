@@ -196,14 +196,33 @@ enum Party {
 }
 
 impl Party {
-  /// `name` follows `k_EMsgClientToGCParty` in a message the client sent.
-  fn after_send(self, name: &str) -> Self {
-    match name {
-      // Only the leader starts a party's match.
-      "Create" | "StartMatch" => Self::Leader,
-      "Leave" => Self::Solo,
-      _ if name.starts_with("Join") => Self::Member,
-      _ if self == Self::Solo => Self::Member,
+  /// The party after the GC message `name` (without `k_EMsg`), which the
+  /// client sent or, when `sent` is false, received.
+  fn after_message(self, sent: bool, name: &str) -> Self {
+    // Guild invites, not parties.
+    if name.contains("Cabal") {
+      return self;
+    }
+    match (sent, name) {
+      (_, "ClientToGCPartyLeave" | "GCLeaveParty" | "GCKickFromParty") => Self::Solo,
+      (
+        true,
+        "ClientToGCPartyJoin"
+        | "ClientToGCPartyJoinViaCode"
+        | "GCPartyInviteResponse"
+        | "GCLobbyInviteResponse",
+      ) => Self::Member,
+      // Only the leader starts a party's match or invites into it.
+      (
+        true,
+        "ClientToGCPartyCreate" | "ClientToGCPartyStartMatch" | "ClientToGCPartyInviteUser",
+      ) => Self::Leader,
+      (false, "GCToClientPartyEvent") if self != Self::Leader => Self::Member,
+      (true, _) => match name.strip_prefix("ClientToGCParty") {
+        Some(rest) if rest.starts_with("Join") => Self::Member,
+        Some(_) if self == Self::Solo => Self::Member,
+        _ => self,
+      },
       _ => self,
     }
   }
@@ -257,8 +276,11 @@ enum LogEvent<'a> {
   QueueStarted(i64),
   /// The player cancelled matchmaking, or the GC ended it.
   QueueStopped,
-  /// The client sent `k_EMsgClientToGCParty<name>`.
-  PartySent(&'a str),
+  /// A GC message about parties or lobby invites, sent by the client or not.
+  PartyMessage {
+    sent: bool,
+    name: &'a str,
+  },
   /// A local bot match starts; it has no matchmaking.
   BotMatch,
   /// The client loaded a map, e.g. `start` for a match or `dl_hideout`.
@@ -282,7 +304,8 @@ fn classify(line: &str) -> Option<LogEvent<'_>> {
     .expect("invalid regex")
   });
   static PARTY: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\[GCClient\] Send msg \d+ \(k_EMsgClientToGCParty(\w+)\)").expect("invalid regex")
+    Regex::new(r"\[GCClient\] (Send|Recv) msg \d+ \(k_EMsg(\w*(?:Party|LobbyInvite)\w*)\)")
+      .expect("invalid regex")
   });
 
   // Checked first: a bridge line carries player names, which must never read
@@ -304,9 +327,12 @@ fn classify(line: &str) -> Option<LogEvent<'_>> {
     let (name, _) = rest.split_once('"')?;
     return Some(LogEvent::Map(name));
   }
-  if line.contains("k_EMsgClientToGCParty") {
+  if line.contains("[GCClient]") && (line.contains("Party") || line.contains("LobbyInvite")) {
     let capture = PARTY.captures(line)?;
-    return Some(LogEvent::PartySent(capture.get(1)?.as_str()));
+    return Some(LogEvent::PartyMessage {
+      sent: &capture[1] == "Send",
+      name: capture.get(2)?.as_str(),
+    });
   }
   if line.contains("Local bot match") {
     return Some(LogEvent::BotMatch);
@@ -386,9 +412,9 @@ fn fold_observing(
           phase.matchmaking = Matchmaking::Off;
         }
       }
-      LogEvent::PartySent(name) => {
-        phase.party = phase.party.after_send(name);
-        if name == "StartMatch" {
+      LogEvent::PartyMessage { sent, name } => {
+        phase.party = phase.party.after_message(sent, name);
+        if sent && name == "ClientToGCPartyStartMatch" {
           phase.own_match_start = true;
         }
       }
@@ -889,6 +915,85 @@ mod tests {
     // A reply is not something the player did.
     let reply = "[GCClient] Recv msg 9128 (k_EMsgClientToGCPartyJoinResponse), 19 bytes";
     assert_eq!(guard_after(reply), MatchmakingGuard::Idle);
+  }
+
+  fn gc(direction: &str, name: &str) -> String {
+    format!("12/01 16:20:00 [GCClient] {direction} msg 9000 (k_EMsg{name}), 20 bytes\n")
+  }
+
+  fn party_after(log: &str) -> Party {
+    fold_phase(log, LivePhase::default()).party
+  }
+
+  #[test]
+  fn joining_or_accepting_an_invite_makes_a_member() {
+    for name in [
+      "ClientToGCPartyJoin",
+      "ClientToGCPartyJoinViaCode",
+      "GCPartyInviteResponse",
+      "GCLobbyInviteResponse",
+      "ClientToGCPartyJoinSomethingNew",
+    ] {
+      assert_eq!(party_after(&gc("Send", name)), Party::Member, "{name}");
+    }
+    // A leader who joins another party follows its leader.
+    let create = gc("Send", "ClientToGCPartyCreate");
+    assert_eq!(
+      party_after(&format!("{create}{}", gc("Send", "ClientToGCPartyJoin"))),
+      Party::Member
+    );
+  }
+
+  #[test]
+  fn a_party_event_makes_a_member_unless_the_player_leads() {
+    let event = gc("Recv", "GCToClientPartyEvent");
+    assert_eq!(party_after(&event), Party::Member);
+    for lead in ["ClientToGCPartyCreate", "ClientToGCPartyStartMatch"] {
+      assert_eq!(
+        party_after(&format!("{}{event}", gc("Send", lead))),
+        Party::Leader,
+        "{lead}"
+      );
+    }
+  }
+
+  #[test]
+  fn inviting_someone_marks_the_leader() {
+    assert_eq!(
+      party_after(&gc("Send", "ClientToGCPartyInviteUser")),
+      Party::Leader
+    );
+  }
+
+  #[test]
+  fn leaving_or_being_kicked_makes_the_player_solo_again() {
+    let join = gc("Send", "ClientToGCPartyJoin");
+    for name in ["ClientToGCPartyLeave", "GCLeaveParty", "GCKickFromParty"] {
+      for direction in ["Send", "Recv"] {
+        assert_eq!(
+          party_after(&format!("{join}{}", gc(direction, name))),
+          Party::Solo,
+          "{direction} {name}"
+        );
+      }
+    }
+  }
+
+  #[test]
+  fn invitations_alone_and_guild_messages_change_nothing() {
+    for (direction, name) in [
+      ("Recv", "GCInviteToParty"),
+      ("Recv", "GCInviteToLobby"),
+      ("Send", "ClientToGCCabalPartyJoin"),
+      ("Send", "GCCabalInviteResponse"),
+      ("Recv", "GCToClientCabalPartyEvent"),
+    ] {
+      assert_eq!(
+        party_after(&gc(direction, name)),
+        Party::Solo,
+        "{direction} {name}"
+      );
+    }
   }
 
   #[test]
