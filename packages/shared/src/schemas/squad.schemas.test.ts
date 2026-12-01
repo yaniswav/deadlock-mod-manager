@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { steamId64Schema } from "./loadout.schemas";
+import { pickRemoteIdSchema, steamId64Schema } from "./loadout.schemas";
 import {
   addSquadPickInputSchema,
   createFriendInvitationsInputSchema,
@@ -12,7 +12,6 @@ import {
   MAX_PICK_NOTE_LENGTH,
   MAX_SQUAD_PICKS,
   MAX_USER_LOOKUP_BATCH,
-  pickRemoteIdSchema,
   setPickUsesInputSchema,
   squadMemberSchema,
   squadSchema,

@@ -217,7 +217,7 @@ const largestLoadout = (): Loadout => {
   };
   while (loadoutBytes(loadout) < MAX_LOADOUT_BYTES) {
     mods.push({
-      remoteId: String(mods.length).padStart(32, "0"),
+      remoteId: `snd-${100_000_000_000 + mods.length}`,
       submissionType: "mod",
       selectedFiles: Array.from({ length: 20 }, (_, file) =>
         String(file).padEnd(255, "x"),
@@ -1089,6 +1089,31 @@ describe("caps", () => {
 });
 
 describe("own loadout", () => {
+  it("rejects a mod id outside the catalog and file names that climb out", async () => {
+    const { publish } = setup();
+    const withMod = (mod: LoadoutMod) => [{ heroKey: "haze", mods: [mod] }];
+    const refused: LoadoutMod[] = [
+      { remoteId: "wip-1", submissionType: "mod" },
+      { remoteId: "1", submissionType: "mod", selectedFiles: ["../a.zip"] },
+      {
+        remoteId: "1",
+        submissionType: "mod",
+        selectedFiles: ["a.zip"],
+        selectedVpks: [{ archive: "a.zip", path: "blue/../../pak01_dir.vpk" }],
+      },
+    ];
+    for (const mod of refused) {
+      expect((await publish(ALICE, withMod(mod))).status).toBe(400);
+    }
+    const nested: LoadoutMod = {
+      remoteId: "snd-7",
+      submissionType: "sound",
+      selectedFiles: ["a.zip"],
+      selectedVpks: [{ archive: "a.zip", path: "blue/pak01_dir.vpk" }],
+    };
+    expect((await publish(ALICE, withMod(nested))).status).toBe(200);
+  });
+
   it("throttles publishes per Steam account until the window passes", async () => {
     const { advance, createSquad, publish } = setup();
     await createSquad(ALICE);

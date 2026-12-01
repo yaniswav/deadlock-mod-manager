@@ -142,6 +142,55 @@ describe("selectedVpks", () => {
   });
 });
 
+describe("mod fields", () => {
+  const modWith = (fields: object) =>
+    withMods([{ remoteId: "1", submissionType: "mod", ...fields }]);
+  const accepts = (fields: object) =>
+    loadoutSchema.safeParse(modWith(fields)).success;
+
+  it("takes only catalog mod ids", () => {
+    expect(accepts({ remoteId: "734479" })).toBe(true);
+    expect(accepts({ remoteId: "snd-42" })).toBe(true);
+    for (const remoteId of ["wip-1", "local-1", "../1", "0", "1 "]) {
+      expect(accepts({ remoteId })).toBe(false);
+    }
+  });
+
+  it("takes file names, rejecting paths and control characters", () => {
+    expect(accepts({ selectedFiles: ["Skin v1.2..final (blue).zip"] })).toBe(
+      true,
+    );
+    for (const name of ["a/b.zip", "a\\b.zip", "..", ".", "a\nb.zip"]) {
+      expect(accepts({ selectedFiles: [name] })).toBe(false);
+      expect(
+        accepts({ selectedVpks: [{ archive: name, path: "pak01_dir.vpk" }] }),
+      ).toBe(false);
+    }
+  });
+
+  it("takes a nested path inside an archive that stays inside it", () => {
+    expect(
+      accepts({
+        selectedVpks: [
+          { archive: "skin.zip", path: "blue/v1..2/PAK01_DIR.vpk" },
+        ],
+      }),
+    ).toBe(true);
+    for (const path of [
+      "../pak01_dir.vpk",
+      "blue/../../pak01_dir.vpk",
+      "/pak01_dir.vpk",
+      "blue\\pak01_dir.vpk",
+      "./pak01_dir.vpk",
+      "blue/pak01\u0000.vpk",
+    ]) {
+      expect(accepts({ selectedVpks: [{ archive: "skin.zip", path }] })).toBe(
+        false,
+      );
+    }
+  });
+});
+
 describe("Steam ID", () => {
   it.each(["76561198000000001x", "12345", "7656119800000000a", ""])(
     "rejects %j",
