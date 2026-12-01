@@ -377,6 +377,8 @@ fn fold_observing(
         phase.queued_since = Some(at);
         phase.last_match = None;
         phase.matchmaking = Matchmaking::Queued;
+        // A private start that led nowhere does not cover the queue's match.
+        phase.own_match_start = false;
       }
       LogEvent::QueueStopped => {
         phase.queued_since = None;
@@ -822,6 +824,21 @@ mod tests {
       guard_after(&format!("{HIDEOUT_MAP}\n{MATCH_MAP}\n")),
       MatchmakingGuard::Active
     );
+  }
+
+  #[test]
+  fn a_queue_after_a_private_start_that_led_nowhere_still_holds() {
+    let start = "[GCClient] Send msg 9131 (k_EMsgClientToGCPartyStartMatch), 26 bytes";
+    let log = format!(
+      "{HIDEOUT_MAP}
+{start}
+{QUEUED}
+{CREATED}
+{CANCEL}
+{MATCH_MAP}
+"
+    );
+    assert_eq!(guard_after(&log), MatchmakingGuard::Active);
   }
 
   #[test]
