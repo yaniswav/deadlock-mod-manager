@@ -4817,6 +4817,8 @@
       "hotSwapConfirmTitle": "Turn on an experimental option?",
       "hotSwapConfirmDescription": "New skins are added to a copy of a game file that the game reads at the start of each match. This was only tried in private matches, never in matchmaking. Valve can check game files remotely, so a penalty from the game can't be ruled out. If the game updates while this app is closed, the copy can be out of date until the app starts again. It's removed when the game closes, before every launch and when you turn this off.",
       "hotSwapConfirmAction": "Turn on",
+      "hotSwapMatchmakingGuard": "Pause while matchmaking (recommended)",
+      "hotSwapMatchmakingGuardDescription": "New skins come off as soon as you start matchmaking and stay off until you're back in the hideout after that match. Private and bot matches are not affected. This reads the game's console log: keep \"Automatically add -condebug when needed\" on in Settings, or add -condebug to the game's launch options.",
       "hotSwapStatus": {
         "gameClosed": "Works while the game is running.",
         "waiting": "Waiting for a new skin.",
@@ -4826,7 +4828,9 @@
         "nothing": "No new skin for your next match.",
         "needsDownload": "A friend's new skin is still downloading. It shows from a later match once it's ready.",
         "failed": "Couldn't get your next match ready. Try again in a moment.",
-        "removing": "New skins come off once the game lets go of them, in a match or in the hideout, or when you close the game."
+        "removing": "New skins come off once the game lets go of them, in a match or in the hideout, or when you close the game.",
+        "paused": "Paused while you are in matchmaking.",
+        "pausedNoLog": "Paused: the game's console log is off, so the app can't tell a private match from matchmaking. Turn on \"Automatically add -condebug when needed\" in Settings, then restart the game."
       },
       "launchMissingSkins": "When friends' skins are missing at launch",
       "launchMissingOptions": {
@@ -4881,6 +4885,8 @@
       "ready": "Ready: shows from your next match.",
       "readyHideoutLater": "Ready: shows from your next match, and back in the hideout after your next match.",
       "inMatch": "Waiting: you're in a match. It applies once you're back in the hideout.",
+      "paused": "Paused while you are in matchmaking. It applies once you're back in the hideout.",
+      "pausedNoLog": "Paused: the game's console log is off, so the app can't tell a private match from matchmaking. Turn on -condebug in Settings.",
       "waitsForClose": "This one can't show mid-game. It goes on when you close the game.",
       "failed": "Couldn't get your next match ready. Try again in a moment.",
       "live": "Showing in game now.",
@@ -4930,7 +4936,7 @@
     "launchOptions": "Launch Options",
     "launchOptionsDescription": "Customize the launch options for the game. These are applied regardless of the game mode selected (Vanilla or Modded).",
     "autoCondebug": "Automatically add -condebug when needed",
-    "autoCondebugDescription": "Discord Game Presence and the Live Scoreboard Bridge need the console debug log for live updates. Turn this off if you already set -condebug in Steam's launch options.",
+    "autoCondebugDescription": "Discord Game Presence, the Live Scoreboard Bridge and the matchmaking pause of next-match skins need the console debug log. Turn this off if you already set -condebug in Steam's launch options.",
     "game": "Game",
     "application": "Application",
     "network": "Network",

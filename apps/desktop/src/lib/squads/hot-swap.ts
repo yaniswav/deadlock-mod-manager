@@ -16,9 +16,11 @@ import {
   type NextMatchHero,
   nextMatchHeroes,
 } from "./hot-swap-skins";
+import { type MatchmakingPause, matchmakingPause } from "./matchmaking-guard";
 import {
   applyHideoutOverlay,
   applySquadsOverlay,
+  getMatchmakingGuard,
   getSquadsSwappableSkins,
   removalCount,
   removeSquadsOverlays,
@@ -55,6 +57,10 @@ export type HotSwapStatus =
   | { kind: "refused"; reason: SquadsOverlayRefusal["kind"] }
   | { kind: "nothing" }
   | { kind: "needsDownload" }
+  /** Off from the start of matchmaking until back in the hideout after the match. */
+  | { kind: "paused" }
+  /** Off because the console log cannot tell matchmaking from a private match. */
+  | { kind: "pausedNoLog" }
   | { kind: "failed" };
 
 /** What the latest attempt left for the next match; null before any this session. */
@@ -292,6 +298,29 @@ export const removeNextMatchSkins = async (): Promise<boolean> => {
   return true;
 };
 
+/** Null when the guard is off or the log says the player is not in matchmaking. */
+const readMatchmakingPause = async (): Promise<MatchmakingPause | null> => {
+  if (!usePersistedStore.getState().hotSwapMatchmakingGuard) return null;
+  const guard = await getMatchmakingGuard().catch((error) => {
+    logger.withError(error).warn("Could not read the matchmaking state");
+    return null;
+  });
+  return matchmakingPause(guard);
+};
+
+/** Takes the skins out for the pause and says so, over a removal that waits for the game. */
+export const pauseNextMatch = async (pause: MatchmakingPause) => {
+  await removeNextMatchSkins();
+  setStatus({ kind: pause === "matchmaking" ? "paused" : "pausedNoLog" });
+};
+
+/** Pauses when it must; true when it did, so the caller writes nothing. */
+const pausedForMatchmaking = async (): Promise<boolean> => {
+  const pause = await readMatchmakingPause();
+  if (pause) await pauseNextMatch(pause);
+  return pause !== null;
+};
+
 /** Takes the skins out and says why none show, unless the game still holds them. */
 const showNoSkins = async (next: NextMatchSkins | null) => {
   if (!(await removeNextMatchSkins())) return;
@@ -328,7 +357,7 @@ const updateHideout = async (
   heroes: readonly NextMatchHero[],
   wanted: () => boolean,
 ): Promise<boolean> => {
-  if (!wanted()) return false;
+  if (!wanted() || (await pausedForMatchmaking())) return false;
   let outcome: SquadsOverlayOutcome;
   try {
     outcome = await applyHideoutOverlay(skins, hidden);
@@ -337,6 +366,7 @@ const updateHideout = async (
     setHideoutState(false);
     return false;
   }
+  if (await pausedForMatchmaking()) return false;
   if (!wanted()) {
     await removeNextMatchSkins();
     return false;
@@ -432,6 +462,10 @@ export const updateNextMatch = async (
       });
     }
   }
+  if (gameRunning && enabled && (await pausedForMatchmaking())) {
+    rememberFriendSkins();
+    return;
+  }
   const heroes =
     friends &&
     nextMatchHeroes(
@@ -486,8 +520,8 @@ export const updateNextMatch = async (
   }
   const skins = () => resolved.flatMap(({ skin }) => (skin ? [skin] : []));
   const hidden = () => [...new Set(resolved.flatMap(({ hero }) => hero.hide))];
-  const applyIfWanted = () =>
-    resolved.length > 0 && wanted()
+  const applyIfWanted = async () =>
+    resolved.length > 0 && wanted() && !(await readMatchmakingPause())
       ? applySquadsOverlay(skins(), hidden())
       : null;
   try {
@@ -505,6 +539,8 @@ export const updateNextMatch = async (
       if (missing.hero.friend) skinWaits(missing.hero.friend);
       outcome = await applyIfWanted();
     }
+    // Matchmaking may have started while the files were written.
+    if (await pausedForMatchmaking()) return;
     if (!wanted()) {
       // Takes back what this cycle may have written after that removal.
       if (outcome) await removeNextMatchSkins();

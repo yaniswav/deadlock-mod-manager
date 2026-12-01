@@ -15,6 +15,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
+use std::time::SystemTime;
 
 use chrono::Local;
 use regex::Regex;
@@ -47,6 +48,21 @@ impl GamePhase {
       _ => Self::Ended,
     }
   }
+}
+
+/// Whether the player may be in matchmaking or in a match it found. Next-match
+/// skins stay off while it is anything but `Idle`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub enum MatchmakingGuard {
+  Idle,
+  /// Queued, or in the match the queue found, until back in the hideout.
+  Active,
+  /// The log cannot tell: missing, unreadable, or left from an earlier run
+  /// because the running game does not write it.
+  #[default]
+  Unknown,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -88,6 +104,7 @@ pub struct LiveMatchStatus {
   pub scoreboard: Option<LiveScoreboard>,
   /// The match played last, until matchmaking starts again.
   pub last_match: Option<FinishedMatch>,
+  pub matchmaking: MatchmakingGuard,
 }
 
 fn console_log_path(game_path: &Path) -> PathBuf {
@@ -114,10 +131,43 @@ pub fn cached_game_path(resolve: impl FnOnce() -> Option<PathBuf>) -> Option<Pat
   cached.clone()
 }
 
+static GAME_RUNNING_SINCE: LazyLock<Mutex<Option<SystemTime>>> = LazyLock::new(Mutex::default);
+
+/// Records whether the game runs, from the process scans the app already does.
+/// `started` is the process start when the OS tells it; otherwise the first
+/// scan that saw the game stands in.
+pub fn note_game_running(running: bool, started: Option<SystemTime>) {
+  let mut since = GAME_RUNNING_SINCE
+    .lock()
+    .unwrap_or_else(|error| error.into_inner());
+  *since = running.then(|| started.or(*since).unwrap_or_else(SystemTime::now));
+}
+
+/// Without `-condebug` the game leaves the log of an earlier run in place,
+/// which would read as "not in matchmaking".
+fn written_by_running_game(path: &Path) -> bool {
+  let since = *GAME_RUNNING_SINCE
+    .lock()
+    .unwrap_or_else(|error| error.into_inner());
+  let modified = std::fs::metadata(path).and_then(|metadata| metadata.modified());
+  matches!((since, modified), (Some(since), Ok(modified)) if modified >= since)
+}
+
 /// Matches from this session are worth remembering even after the lobby closes:
 /// deadlock-api ingests with a day of delay, so they are exactly the ones its
 /// history is missing.
 const RECENT_LIMIT: usize = 20;
+
+/// How far matchmaking got, for [`MatchmakingGuard`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Matchmaking {
+  #[default]
+  Off,
+  Queued,
+  /// The queue found a match. Only the hideout loading after it ends this:
+  /// the queue's own stop lines may come as the match is found.
+  Matched,
+}
 
 /// What the log says the player is doing right now.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -132,6 +182,7 @@ pub struct LivePhase {
   /// Taken from the bridge when a started match's lobby closes, and dropped
   /// once the player queues or joins another lobby.
   last_match: Option<FinishedMatch>,
+  matchmaking: Matchmaking,
 }
 
 #[cfg(feature = "plugins")]
@@ -148,7 +199,10 @@ enum LogEvent<'a> {
   GameState(&'a str),
   /// Matchmaking started, at this Unix millisecond.
   QueueStarted(i64),
+  /// The player cancelled matchmaking, or the GC ended it.
   QueueStopped,
+  /// The client loaded a map, e.g. `start` for a match or `dl_hideout`.
+  Map(&'a str),
   LobbyCreated {
     lobby_id: &'a str,
     match_id: &'a str,
@@ -163,7 +217,7 @@ enum LogEvent<'a> {
 fn classify(line: &str) -> Option<LogEvent<'_>> {
   static RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-      r"Lobby (\d+) for Match (\d+) (created|destroyed)|k_EMsgClientToGC(Start|Stop)Matchmaking\b",
+      r"Lobby (\d+) for Match (\d+) (created|destroyed)|k_EMsg(?:ClientToGC(Start|Stop)Matchmaking|GCToClient\w*MatchmakingStopped)\b",
     )
     .expect("invalid regex")
   });
@@ -183,18 +237,25 @@ fn classify(line: &str) -> Option<LogEvent<'_>> {
     let (name, _) = rest.split_once(" (")?;
     return Some(LogEvent::GameState(name.trim()));
   }
+  if let Some((_, rest)) = line.split_once("[Client] Map: \"") {
+    let (name, _) = rest.split_once('"')?;
+    return Some(LogEvent::Map(name));
+  }
   if !line.contains("Lobby ") && !line.contains("Matchmaking") {
     return None;
   }
   let capture = RE.captures(line)?;
   // The matchmaking arm has no lobby id; the alternation tells them apart.
+  // The GC's own stop message has no Start/Stop word.
   let Some(lobby_id) = capture.get(1) else {
-    return Some(if &capture[4] == "Start" {
-      let at = protocol::line_time_ms(line).unwrap_or_else(|| Local::now().timestamp_millis());
-      LogEvent::QueueStarted(at)
-    } else {
-      LogEvent::QueueStopped
-    });
+    return Some(
+      if capture.get(4).is_some_and(|word| word.as_str() == "Start") {
+        let at = protocol::line_time_ms(line).unwrap_or_else(|| Local::now().timestamp_millis());
+        LogEvent::QueueStarted(at)
+      } else {
+        LogEvent::QueueStopped
+      },
+    );
   };
   let lobby_id = lobby_id.as_str();
   Some(if &capture[3] == "created" {
@@ -245,9 +306,25 @@ fn fold_observing(
       LogEvent::QueueStarted(at) => {
         phase.queued_since = Some(at);
         phase.last_match = None;
+        phase.matchmaking = Matchmaking::Queued;
       }
-      LogEvent::QueueStopped => phase.queued_since = None,
+      LogEvent::QueueStopped => {
+        phase.queued_since = None;
+        if phase.matchmaking == Matchmaking::Queued {
+          phase.matchmaking = Matchmaking::Off;
+        }
+      }
+      LogEvent::Map(name) => {
+        phase.matchmaking = match (phase.matchmaking, name) {
+          (Matchmaking::Queued, "start") => Matchmaking::Matched,
+          (Matchmaking::Matched, "dl_hideout") => Matchmaking::Off,
+          (unchanged, _) => unchanged,
+        };
+      }
       LogEvent::LobbyCreated { lobby_id, match_id } => {
+        if phase.matchmaking == Matchmaking::Queued {
+          phase.matchmaking = Matchmaking::Matched;
+        }
         if !phase.recent_match_ids.iter().any(|id| id == match_id) {
           phase.recent_match_ids.push(match_id.to_owned());
           if phase.recent_match_ids.len() > RECENT_LIMIT {
@@ -319,9 +396,22 @@ pub fn status(game_path: &Path) -> LiveMatchStatus {
     return LiveMatchStatus::default();
   }
 
-  let phase = phase(&path).unwrap_or_default();
+  let Some(phase) = phase(&path) else {
+    return LiveMatchStatus {
+      console_log_available: true,
+      ..LiveMatchStatus::default()
+    };
+  };
+  let matchmaking = if !written_by_running_game(&path) {
+    MatchmakingGuard::Unknown
+  } else if phase.matchmaking == Matchmaking::Off {
+    MatchmakingGuard::Idle
+  } else {
+    MatchmakingGuard::Active
+  };
   LiveMatchStatus {
     console_log_available: true,
+    matchmaking,
     queued_since: phase.queued_since,
     current: phase.current,
     recent_match_ids: phase.recent_match_ids,
@@ -504,6 +594,84 @@ mod tests {
     );
 
     assert_eq!(cancelled.queued_since, None);
+  }
+
+  fn matchmaking_after(log: &str) -> Matchmaking {
+    fold_phase(log, LivePhase::default()).matchmaking
+  }
+
+  const STOPPED_BY_GC: &str =
+    "12/01 10:20:00 [GCClient] Recv msg 9097 (k_EMsgGCToClientMatchmakingStopped), 6 bytes";
+  const MATCH_MAP: &str = "12/01 10:13:03 [Client] Map: \"start\"";
+  const HIDEOUT_MAP: &str = "12/01 10:14:01 [Client] Map: \"dl_hideout\"";
+
+  #[test]
+  fn starting_matchmaking_holds_the_guard() {
+    assert_eq!(matchmaking_after(QUEUED), Matchmaking::Queued);
+  }
+
+  #[test]
+  fn cancelling_or_the_gc_stopping_the_queue_releases_the_guard() {
+    let cancel = "[GCClient] Send msg 9012 (k_EMsgClientToGCStopMatchmaking), 8 bytes";
+    assert_eq!(
+      matchmaking_after(&format!("{QUEUED}\n{cancel}\n")),
+      Matchmaking::Off
+    );
+    assert_eq!(
+      matchmaking_after(&format!("{QUEUED}\n{STOPPED_BY_GC}\n")),
+      Matchmaking::Off
+    );
+    // The receive line's exact shape is unseen; the bare name is enough.
+    assert_eq!(
+      matchmaking_after(&format!("{QUEUED}\nk_EMsgGCToClientMatchmakingStopped\n")),
+      Matchmaking::Off
+    );
+  }
+
+  #[test]
+  fn a_found_match_holds_the_guard_until_the_hideout_loads_after_it() {
+    let in_match = matchmaking_after(&format!("{QUEUED}\n{HIDEOUT_MAP}\n{MATCH_MAP}\n"));
+    assert_eq!(in_match, Matchmaking::Matched);
+    // A stop line as the match is found must not release it.
+    let stopped = fold_phase(
+      &format!("{QUEUED}\n{CREATED}\n{STOPPED_BY_GC}\n{MATCH_MAP}\n"),
+      LivePhase::default(),
+    );
+    assert_eq!(stopped.matchmaking, Matchmaking::Matched);
+
+    assert_eq!(
+      fold_phase(HIDEOUT_MAP, stopped).matchmaking,
+      Matchmaking::Off
+    );
+  }
+
+  #[test]
+  fn private_and_bot_matches_never_hold_the_guard() {
+    // Captured from a real private lobby with bots, hideout reload included.
+    let private =
+      "12/01 10:12:12 Local bot match: Init. -citadel_local_lobby='', -citadel_local_report_port=0
+12/01 10:12:16 [Client] Map: \"dl_hideout\"
+12/01 10:13:00 [GCClient] Send msg 9131 (k_EMsgClientToGCPartyStartMatch), 26 bytes
+12/01 10:13:00 [GCClient] Recv msg 9132 (k_EMsgClientToGCPartyStartMatchResponse), 21 bytes
+12/01 10:13:03 [Client] Map: \"start\"
+12/01 10:14:00 Loading map \"dl_hideout\"
+12/01 10:14:01 Entering matchmaking for region 0 with search key ''
+12/01 10:14:01 [GCClient] Send msg 10023 (k_EMsgServerToGCEnterMatchmaking), 43 bytes
+12/01 10:14:01 [Client] Map: \"dl_hideout\"
+";
+    assert_eq!(matchmaking_after(private), Matchmaking::Off);
+  }
+
+  #[test]
+  fn lines_that_only_look_like_matchmaking_are_ignored() {
+    let garbage = "[GCClient] Send msg (k_EMsgClientToGCStartMatchmakingX)
+k_EMsgServerToGCMatchmakingStopped
+[Client] Map: \"start
+Map: \"start\"
+";
+    assert_eq!(matchmaking_after(garbage), Matchmaking::Off);
+    let queued = fold_phase(QUEUED, LivePhase::default());
+    assert_eq!(fold_phase(garbage, queued).matchmaking, Matchmaking::Queued);
   }
 
   const FRIENDLY: &str = r#"10/28 00:41:07 [PanoramaScript] [DMM-LIVE] {"v":2,"side":"friendly","clock":"12:34","players":[{"n":"Okaza","hid":13,"hn":"Haze","s":"12.3k","l":14,"k":5,"d":1,"a":7,"o":4210,"me":true,"dead":false}]}"#;

@@ -19,6 +19,8 @@ const ICONS = {
   ready: <CheckCircle2 className='h-3.5 w-3.5' />,
   readyHideoutLater: <CheckCircle2 className='h-3.5 w-3.5' />,
   inMatch: <Clock className='h-3.5 w-3.5' />,
+  paused: <Clock className='h-3.5 w-3.5' />,
+  pausedNoLog: <AlertTriangle className='h-3.5 w-3.5' />,
   waitsForClose: <Clock className='h-3.5 w-3.5' />,
   refused: <AlertTriangle className='h-3.5 w-3.5' />,
   failed: <AlertTriangle className='h-3.5 w-3.5' />,
@@ -53,13 +55,16 @@ export const WardrobePickStatus = ({ status }: { status: PickStatus }) => {
             status.kind === "applied" ||
             status.kind === "live") &&
             "text-primary",
-          (status.kind === "refused" || status.kind === "gameStarted") &&
+          (status.kind === "refused" ||
+            status.kind === "gameStarted" ||
+            status.kind === "pausedNoLog") &&
             "text-amber-600 dark:text-amber-400",
           (status.kind === "failed" || status.kind === "notApplied") &&
             "text-destructive",
           (status.kind === "applying" ||
             status.kind === "preparing" ||
             status.kind === "inMatch" ||
+            status.kind === "paused" ||
             status.kind === "waitsForClose") &&
             "text-foreground/80",
         )}>
