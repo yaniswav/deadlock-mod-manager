@@ -11,6 +11,7 @@ import { createAttemptLimiter } from "../attempt-limiter";
 import {
   attachLoginCode,
   deleteToken,
+  discardPendingLogin,
   insertPendingLogin,
   insertToken,
   isAwaitingSteam,
@@ -18,7 +19,12 @@ import {
   touchToken,
 } from "../db/logins";
 import { RateLimitError } from "../errors";
-import { type AppEnv, parseJsonBody, rateLimitAddress } from "../http";
+import {
+  type AppEnv,
+  parseJsonBody,
+  rateLimitAddress,
+  requireJsonContentType,
+} from "../http";
 import { logger } from "../logger";
 import { generateToken, hashSecret } from "../secrets";
 import {
@@ -36,6 +42,8 @@ import {
 const LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const MAX_LOGIN_STARTS = 30;
 const MAX_FAILED_LOGINS = 10;
+/** An IPv6 /48, the block one site is usually given. */
+const NETWORK_PREFIX_GROUPS = 3;
 
 const LINK_EXPIRED =
   "This sign-in link expired or was already used. Start again from Deadlock Mod Manager.";
@@ -109,10 +117,11 @@ export const createAuthRoutes = ({
   const clientKeys = (c: Context) => [clientKey(c)];
 
   return new Hono<AppEnv>()
-    .use(pageSecurityHeaders)
+    .use(pageSecurityHeaders, requireJsonContentType)
     .post("/login/start", async (c) => {
       const now = clock();
       const key = clientKey(c);
+      const networkKey = `ip:${rateLimitAddress(resolveClientIp(c), NETWORK_PREFIX_GROUPS)}`;
       const keys = [key];
       if (loginStarts.isBlocked(keys, now)) {
         throw new RateLimitError("Too many sign-in attempts, try again later");
@@ -121,7 +130,15 @@ export const createAuthRoutes = ({
 
       const { challenge } = await parseJsonBody(c, startLoginInputSchema);
       const state = generateToken();
-      if (!insertPendingLogin(db, state, challenge, key, now)) {
+      if (
+        !insertPendingLogin(
+          db,
+          state,
+          challenge,
+          { clientKey: key, networkKey },
+          now,
+        )
+      ) {
         throw new RateLimitError(
           "Too many sign-ins in progress, try again later",
         );
@@ -156,11 +173,13 @@ export const createAuthRoutes = ({
         steamReturnTo(publicUrl, state.data),
         now,
       );
+      // A failed assertion ends its sign-in instead of counting against the visitor's address: a page can
+      // send anyone's browser here with a real state and made-up fields. New states are limited per address at start.
       if (!assertion.ok) {
         logger
           .withMetadata({ reason: assertion.reason })
           .warn("Rejected Steam assertion");
-        failedLogins.record(keys, now);
+        discardPendingLogin(db, state.data);
         return signInErrorPage(c, 400, NOT_CONFIRMED);
       }
 
@@ -170,7 +189,7 @@ export const createAuthRoutes = ({
       }
       if (verdict === "rejected") {
         logger.warn("Steam did not confirm an assertion");
-        failedLogins.record(keys, now);
+        discardPendingLogin(db, state.data);
         return signInErrorPage(c, 400, NOT_CONFIRMED);
       }
 

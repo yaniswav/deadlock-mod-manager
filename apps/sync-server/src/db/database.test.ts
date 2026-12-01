@@ -38,6 +38,7 @@ it("applies migrations once, across reopen and repeated runs", () => {
     { version: 10 },
     { version: 11 },
     { version: 12 },
+    { version: 13 },
   ]);
   expect(foreignKeys?.foreign_keys).toBe(1);
 });
