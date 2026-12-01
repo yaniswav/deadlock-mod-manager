@@ -196,6 +196,10 @@ const countRows = (db: Database, table: string) =>
     .query<{ count: number }, []>(`SELECT COUNT(*) AS count FROM ${table}`)
     .get()?.count;
 
+const withMod = (mod: LoadoutMod): LoadoutHero[] => [
+  { heroKey: "haze", mods: [mod] },
+];
+
 const hazeSkin: LoadoutHero[] = [
   { heroKey: "haze", mods: [{ remoteId: "1", submissionType: "mod" }] },
 ];
@@ -1091,7 +1095,6 @@ describe("caps", () => {
 describe("own loadout", () => {
   it("rejects a mod id outside the catalog and file names that climb out", async () => {
     const { publish } = setup();
-    const withMod = (mod: LoadoutMod) => [{ heroKey: "haze", mods: [mod] }];
     const refused: LoadoutMod[] = [
       { remoteId: "wip-1", submissionType: "mod" },
       { remoteId: "1", submissionType: "mod", selectedFiles: ["../a.zip"] },

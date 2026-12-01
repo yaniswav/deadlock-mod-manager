@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
   type LoadoutHero,
+  type LoadoutMod,
   loadoutSchema,
   MAX_LOADOUT_BYTES,
   MAX_LOADOUT_HEROES,
@@ -143,9 +144,9 @@ describe("selectedVpks", () => {
 });
 
 describe("mod fields", () => {
-  const modWith = (fields: object) =>
+  const modWith = (fields: Partial<LoadoutMod>) =>
     withMods([{ remoteId: "1", submissionType: "mod", ...fields }]);
-  const accepts = (fields: object) =>
+  const accepts = (fields: Partial<LoadoutMod>) =>
     loadoutSchema.safeParse(modWith(fields)).success;
 
   it("takes only catalog mod ids", () => {
