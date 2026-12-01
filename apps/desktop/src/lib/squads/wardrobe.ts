@@ -217,6 +217,9 @@ export const pickStatus = (
   switch (status.kind) {
     case "applied":
       if (!status.heroes.includes(heroKey)) return { kind: "waitsForClose" };
+      if (status.hideoutRefused) {
+        return { kind: "refused", reason: status.hideoutRefused };
+      }
       return { kind: status.hideoutPending ? "readyHideoutLater" : "ready" };
     case "inUse":
       return { kind: "inMatch" };

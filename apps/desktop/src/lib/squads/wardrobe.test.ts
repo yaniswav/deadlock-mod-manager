@@ -231,6 +231,19 @@ describe("pickStatus", () => {
       "readyHideoutLater",
     );
   });
+
+  it("tells why the hideout's copy cannot go in when the user can fix it", () => {
+    const status: HotSwapStatus = {
+      kind: "applied",
+      heroes: ["Haze"],
+      at: 0,
+      hideoutRefused: "lowDiskSpace",
+    };
+    expect(pickStatus("Haze", status, false)).toEqual({
+      kind: "refused",
+      reason: "lowDiskSpace",
+    });
+  });
 });
 
 describe("pickApplyProblem", () => {

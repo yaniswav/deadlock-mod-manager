@@ -287,9 +287,18 @@ describe("updateNextMatch", () => {
     await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
     await hideoutSettled();
 
-    expect(useHotSwapStatus.getState().status).toEqual({
-      kind: "refused",
-      reason: "lowDiskSpace",
+    expect(useHotSwapStatus.getState().status).toMatchObject({
+      kind: "applied",
+      heroes: ["Haze"],
+      hideoutRefused: "lowDiskSpace",
+    });
+
+    hideoutOutcome = async () => ({ status: "applied" });
+    await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+    await hideoutSettled();
+    expect(useHotSwapStatus.getState().status).toMatchObject({
+      kind: "applied",
+      hideoutRefused: undefined,
     });
   });
 
