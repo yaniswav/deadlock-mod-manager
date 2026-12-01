@@ -1673,9 +1673,10 @@ fn squads(generation: u8, names: &[&str]) -> Vec<String> {
 #[test]
 fn portraits_are_copied_under_each_hero_id() {
   let fixture = fixture();
-  let (bull, gloat, kali, critical) = (
+  let (bull, gloat, mm, kali, critical) = (
     portrait("bull", "vertical"),
     portrait("bull", "card_gloat"),
+    portrait("bull", "mm"),
     portrait("kali", "vertical"),
     portrait("kali", "card_critical"),
   );
@@ -1687,6 +1688,7 @@ fn portraits_are_copied_under_each_hero_id() {
     &[
       (&bull, b"bull"),
       (&gloat, b"bull gloat"),
+      (&mm, b"bull mm"),
       (&kali, b"kali"),
       (&critical, b"kali critical"),
       (&stray, b"stray"),
@@ -1702,6 +1704,7 @@ fn portraits_are_copied_under_each_hero_id() {
       &[
         "atlas_vertical",
         "atlas_card_gloat",
+        "atlas_mm",
         "kali_vertical",
         "kali_card_critical",
         "viper_vertical",
@@ -1713,6 +1716,7 @@ fn portraits_are_copied_under_each_hero_id() {
   let read = |name: &str| fixture.entry(None, &format!("{SQUADS}g1/{name}_psd.vtex_c"));
   assert_eq!(read("atlas_vertical"), b"bull");
   assert_eq!(read("atlas_card_gloat"), b"bull gloat");
+  assert_eq!(read("atlas_mm"), b"bull mm");
   assert_eq!(read("viper_vertical"), b"kali");
   assert_eq!(read("viper_card_critical"), b"kali critical");
   assert!([&b"bull"[..], b"bull gloat", b"kali", b"kali critical"].contains(&&read("marker")[..]));

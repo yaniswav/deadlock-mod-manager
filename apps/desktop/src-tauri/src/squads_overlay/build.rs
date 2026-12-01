@@ -27,10 +27,12 @@ const COSMETIC_PREFIXES: [&str; 6] = [
 
 const HERO_IMAGES: &str = "panorama/images/heroes/";
 const VERTICAL: &str = "_vertical_psd.vtex_c";
-const PORTRAITS: [&str; 3] = [
+const PORTRAITS: [&str; 5] = [
   VERTICAL,
   "_card_gloat_psd.vtex_c",
   "_card_critical_psd.vtex_c",
+  "_mm_psd.vtex_c",
+  "_sm_psd.vtex_c",
 ];
 
 /// Image codes that are not their heroes' ids; any other image code is its
