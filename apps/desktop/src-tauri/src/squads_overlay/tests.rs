@@ -10,6 +10,11 @@ const MAP_FILES: &[(&str, &[u8])] = &[
   ("materials/map/floor.vmat_c", b"floor"),
 ];
 
+const HIDEOUT_FILES: &[(&str, &[u8])] = &[
+  ("maps/dl_hideout/world.vwrld_c", b"hideout world"),
+  ("materials/hideout/wall.vmat_c", b"wall"),
+];
+
 /// A VPK's file paths and contents.
 type Files<'a> = &'a [(&'a str, &'a [u8])];
 
@@ -34,6 +39,10 @@ fn fixture() -> Fixture {
   let temp = tempfile::tempdir().unwrap();
   let game = temp.path().join("Deadlock");
   pack(&original_map(&game, SquadsOverlayMap::Start), MAP_FILES);
+  pack(
+    &original_map(&game, SquadsOverlayMap::DlHideout),
+    HIDEOUT_FILES,
+  );
   pack(&vanilla_pak(&game), VANILLA);
   fs::create_dir_all(addons_dir(&game).join("profile_a")).unwrap();
   let record = temp.path().join("appdata").join(RECORD_FILE);
@@ -105,6 +114,26 @@ impl Fixture {
       SquadsOverlayMap::Start,
       Wanted { skins, hidden },
     )
+  }
+
+  fn apply_hideout(
+    &self,
+    profile: Option<&str>,
+    skins: &[SquadsOverlaySkin],
+  ) -> SquadsOverlayOutcome {
+    apply(
+      &self.game,
+      &self.record,
+      &self.store(),
+      profile,
+      SquadsOverlayMap::DlHideout,
+      Wanted { skins, hidden: &[] },
+    )
+    .unwrap()
+  }
+
+  fn hideout(&self, profile: Option<&str>) -> PathBuf {
+    overlay_path(&self.game, profile, SquadsOverlayMap::DlHideout).unwrap()
   }
 
   fn apply(&self, profile: Option<&str>, skins: &[SquadsOverlaySkin]) -> SquadsOverlayOutcome {
@@ -306,8 +335,11 @@ fn a_refused_build_is_not_redone_until_a_skin_changes() {
 
   // A cached outcome comes back as recorded, so this one proves no rebuild ran.
   let mut record = Record::load(&fixture.record).unwrap();
-  let (fingerprint, _) = record.failed_build.clone().unwrap();
-  record.failed_build = Some((fingerprint, Ok(SquadsOverlayRefusal::TooLarge)));
+  let (fingerprint, _) = record.failed_builds["start.vpk"].clone();
+  record.failed_builds.insert(
+    "start.vpk".into(),
+    (fingerprint, Ok(SquadsOverlayRefusal::TooLarge)),
+  );
   record.save(&fixture.record).unwrap();
   assert_eq!(
     fixture.apply(None, &skins),
@@ -321,7 +353,12 @@ fn a_refused_build_is_not_redone_until_a_skin_changes() {
     &[("models/heroes/other/other.vmdl_c", b"other")],
   );
   assert_eq!(fixture.apply(None, &skins), SquadsOverlayOutcome::Applied);
-  assert_eq!(Record::load(&fixture.record).unwrap().failed_build, None);
+  assert!(
+    Record::load(&fixture.record)
+      .unwrap()
+      .failed_builds
+      .is_empty()
+  );
 }
 
 #[test]
@@ -336,10 +373,10 @@ fn a_failed_build_is_remembered_until_a_skin_changes() {
   let apply = || fixture.try_apply(None, std::slice::from_ref(&skin), &[]);
 
   assert!(apply().is_err());
-  let failed = Record::load(&fixture.record).unwrap().failed_build;
-  assert!(matches!(failed, Some((_, Err(_)))));
+  let failed = Record::load(&fixture.record).unwrap().failed_builds;
+  assert!(matches!(failed.get("start.vpk"), Some((_, Err(_)))));
   assert!(apply().is_err());
-  assert_eq!(Record::load(&fixture.record).unwrap().failed_build, failed);
+  assert_eq!(Record::load(&fixture.record).unwrap().failed_builds, failed);
 
   fixture.skin(None, "100", HERO);
   assert_eq!(apply().unwrap(), SquadsOverlayOutcome::Applied);
@@ -351,14 +388,19 @@ fn a_removal_lets_a_refused_build_run_again() {
   let skin = fixture.skin(None, "100", &[("materials/map/floor.vmat_c", b"other")]);
   fixture.apply(None, std::slice::from_ref(&skin));
   assert!(
-    Record::load(&fixture.record)
+    !Record::load(&fixture.record)
       .unwrap()
-      .failed_build
-      .is_some()
+      .failed_builds
+      .is_empty()
   );
 
   remove_all(&fixture.game, &fixture.record).unwrap();
-  assert_eq!(Record::load(&fixture.record).unwrap().failed_build, None);
+  assert!(
+    Record::load(&fixture.record)
+      .unwrap()
+      .failed_builds
+      .is_empty()
+  );
 }
 
 #[test]
@@ -714,8 +756,7 @@ fn an_overlay_of_an_updated_map_is_removed() {
   let fixture = fixture();
   let skin = fixture.skin(None, "100", HERO);
   fixture.apply(None, std::slice::from_ref(&skin));
-  let status =
-    |fixture: &Fixture| status(&fixture.game, &fixture.record, SquadsOverlayMap::Start).unwrap();
+  let status = |fixture: &Fixture| status(&fixture.game, &fixture.record).unwrap();
   assert_eq!(
     status(&fixture),
     SquadsOverlayStatus {
@@ -744,11 +785,13 @@ fn an_overlay_of_an_updated_map_is_removed() {
 fn switching_profile_removes_the_other_profiles_overlay() {
   let fixture = fixture();
   let a = fixture.skin(Some("profile_a"), "100", HERO);
-  fixture.apply(Some("profile_a"), &[a]);
+  fixture.apply(Some("profile_a"), std::slice::from_ref(&a));
+  fixture.apply_hideout(Some("profile_a"), &[a]);
   let b = fixture.skin(None, "100", HERO);
 
   assert_eq!(fixture.apply(None, &[b]), SquadsOverlayOutcome::Applied);
   assert!(!fixture.overlay(Some("profile_a")).exists());
+  assert!(!fixture.hideout(Some("profile_a")).exists());
   assert!(fixture.overlay(None).exists());
 }
 
@@ -1090,4 +1133,316 @@ fn tells_where_each_skin_would_be_read_from() {
     ]
   );
   assert!(swappable_skins(&fixture.addons(None), &store, &[skin("../500")]).is_err());
+}
+
+#[test]
+fn both_maps_get_an_overlay_and_a_removal_takes_both() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+
+  assert_eq!(
+    fixture.apply_hideout(None, std::slice::from_ref(&skin)),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(fixture.apply(None, &[skin]), SquadsOverlayOutcome::Applied);
+  for (overlay, files) in [
+    (fixture.overlay(None), MAP_FILES),
+    (fixture.hideout(None), HIDEOUT_FILES),
+  ] {
+    let overlay = VpkArchive::open(&overlay).unwrap();
+    for (path, bytes) in files {
+      assert_eq!(overlay.extract_entry(path).unwrap(), *bytes);
+    }
+    assert_eq!(overlay.extract_entry(MODEL).unwrap(), b"model");
+  }
+  assert_eq!(
+    status(&fixture.game, &fixture.record).unwrap(),
+    SquadsOverlayStatus {
+      installed: true,
+      stale: false
+    }
+  );
+
+  assert_eq!(
+    remove_all(&fixture.game, &fixture.record).unwrap(),
+    SquadsOverlayOutcome::Removed
+  );
+  assert!(!fixture.overlay(None).exists());
+  assert!(!fixture.hideout(None).exists());
+  assert!(!addons_dir(&fixture.game).join(OVERLAY_DIR).exists());
+}
+
+#[test]
+fn an_update_of_one_map_leaves_the_other_maps_overlay() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  fixture.apply_hideout(None, std::slice::from_ref(&skin));
+  fixture.apply(None, std::slice::from_ref(&skin));
+
+  pack(
+    &original_map(&fixture.game, SquadsOverlayMap::Start),
+    &[("maps/start/world.vwrld_c", b"updated world")],
+  );
+  assert!(status(&fixture.game, &fixture.record).unwrap().stale);
+  assert_eq!(fixture.apply(None, &[skin]), SquadsOverlayOutcome::Applied);
+  assert!(fixture.hideout(None).exists());
+  assert!(!status(&fixture.game, &fixture.record).unwrap().stale);
+}
+
+/// In the hideout the game holds its file: the build waits beside the record
+/// and goes in once the file is free, during the next match.
+#[cfg(windows)]
+#[test]
+fn a_hideout_held_by_the_game_is_installed_once_free_without_a_rebuild() {
+  use std::os::windows::fs::OpenOptionsExt;
+  const FILE_SHARE_READ: u32 = 1;
+
+  let fixture = fixture();
+  let first = fixture.skin(None, "100", HERO);
+  assert_eq!(
+    fixture.apply_hideout(None, std::slice::from_ref(&first)),
+    SquadsOverlayOutcome::Applied
+  );
+  let hideout = fixture.hideout(None);
+  let bytes = fs::read(&hideout).unwrap();
+  let second = fixture.skin(
+    None,
+    "200",
+    &[("models/heroes/other/other.vmdl_c", b"other")],
+  );
+  let skins = [first, second];
+
+  let held = fs::OpenOptions::new()
+    .read(true)
+    .share_mode(FILE_SHARE_READ)
+    .open(&hideout)
+    .unwrap();
+  assert_eq!(
+    fixture.apply_hideout(None, &skins),
+    SquadsOverlayOutcome::Deferred
+  );
+  let pending = pending_path(&fixture.record, SquadsOverlayMap::DlHideout);
+  let built_at = fs::metadata(&pending).unwrap().modified().unwrap();
+  assert_eq!(
+    fixture.apply_hideout(None, &skins),
+    SquadsOverlayOutcome::Deferred
+  );
+  assert_eq!(
+    fs::metadata(&pending).unwrap().modified().unwrap(),
+    built_at
+  );
+  drop(held);
+  assert_eq!(fs::read(&hideout).unwrap(), bytes);
+  assert!(!hideout.with_file_name(TEMP_FILE).exists());
+
+  assert_eq!(
+    fixture.apply_hideout(None, &skins),
+    SquadsOverlayOutcome::Applied
+  );
+  assert!(!pending.exists());
+  assert!(Record::load(&fixture.record).unwrap().pending.is_empty());
+  let overlay = VpkArchive::open(&hideout).unwrap();
+  assert_eq!(
+    overlay
+      .extract_entry("models/heroes/other/other.vmdl_c")
+      .unwrap(),
+    b"other"
+  );
+  for (path, bytes) in HIDEOUT_FILES {
+    assert_eq!(overlay.extract_entry(path).unwrap(), *bytes);
+  }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_removal_drops_a_build_waiting_for_the_hideout() {
+  use std::os::windows::fs::OpenOptionsExt;
+
+  let fixture = fixture();
+  let first = fixture.skin(None, "100", HERO);
+  fixture.apply_hideout(None, std::slice::from_ref(&first));
+  let second = fixture.skin(
+    None,
+    "200",
+    &[("models/heroes/other/other.vmdl_c", b"other")],
+  );
+  let held = fs::OpenOptions::new()
+    .read(true)
+    .share_mode(1)
+    .open(fixture.hideout(None))
+    .unwrap();
+  assert_eq!(
+    fixture.apply_hideout(None, &[first, second]),
+    SquadsOverlayOutcome::Deferred
+  );
+  let pending = pending_path(&fixture.record, SquadsOverlayMap::DlHideout);
+  assert!(pending.is_file());
+
+  assert_eq!(
+    remove_all(&fixture.game, &fixture.record).unwrap(),
+    SquadsOverlayOutcome::Deferred
+  );
+  assert!(!pending.exists());
+  drop(held);
+  assert_eq!(
+    remove_all(&fixture.game, &fixture.record).unwrap(),
+    SquadsOverlayOutcome::Removed
+  );
+  assert!(!fixture.hideout(None).exists());
+}
+
+/// The game reads its maps with others allowed to read too; a build reads the
+/// original in place and must not need more.
+#[cfg(windows)]
+#[test]
+fn builds_from_an_original_map_the_game_holds_open() {
+  use std::os::windows::fs::OpenOptionsExt;
+
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  let held = fs::OpenOptions::new()
+    .read(true)
+    .share_mode(1)
+    .open(original_map(&fixture.game, SquadsOverlayMap::DlHideout))
+    .unwrap();
+
+  assert_eq!(
+    fixture.apply_hideout(None, &[skin]),
+    SquadsOverlayOutcome::Applied
+  );
+  drop(held);
+}
+
+#[test]
+fn the_original_maps_hash_is_reused_while_its_size_and_time_match() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  fixture.apply_hideout(None, &[skin]);
+  let original = original_map(&fixture.game, SquadsOverlayMap::DlHideout);
+  let mut record = Record::load(&fixture.record).unwrap();
+  let hash = record.skin_hashes.get_mut(&original).unwrap();
+  let real = std::mem::replace(&mut hash.sha256, "cached".into());
+
+  assert_eq!(record.file_sha256(&original).unwrap(), "cached");
+  fs::OpenOptions::new()
+    .write(true)
+    .open(&original)
+    .unwrap()
+    .set_modified(SystemTime::now() + std::time::Duration::from_secs(60))
+    .unwrap();
+  assert_eq!(record.file_sha256(&original).unwrap(), real);
+}
+
+/// The cap counts what a skin adds, so a map far larger than it still builds.
+#[test]
+fn the_size_cap_counts_only_what_skins_add_to_the_map() {
+  let temp = tempfile::tempdir().unwrap();
+  let map = temp.path().join("map.vpk");
+  let large = vec![7u8; 4096];
+  pack(&map, &[("maps/big/world.vwrld_c", &large)]);
+  let skin = temp.path().join("skin.vpk");
+  pack(&skin, &[(MODEL, &[1u8; 1000])]);
+  let skins = [vec![skin]];
+  let build = |cap: u64, name: &str| {
+    build::build_overlay(
+      &map,
+      (&skins, &[]),
+      Path::new(""),
+      &temp.path().join(name),
+      cap,
+    )
+  };
+
+  assert!(matches!(
+    build(999, "small"),
+    Err(build::BuildError::Refused(SquadsOverlayRefusal::TooLarge))
+  ));
+  assert!(build(1000, "fits").is_ok());
+}
+
+/// A game update of the hideout's map makes its overlay stale; the next apply
+/// of either map takes it out, and the hideout's own apply builds it again.
+#[test]
+fn an_updated_hideout_map_removes_its_overlay() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  fixture.apply_hideout(None, std::slice::from_ref(&skin));
+  fixture.apply(None, std::slice::from_ref(&skin));
+
+  pack(
+    &original_map(&fixture.game, SquadsOverlayMap::DlHideout),
+    &[("maps/dl_hideout/world.vwrld_c", b"updated hideout")],
+  );
+  assert!(status(&fixture.game, &fixture.record).unwrap().stale);
+  assert_eq!(
+    fixture.apply(None, std::slice::from_ref(&skin)),
+    SquadsOverlayOutcome::Unchanged
+  );
+  assert!(!fixture.hideout(None).exists());
+
+  assert_eq!(
+    fixture.apply_hideout(None, &[skin]),
+    SquadsOverlayOutcome::Applied
+  );
+  let overlay = VpkArchive::open(&fixture.hideout(None)).unwrap();
+  assert_eq!(
+    overlay
+      .extract_entry("maps/dl_hideout/world.vwrld_c")
+      .unwrap(),
+    b"updated hideout"
+  );
+  assert!(!status(&fixture.game, &fixture.record).unwrap().stale);
+}
+
+/// The game may hold an original map without sharing it: a later cycle retries,
+/// and nothing is remembered as failed.
+#[cfg(windows)]
+#[test]
+fn an_original_map_the_game_will_not_share_defers_the_build() {
+  use std::os::windows::fs::OpenOptionsExt;
+
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  let held = fs::OpenOptions::new()
+    .read(true)
+    .share_mode(0)
+    .open(original_map(&fixture.game, SquadsOverlayMap::DlHideout))
+    .unwrap();
+  assert_eq!(
+    fixture.apply_hideout(None, std::slice::from_ref(&skin)),
+    SquadsOverlayOutcome::Deferred
+  );
+  assert!(
+    Record::load(&fixture.record)
+      .unwrap()
+      .failed_builds
+      .is_empty()
+  );
+  drop(held);
+  assert_eq!(
+    fixture.apply_hideout(None, &[skin]),
+    SquadsOverlayOutcome::Applied
+  );
+}
+
+#[test]
+fn overlay_paths_are_start_and_hideout_only() {
+  let fixture = fixture();
+  let maps = addons_dir(&fixture.game).join("profile_a").join("maps");
+  assert!(is_overlay_path(&fixture.game, &maps.join("start.vpk")));
+  assert!(is_overlay_path(&fixture.game, &maps.join("dl_hideout.vpk")));
+  assert!(is_overlay_path(
+    &fixture.game,
+    &addons_dir(&fixture.game)
+      .join("maps")
+      .join("dl_hideout.vpk")
+  ));
+  assert!(!is_overlay_path(
+    &fixture.game,
+    &maps.join("dl_midtown.vpk")
+  ));
+  assert!(!is_overlay_path(
+    &fixture.game,
+    &original_map(&fixture.game, SquadsOverlayMap::DlHideout)
+  ));
 }

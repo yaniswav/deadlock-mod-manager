@@ -95,9 +95,9 @@ export const WardrobeDialog = () => {
             </DialogDescription>
           </div>
         </DialogHeader>
-        <div className='min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6 [scrollbar-gutter:stable]'>
+        <div className='flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-4'>
           {mode === "view" && (
-            <div className='mb-5'>
+            <div className='mb-5 shrink-0'>
               <WardrobeOffNotice />
             </div>
           )}

@@ -6,11 +6,16 @@
 //! holding the original map plus skin files applies the skins without a
 //! restart. Addon paks, by contrast, are only read at startup.
 //!
+//! `start.vpk` loads with every match and is free in the hideout;
+//! `dl_hideout.vpk` is held open in the hideout and free during a match. Each
+//! is built once its skins change and kept beside the record until its
+//! destination is free.
+//!
 //! These commands run while the game runs, so they bypass the game guard; path
 //! confinement is their protection. They take no path from the webview, and
-//! only ever write or delete `<addons>[/profile_*]/maps/start.vpk` and its
-//! temp file. Deletion is further limited to paths in the record DMM keeps in
-//! its app data folder.
+//! only ever write or delete `<addons>[/profile_*]/maps/{start,dl_hideout}.vpk`
+//! and their temp file. Deletion is further limited to paths in the record DMM
+//! keeps in its app data folder.
 //!
 //! A skin pak mounted at launch cannot be unmounted. The overlay hides one by
 //! shipping the game's own file, read from pak01, for every cosmetic path the
@@ -48,6 +53,8 @@ const TEMP_FILE: &str = ".dmm-squads-overlay.tmp";
 /// Beside the record, outside the game folder: builds unpack there.
 const WORK_DIR: &str = "squads-overlay-work";
 const WORK_PREFIX: &str = "build-";
+/// A built overlay waiting for its destination, beside the build folders.
+const PENDING_PREFIX: &str = "pending-";
 /// Bump when the build changes, so existing overlays are rebuilt.
 const BUILD_VERSION: u32 = 3;
 
@@ -59,17 +66,25 @@ static OVERLAY_LOCK: Mutex<()> = Mutex::new(());
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
 pub enum SquadsOverlayMap {
-  // shortcut: start.vpk only, so skins apply from the next match but not in the
-  // hideout. dl_hideout.vpk is 306 MB and pack_directory builds archives in
-  // memory; add it once packing streams to disk.
+  /// Loaded at the start of every match.
   Start,
+  /// The hideout, about 300 MB. Never `dl_midtown.vpk`, the match map.
+  DlHideout,
 }
 
 impl SquadsOverlayMap {
+  const ALL: [Self; 2] = [Self::Start, Self::DlHideout];
+
   fn file_name(self) -> &'static str {
     match self {
       Self::Start => "start.vpk",
+      Self::DlHideout => "dl_hideout.vpk",
     }
+  }
+
+  fn of_path(path: &Path) -> Option<Self> {
+    let name = path.file_name()?.to_str()?;
+    Self::ALL.into_iter().find(|map| map.file_name() == name)
   }
 }
 
@@ -159,7 +174,8 @@ pub enum SquadsOverlayRefusal {
 pub enum SquadsOverlayOutcome {
   Applied,
   Unchanged,
-  /// The game holds the file open; retry later (start.vpk is free in the hideout).
+  /// The game holds the file open; retry later. start.vpk is free in the
+  /// hideout, dl_hideout.vpk during a match.
   Deferred,
   Refused {
     reason: SquadsOverlayRefusal,
@@ -199,14 +215,18 @@ struct CachedHash {
 #[serde(rename_all = "camelCase")]
 struct Record {
   overlays: BTreeMap<PathBuf, Option<BuiltOverlay>>,
-  /// Skin VPK hashes, reused while size and modification time match, so the
-  /// reception poll does not rehash every skin each minute.
+  /// Skin and original map hashes, reused while size and modification time
+  /// match, so the reception poll does not rehash them each minute.
   skin_hashes: BTreeMap<PathBuf, CachedHash>,
-  /// The fingerprint of the last build that was refused (`Ok`) or failed
-  /// (`Err`), so the reception poll does not redo it until a skin or the map
-  /// changes. Cleared by every removal.
+  /// Per map file name, the fingerprint of the last build that was refused
+  /// (`Ok`) or failed (`Err`), so the reception poll does not redo it until a
+  /// skin or the map changes. Cleared by every removal.
   #[serde(default)]
-  failed_build: Option<(String, Result<SquadsOverlayRefusal, String>)>,
+  failed_builds: BTreeMap<String, (String, Result<SquadsOverlayRefusal, String>)>,
+  /// Per map file name, the overlay built at `pending_path` and not installed
+  /// yet. Cleared by every removal.
+  #[serde(default)]
+  pending: BTreeMap<String, BuiltOverlay>,
 }
 
 impl Record {
@@ -215,8 +235,8 @@ impl Record {
       Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
         Error::InvalidInput(format!(
           "The Squads hot swap record {} is unreadable ({error}). With the game closed, \
-           delete start.vpk from the maps folders in the game's addons folders, then delete \
-           this file.",
+           delete start.vpk and dl_hideout.vpk from the maps folders in the game's addons \
+           folders, then delete this file.",
           path.display()
         ))
       }),
@@ -239,7 +259,7 @@ impl Record {
     Ok(())
   }
 
-  fn skin_sha256(&mut self, path: &Path) -> Result<String, Error> {
+  fn file_sha256(&mut self, path: &Path) -> Result<String, Error> {
     let metadata = fs::metadata(path)?;
     let (size, modified) = (metadata.len(), metadata.modified()?);
     if let Some(cached) = self.skin_hashes.get(path)
@@ -312,7 +332,9 @@ fn vanilla_pak(game_path: &Path) -> PathBuf {
 
 /// Whether `path` is exactly an overlay path of some profile of `game_path`.
 fn is_overlay_path(game_path: &Path, path: &Path) -> bool {
-  let map = SquadsOverlayMap::Start;
+  let Some(map) = SquadsOverlayMap::of_path(path) else {
+    return false;
+  };
   let profiled = path
     .parent()
     .and_then(Path::parent)
@@ -328,23 +350,24 @@ fn is_symlink(path: &Path) -> bool {
 
 /// Whether the game holds `path` open: an exclusive open fails with a sharing
 /// violation. A missing file is free.
+fn is_sharing_violation(error: &std::io::Error) -> bool {
+  const ERROR_SHARING_VIOLATION: i32 = 32;
+  const ERROR_LOCK_VIOLATION: i32 = 33;
+  cfg!(windows)
+    && matches!(
+      error.raw_os_error(),
+      Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)
+    )
+}
+
 fn in_use(path: &Path) -> Result<bool, Error> {
   #[cfg(windows)]
   {
     use std::os::windows::fs::OpenOptionsExt;
-    const ERROR_SHARING_VIOLATION: i32 = 32;
-    const ERROR_LOCK_VIOLATION: i32 = 33;
     match fs::OpenOptions::new().read(true).share_mode(0).open(path) {
       Ok(_) => Ok(false),
       Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
-      Err(error)
-        if matches!(
-          error.raw_os_error(),
-          Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)
-        ) =>
-      {
-        Ok(true)
-      }
+      Err(error) if is_sharing_violation(&error) => Ok(true),
       Err(error) => Err(error.into()),
     }
   }
@@ -645,13 +668,13 @@ fn fingerprint(
   for pick in shown {
     let mut hashes = Vec::new();
     for path in pick {
-      hashes.push(record.skin_sha256(path)?);
+      hashes.push(record.file_sha256(path)?);
     }
     hasher.update(format!("show:{}\n", hashes.join(",")));
   }
   let mut hashes = BTreeSet::new();
   for path in hidden {
-    hashes.insert(record.skin_sha256(path)?);
+    hashes.insert(record.file_sha256(path)?);
   }
   for hash in hashes {
     hasher.update(format!("hide:{hash}\n"));
@@ -683,6 +706,10 @@ fn lock() -> std::sync::MutexGuard<'static, ()> {
 
 fn work_root(record_path: &Path) -> PathBuf {
   record_path.with_file_name(WORK_DIR)
+}
+
+fn pending_path(record_path: &Path, map: SquadsOverlayMap) -> PathBuf {
+  work_root(record_path).join(format!("{PENDING_PREFIX}{}", map.file_name()))
 }
 
 /// Deletes build folders a crash left behind. Callers hold the lock, so no
@@ -746,29 +773,32 @@ fn apply_with_record(
   (map, store): (SquadsOverlayMap, &Path),
   wanted: Wanted,
 ) -> Result<SquadsOverlayOutcome, Error> {
-  // Built from a copy outside the game folder; the original is hashed again
-  // before install to catch a game update during the build.
-  let root = work_root(record_path);
-  fs::create_dir_all(&root)?;
-  let work = tempfile::Builder::new()
-    .prefix(WORK_PREFIX)
-    .tempdir_in(&root)?;
+  // Read in place, sharing it with the game; checked again before install to
+  // catch a game update during the build.
   let original = original_map(game_path, map);
-  let copy = work.path().join("original.vpk");
-  fs::copy(&original, &copy)?;
-  let original_sha256 = sha256_file(&copy)?;
-  let leftovers: Vec<PathBuf> = record
-    .overlays
-    .iter()
-    .filter(|(path, built)| {
-      path.as_path() != destination
-        || built
-          .as_ref()
-          .is_some_and(|built| built.original_sha256 != original_sha256)
-    })
-    .filter(|(path, _)| path.exists())
-    .map(|(path, _)| path.clone())
-    .collect();
+  if let Err(error) = fs::File::open(&original)
+    && is_sharing_violation(&error)
+  {
+    return Ok(SquadsOverlayOutcome::Deferred);
+  }
+  let original_sha256 = record.file_sha256(&original)?;
+  // Other profiles' overlays, and any of this profile's built from an older
+  // map: a game update makes each map's overlay stale.
+  let mut leftovers = Vec::new();
+  for (path, built) in record.overlays.clone() {
+    if !path.exists() {
+      continue;
+    }
+    let stale = match (built, SquadsOverlayMap::of_path(&path)) {
+      (Some(built), Some(of)) => {
+        built.original_sha256 != record.file_sha256(&original_map(game_path, of))?
+      }
+      _ => false,
+    };
+    if path.parent() != destination.parent() || stale {
+      leftovers.push(path);
+    }
+  }
   for path in leftovers {
     match remove_overlay(game_path, &path)? {
       Removal::InUse => log::warn!(
@@ -798,13 +828,19 @@ fn apply_with_record(
   };
   let vanilla = vanilla_pak(game_path);
   let fingerprint = fingerprint(record, map, &original_sha256, (&shown, &hidden), &vanilla)?;
+  let name = map.file_name().to_string();
+  let pending = pending_path(record_path, map);
   if let Some(Some(built)) = record.overlays.get(destination)
     && built.fingerprint == fingerprint
     && fs::metadata(destination).is_ok_and(|metadata| metadata.len() == built.size)
   {
+    // A pick taken back before its build could go in.
+    if record.pending.remove(&name).is_some() {
+      let _ = fs::remove_file(&pending);
+    }
     return Ok(SquadsOverlayOutcome::Unchanged);
   }
-  if let Some((failed_for, result)) = &record.failed_build
+  if let Some((failed_for, result)) = record.failed_builds.get(&name)
     && *failed_for == fingerprint
   {
     return match result {
@@ -814,44 +850,88 @@ fn apply_with_record(
       Err(message) => Err(Error::InvalidInput(message.clone())),
     };
   }
-  if in_use(destination)? {
-    return Ok(SquadsOverlayOutcome::Deferred);
-  }
 
-  let built = match build::build_overlay(&copy, (&shown, &hidden), &vanilla, work.path()) {
-    Ok(built) => built,
-    Err(BuildError::Refused(reason)) => {
-      record.failed_build = Some((fingerprint, Ok(reason.clone())));
-      return Ok(SquadsOverlayOutcome::Refused { reason });
+  // Built as soon as the skins change, even while the game holds the
+  // destination, so a retry only installs it.
+  let built = match record.pending.get(&name) {
+    Some(built)
+      if built.fingerprint == fingerprint
+        && fs::metadata(&pending).is_ok_and(|metadata| metadata.len() == built.size) =>
+    {
+      built.clone()
     }
-    Err(BuildError::Failed(error)) => {
-      record.failed_build = Some((fingerprint, Err(error.to_string())));
-      return Err(error);
+    _ => {
+      if record.pending.remove(&name).is_some() {
+        let _ = fs::remove_file(&pending);
+      }
+      let root = work_root(record_path);
+      fs::create_dir_all(&root)?;
+      let work = tempfile::Builder::new()
+        .prefix(WORK_PREFIX)
+        .tempdir_in(&root)?;
+      let output = match build::build_overlay(
+        &original,
+        (&shown, &hidden),
+        &vanilla,
+        work.path(),
+        build::MAX_SKIN_BYTES,
+      ) {
+        Ok(output) => output,
+        Err(BuildError::Refused(reason)) => {
+          record
+            .failed_builds
+            .insert(name, (fingerprint, Ok(reason.clone())));
+          return Ok(SquadsOverlayOutcome::Refused { reason });
+        }
+        Err(BuildError::Failed(error)) => {
+          record
+            .failed_builds
+            .insert(name, (fingerprint, Err(error.to_string())));
+          return Err(error);
+        }
+      };
+      fs::rename(&output, &pending)?;
+      let built = BuiltOverlay {
+        original_sha256: original_sha256.clone(),
+        fingerprint,
+        size: fs::metadata(&pending)?.len(),
+      };
+      record.pending.insert(name.clone(), built.clone());
+      built
     }
   };
-  if sha256_file(&original)? != original_sha256 {
+  if record.file_sha256(&original)? != built.original_sha256 {
+    record.pending.remove(&name);
+    let _ = fs::remove_file(&pending);
     return Ok(SquadsOverlayOutcome::Refused {
       reason: SquadsOverlayRefusal::OriginalChanged,
     });
   }
-  // Recorded before the file exists, so a crash mid-install still leaves a
-  // path the next sweep removes.
-  record.overlays.insert(destination.to_path_buf(), None);
-  record.save(record_path)?;
-  if !install(&built, destination)? {
+  // Probed before the copy: the game holds the hideout's file for as long as
+  // the player stays there, and each retry would copy 300 MB for nothing.
+  if in_use(destination)? {
     return Ok(SquadsOverlayOutcome::Deferred);
   }
-  record.overlays.insert(
-    destination.to_path_buf(),
-    Some(BuiltOverlay {
-      original_sha256,
-      fingerprint,
-      size: fs::metadata(&built)?.len(),
-    }),
-  );
-  record.failed_build = None;
+  // Recorded before the file exists, so a crash mid-install still leaves a
+  // path the next sweep removes.
+  record
+    .overlays
+    .entry(destination.to_path_buf())
+    .or_insert(None);
+  record.save(record_path)?;
+  if !install(&pending, destination)? {
+    return Ok(SquadsOverlayOutcome::Deferred);
+  }
+  record
+    .overlays
+    .insert(destination.to_path_buf(), Some(built));
+  record.pending.remove(&name);
+  record.failed_builds.remove(&name);
+  if let Err(error) = fs::remove_file(&pending) {
+    log::warn!("Could not delete a built Squads overlay: {error}");
+  }
   log::info!(
-    "Squads overlay written: {} skin files shown, {} hidden",
+    "Squads overlay {name} written: {} skin files shown, {} hidden",
     shown.iter().map(Vec::len).sum::<usize>(),
     hidden.len()
   );
@@ -888,7 +968,16 @@ fn remove_all_locked(game_path: &Path, record_path: &Path) -> Result<SquadsOverl
       }
     }
   }
-  record.failed_build = None;
+  record.failed_builds.clear();
+  record.pending.clear();
+  for map in SquadsOverlayMap::ALL {
+    match fs::remove_file(pending_path(record_path, map)) {
+      Err(error) if error.kind() != ErrorKind::NotFound => {
+        log::warn!("Could not delete a built Squads overlay: {error}");
+      }
+      _ => {}
+    }
+  }
   sweep_work(record_path);
   if record != loaded {
     record.save(record_path)?;
@@ -905,31 +994,25 @@ fn remove_all_locked(game_path: &Path, record_path: &Path) -> Result<SquadsOverl
   })
 }
 
-fn status(
-  game_path: &Path,
-  record_path: &Path,
-  map: SquadsOverlayMap,
-) -> Result<SquadsOverlayStatus, Error> {
+fn status(game_path: &Path, record_path: &Path) -> Result<SquadsOverlayStatus, Error> {
   let _lock = lock();
-  let record = Record::load(record_path)?;
-  let installed: Vec<Option<&BuiltOverlay>> = record
-    .overlays
-    .iter()
-    .filter(|(path, _)| path.is_file())
-    .map(|(_, built)| built.as_ref())
-    .collect();
-  let stale = if installed.is_empty() {
-    false
-  } else {
-    let current = sha256_file(&original_map(game_path, map))?;
-    installed
-      .iter()
-      .any(|built| built.is_none_or(|built| built.original_sha256 != current))
-  };
-  Ok(SquadsOverlayStatus {
-    installed: !installed.is_empty(),
-    stale,
-  })
+  let mut record = Record::load(record_path)?;
+  let loaded = record.clone();
+  let (mut installed, mut stale) = (false, false);
+  for (path, built) in loaded.overlays.iter().filter(|(path, _)| path.is_file()) {
+    installed = true;
+    let Some(map) = SquadsOverlayMap::of_path(path) else {
+      continue;
+    };
+    let current = record.file_sha256(&original_map(game_path, map))?;
+    stale |= built
+      .as_ref()
+      .is_none_or(|built| built.original_sha256 != current);
+  }
+  if record != loaded {
+    record.save(record_path)?;
+  }
+  Ok(SquadsOverlayStatus { installed, stale })
 }
 
 fn record_path(app: &AppHandle) -> Result<PathBuf, Error> {
@@ -1060,13 +1143,10 @@ pub async fn remove_squads_overlays(app: AppHandle) -> Result<SquadsOverlayOutco
 }
 
 #[tauri::command]
-pub async fn get_squads_overlay_status(
-  app: AppHandle,
-  map: SquadsOverlayMap,
-) -> Result<SquadsOverlayStatus, Error> {
+pub async fn get_squads_overlay_status(app: AppHandle) -> Result<SquadsOverlayStatus, Error> {
   let record = record_path(&app)?;
   let game_path = crate::commands::state::game_path()?;
-  blocking(move || status(&game_path, &record, map)).await
+  blocking(move || status(&game_path, &record)).await
 }
 
 /// Overlays are for the session they were built in: none may reach a new

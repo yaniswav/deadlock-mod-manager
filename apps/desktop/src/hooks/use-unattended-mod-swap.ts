@@ -6,6 +6,7 @@ import type { InstallAnalyticsOptions } from "@/lib/analytics/install";
 import { createLogger } from "@/lib/logger";
 import {
   applyDownloadTimeSelection,
+  disabledVpkSelection,
   friendFileSelection,
   previousInstallSelection,
   requiresFileSelection,
@@ -13,7 +14,11 @@ import {
 import { readModFileTree } from "@/lib/mods/read-mod-file-tree";
 import { usePersistedStore } from "@/lib/store";
 import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
-import type { ProfileId, VpkManifest } from "@/types/profiles";
+import type {
+  ProfileId,
+  ProfileVpkSnapshot,
+  VpkManifest,
+} from "@/types/profiles";
 
 const logger = createLogger("unattended-mod-swap");
 
@@ -67,6 +72,26 @@ export const silentFileTree = async (
   }
   const tree = await readModFileTree(mod);
   return tree.has_multiple_files ? applyDownloadTimeSelection(mod, tree) : tree;
+};
+
+/**
+ * `silentFileTree`, or for a download whose files cannot be read (its archives
+ * were cleaned up), the VPKs its profile entry kept disabled. Null when neither
+ * gives a tree.
+ */
+export const silentFileTreeOrDisabled = async (
+  mod: LocalMod,
+  snapshot: Pick<ProfileVpkSnapshot, "manifest" | "files"> | undefined,
+  friend?: FriendFileChoice,
+): Promise<ModFileTree | null> => {
+  const tree = await silentFileTree(mod, snapshot?.manifest, friend).catch(
+    () => undefined,
+  );
+  // Null means a choice between files that could be read.
+  if (tree === null || (tree && tree.files.length > 0) || !snapshot) {
+    return tree ?? null;
+  }
+  return disabledVpkSelection(mod.remoteId, snapshot) ?? tree ?? null;
 };
 
 /** Installed mods outside `active` that need one of its members to work. */

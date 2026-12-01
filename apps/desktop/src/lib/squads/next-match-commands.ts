@@ -5,21 +5,25 @@ import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcom
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
 import type { SquadsSwappableSkin } from "@/types/generated/SquadsSwappableSkin";
 
-const NEXT_MATCH_MAP: SquadsOverlayMap = "start";
+const applyOverlay =
+  (map: SquadsOverlayMap) => (skins: SquadsOverlaySkin[], hidden: string[]) =>
+    invoke<SquadsOverlayOutcome>("apply_squads_overlay", {
+      map,
+      skins,
+      hidden,
+    });
 
 /**
  * Skins the running game shows from its next match, and mounted skins whose
  * files the game's own hide. Two empty lists remove them.
  */
-export const applySquadsOverlay = (
-  skins: SquadsOverlaySkin[],
-  hidden: string[],
-) =>
-  invoke<SquadsOverlayOutcome>("apply_squads_overlay", {
-    map: NEXT_MATCH_MAP,
-    skins,
-    hidden,
-  });
+export const applySquadsOverlay = applyOverlay("start");
+
+/**
+ * The same skins in the hideout's map. The game holds it while the player is
+ * in the hideout, so it usually goes in during the next match.
+ */
+export const applyHideoutOverlay = applyOverlay("dlHideout");
 
 /** Where each skin's files are in the profile the running game mounted; null when it mounted none. */
 export const getSquadsSwappableSkins = (skins: SquadsOverlaySkin[]) =>

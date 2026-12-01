@@ -259,84 +259,85 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
   };
 
   return (
-    <div className='flex flex-col gap-5'>
+    <div className='flex min-h-0 flex-1 flex-col gap-5'>
       <WardrobeHeroRail
         heroes={heroes}
         onSelect={setChosenHero}
         picked={pickedHeroes}
         selected={hero}
       />
-      {/* The stage stays in view while the cards scroll, so a pick is always seen. */}
-      <div className='-mx-6 -mt-4 sticky top-0 z-20 bg-background px-6 pt-4'>
-        <WardrobeStage
-          hero={hero}
-          selected={selected}
-          status={status && <WardrobePickStatus status={status} />}
-          wearingNow={wearingNow}
-        />
+      <WardrobeStage
+        hero={hero}
+        selected={selected}
+        status={status && <WardrobePickStatus status={status} />}
+        wearingNow={wearingNow}
+      />
+      {/* Only the cards scroll, so the stage stays in view and never covers one.
+          Below their floor, a short window scrolls the whole pop-up instead. */}
+      <div className='-mx-6 flex min-h-[240px] flex-1 flex-col gap-5 overflow-y-auto px-6 pt-1 pb-6 [scrollbar-gutter:stable]'>
+        {sources.data === null ? (
+          <WardrobeNotice
+            description={t("wardrobe.unmounted.description")}
+            icon={<Unplug className='h-6 w-6' />}
+            title={t("wardrobe.unmounted.title")}
+          />
+        ) : sources.isError ? (
+          <WardrobeNotice
+            action={
+              <Button
+                icon={<RefreshCw />}
+                isLoading={sources.isFetching}
+                onClick={() => sources.refetch()}>
+                {t("wardrobe.checkFailed.action")}
+              </Button>
+            }
+            description={t("wardrobe.checkFailed.description")}
+            icon={<AlertTriangle className='h-6 w-6' />}
+            title={t("wardrobe.checkFailed.title")}
+          />
+        ) : (
+          <>
+            {(hasVisibleSkin || wearsSkin) && (
+              <div className='grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3'>
+                {state.cards
+                  .filter(
+                    (card) =>
+                      card.remoteId === null || visible.has(card.remoteId),
+                  )
+                  .map((card) => (
+                    <WardrobeSkinCard
+                      busy={mode === "now" && pick.isPending}
+                      card={card}
+                      hero={hero}
+                      key={card.remoteId ?? "default"}
+                      mode={mode}
+                      mod={
+                        card.remoteId === null
+                          ? null
+                          : (modById.get(card.remoteId) ?? null)
+                      }
+                      onPick={() =>
+                        pick.mutate({ hero, remoteId: card.remoteId, mode })
+                      }
+                    />
+                  ))}
+              </div>
+            )}
+            {!hasVisibleSkin && (
+              <WardrobeNotice
+                action={
+                  <Button icon={<Plus />} onClick={browseSkins}>
+                    {t("wardrobe.emptyHero.action")}
+                  </Button>
+                }
+                description={t("wardrobe.emptyHero.description", { hero })}
+                icon={<Plus className='h-6 w-6' />}
+                title={t("wardrobe.emptyHero.title", { hero })}
+              />
+            )}
+          </>
+        )}
       </div>
-      {sources.data === null ? (
-        <WardrobeNotice
-          description={t("wardrobe.unmounted.description")}
-          icon={<Unplug className='h-6 w-6' />}
-          title={t("wardrobe.unmounted.title")}
-        />
-      ) : sources.isError ? (
-        <WardrobeNotice
-          action={
-            <Button
-              icon={<RefreshCw />}
-              isLoading={sources.isFetching}
-              onClick={() => sources.refetch()}>
-              {t("wardrobe.checkFailed.action")}
-            </Button>
-          }
-          description={t("wardrobe.checkFailed.description")}
-          icon={<AlertTriangle className='h-6 w-6' />}
-          title={t("wardrobe.checkFailed.title")}
-        />
-      ) : (
-        <>
-          {(hasVisibleSkin || wearsSkin) && (
-            <div className='grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3'>
-              {state.cards
-                .filter(
-                  (card) =>
-                    card.remoteId === null || visible.has(card.remoteId),
-                )
-                .map((card) => (
-                  <WardrobeSkinCard
-                    busy={mode === "now" && pick.isPending}
-                    card={card}
-                    hero={hero}
-                    key={card.remoteId ?? "default"}
-                    mode={mode}
-                    mod={
-                      card.remoteId === null
-                        ? null
-                        : (modById.get(card.remoteId) ?? null)
-                    }
-                    onPick={() =>
-                      pick.mutate({ hero, remoteId: card.remoteId, mode })
-                    }
-                  />
-                ))}
-            </div>
-          )}
-          {!hasVisibleSkin && (
-            <WardrobeNotice
-              action={
-                <Button icon={<Plus />} onClick={browseSkins}>
-                  {t("wardrobe.emptyHero.action")}
-                </Button>
-              }
-              description={t("wardrobe.emptyHero.description", { hero })}
-              icon={<Plus className='h-6 w-6' />}
-              title={t("wardrobe.emptyHero.title", { hero })}
-            />
-          )}
-        </>
-      )}
     </div>
   );
 };

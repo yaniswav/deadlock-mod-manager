@@ -21,7 +21,7 @@ const statusKey = (
   status: HotSwapStatus | null,
 ): string | null => {
   if (!enabled) {
-    return status?.kind === "inUse"
+    return status?.kind === "removing"
       ? "squads.advanced.hotSwapStatus.removing"
       : null;
   }
@@ -29,6 +29,9 @@ const statusKey = (
   if (status === null) return "squads.advanced.hotSwapStatus.waiting";
   if (status.kind === "refused") {
     return `squadStatus.events.hotSwapRefused.${status.reason}`;
+  }
+  if (status.kind === "applied" && status.hideoutPending) {
+    return "squads.advanced.hotSwapStatus.appliedHideoutLater";
   }
   return `squads.advanced.hotSwapStatus.${status.kind}`;
 };

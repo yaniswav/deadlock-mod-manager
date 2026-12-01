@@ -87,7 +87,7 @@ mock.module("@/lib/i18n", () => ({
   default: { t: (key: string) => key },
 }));
 mock.module("@/hooks/use-unattended-mod-swap", () => ({
-  silentFileTree: async (mod: LocalMod) =>
+  silentFileTreeOrDisabled: async (mod: LocalMod) =>
     mod.remoteId === "needs-a-pick"
       ? null
       : { files: [], total_files: 0, has_multiple_files: false },

@@ -120,10 +120,11 @@ describe("wardrobeHeroState", () => {
   });
 });
 
-const applied = (heroes: string[]): HotSwapStatus => ({
+const applied = (heroes: string[], hideoutPending = false): HotSwapStatus => ({
   kind: "applied",
   heroes,
   at: 0,
+  hideoutPending,
 });
 
 describe("pickStatus", () => {
@@ -135,6 +136,7 @@ describe("pickStatus", () => {
       pickStatus("Haze", null, false).kind,
       pickStatus("Haze", { kind: "inUse" }, false).kind,
       pickStatus("Haze", { kind: "nothing" }, false).kind,
+      pickStatus("Haze", { kind: "removing" }, false).kind,
     ]).toEqual([
       "ready",
       "waitsForClose",
@@ -142,7 +144,14 @@ describe("pickStatus", () => {
       "preparing",
       "inMatch",
       "waitsForClose",
+      "waitsForClose",
     ]);
+  });
+
+  it("says when the hideout shows the pick only after the next match", () => {
+    expect(pickStatus("Haze", applied(["Haze"], true), false).kind).toBe(
+      "readyHideoutLater",
+    );
   });
 });
 
