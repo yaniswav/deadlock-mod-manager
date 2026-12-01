@@ -166,11 +166,14 @@ export const offeredAtLaunch = (status: ModStatus | undefined): boolean =>
   awaitsDownload(status) ||
   (status !== undefined && DOWNLOADING_STATUSES.has(status));
 
-type DownloadDeps<T> = {
-  /** Starts the download and marks the mod downloading at once, so the wait sees it. */
-  queue: (skin: T) => void;
+type DownloadControl = {
   cancel: (remoteId: string) => Promise<void>;
   statusOf: (remoteId: string) => ModStatus | undefined;
+};
+
+type DownloadDeps<T> = DownloadControl & {
+  /** Starts the download and marks the mod downloading at once, so the wait sees it. */
+  queue: (skin: T) => void;
   /** Calls back on every change that can settle a download or cancel the launch. */
   subscribe: (onChange: () => void) => () => void;
   cancelled: () => boolean;
@@ -186,7 +189,7 @@ export type DownloadOutcome = {
 
 const cancelRunning = (
   remoteIds: readonly string[],
-  { statusOf, cancel }: Pick<DownloadDeps<unknown>, "statusOf" | "cancel">,
+  { statusOf, cancel }: DownloadControl,
 ) =>
   Promise.all(
     remoteIds.map(async (remoteId) => {

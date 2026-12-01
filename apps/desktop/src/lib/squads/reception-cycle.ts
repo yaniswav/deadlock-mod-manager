@@ -80,6 +80,7 @@ import {
 } from "./reception";
 import {
   activeSkinsByHero,
+  downloadAheadMembers,
   filesToDownload,
   friendSkinHeroes,
   friendSkinsToInstall,
@@ -207,6 +208,8 @@ type CycleContext = {
   profile: SwapProfile;
   catalog: ReadonlyMap<string, ModDto>;
   memberNames: ReadonlyMap<string, string>;
+  /** Members whose offers may download before an answer. */
+  downloadAhead: ReadonlySet<string>;
   proposals: SquadProposal[];
   plan: ReconciliationPlan;
   gameRunning: boolean;
@@ -441,7 +444,6 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
     logger
       .withMetadata({
         heroKey: action.heroKey,
-        memberId: action.memberId,
         remoteId: action.remoteId,
         reason: action.reason,
       })
@@ -506,7 +508,9 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       (gameRunning && !usePersistedStore.getState().hotSwapEnabled)
         ? null
         : download,
-    downloadAhead: usePersistedStore.getState().downloadInBackground,
+    downloadAhead: (memberId) =>
+      usePersistedStore.getState().downloadInBackground &&
+      context.downloadAhead.has(memberId),
     saveRecord: (record) => {
       usePersistedStore.getState().saveFriendSkinRecord(record);
       if (!record.swapPending) {
@@ -636,7 +640,6 @@ const removeUnusedSquadDownloads = async (
         .withMetadata({ remoteId })
         .info("Removed an unused squad skin download");
     } catch (error) {
-      current.setModStatus(remoteId, ModStatus.FailedToRemove);
       current.setModStatus(remoteId, ModStatus.Downloaded);
       logger
         .withMetadata({ remoteId })
@@ -785,6 +788,9 @@ const planAndApply = async (
     profile: { id: profileId, folder: profileFolder },
     catalog,
     memberNames,
+    downloadAhead: signedIn
+      ? downloadAheadMembers(signedIn.squads, signedIn.steamId, state)
+      : new Set(),
     proposals: [],
     plan,
     gameRunning,
