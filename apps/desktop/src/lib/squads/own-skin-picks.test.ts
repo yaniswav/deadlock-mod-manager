@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 import { ModCategory } from "@/lib/constants";
 import type { OwnSkinPick } from "@/lib/store/slices/sync-server";
 import { placeholderModFromManifest } from "@/lib/store/utils/manifest-install-state";
-import { type LocalMod, ModStatus } from "@/types/mods";
+import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
 import {
   createProfileId,
   type ProfileVpkSnapshot,
@@ -52,6 +52,7 @@ let gameRunning = false;
 let snapshotFails = false;
 const kept: string[] = [];
 const toasts: string[] = [];
+const installedTrees: ModFileTree[] = [];
 
 const store = {
   getState: () => ({
@@ -99,13 +100,19 @@ mock.module("@/hooks/use-unattended-mod-swap", () => ({
   silentFileTreeOrDisabled: async (
     mod: LocalMod,
     snapshot: ProfileVpkSnapshot | undefined,
+    _friend: undefined,
+    chosen?: ModFileTree,
   ) =>
-    !snapshot || mod.remoteId === "needs-a-pick"
+    !snapshot
       ? null
-      : { files: [], total_files: 0, has_multiple_files: false },
+      : mod.remoteId === "needs-a-pick"
+        ? (chosen ?? null)
+        : { files: [], total_files: 0, has_multiple_files: false },
   dependentsOf: () => [],
 }));
+const chosen = new Map<string, ModFileTree>();
 mock.module("./reception", () => ({
+  receptionSession: { chosen },
   changingFiles: (unit: () => Promise<void>) => unit(),
   settleProposal: () => {},
   useSquadProposals: { getState: () => ({ proposals }) },
@@ -119,8 +126,9 @@ const swap = {
     calls.push(`uninstall:${mod.remoteId}`);
     return true;
   },
-  installMod: async (mod: LocalMod) => {
+  installMod: async (mod: LocalMod, tree: ModFileTree) => {
     calls.push(`install:${mod.remoteId}`);
+    installedTrees.push(tree);
     return !failingInstalls.has(mod.remoteId);
   },
 };
@@ -161,6 +169,8 @@ const friendRecord: ProvenanceRecord = {
 describe("applyOwnSkinPicks", () => {
   beforeEach(() => {
     calls.length = 0;
+    installedTrees.length = 0;
+    chosen.clear();
     failingInstalls = new Set();
     gameRunning = false;
     kept.length = 0;
@@ -289,6 +299,29 @@ describe("applyOwnSkinPicks", () => {
 
     expect(calls).toEqual([]);
     expect(state.ownSkinPicks).toEqual([]);
+  });
+
+  it("installs the version chosen in the wardrobe", async () => {
+    const red: ModFileTree = {
+      files: [
+        {
+          name: "red_dir.vpk",
+          path: "red_dir.vpk",
+          size: 1,
+          is_selected: true,
+          archive_name: "mina.zip",
+        },
+      ],
+      total_files: 1,
+      has_multiple_files: false,
+    };
+    chosen.set("needs-a-pick", red);
+    state.ownSkinPicks = [pick("needs-a-pick")];
+
+    await applyOwnSkinPicks(swap, () => true);
+
+    expect(calls).toEqual(["uninstall:haze-launch", "install:needs-a-pick"]);
+    expect(installedTrees).toEqual([red]);
   });
 
   it("keeps the picks while the profile cannot be read", async () => {

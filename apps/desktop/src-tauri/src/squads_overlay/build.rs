@@ -9,6 +9,7 @@ use source2_model::vpk_extract::VpkArchive;
 
 use super::SquadsOverlayRefusal;
 use crate::errors::Error;
+use crate::mod_manager::file_tree::is_plain_vpk_name;
 
 /// What draws or voices a hero; never scripts, vdata or the rest of panorama.
 /// Hero and ability icons that heroes.vdata and abilities.vdata name stay as
@@ -299,6 +300,76 @@ pub(super) fn build_overlay(
   let _ = std::fs::remove_dir_all(&tree);
   verify_map_entries(&map, &map_entries, &output)?;
   Ok(output)
+}
+
+/// The `maps/ui` folders whose VPKs the game opens by name for a hero scene:
+/// Select Hero, the loading screen and the post-game screen.
+pub(super) const UI_SCENE_DIRS: [&str; 2] = ["hero_prefabs", "hero_postgame_portrait"];
+
+/// The hero scenes one overlay may write together; a scene that would go over
+/// is left out, not the pick.
+pub(super) const MAX_SCENE_BYTES: u64 = 64 << 20;
+
+/// `maps/ui/<dir>/<name>.vpk` as `<dir>/<name>.vpk`, for a plain VPK name.
+fn ui_scene(key: &str) -> Option<PathBuf> {
+  let (dir, name) = key.strip_prefix("maps/ui/")?.split_once('/')?;
+  (UI_SCENE_DIRS.contains(&dir) && is_plain_vpk_name(name)).then(|| Path::new(dir).join(name))
+}
+
+/// The hero scene VPKs the picks ship, relative to `maps/ui`, each with the
+/// skin VPK and entry it is read from: within a pick the first VPK wins, and
+/// two picks shipping one scene are refused.
+///
+/// A launch-mounted pak is searched before the addons folder, so a scene a
+/// `hidden` pak ships would never show and is left out.
+pub(super) fn plan_scenes(
+  (skins, hidden): (&[Vec<PathBuf>], &[PathBuf]),
+  max_bytes: u64,
+) -> Result<BTreeMap<PathBuf, (PathBuf, String)>, BuildError> {
+  let mut mounted = HashSet::new();
+  for pak in hidden {
+    mounted.extend(
+      open(pak)?
+        .list_entries()
+        .iter()
+        .filter_map(|entry| ui_scene(&entry_key(entry))),
+    );
+  }
+  let mut plan = BTreeMap::new();
+  let mut bytes = 0u64;
+  for pick in skins {
+    let mut pick_scenes = HashSet::new();
+    for skin in pick {
+      let archive = open(skin)?;
+      for entry in archive.list_entries() {
+        let Some(scene) = ui_scene(&entry_key(&entry)) else {
+          continue;
+        };
+        if !pick_scenes.insert(scene.clone()) {
+          continue;
+        }
+        if plan.contains_key(&scene) {
+          return Err(BuildError::Refused(SquadsOverlayRefusal::SkinCollision {
+            path: entry_key(&entry),
+          }));
+        }
+        if mounted.contains(&scene) {
+          continue;
+        }
+        let size = archive.entry_size(&entry).unwrap_or(0);
+        if bytes + size > max_bytes {
+          log::info!(
+            "Squads overlay leaves out hero scene {} ({size} bytes): over the size cap",
+            scene.display()
+          );
+          continue;
+        }
+        bytes += size;
+        plan.insert(scene, (skin.clone(), entry));
+      }
+    }
+  }
+  Ok(plan)
 }
 
 /// `pack_directory` lowercases paths and rejects extension-less files, so every

@@ -4833,7 +4833,7 @@
       "hotSwapConfirmDescription": "New skins are added to a copy of a game file that the game reads at the start of each match. This was only tried in private matches, never in matchmaking. Valve can check game files remotely, so a penalty from the game can't be ruled out. If the game updates while this app is closed, the copy can be out of date until the app starts again. It's removed when the game closes, before every launch and when you turn this off.",
       "hotSwapConfirmAction": "Turn on",
       "hotSwapMatchmakingGuard": "Pause while matchmaking (recommended)",
-      "hotSwapMatchmakingGuardDescription": "New skins come off as soon as you start matchmaking and stay off until you're back in the hideout after that match. Private and bot matches are not affected. This reads the game's console log: keep \"Automatically add -condebug when needed\" on in Settings, or add -condebug to the game's launch options.",
+      "hotSwapMatchmakingGuardDescription": "New skins come off as soon as you start matchmaking and stay off until you're back in the hideout after that match. Skins swap in custom and private lobbies. Games found through the matchmaking queue, bots included, use the skins you launched with. This reads the game's console log: keep \"Automatically add -condebug when needed\" on in Settings, or add -condebug to the game's launch options.",
       "hotSwapStatus": {
         "gameClosed": "Works while the game is running.",
         "waiting": "Waiting for a new skin.",
@@ -4888,8 +4888,14 @@
     "installed": "Installed",
     "wearing": "Wearing now",
     "fromNextMatch": "From your next match",
-    "unavailable": "Can't change mid-game. Put it on in My Mods once the game is closed.",
-    "unavailableNow": "Can't go on from here. Put it on in My Mods.",
+    "unavailable": {
+      "chooseVersion_one": "This skin needs a version picked before you can wear it.",
+      "chooseVersion_other": "This skin comes in {{count}} versions. Choose one to wear it.",
+      "chooseVersionAction": "Choose version",
+      "criticalPaths": "This mod changes game files that only load when the game starts. Put it on in My Mods once the game is closed.",
+      "criticalPathsNow": "This mod changes core game files, so it can't go on from here. Put it on in My Mods, which warns you first.",
+      "missing": "Its files aren't ready to use. Download it again from My Mods."
+    },
     "checking": "Checking its files...",
     "status": {
       "applying": "Putting it on...",

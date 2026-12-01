@@ -344,6 +344,7 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
                       onPick={() =>
                         pick.mutate({ hero, remoteId: card.remoteId, mode })
                       }
+                      onVersionChosen={() => sources.refetch()}
                     />
                   ))}
               </div>

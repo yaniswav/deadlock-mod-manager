@@ -9,19 +9,23 @@ type ChooseSharedVariantButtonProps = {
   remoteId: string;
   modName: string;
   tree: ModFileTree;
+  label?: string;
+  onChosen?: () => void;
 };
 
 export const ChooseSharedVariantButton = ({
   remoteId,
   modName,
   tree,
+  label,
+  onChosen,
 }: ChooseSharedVariantButtonProps) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button onClick={() => setOpen(true)} size='sm' variant='ghost'>
-        {t("squads.member.chooseVariant")}
+        {label ?? t("squads.member.chooseVariant")}
       </Button>
       <FileSelectorDialog
         fileTree={tree}
@@ -31,6 +35,7 @@ export const ChooseSharedVariantButton = ({
         onConfirm={(chosen) => {
           setOpen(false);
           chooseSharedVariant(remoteId, chosen);
+          onChosen?.();
         }}
         onOpenChange={setOpen}
       />

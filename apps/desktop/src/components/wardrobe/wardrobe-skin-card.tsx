@@ -2,6 +2,7 @@ import { Check, Clock } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
 import { NSFWBlur } from "@/components/mod-browsing/nsfw-blur";
 import { DefaultSkinCard } from "@/components/skins/default-skin-card";
+import { ChooseSharedVariantButton } from "@/components/squads/choose-shared-variant-button";
 import {
   type SkinCardLook,
   SkinCardShell,
@@ -66,6 +67,8 @@ interface WardrobeSkinCardProps {
   /** A pick for this hero is still going on. */
   busy: boolean;
   onPick: () => void;
+  /** A version was chosen for a skin that needed one, so its files are checked again. */
+  onVersionChosen: () => void;
 }
 
 type CardProps = SkinCardState & SkinCardLook & { onWear: () => void };
@@ -77,6 +80,7 @@ export const WardrobeSkinCard = ({
   mode,
   busy,
   onPick,
+  onVersionChosen,
 }: WardrobeSkinCardProps) => {
   const state: CardProps = {
     mode: "wear",
@@ -93,10 +97,10 @@ export const WardrobeSkinCard = ({
     <OwnSkinCard
       {...state}
       availability={card.availability}
+      gameClosed={mode === "now"}
       mod={mod}
-      unavailableText={
-        mode === "now" ? "wardrobe.unavailableNow" : "wardrobe.unavailable"
-      }
+      onVersionChosen={onVersionChosen}
+      unavailable={card.unavailable}
     />
   ) : (
     <DefaultSkinCard {...state} hero={hero} />
@@ -106,13 +110,17 @@ export const WardrobeSkinCard = ({
 type OwnSkinCardProps = CardProps & {
   mod: WardrobeSkin;
   availability: WardrobeCard["availability"];
-  unavailableText: "wardrobe.unavailable" | "wardrobe.unavailableNow";
+  unavailable: WardrobeCard["unavailable"];
+  gameClosed: boolean;
+  onVersionChosen: () => void;
 };
 
 const OwnSkinCard = ({
   mod,
   availability,
-  unavailableText,
+  unavailable,
+  gameClosed,
+  onVersionChosen,
   ...state
 }: OwnSkinCardProps) => {
   const { t } = useTranslation();
@@ -153,15 +161,34 @@ const OwnSkinCard = ({
           className={cn(
             "text-xs",
             availability === "unavailable"
-              ? "line-clamp-2 text-amber-600 dark:text-amber-400"
+              ? "text-amber-600 dark:text-amber-400"
               : "truncate text-muted-foreground",
           )}>
-          {availability === "unavailable"
-            ? t(unavailableText)
-            : availability === "checking"
-              ? t("wardrobe.checking")
-              : mod.author}
+          {unavailable?.reason === "chooseVersion"
+            ? t("wardrobe.unavailable.chooseVersion", {
+                count: unavailable.tree.files.length,
+              })
+            : unavailable?.reason === "criticalPaths"
+              ? t(
+                  gameClosed
+                    ? "wardrobe.unavailable.criticalPathsNow"
+                    : "wardrobe.unavailable.criticalPaths",
+                )
+              : availability === "unavailable"
+                ? t("wardrobe.unavailable.missing")
+                : availability === "checking"
+                  ? t("wardrobe.checking")
+                  : mod.author}
         </div>
+        {unavailable?.reason === "chooseVersion" && (
+          <ChooseSharedVariantButton
+            label={t("wardrobe.unavailable.chooseVersionAction")}
+            modName={mod.name}
+            onChosen={onVersionChosen}
+            remoteId={mod.remoteId}
+            tree={unavailable.tree}
+          />
+        )}
       </div>
     </SkinCardShell>
   );

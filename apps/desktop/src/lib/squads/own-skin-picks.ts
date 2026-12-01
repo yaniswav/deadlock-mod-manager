@@ -14,7 +14,12 @@ import type { OwnSkinPick } from "@/lib/store/slices/sync-server";
 import { getProfileVpkSnapshot, isGameRunning } from "@/lib/tauri-commands";
 import type { LocalMod } from "@/types/mods";
 import type { ProfileId } from "@/types/profiles";
-import { changingFiles, settleProposal, useSquadProposals } from "./reception";
+import {
+  changingFiles,
+  receptionSession,
+  settleProposal,
+  useSquadProposals,
+} from "./reception";
 import { activeSkinsByHero } from "./reception-input";
 import { dismissedKey } from "./reconcile";
 import type { SquadMemberState } from "./reconcile.types";
@@ -126,7 +131,14 @@ const putBack = async (
   const snapshot = readSnapshot(profile.folder);
   for (const { remoteId } of removed) {
     const mod = findMod(remoteId);
-    const tree = mod && (await silentFileTreeOrDisabled(mod, await snapshot));
+    const tree =
+      mod &&
+      (await silentFileTreeOrDisabled(
+        mod,
+        await snapshot,
+        undefined,
+        receptionSession.chosen.get(remoteId),
+      ));
     if (!mod || !tree || !onProfile()) continue;
     await swap.installMod(mod, tree, ANALYTICS, profile);
   }
@@ -178,7 +190,14 @@ export const applyOwnSkinPicks = async (
       drop(pick);
       continue;
     }
-    const tree = target && (await silentFileTreeOrDisabled(target, snapshot));
+    const tree =
+      target &&
+      (await silentFileTreeOrDisabled(
+        target,
+        snapshot,
+        undefined,
+        receptionSession.chosen.get(target.remoteId),
+      ));
     const { localMods } = usePersistedStore.getState();
     const active = (activeSkinsByHero(localMods).get(heroKey) ?? []).flatMap(
       (id) => findMod(id) ?? [],

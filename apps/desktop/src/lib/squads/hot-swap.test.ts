@@ -5,7 +5,7 @@ import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
 import type { SquadsSwappableSkin } from "@/types/generated/SquadsSwappableSkin";
 import { ModCategory } from "@/lib/constants";
 import type { OwnSkinPick } from "@/lib/store/slices/sync-server";
-import { type LocalMod, ModStatus } from "@/types/mods";
+import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
 import { createProfileId, type ProfileVpkSnapshot } from "@/types/profiles";
 import type { HotSwapSkin } from "./hot-swap-skins";
 
@@ -28,6 +28,17 @@ let silentTree: { files: { name: string; is_selected: boolean }[] } | null =
   null;
 let snapshotFails = false;
 let guardOn = true;
+const VARIANTS = {
+  files: ["red_dir.vpk", "blue_dir.vpk"].map((name) => ({
+    name,
+    path: name,
+    size: 1,
+    is_selected: true,
+    archive_name: "mina.zip",
+  })),
+  total_files: 2,
+  has_multiple_files: true,
+};
 let matchmaking: MatchmakingGuard | "unreadable" = "idle";
 
 mock.module("@/lib/store", () => ({
@@ -52,6 +63,16 @@ mock.module("@/lib/store", () => ({
           status: ModStatus.Installed,
         },
         { remoteId: "off-skin", status: ModStatus.Downloaded },
+        {
+          remoteId: "critical",
+          status: ModStatus.Downloaded,
+          usesCriticalPaths: true,
+        },
+        {
+          remoteId: "variants",
+          status: ModStatus.Downloaded,
+          installedFileTree: VARIANTS,
+        },
       ],
     }),
   },
@@ -101,10 +122,18 @@ mock.module("@/hooks/use-unattended-mod-swap", () => ({
   silentFileTreeOrDisabled: async (
     _mod: LocalMod,
     snapshot: ProfileVpkSnapshot | undefined,
-  ) => (snapshot ? silentTree : null),
+    _friend: object | undefined,
+    chosen?: ModFileTree,
+  ) => (snapshot ? (chosen ?? silentTree) : null),
 }));
+mock.module("@/lib/mods/read-mod-file-tree", () => ({
+  readModFileTree: async () => {
+    throw new Error("cleaned up");
+  },
+}));
+const chosen = new Map<string, ModFileTree>();
 mock.module("./reception", () => ({
-  receptionSession: { chosen: new Map() },
+  receptionSession: { chosen },
 }));
 mock.module("@/lib/tauri-commands", () => ({
   getProfileVpkSnapshot: async () => {
@@ -672,9 +701,22 @@ describe("swappableOwnSkins", () => {
     expect({ queried, sources: [...(sources ?? [])] }).toEqual({
       queried: [["a"]],
       sources: [
-        ["a", "mounted"],
-        ["not-in-library", "unavailable"],
+        ["a", { source: "mounted" }],
+        ["not-in-library", { source: "unavailable", reason: "missing" }],
       ],
+    });
+  });
+
+  it("reads a skin with several versions once the user chose one", async () => {
+    queried.length = 0;
+    chosen.set("variants", VARIANTS);
+
+    const sources = await swappableOwnSkins(["variants"]);
+    chosen.clear();
+
+    expect({ queried, sources: [...(sources ?? [])] }).toEqual({
+      queried: [["variants"]],
+      sources: [["variants", { source: "mounted" }]],
     });
   });
 
@@ -691,14 +733,29 @@ describe("ownSkinSourcesWhileClosed", () => {
     const sources = (ids: string[]) =>
       ownSkinSourcesWhileClosed(ids).then((found) => [...found]);
 
-    expect(await sources(["a", "off-skin", "not-in-library"])).toEqual([
-      ["a", "mounted"],
-      ["off-skin", "unavailable"],
-      ["not-in-library", "unavailable"],
+    expect(
+      await sources([
+        "a",
+        "off-skin",
+        "not-in-library",
+        "critical",
+        "variants",
+      ]),
+    ).toEqual([
+      ["a", { source: "mounted" }],
+      ["off-skin", { source: "unavailable", reason: "missing" }],
+      ["not-in-library", { source: "unavailable", reason: "missing" }],
+      ["critical", { source: "unavailable", reason: "criticalPaths" }],
+      [
+        "variants",
+        { source: "unavailable", reason: "chooseVersion", tree: VARIANTS },
+      ],
     ]);
 
     silentTree = { files: [{ name: "pak01_dir.vpk", is_selected: true }] };
-    expect(await sources(["off-skin"])).toEqual([["off-skin", "profile"]]);
+    expect(await sources(["off-skin"])).toEqual([
+      ["off-skin", { source: "profile" }],
+    ]);
     silentTree = null;
   });
 });
