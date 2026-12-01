@@ -122,7 +122,16 @@ fn split_entry_path(relative: &Path) -> Result<(String, String, String)> {
 
 fn build_tree(root: &Path, files: Vec<PathBuf>) -> Result<(Tree, Vec<u8>)> {
     let mut tree = Tree::new();
-    let mut data = Vec::new();
+    // Sized up front: doubling a map-sized buffer would hold two copies while it grows.
+    let mut total = 0u64;
+    for relative in &files {
+        total = total.saturating_add(fs::metadata(root.join(relative))?.len());
+    }
+    let capacity = u32::try_from(total)
+        .ok()
+        .and_then(|total| usize::try_from(total).ok())
+        .ok_or_else(|| VpkManagerError::Vpk("VPK data section is too large".to_string()))?;
+    let mut data = Vec::with_capacity(capacity);
 
     for relative in files {
         let source_path = root.join(&relative);
