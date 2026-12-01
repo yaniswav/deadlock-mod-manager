@@ -60,7 +60,9 @@ const WORK_PREFIX: &str = "build-";
 /// A built overlay waiting for its destination, beside the build folders.
 const PENDING_PREFIX: &str = "pending-";
 /// Bump when the build changes, so existing overlays are rebuilt.
-const BUILD_VERSION: u32 = 4;
+const BUILD_VERSION: u32 = 5;
+/// The HUD script looks for portraits in `g0` to `g63`.
+const GENERATIONS: u8 = 64;
 
 /// One overlay operation at a time: the reception poll, launch and the
 /// settings toggle can all reach these files.
@@ -267,6 +269,13 @@ struct Record {
   /// yet. Cleared by every removal.
   #[serde(default)]
   pending: BTreeMap<String, BuiltOverlay>,
+  /// The `g<N>` folder of both maps' hero portraits; the next one once the
+  /// shown or hidden VPKs change, so the HUD does not show images it cached.
+  #[serde(default)]
+  generation: u8,
+  /// The `content_key` that `generation` was taken for.
+  #[serde(default)]
+  generation_content: String,
 }
 
 impl Record {
@@ -671,15 +680,14 @@ fn downloaded_vpks(addons: &Path, skin: &SquadsOverlaySkin) -> Result<Vec<PathBu
   Ok(paths)
 }
 
-fn fingerprint(
+/// What the shown and hidden VPKs add to an overlay, whichever its map.
+fn content_key(
   record: &mut Record,
-  map: SquadsOverlayMap,
-  original_sha256: &str,
   (shown, hidden): (&[Vec<PathBuf>], &[PathBuf]),
   vanilla: &Path,
 ) -> Result<String, Error> {
   let mut hasher = Sha256::new();
-  hasher.update(format!("{BUILD_VERSION}\n{map:?}\n{original_sha256}\n"));
+  hasher.update(format!("{BUILD_VERSION}\n"));
   // In order: within a pick, the first VPK wins a shared path.
   for pick in shown {
     let mut hashes = Vec::new();
@@ -704,6 +712,19 @@ fn fingerprint(
     hasher.update(format!("vanilla:{identity:?}\n"));
   }
   Ok(format!("{:x}", hasher.finalize()))
+}
+
+fn fingerprint(
+  map: SquadsOverlayMap,
+  original_sha256: &str,
+  content_key: &str,
+  generation: u8,
+) -> String {
+  let mut hasher = Sha256::new();
+  hasher.update(format!(
+    "{map:?}\n{original_sha256}\n{content_key}\n{generation}\n"
+  ));
+  format!("{:x}", hasher.finalize())
 }
 
 /// About the size of the built overlay: the map plus what skins and the base
@@ -863,7 +884,18 @@ fn apply_with_record(
     Err(reason) => return Ok(SquadsOverlayOutcome::Refused { reason }),
   };
   let vanilla = vanilla_pak(game_path);
-  let fingerprint = fingerprint(record, map, &original_sha256, (&shown, &hidden), &vanilla)?;
+  let content = content_key(record, (&shown, &hidden), &vanilla)?;
+  if record.generation_content != content {
+    record.generation = (record.generation + 1) % GENERATIONS;
+    record.generation_content = content;
+  }
+  let generation = record.generation;
+  let fingerprint = fingerprint(
+    map,
+    &original_sha256,
+    &record.generation_content,
+    generation,
+  );
   let name = map.file_name().to_string();
   let pending = pending_path(record_path, map);
   if let Some(Some(built)) = record.overlays.get(destination)
@@ -921,6 +953,7 @@ fn apply_with_record(
         &vanilla,
         work.path(),
         build::MAX_SKIN_BYTES,
+        generation,
       ) {
         Ok(output) => output,
         Err(BuildError::Refused(reason)) => {
