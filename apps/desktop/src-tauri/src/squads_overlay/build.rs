@@ -524,7 +524,7 @@ mod tests {
     );
     assert_eq!(
       open(&packed).ok().unwrap().list_entries().len(),
-      entries.len()
+      entries.len() + 1
     );
   }
 

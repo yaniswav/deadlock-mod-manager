@@ -1033,7 +1033,8 @@ fn apply_with_record(
   if let Some(Some(built)) = record.overlays.get(destination)
     && built.fingerprint == fingerprint
     && fs::metadata(destination).is_ok_and(|metadata| metadata.len() == built.size)
-    && build::has_marker(destination)
+    // The game may hold its loaded overlay without read sharing: then it is the one installed.
+    && (build::has_marker(destination) || in_use(destination))
   {
     // A pick taken back before its build could go in.
     if record.pending.remove(&name).is_some() {

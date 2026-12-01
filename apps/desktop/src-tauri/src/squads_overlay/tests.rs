@@ -2340,3 +2340,23 @@ fn a_build_failing_on_a_locked_skin_is_not_remembered() {
   drop(locked);
   assert_eq!(hideout().unwrap(), SquadsOverlayOutcome::Applied);
 }
+
+#[cfg(windows)]
+#[test]
+fn an_overlay_the_game_holds_without_sharing_stays_unchanged() {
+  use std::os::windows::fs::OpenOptionsExt;
+
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  fixture.apply(None, std::slice::from_ref(&skin));
+  let held = fs::OpenOptions::new()
+    .read(true)
+    .share_mode(0)
+    .open(fixture.overlay(None))
+    .unwrap();
+  assert_eq!(
+    fixture.apply(None, &[skin]),
+    SquadsOverlayOutcome::Unchanged
+  );
+  drop(held);
+}
