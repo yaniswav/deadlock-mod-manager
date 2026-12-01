@@ -147,7 +147,7 @@ export const createApp = ({
           }
           if (
             !isAdmissionRoute(c.req.method, c.req.path) &&
-            !belongsToSquad(db, steamId)
+            !belongsToSquad(db, steamId, now)
           ) {
             throw new ForbiddenError(
               "Join a squad with an invite code to use this server",
@@ -179,7 +179,7 @@ export const createApp = ({
         // An account the server keeps out has no switch to hide itself, so it is never reported.
         (steamId) =>
           isFullyAdmitted(steamId) ||
-          (accessMode === "closed" && belongsToSquad(db, steamId)),
+          (accessMode === "closed" && belongsToSquad(db, steamId, clock())),
       ),
     )
     .route(INVITATIONS_PATH, createInvitationRoutes(db, clock))

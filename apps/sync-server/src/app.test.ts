@@ -61,11 +61,12 @@ type RequestBody =
 const setup = (accessMode: "strict" | "closed" | "open" = "closed") => {
   let time = START;
   const db = openDatabase(":memory:");
+  const allowedSteamIds = new Set([ALICE, BOB, CAROL]);
   const app = createApp({
     db,
     publicUrl: "https://sync.example.com",
     accessMode,
-    allowedSteamIds: new Set([ALICE, BOB, CAROL]),
+    allowedSteamIds,
     resolveSteamId: async (c) => c.req.header("x-steam-id") ?? null,
     resolveClientIp: (c) => c.req.header("x-client-ip") ?? "127.0.0.1",
     verifySteamAssertion: async () => false,
@@ -171,6 +172,7 @@ const setup = (accessMode: "strict" | "closed" | "open" = "closed") => {
   return {
     db,
     app,
+    allowedSteamIds,
     advance,
     call,
     createSquad,
@@ -393,6 +395,37 @@ describe("loadout access", () => {
     expect((await join(CAROL, invite.code)).status).toBe(404);
   });
 
+  it("treats an expired squad the purge could not delete as gone", async () => {
+    const { db, advance, call, createSquad, join, squadsOf } = setup();
+    const { squad, invite } = await createSquad(ALICE, 1);
+    const inviteCode = (
+      await call(ALICE, "POST", `/v1/squads/${squad.id}/invites`, {
+        expiresInHours: 24,
+        maxUses: null,
+      })
+    ).status;
+    expect(inviteCode).toBe(201);
+    expect((await join(UNLISTED, invite.code)).status).toBe(200);
+
+    advance(2 * HOUR_MS);
+    db.run("PRAGMA query_only = ON");
+    expect(await squadsOf(ALICE)).toEqual([]);
+    expect((await call(UNLISTED, "GET", "/v1/squads")).status).toBe(403);
+    expect(
+      (
+        await call(ALICE, "PATCH", `/v1/squads/${squad.id}/me`, {
+          sharesSkins: false,
+        })
+      ).status,
+    ).toBe(404);
+    expect((await call(ALICE, "DELETE", `/v1/squads/${squad.id}`)).status).toBe(
+      404,
+    );
+    expect((await join(CAROL, invite.code)).status).toBe(404);
+    db.run("PRAGMA query_only = OFF");
+    expect(countRows(db, "squads")).toBe(1);
+  });
+
   it("removes access after a kick or a leave, and hands ownership to the oldest member", async () => {
     const { createSquad, join, squadsOf, call } = setup();
     const { squad, invite } = await createSquad(ALICE);
@@ -493,6 +526,26 @@ describe("invites", () => {
 
     advance(2 * HOUR_MS);
     expect((await join(BOB, code)).status).toBe(404);
+  });
+
+  it("lets an owner dropped from the allow-list keep the squad but invite no one", async () => {
+    const { allowedSteamIds, call, createSquad, inviteFriends, squadsOf } =
+      setup();
+    const { squad } = await createSquad(ALICE);
+    allowedSteamIds.delete(ALICE);
+
+    const newInvite = await call(
+      ALICE,
+      "POST",
+      `/v1/squads/${squad.id}/invites`,
+      {
+        expiresInHours: 24,
+        maxUses: null,
+      },
+    );
+    expect(newInvite.status).toBe(403);
+    expect((await inviteFriends(ALICE, squad.id, [BOB])).status).toBe(403);
+    expect((await squadsOf(ALICE)).map(({ id }) => id)).toEqual([squad.id]);
   });
 
   it("lets only the owner create invites", async () => {

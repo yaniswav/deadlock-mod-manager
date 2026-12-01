@@ -241,13 +241,20 @@ export const deleteExpired = (db: Database, now: number): void => {
   db.run("DELETE FROM squad_friend_invitations WHERE expires_at <= ?", [now]);
 };
 
-/** Counts expired squads until `deleteExpired` runs, so callers purge first. */
-export const belongsToSquad = (db: Database, steamId: string): boolean =>
+/** A squad past its expiry counts as gone even while `deleteExpired` cannot purge it. */
+const LIVE_SQUAD = "(s.expires_at IS NULL OR s.expires_at > $now)";
+
+export const belongsToSquad = (
+  db: Database,
+  steamId: string,
+  now: number,
+): boolean =>
   db
-    .query<{ steam_id: string }, [string]>(
-      "SELECT steam_id FROM squad_members WHERE steam_id = ? LIMIT 1",
+    .query<{ steam_id: string }, { steamId: string; now: number }>(
+      `SELECT m.steam_id FROM squad_members m JOIN squads s ON s.id = m.squad_id
+       WHERE m.steam_id = $steamId AND ${LIVE_SQUAD} LIMIT 1`,
     )
-    .get(steamId) !== null;
+    .get({ steamId, now }) !== null;
 
 const assertCanJoinAnotherSquad = (db: Database, steamId: string): void => {
   const row = db
@@ -343,14 +350,15 @@ const requireMembership = (
   db: Database,
   squadId: string,
   steamId: string,
+  now: number,
 ): SquadRow => {
   const squad = db
-    .query<SquadRow, [string, string]>(
+    .query<SquadRow, { squadId: string; steamId: string; now: number }>(
       `SELECT s.id, s.name, s.owner_steam_id, s.expires_at, s.created_at
        FROM squads s JOIN squad_members m ON m.squad_id = s.id
-       WHERE s.id = ? AND m.steam_id = ?`,
+       WHERE s.id = $squadId AND m.steam_id = $steamId AND ${LIVE_SQUAD}`,
     )
-    .get(squadId, steamId);
+    .get({ squadId, steamId, now });
   if (!squad) throw new NotFoundError("Squad not found");
   return squad;
 };
@@ -359,8 +367,9 @@ export const requireOwnership = (
   db: Database,
   squadId: string,
   steamId: string,
+  now: number,
 ): void => {
-  const squad = requireMembership(db, squadId, steamId);
+  const squad = requireMembership(db, squadId, steamId, now);
   if (squad.owner_steam_id !== steamId) {
     throw new ForbiddenError("Only the squad owner can do this");
   }
@@ -375,11 +384,12 @@ export const joinSquad = (
 ): string | null =>
   db.transaction(() => {
     const invite = db
-      .query<{ squad_id: string }, [string, number]>(
-        `SELECT squad_id FROM squad_invites
-         WHERE code_hash = ? AND expires_at > ? AND (max_uses IS NULL OR uses < max_uses)`,
+      .query<{ squad_id: string }, { codeHash: string; now: number }>(
+        `SELECT i.squad_id FROM squad_invites i JOIN squads s ON s.id = i.squad_id
+         WHERE i.code_hash = $codeHash AND i.expires_at > $now AND (i.max_uses IS NULL OR i.uses < i.max_uses)
+           AND ${LIVE_SQUAD}`,
       )
-      .get(codeHash, now);
+      .get({ codeHash, now });
     if (!invite) return null;
 
     deleteFriendInvitation(db, invite.squad_id, steamId);
@@ -412,9 +422,10 @@ export const leaveSquad = (
   squadId: string,
   steamId: string,
   canOwn: (steamId: string) => boolean,
+  now: number,
 ) =>
   db.transaction(() => {
-    const squad = requireMembership(db, squadId, steamId);
+    const squad = requireMembership(db, squadId, steamId, now);
     db.run("DELETE FROM squad_members WHERE squad_id = ? AND steam_id = ?", [
       squadId,
       steamId,
@@ -441,9 +452,14 @@ export const leaveSquad = (
     }
   })();
 
-export const deleteSquad = (db: Database, squadId: string, steamId: string) =>
+export const deleteSquad = (
+  db: Database,
+  squadId: string,
+  steamId: string,
+  now: number,
+) =>
   db.transaction(() => {
-    requireOwnership(db, squadId, steamId);
+    requireOwnership(db, squadId, steamId, now);
     db.run("DELETE FROM squads WHERE id = ?", [squadId]);
   })();
 
@@ -452,9 +468,10 @@ export const kickMember = (
   squadId: string,
   ownerSteamId: string,
   memberSteamId: string,
+  now: number,
 ) =>
   db.transaction(() => {
-    requireOwnership(db, squadId, ownerSteamId);
+    requireOwnership(db, squadId, ownerSteamId, now);
     if (memberSteamId === ownerSteamId) {
       throw new ValidationError("Leave the squad instead of kicking yourself");
     }
@@ -477,7 +494,7 @@ export const addSquadPick = (
   now: number,
 ): boolean =>
   db.transaction(() => {
-    requireMembership(db, squadId, steamId);
+    requireMembership(db, squadId, steamId, now);
     const exists = db
       .query<{ remote_id: string }, [string, string]>(
         "SELECT remote_id FROM squad_picks WHERE squad_id = ? AND remote_id = ?",
@@ -506,8 +523,9 @@ const requirePickManager = (
   squadId: string,
   steamId: string,
   remoteId: string,
+  now: number,
 ): void => {
-  const squad = requireMembership(db, squadId, steamId);
+  const squad = requireMembership(db, squadId, steamId, now);
   const pick = db
     .query<{ added_by: string }, [string, string]>(
       "SELECT added_by FROM squad_picks WHERE squad_id = ? AND remote_id = ?",
@@ -526,9 +544,10 @@ export const removeSquadPick = (
   squadId: string,
   steamId: string,
   remoteId: string,
+  now: number,
 ): void =>
   db.transaction(() => {
-    requirePickManager(db, squadId, steamId, remoteId);
+    requirePickManager(db, squadId, steamId, remoteId, now);
     db.run("DELETE FROM squad_picks WHERE squad_id = ? AND remote_id = ?", [
       squadId,
       remoteId,
@@ -541,9 +560,10 @@ export const updateSquadPickNote = (
   steamId: string,
   remoteId: string,
   { note }: UpdateSquadPickInput,
+  now: number,
 ): void =>
   db.transaction(() => {
-    requirePickManager(db, squadId, steamId, remoteId);
+    requirePickManager(db, squadId, steamId, remoteId, now);
     db.run(
       "UPDATE squad_picks SET note = ? WHERE squad_id = ? AND remote_id = ?",
       [note || null, squadId, remoteId],
@@ -562,7 +582,7 @@ export const setPickUses = (
   now: number,
 ): void =>
   db.transaction(() => {
-    requireMembership(db, squadId, steamId);
+    requireMembership(db, squadId, steamId, now);
     db.run("DELETE FROM squad_pick_users WHERE squad_id = ? AND steam_id = ?", [
       squadId,
       steamId,
@@ -592,7 +612,7 @@ export const inviteFriends = (
   now: number,
 ): void =>
   db.transaction(() => {
-    requireOwnership(db, squadId, ownerSteamId);
+    requireOwnership(db, squadId, ownerSteamId, now);
     db.run(
       "DELETE FROM squad_friend_invitations WHERE squad_id = ? AND expires_at <= ?",
       [squadId, now],
@@ -644,7 +664,7 @@ export const revokeFriendInvitation = (
   now: number,
 ): void =>
   db.transaction(() => {
-    requireOwnership(db, squadId, ownerSteamId);
+    requireOwnership(db, squadId, ownerSteamId, now);
     db.run(
       "DELETE FROM squad_friend_invitations WHERE squad_id = ? AND invitee_steam_id = ? AND declined_at IS NULL",
       [squadId, inviteeSteamId],
@@ -669,6 +689,7 @@ export const listIncomingInvitations = (
        JOIN squads s ON s.id = i.squad_id
        LEFT JOIN users u ON u.steam_id = i.inviter_steam_id
        WHERE i.invitee_steam_id = ?1 AND i.declined_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > ?2
+         AND (s.expires_at IS NULL OR s.expires_at > ?2)
          AND NOT EXISTS (SELECT 1 FROM squad_members m WHERE m.squad_id = i.squad_id AND m.steam_id = ?1)
        ORDER BY i.created_at, i.squad_id
        LIMIT ${MAX_INCOMING_INVITATIONS}`,
@@ -698,11 +719,15 @@ export const acceptFriendInvitation = (
       .get(squadId, steamId);
     if (!alreadyMember) {
       const invitation = db
-        .query<{ squad_id: string }, [string, string, number]>(
-          `SELECT squad_id FROM squad_friend_invitations
-           WHERE squad_id = ? AND invitee_steam_id = ? AND declined_at IS NULL AND revoked_at IS NULL AND expires_at > ?`,
+        .query<
+          { squad_id: string },
+          { squadId: string; steamId: string; now: number }
+        >(
+          `SELECT i.squad_id FROM squad_friend_invitations i JOIN squads s ON s.id = i.squad_id
+           WHERE i.squad_id = $squadId AND i.invitee_steam_id = $steamId AND i.declined_at IS NULL
+             AND i.revoked_at IS NULL AND i.expires_at > $now AND ${LIVE_SQUAD}`,
         )
-        .get(squadId, steamId, now);
+        .get({ squadId, steamId, now });
       if (!invitation) throw new NotFoundError("Invitation not found");
       assertSquadHasRoom(db, squadId);
       assertCanJoinAnotherSquad(db, steamId);
@@ -728,9 +753,10 @@ export const setSharesSkins = (
   squadId: string,
   steamId: string,
   sharesSkins: boolean,
+  now: number,
 ): void =>
   db.transaction(() => {
-    requireMembership(db, squadId, steamId);
+    requireMembership(db, squadId, steamId, now);
     db.run(
       "UPDATE squad_members SET shares_skins = ? WHERE squad_id = ? AND steam_id = ?",
       [sharesSkins ? 1 : 0, squadId, steamId],
@@ -773,13 +799,13 @@ export const listSquads = (
 ): Squad[] => {
   const params = { steamId, squadId: onlySquadId };
   const squads = db
-    .query<SquadRow, typeof params>(
+    .query<SquadRow, typeof params & { now: number }>(
       `SELECT s.id, s.name, s.owner_steam_id, s.expires_at, s.created_at
        FROM squads s JOIN squad_members me ON me.squad_id = s.id AND me.steam_id = $steamId
-       WHERE $squadId IS NULL OR s.id = $squadId
+       WHERE ($squadId IS NULL OR s.id = $squadId) AND ${LIVE_SQUAD}
        ORDER BY s.created_at, s.id`,
     )
-    .all(params);
+    .all({ ...params, now });
   const members = Map.groupBy(
     db
       .query<MemberRow, typeof params>(
