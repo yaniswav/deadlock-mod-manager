@@ -18,9 +18,12 @@ import {
   ownSkinSourcesWhileClosed,
   swappableOwnSkins,
   useHotSwapStatus,
+  useOverlayPicks,
 } from "@/lib/squads/hot-swap";
+import { getSquadsOverlayStatus } from "@/lib/squads/next-match-commands";
 import { requestReception } from "@/lib/squads/reception";
 import {
+  loadedLook,
   type PickStatus,
   pickApplyProblem,
   pickNowOutcome,
@@ -40,6 +43,9 @@ import { WardrobeSkinCard } from "./wardrobe-skin-card";
 import { WardrobeStage } from "./wardrobe-stage";
 
 type HeroPick = { hero: string; remoteId: string | null; mode: WardrobeMode };
+
+/** How often the open wardrobe asks whether the game has loaded a pick. */
+const LOADED_POLL_MS = 5_000;
 
 const NO_HIDDEN: ReadonlySet<string> = new Set();
 
@@ -65,6 +71,7 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
     (state) => state.updateModsFilters,
   );
   const hotSwapStatus = useHotSwapStatus((state) => state.status);
+  const overlayPicks = useOverlayPicks((state) => state.picks);
   const isHeroAvailable = useIsHeroAvailable();
   const askedHero = useWardrobeDialog((s) => s.hero);
   const [chosenHero, setChosenHero] = useState(askedHero);
@@ -105,6 +112,18 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
       ),
     [groups, visible, isHeroAvailable],
   );
+  const overlay = useQuery({
+    queryKey: ["squads-overlay-status"],
+    queryFn: getSquadsOverlayStatus,
+    enabled: mode === "nextMatch",
+    refetchInterval: LOADED_POLL_MS,
+    retry: false,
+    meta: { skipGlobalErrorHandler: true },
+  });
+  const loaded = useMemo(
+    () => (mode === "nextMatch" ? (overlay.data?.loadedByGame ?? []) : []),
+    [mode, overlay.data],
+  );
   const picks = useMemo(
     () =>
       new Map(
@@ -121,13 +140,18 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
           const group = groups.get(hero);
           const ids = group?.skins.map((mod) => mod.remoteId) ?? [];
           const installed = group?.activeSkins.map((mod) => mod.remoteId);
-          return wardrobeHeroState(ids, installed ?? [], undefined, remoteId)
-            .pending
+          return wardrobeHeroState(
+            ids,
+            installed ?? [],
+            undefined,
+            remoteId,
+            loadedLook(hero, remoteId, loaded, overlayPicks),
+          ).pending
             ? [hero]
             : [];
         }),
       ),
-    [picks, groups],
+    [picks, groups, loaded, overlayPicks],
   );
 
   const hero =
@@ -217,6 +241,7 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
     group?.activeSkins.map((mod) => mod.remoteId) ?? [],
     sources.data ?? undefined,
     picks.get(hero),
+    loadedLook(hero, picks.get(hero), loaded, overlayPicks),
   );
   const modById = new Map(skins.map((mod) => [mod.remoteId, mod]));
   const selectedId = state.cards.find((card) => card.selected)?.remoteId;
@@ -242,7 +267,9 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
           : null
       : state.pending
         ? pickStatus(hero, hotSwapStatus, applying)
-        : null;
+        : state.live
+          ? { kind: "live" }
+          : null;
   const hasVisibleSkin = skins.some((mod) => visible.has(mod.remoteId));
   // A hidden skin worn now still gets the grid, so Default can take it off.
   const wearsSkin = state.cards.some(
@@ -259,7 +286,7 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
   };
 
   return (
-    <div className='flex flex-col gap-5'>
+    <div className='flex flex-col gap-5 *:shrink-0'>
       <WardrobeHeroRail
         heroes={heroes}
         onSelect={setChosenHero}

@@ -35,6 +35,13 @@ const CardBadge = ({
       </span>
     );
   }
+  if (card.installed) {
+    return (
+      <span className='absolute top-2 left-2 z-10 flex h-[22px] items-center rounded-md bg-background/85 px-2 font-semibold text-[11px] text-muted-foreground'>
+        {t("wardrobe.installed")}
+      </span>
+    );
+  }
   if (!card.now) return null;
   return (
     <span

@@ -215,6 +215,9 @@ pub struct SquadsOverlayStatus {
   pub installed: bool,
   /// An installed overlay was built from a map the game no longer ships.
   pub stale: bool,
+  /// Maps whose overlay, as last written, the game holds open: it has loaded
+  /// it, since a held destination is never written.
+  pub loaded_by_game: Vec<SquadsOverlayMap>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1045,12 +1048,18 @@ fn status(game_path: &Path, record_path: &Path) -> Result<SquadsOverlayStatus, E
   let _lock = lock();
   let mut record = Record::load(record_path)?;
   let loaded = record.clone();
-  let (mut installed, mut stale) = (false, false);
+  let (mut installed, mut stale, mut loaded_by_game) = (false, false, Vec::new());
   for (path, built) in loaded.overlays.iter().filter(|(path, _)| path.is_file()) {
     installed = true;
     let Some(map) = SquadsOverlayMap::of_path(path) else {
       continue;
     };
+    if let Some(built) = built
+      && fs::metadata(path).is_ok_and(|metadata| metadata.len() == built.size)
+      && matches!(in_use(path), Ok(true))
+    {
+      loaded_by_game.push(map);
+    }
     let current = record.file_sha256(&original_map(game_path, map))?;
     stale |= built
       .as_ref()
@@ -1059,7 +1068,11 @@ fn status(game_path: &Path, record_path: &Path) -> Result<SquadsOverlayStatus, E
   if record != loaded {
     record.save(record_path)?;
   }
-  Ok(SquadsOverlayStatus { installed, stale })
+  Ok(SquadsOverlayStatus {
+    installed,
+    stale,
+    loaded_by_game,
+  })
 }
 
 fn record_path(app: &AppHandle) -> Result<PathBuf, Error> {

@@ -22,6 +22,7 @@ const ICONS = {
   waitsForClose: <Clock className='h-3.5 w-3.5' />,
   refused: <AlertTriangle className='h-3.5 w-3.5' />,
   failed: <AlertTriangle className='h-3.5 w-3.5' />,
+  live: <CheckCircle2 className='h-3.5 w-3.5' />,
 } satisfies Record<PickStatus["kind"], ReactNode>;
 
 export const pickStatusText = (t: TFunction, status: PickStatus) =>
@@ -49,7 +50,8 @@ export const WardrobePickStatus = ({ status }: { status: PickStatus }) => {
           "flex items-center gap-1.5 font-medium",
           (status.kind === "ready" ||
             status.kind === "readyHideoutLater" ||
-            status.kind === "applied") &&
+            status.kind === "applied" ||
+            status.kind === "live") &&
             "text-primary",
           (status.kind === "refused" || status.kind === "gameStarted") &&
             "text-amber-600 dark:text-amber-400",

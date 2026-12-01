@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { SquadsSkinSource } from "@/types/generated/SquadsSkinSource";
 import type { HotSwapStatus } from "./hot-swap";
 import {
+  loadedLook,
   pickApplyProblem,
   pickNowOutcome,
   pickStatus,
@@ -16,6 +17,7 @@ const badges = (state: ReturnType<typeof wardrobeHeroState>) =>
     (card) =>
       `${card.remoteId ?? "default"}:${[
         card.now && "now",
+        card.installed && "installed",
         card.selected && "selected",
         card.next && "next",
         card.availability !== "ready" && card.availability,
@@ -43,10 +45,32 @@ describe("wardrobeHeroes", () => {
   });
 });
 
+describe("loadedLook", () => {
+  const shown = {
+    start: new Map<string, string | null>([["Haze", "newer"]]),
+    dlHideout: new Map<string, string | null>([
+      ["Haze", "older"],
+      ["Vindicta", null],
+    ]),
+  };
+
+  it("reads only the maps the game has loaded, preferring the one with the pick", () => {
+    expect([
+      loadedLook("Haze", "newer", [], shown),
+      loadedLook("Haze", "older", ["start"], shown),
+      loadedLook("Haze", "older", ["start", "dlHideout"], shown),
+      loadedLook("Haze", undefined, ["start", "dlHideout"], shown),
+      loadedLook("Vindicta", null, ["dlHideout"], shown),
+      loadedLook("Vindicta", null, ["start"], shown),
+    ]).toEqual([undefined, "newer", "older", "newer", null, undefined]);
+  });
+});
+
 describe("wardrobeHeroState", () => {
   const sources = new Map<string, SquadsSkinSource>([
     ["launch", "mounted"],
     ["other", "profile"],
+    ["third", "profile"],
     ["broken", "unavailable"],
   ]);
 
@@ -101,6 +125,60 @@ describe("wardrobeHeroState", () => {
       false,
       ["default:selected,next", "launch:now"],
       true,
+    ]);
+  });
+
+  it("wears a pick the game has loaded now, and calls the launch skin installed", () => {
+    const state = wardrobeHeroState(
+      ["launch", "other"],
+      [],
+      sources,
+      "other",
+      "other",
+    );
+
+    expect({
+      pending: state.pending,
+      live: state.live,
+      badges: badges(state),
+    }).toEqual({
+      pending: false,
+      live: true,
+      badges: ["default:", "launch:installed", "other:now,selected"],
+    });
+  });
+
+  it("waits again on a newer pick while the loaded one is worn", () => {
+    const state = wardrobeHeroState(
+      ["launch", "other", "third"],
+      [],
+      sources,
+      "third",
+      "other",
+    );
+
+    expect({
+      pending: state.pending,
+      live: state.live,
+      badges: badges(state),
+    }).toEqual({
+      pending: true,
+      live: false,
+      badges: [
+        "default:",
+        "launch:installed",
+        "other:now",
+        "third:selected,next",
+      ],
+    });
+  });
+
+  it("wears the default look a loaded pick shows", () => {
+    const state = wardrobeHeroState(["launch"], [], sources, null, null);
+
+    expect([state.live, badges(state)]).toEqual([
+      true,
+      ["default:now,selected", "launch:installed"],
     ]);
   });
 
