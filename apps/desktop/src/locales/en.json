@@ -4809,7 +4809,7 @@
       "onlyWhenOnline": "Only from friends who are online",
       "onlyWhenOnlineDescription": "A friend's skins go on only while their app is open. When they go offline, your own skin comes back the next time you launch the game.",
       "downloadInBackground": "Download friends' skins in the background",
-      "downloadInBackgroundDescription": "Skins your friends share are downloaded as soon as they appear, except while the game is running, so they are ready when you want them. Nothing is put on until you say so, or automatically if you chose that. Uses disk space and bandwidth: turn it off on a metered connection.",
+      "downloadInBackgroundDescription": "Skins your friends share are downloaded as soon as they appear, so they are ready when you want them. While the game is running, they wait unless \"Change skins without restarting the game\" is on. Nothing is put on until you say so, or automatically if you chose that. Uses disk space and bandwidth: turn it off on a metered connection.",
       "hotSwap": "Change skins without restarting the game (experimental)",
       "hotSwapDescription": "While you play, a friend's new skin and the skins you pick for yourself in the Wardrobe apply from your next match instead of when you close the game. Your own picks stay after you close the game, and friends see them as soon as you pick. A friend's skin that still needs a download is downloaded while you play and shows from a later match once it's ready.",
       "hotSwapApplyNow": "Apply now",

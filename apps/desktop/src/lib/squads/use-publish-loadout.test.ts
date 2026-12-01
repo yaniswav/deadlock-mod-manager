@@ -189,6 +189,14 @@ describe("loadoutInput with a skin picked in game", () => {
   it("keeps publishing the pick through the swap at game close and after it is dropped", () => {
     const profileId = setUp(true);
     const state = usePersistedStore.getState();
+    useHotSwapStatus.setState({
+      status: { kind: "applied", heroes: ["Mina"], at: 1 },
+    });
+    expect(publishedSkins()).toEqual(["Mina=43"]);
+    useHotSwapStatus.setState({ status: { kind: "removing" } });
+    expect(publishedSkins()).toEqual(["Mina=43"]);
+    // A removal that worked at close clears the status before the swap.
+    useHotSwapStatus.setState({ status: null });
 
     state.setModStatus("42", ModStatus.Downloaded);
     expect(publishedSkins()).toEqual(["Mina=43"]);
