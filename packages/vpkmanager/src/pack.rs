@@ -219,10 +219,8 @@ pub fn pack_directory(source_dir: &Path, output_path: &Path) -> Result<usize> {
     let file_count = files.len();
     let (tree, data) = build_tree(source_dir, files)?;
     let directory_tree = build_directory_tree(tree);
-    let mut out = Vec::with_capacity(28 + directory_tree.len() + data.len());
-    write_header(&mut out, directory_tree.len(), data.len())?;
-    out.extend_from_slice(&directory_tree);
-    out.extend_from_slice(&data);
+    let mut header = Vec::with_capacity(28);
+    write_header(&mut header, directory_tree.len(), data.len())?;
 
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent)?;
@@ -232,8 +230,11 @@ pub fn pack_directory(source_dir: &Path, output_path: &Path) -> Result<usize> {
         fs::remove_file(&tmp_path)?;
     }
     {
+        // Written in parts: one copy of a map-sized data section is enough in memory.
         let mut file = fs::File::create(&tmp_path)?;
-        file.write_all(&out)?;
+        file.write_all(&header)?;
+        file.write_all(&directory_tree)?;
+        file.write_all(&data)?;
         file.sync_all()?;
     }
     if output_path.exists() {
