@@ -3,6 +3,7 @@ import { isDownloadInProgress } from "@/lib/download/status";
 import { groupModsByHero, type HeroSelectableMod } from "@/lib/mods/hero-mods";
 import {
   selectMemberReception,
+  selectReceptionAnswered,
   type SyncServerState,
 } from "@/lib/store/slices/sync-server";
 import { type LocalMod, ModStatus } from "@/types/mods";
@@ -104,6 +105,27 @@ export const squadMembers = (
       online: !settings.onlyWhenOnline || presence !== "offline",
       priorities,
     }));
+};
+
+/** Members whose offers may download before the user answers them: answered in every squad they share. */
+export const downloadAheadMembers = (
+  squads: readonly Squad[],
+  selfSteamId: string,
+  settings: ReceptionSettings,
+): Set<string> => {
+  const answered = new Set<string>();
+  const unanswered = new Set<string>();
+  for (const squad of squads) {
+    for (const { steamId } of squad.members) {
+      if (steamId === selfSteamId) continue;
+      if (selectReceptionAnswered(settings, squad.id, steamId)) {
+        answered.add(steamId);
+      } else {
+        unanswered.add(steamId);
+      }
+    }
+  }
+  return new Set([...answered].filter((steamId) => !unanswered.has(steamId)));
 };
 
 export type PublishedOffers = {

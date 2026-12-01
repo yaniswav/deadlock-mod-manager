@@ -133,6 +133,19 @@ export const selectMemberReception = (
   return askFirst && mode === "auto" ? "ask" : mode;
 };
 
+/** False until the user has answered the first-squad question and, in a squad joined through a stranger's invite, chosen for this member. */
+export const selectReceptionAnswered = (
+  state: Pick<
+    SyncServerState,
+    "memberReception" | "receptionDefault" | "askOnlySquads"
+  >,
+  squadId: string,
+  steamId: string,
+): boolean =>
+  state.receptionDefault !== null &&
+  (state.memberReception[memberReceptionKey(squadId, steamId)] !== undefined ||
+    !state.askOnlySquads.includes(squadId));
+
 /** Squad skins need the app to show NSFW and the user to have opted in for squads. */
 export const selectAllowNsfwFromSquads = (
   state: Pick<SyncServerState, "allowNsfwFromSquads"> & {

@@ -80,6 +80,7 @@ import {
 } from "./reception";
 import {
   activeSkinsByHero,
+  downloadAheadMembers,
   filesToDownload,
   friendSkinHeroes,
   friendSkinsToInstall,
@@ -207,6 +208,8 @@ type CycleContext = {
   profile: SwapProfile;
   catalog: ReadonlyMap<string, ModDto>;
   memberNames: ReadonlyMap<string, string>;
+  /** Members whose offers may download before an answer. */
+  downloadAhead: ReadonlySet<string>;
   proposals: SquadProposal[];
   plan: ReconciliationPlan;
   gameRunning: boolean;
@@ -506,7 +509,9 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       (gameRunning && !usePersistedStore.getState().hotSwapEnabled)
         ? null
         : download,
-    downloadAhead: usePersistedStore.getState().downloadInBackground,
+    downloadAhead: (memberId) =>
+      usePersistedStore.getState().downloadInBackground &&
+      context.downloadAhead.has(memberId),
     saveRecord: (record) => {
       usePersistedStore.getState().saveFriendSkinRecord(record);
       if (!record.swapPending) {
@@ -785,6 +790,9 @@ const planAndApply = async (
     profile: { id: profileId, folder: profileFolder },
     catalog,
     memberNames,
+    downloadAhead: signedIn
+      ? downloadAheadMembers(signedIn.squads, signedIn.steamId, state)
+      : new Set(),
     proposals: [],
     plan,
     gameRunning,
