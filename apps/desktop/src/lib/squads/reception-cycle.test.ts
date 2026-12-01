@@ -65,6 +65,11 @@ mock.module("./hot-swap", () => ({
     );
   },
 }));
+mock.module("./squads-hud-library", () => ({
+  cleanUpSquadsHud: async () => {
+    steps.push("clean up icon HUD");
+  },
+}));
 mock.module("./own-skin-picks", () => ({
   applyOwnSkinPicks: async (
     _swap: typeof swap,
@@ -91,6 +96,7 @@ describe("receptionCycle", () => {
     await receptionCycle("gameClosed", undefined, swap);
 
     expect(steps).toEqual([
+      "clean up icon HUD",
       "remove next-match skins",
       "own picks: may change files=true",
       "next match: running=false known=true blocked=false",
@@ -102,7 +108,7 @@ describe("receptionCycle", () => {
 
     await receptionCycle("gameClosed", undefined, swap);
 
-    expect(steps).toEqual(["remove next-match skins"]);
+    expect(steps).toEqual(["clean up icon HUD", "remove next-match skins"]);
   });
 
   it("leaves the picks for the next match while the game runs", async () => {
@@ -111,6 +117,7 @@ describe("receptionCycle", () => {
     await receptionCycle("change", undefined, swap);
 
     expect(steps).toEqual([
+      "clean up icon HUD",
       "next match: running=true known=true blocked=false",
     ]);
   });
@@ -122,6 +129,7 @@ describe("receptionCycle", () => {
     await receptionCycle("change", undefined, swap);
 
     expect(steps).toEqual([
+      "clean up icon HUD",
       "next match: running=true known=false blocked=true",
     ]);
   });

@@ -154,10 +154,12 @@ impl Fixture {
     self.try_apply(profile, skins, &hidden).unwrap()
   }
 
+  /// The overlay's entries but DMM's marker.
   fn entries(&self, profile: Option<&str>) -> Vec<String> {
     let mut entries = VpkArchive::open(&self.overlay(profile))
       .unwrap()
       .list_entries();
+    entries.retain(|entry| entry != build::MARKER);
     entries.sort();
     entries
   }
@@ -247,6 +249,7 @@ fn applies_only_cosmetic_files_with_the_map_intact() {
   assert_eq!(
     entries,
     [
+      build::MARKER,
       "maps/start/world.vwrld_c",
       "materials/heroes/hero/skin.vmat_c",
       "materials/map/floor.vmat_c",
@@ -459,11 +462,16 @@ fn removal_goes_on_past_a_path_it_cannot_remove() {
   let fixture = fixture();
   let skin = fixture.skin(Some("profile_a"), "100", HERO);
   fixture.apply(Some("profile_a"), &[skin]);
-  // Recorded and sorted first, but a folder: removing it fails.
+  // Recorded as DMM's and sorted first, but a folder: removing it fails.
   let blocked = fixture.overlay(None);
   fs::create_dir_all(&blocked).unwrap();
   let mut record = Record::load(&fixture.record).unwrap();
-  record.overlays.insert(blocked.clone(), None);
+  let built = BuiltOverlay {
+    original_sha256: String::new(),
+    fingerprint: String::new(),
+    size: fs::metadata(&blocked).unwrap().len(),
+  };
+  record.overlays.insert(blocked.clone(), Some(built));
   record.save(&fixture.record).unwrap();
 
   assert!(remove_all(&fixture.game, &fixture.record).is_err());
@@ -1955,13 +1963,33 @@ fn hiding_a_launch_skin_writes_no_scene() {
 }
 
 #[test]
-fn refuses_two_picks_shipping_the_same_scene() {
+fn two_picks_shipping_the_same_scene_still_get_the_map() {
   let fixture = fixture();
   let first = fixture.skin(None, "100", &[(MODEL, b"model"), (SCENE, b"first")]);
   let second = fixture.skin(None, "200", &[(SCENE, b"second")]);
   assert_eq!(
     fixture.apply(None, &[first, second]),
-    refused(SquadsOverlayRefusal::SkinCollision { path: SCENE.into() })
+    SquadsOverlayOutcome::Applied
+  );
+  assert!(!fixture.scene(None, "maps/ui").exists());
+  assert_eq!(fixture.entry(None, MODEL), b"model");
+  let collision = Ok(SquadsOverlayRefusal::SkinCollision { path: SCENE.into() });
+  assert!(matches!(
+    Record::load(&fixture.record).unwrap().failed_builds.get(SCENES),
+    Some((_, result)) if *result == collision
+  ));
+}
+
+#[test]
+fn a_scene_refusal_takes_out_the_scenes_written_before() {
+  let fixture = fixture();
+  let first = fixture.skin(None, "100", &[(MODEL, b"model"), (SCENE, b"first")]);
+  fixture.apply(None, std::slice::from_ref(&first));
+  assert!(fixture.scene(None, SCENE).exists());
+  let second = fixture.skin(None, "200", &[(SCENE, b"second")]);
+  assert_eq!(
+    fixture.apply(None, &[first, second]),
+    SquadsOverlayOutcome::Applied
   );
   assert!(!fixture.scene(None, "maps/ui").exists());
 }
@@ -2129,4 +2157,217 @@ fn scene_paths_are_the_two_scene_folders_only() {
   ] {
     assert!(!is_overlay_path(&fixture.game, &path), "{}", path.display());
   }
+}
+
+#[test]
+fn a_file_put_over_a_recorded_overlay_is_left_and_never_overwritten() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  fixture.apply(None, std::slice::from_ref(&skin));
+  let overlay = fixture.overlay(None);
+  pack(&overlay, MAP_FILES);
+  let foreign = fs::read(&overlay).unwrap();
+
+  assert_eq!(
+    fixture.apply(None, std::slice::from_ref(&skin)),
+    refused(SquadsOverlayRefusal::ForeignFile)
+  );
+  remove_all(&fixture.game, &fixture.record).unwrap();
+  assert_eq!(fs::read(&overlay).unwrap(), foreign);
+}
+
+#[test]
+fn a_file_put_over_a_recorded_scene_is_left() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", &[(SCENE, b"scene")]);
+  fixture.apply(None, &[skin]);
+  let scene = fixture.scene(None, SCENE);
+  fs::write(&scene, b"the user's").unwrap();
+
+  remove_all(&fixture.game, &fixture.record).unwrap();
+  assert_eq!(fs::read(&scene).unwrap(), b"the user's");
+}
+
+#[test]
+fn an_overlay_from_before_the_marker_is_still_removed() {
+  let fixture = fixture();
+  let overlay = fixture.overlay(None);
+  fs::create_dir_all(overlay.parent().unwrap()).unwrap();
+  fs::write(&overlay, b"unmarked").unwrap();
+  let scene = fixture.scene(None, SCENE);
+  fs::create_dir_all(scene.parent().unwrap()).unwrap();
+  fs::write(&scene, b"scene").unwrap();
+  // As BUILD_VERSION 8 wrote it: no marker, no scene hashes.
+  let record = serde_json::json!({
+    "overlays": {
+      overlay.to_str().unwrap(): {
+        "originalSha256": "",
+        "fingerprint": "",
+        "size": 8
+      }
+    },
+    "skinHashes": {},
+    "failedBuilds": {},
+    "pending": {},
+    "generation": 3,
+    "generationContent": "",
+    "scenes": [scene],
+    "scenesSynced": ""
+  });
+  fs::create_dir_all(fixture.record.parent().unwrap()).unwrap();
+  fs::write(&fixture.record, record.to_string()).unwrap();
+
+  assert_eq!(
+    remove_all(&fixture.game, &fixture.record).unwrap(),
+    SquadsOverlayOutcome::Removed
+  );
+  assert!(!overlay.exists() && !scene.exists());
+}
+
+#[test]
+fn an_unreadable_record_is_set_aside_and_marked_overlays_still_removed() {
+  let fixture = fixture();
+  let skin = fixture.skin(Some("profile_a"), "100", HERO);
+  fixture.apply(Some("profile_a"), &[skin]);
+  fs::write(&fixture.record, b"{ not json").unwrap();
+  let foreign = fixture.overlay(None);
+  pack(&foreign, MAP_FILES);
+
+  assert_eq!(
+    remove_all(&fixture.game, &fixture.record).unwrap(),
+    SquadsOverlayOutcome::Removed
+  );
+  assert!(!fixture.overlay(Some("profile_a")).exists());
+  assert!(foreign.exists());
+  let mut corrupt = fixture.record.clone().into_os_string();
+  corrupt.push(".corrupt");
+  assert_eq!(fs::read(corrupt).unwrap(), b"{ not json");
+}
+
+#[test]
+fn a_launch_while_the_game_runs_keeps_its_overlays() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  fixture.apply(None, &[skin]);
+
+  sweep_before_launch(&fixture.game, &fixture.record, true);
+  assert!(fixture.overlay(None).exists());
+  sweep_before_launch(&fixture.game, &fixture.record, false);
+  assert!(!fixture.overlay(None).exists());
+}
+
+#[test]
+fn a_launch_goes_on_past_an_unreadable_record() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  fixture.apply(None, &[skin]);
+  fs::write(&fixture.record, b"{ not json").unwrap();
+
+  sweep_before_launch(&fixture.game, &fixture.record, false);
+  assert!(!fixture.overlay(None).exists());
+}
+
+#[test]
+fn install_replaces_a_temp_file_left_behind() {
+  let temp = tempfile::tempdir().unwrap();
+  let built = temp.path().join("built.vpk");
+  fs::write(&built, b"overlay").unwrap();
+  let destination = temp.path().join("maps").join("start.vpk");
+  fs::create_dir_all(destination.parent().unwrap()).unwrap();
+  fs::write(destination.with_file_name(TEMP_FILE), b"stale").unwrap();
+
+  assert!(install(&built, &destination).unwrap());
+  assert_eq!(fs::read(&destination).unwrap(), b"overlay");
+  assert!(!destination.with_file_name(TEMP_FILE).exists());
+}
+
+#[test]
+fn removal_sweeps_scene_temp_files_a_crash_left() {
+  let fixture = fixture();
+  let stray = work_root(&fixture.record).join(format!("{WORK_PREFIX}scene.tmp"));
+  fs::create_dir_all(stray.parent().unwrap()).unwrap();
+  fs::write(&stray, b"scene").unwrap();
+
+  remove_all(&fixture.game, &fixture.record).unwrap();
+  assert!(!stray.exists());
+}
+
+#[test]
+fn only_io_failures_that_may_pass_are_transient() {
+  let io = |kind| Error::Io(std::io::Error::from(kind));
+  assert!(is_transient(&io(ErrorKind::StorageFull)));
+  assert!(is_transient(&io(ErrorKind::PermissionDenied)));
+  assert!(!is_transient(&io(ErrorKind::UnexpectedEof)));
+  assert!(!is_transient(&Error::InvalidInput("bad VPK".into())));
+}
+
+#[cfg(windows)]
+#[test]
+fn a_build_failing_on_a_locked_skin_is_not_remembered() {
+  use std::os::windows::fs::OpenOptionsExt;
+
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  // Hashes the skin, so the hideout build below reads it from the cache.
+  fixture.apply(None, std::slice::from_ref(&skin));
+  let locked = fs::OpenOptions::new()
+    .read(true)
+    .share_mode(0)
+    .open(fixture.addons(None).join("100_skin.vpk"))
+    .unwrap();
+
+  let hideout = || {
+    apply(
+      &fixture.game,
+      &fixture.record,
+      &fixture.store(),
+      None,
+      SquadsOverlayMap::DlHideout,
+      Wanted {
+        skins: std::slice::from_ref(&skin),
+        hidden: &[],
+      },
+      &space::disk_volume,
+    )
+  };
+  assert!(hideout().is_err());
+  assert!(
+    !Record::load(&fixture.record)
+      .unwrap()
+      .failed_builds
+      .contains_key("dl_hideout.vpk")
+  );
+  drop(locked);
+  assert_eq!(hideout().unwrap(), SquadsOverlayOutcome::Applied);
+}
+
+#[cfg(windows)]
+#[test]
+fn an_overlay_the_game_holds_without_sharing_stays_unchanged() {
+  use std::os::windows::fs::OpenOptionsExt;
+
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  fixture.apply(None, std::slice::from_ref(&skin));
+  let held = fs::OpenOptions::new()
+    .read(true)
+    .share_mode(0)
+    .open(fixture.overlay(None))
+    .unwrap();
+  assert_eq!(
+    fixture.apply(None, &[skin]),
+    SquadsOverlayOutcome::Unchanged
+  );
+  drop(held);
+}
+
+#[test]
+fn a_lasting_removal_failure_is_logged_once_per_interval() {
+  let start = std::time::Instant::now();
+  assert!(failure_log_due(None, start));
+  assert!(!failure_log_due(
+    Some(start),
+    start + std::time::Duration::from_secs(1)
+  ));
+  assert!(failure_log_due(Some(start), start + FAILURE_LOG_EVERY));
 }

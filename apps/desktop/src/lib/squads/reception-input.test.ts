@@ -12,6 +12,7 @@ import { createProfileId } from "@/types/profiles";
 import type { ProvenanceRecord } from "./provenance";
 import {
   type CatalogEntry,
+  downloadAheadMembers,
   filesToDownload,
   friendSkinHeroes,
   friendSkinsToInstall,
@@ -284,6 +285,51 @@ const listed = (
 ];
 
 const files = (...names: string[]) => names.map((name) => ({ name }));
+
+describe("downloadAheadMembers", () => {
+  const squads = [
+    squad("mine", [
+      squadMember(SELF, "2026-10-01T00:00:00.000Z"),
+      squadMember(ALICE, "2026-10-02T00:00:00.000Z"),
+      squadMember(BOB, "2026-10-03T00:00:00.000Z"),
+    ]),
+    squad("stranger", [
+      squadMember(BOB, "2026-10-04T00:00:00.000Z"),
+      squadMember(CAROL, "2026-10-05T00:00:00.000Z"),
+    ]),
+  ];
+  const ahead = (
+    memberReception: Record<string, ReceptionMode>,
+    overrides: Partial<ReceptionSettings>,
+  ) => [
+    ...downloadAheadMembers(
+      squads,
+      SELF,
+      reception(memberReception, overrides),
+    ),
+  ];
+
+  it("downloads nothing before the first-squad question is answered", () => {
+    expect(
+      ahead(
+        { [memberReceptionKey("mine", ALICE)]: "ask" },
+        {
+          receptionDefault: null,
+        },
+      ),
+    ).toEqual([]);
+  });
+
+  it("leaves out members of a squad joined through a stranger's invite until the user chooses for them there", () => {
+    expect(ahead({}, { askOnlySquads: ["stranger"] })).toEqual([ALICE]);
+    expect(
+      ahead(
+        { [memberReceptionKey("stranger", CAROL)]: "ask" },
+        { askOnlySquads: ["stranger"] },
+      ),
+    ).toEqual([ALICE, CAROL]);
+  });
+});
 
 describe("receiverVerdicts", () => {
   it("judges every friend skin by the receiver's own library and catalog", () => {

@@ -9,6 +9,11 @@ export class RateLimitError extends BaseError {
   }
 }
 
+export class UnsupportedMediaTypeError extends BaseError {
+  readonly code = ApiErrorCode.REQUEST_ERROR;
+  readonly status = 415;
+}
+
 export class LimitReachedError extends BaseError {
   readonly code = ApiErrorCode.REQUEST_ERROR;
   readonly status = 409;

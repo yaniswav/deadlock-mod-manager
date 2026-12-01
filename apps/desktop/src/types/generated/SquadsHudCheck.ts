@@ -8,8 +8,9 @@ export type SquadsHudCheck = {
    */
   libraryCopyCurrent: boolean;
   /**
-   * Other enabled mods of the profile that ship their own HUD layout. They
-   * load before the icon HUD, so theirs is the one the game uses.
+   * Other enabled mods of the profile that ship their own HUD layout, then
+   * mounted VPKs no mod owns that do, by file name. They load before the icon
+   * HUD, so theirs is the one the game uses.
    */
   hudMods: Array<string>;
 };

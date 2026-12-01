@@ -5,11 +5,20 @@ import {
   startLoginInputSchema,
   startLoginResponseSchema,
   SYNC_LOGIN_CALLBACK_PATH,
+  syncServerInfoSchema,
 } from "./sync-login.schemas";
 
 const code = "a".repeat(43);
 
 describe("sync login schemas", () => {
+  it("reads a server that predates `auth` as signing in with Steam OpenID", () => {
+    const info = { app: "deadlock-mod-manager-sync", protocol: 1 };
+    expect(syncServerInfoSchema.parse(info).auth).toBe("steam-openid");
+    expect(syncServerInfoSchema.parse({ ...info, auth: "dmm" }).auth).toBe(
+      "dmm",
+    );
+  });
+
   it("accepts only a lowercase hex SHA-256 challenge", () => {
     expect(
       startLoginInputSchema.safeParse({ challenge: "0".repeat(64) }).success,

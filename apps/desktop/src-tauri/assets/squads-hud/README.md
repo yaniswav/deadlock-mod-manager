@@ -36,9 +36,10 @@ When a game update changes `panorama/layout/hud.vxml_c`:
 
 Current build, from game build 11287645:
 
+
 | | |
 | --- | --- |
 | Game `hud.vxml_c` CRC32 | `0x0362d47e` |
 | Game `hud.vxml_c` size | 12551 bytes |
-| `squads_hud_icons_dir.vpk` size | 45816 bytes |
-| `squads_hud_icons_dir.vpk` SHA-256 | `181ca43d91efd3ad14c2cd078044a04df0c940d2eb475e65462e4d550406a9ee` |
+| `squads_hud_icons_dir.vpk` size | 46220 bytes |
+| `squads_hud_icons_dir.vpk` SHA-256 | `8a4a2718db2d41645946ea8cb33aca42a671b68d2c37e15ce244307c0703f4f4` |

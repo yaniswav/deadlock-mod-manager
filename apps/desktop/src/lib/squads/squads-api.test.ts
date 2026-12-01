@@ -40,6 +40,7 @@ const {
   addSquadPick,
   classifySquadError,
   createSquad,
+  createSquadsApi,
   createSquadInvite,
   joinSquad,
   kickSquadMember,
@@ -93,6 +94,8 @@ const invite = {
   maxUses: null,
 };
 
+const serverError = (code: string) => ({ error: "No", code });
+
 const lastCall = () => calls[calls.length - 1]?.args;
 
 const friends = Array.from({ length: 230 }, (_, index) =>
@@ -131,7 +134,9 @@ describe("squads api", () => {
 
   test("rejects a response that is not a squad list", async () => {
     answer = { status: 200, body: [{ id: "squad-1" }] };
-    await expect(listSquads(SERVER)).rejects.toThrow("Invalid sync response");
+    await expect(listSquads(SERVER)).rejects.toThrow(
+      "Invalid sync server response",
+    );
   });
 
   test("creates a squad and returns its first invite", async () => {
@@ -258,23 +263,33 @@ describe("squads api", () => {
   });
 
   test("turns 401 and 403 into typed errors", async () => {
-    answer = { status: 401, body: { error: "Authentication required" } };
+    answer = {
+      status: 401,
+      body: { error: "Authentication required", code: "UNAUTHORIZED_ERROR" },
+    };
     await expect(listSquads(SERVER)).rejects.toMatchObject({ status: 401 });
     answer = {
       status: 403,
-      body: { error: "This server does not accept your account" },
+      body: {
+        error: "This server does not accept your account",
+        code: "FORBIDDEN_ERROR",
+      },
     };
     await expect(listSquads(SERVER)).rejects.toMatchObject({ status: 403 });
   });
 
   test("classifies failures for the screen", async () => {
-    answer = { status: 401, body: {} };
+    answer = { status: 401, body: serverError("UNAUTHORIZED_ERROR") };
     expect(classifySquadError(await listSquads(SERVER).catch((e) => e))).toBe(
       "unauthorized",
     );
-    answer = { status: 403, body: {} };
+    answer = { status: 403, body: serverError("FORBIDDEN_ERROR") };
     expect(classifySquadError(await listSquads(SERVER).catch((e) => e))).toBe(
       "forbidden",
+    );
+    answer = { status: 403, body: {} };
+    expect(classifySquadError(await listSquads(SERVER).catch((e) => e))).toBe(
+      "unavailable",
     );
     answer = { status: 404, body: {} };
     expect(classifySquadError(await listSquads(SERVER).catch((e) => e))).toBe(
@@ -285,5 +300,25 @@ describe("squads api", () => {
       "unavailable",
     );
     expect(classifySquadError(new Error("network down"))).toBe("unavailable");
+  });
+
+  test("sends every call through the backend it is given", async () => {
+    const routes: string[] = [];
+    const api = createSquadsApi({
+      request: async (origin, method, route, schema) => {
+        routes.push(`${origin} ${method} ${route}`);
+        return schema.parse(route === "/v1/squads" ? [squad] : null);
+      },
+    });
+
+    expect((await api.listSquads(SERVER)).map(({ id }) => id)).toEqual([
+      "squad-1",
+    ]);
+    await api.leaveSquad(SERVER, "squad-1");
+    expect(routes).toEqual([
+      `${SERVER} GET /v1/squads`,
+      `${SERVER} POST /v1/squads/squad-1/leave`,
+    ]);
+    expect(calls).toEqual([]);
   });
 });

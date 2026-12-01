@@ -1,10 +1,4 @@
-import {
-  ForbiddenError,
-  NotFoundError,
-  ProviderError,
-  UnauthorizedError,
-  ValidationError,
-} from "@deadlock-mods/common/client-errors";
+import { ValidationError } from "@deadlock-mods/common/client-errors";
 import { startLoginResponseSchema } from "@deadlock-mods/shared";
 import { type InvokeArgs, invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -14,14 +8,13 @@ import {
   type JsonValue,
   type SyncLoginStatus,
   type SyncServerCheck,
-  syncErrorBodySchema,
   syncJoinLinkSchema,
   syncLoginStatusSchema,
   syncResponseSchema,
   syncServerCheckSchema,
 } from "./sync-schemas";
-
-export type SyncMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+import type { SquadsBackend, SyncMethod } from "./squads-backend";
+import { syncStatusError } from "./sync-errors";
 
 export const syncLoginStatusKey = (serverOrigin: string) => [
   "sync",
@@ -69,23 +62,12 @@ export const takePendingSyncJoin = () =>
 export const syncLogout = (serverOrigin: string): Promise<void> =>
   invoke<void>("sync_logout", { serverOrigin });
 
-const statusError = (status: number, route: string, body: JsonValue) => {
-  const serverMessage = syncErrorBodySchema.safeParse(body);
-  const message = serverMessage.success
-    ? serverMessage.data.error
-    : `Sync server answered HTTP ${status} for ${route}`;
-  if (status === 401) return new UnauthorizedError(message);
-  if (status === 403) return new ForbiddenError(message);
-  if (status === 404) return new NotFoundError(message);
-  return new ProviderError(message);
-};
-
 /**
  * Calls a `/v1/` route on the sync server with that server's token, attached
  * in Rust. Rejects non-2xx answers and bodies that do not match `schema`.
- * A 401 also signs the app out of that server.
+ * The server's own 401 also signs the app out of it.
  */
-export const syncRequest = async <T>(
+const syncRequest = async <T>(
   serverOrigin: string,
   method: SyncMethod,
   route: string,
@@ -104,14 +86,22 @@ export const syncRequest = async <T>(
     });
   }
   if (response.status < 200 || response.status >= 300) {
-    throw statusError(response.status, route, response.body);
+    throw syncStatusError(response.status, response.body);
   }
   const parsed = schema.safeParse(response.body);
   if (!parsed.success) {
     throw new ValidationError(
-      `Invalid sync response for ${route}`,
+      `Invalid sync server response to ${method}`,
       parsed.error,
     );
   }
   return parsed.data;
+};
+
+export const selfHostedSquadsBackend: SquadsBackend = {
+  signIn: startSyncLogin,
+  signOut: syncLogout,
+  loginStatus: getSyncLoginStatus,
+  info: checkSyncServer,
+  request: syncRequest,
 };

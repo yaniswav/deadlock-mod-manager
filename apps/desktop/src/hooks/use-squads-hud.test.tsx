@@ -58,6 +58,11 @@ const invoke = mock(async (command: string, args?: Args): Promise<Reply> => {
     return { manifest: world.manifest, files: [] };
   }
   if (command === "reorder_mods_by_remote_id") return [];
+  const target = args?.modId ? world.manifest.mods[args.modId] : undefined;
+  if (command === "uninstall_mod" && target) target.enabled = false;
+  if (command === "purge_mod" && args?.modId) {
+    delete world.manifest.mods[args.modId];
+  }
   return null;
 });
 const actualCore = await import("@tauri-apps/api/core");
@@ -133,6 +138,7 @@ mock.module("@/hooks/use-mod-processor", () => ({
   useModProcessor: () => ({ processMod }),
 }));
 const performInstall = mock(async (mod: LocalMod) => {
+  world.manifest.mods[mod.remoteId] = entry(1, `${mod.remoteId}.vpk`);
   const store = usePersistedStore.getState();
   store.setModStatus(mod.remoteId, ModStatus.Installed);
   store.setModEnabledInCurrentProfile(mod.remoteId, true);
@@ -142,7 +148,13 @@ mock.module("@/hooks/use-install-action", () => ({
 }));
 
 const { useSquadsHudLaunch } = await import("./use-squads-hud");
-const { removeSquadsHud } = await import("@/lib/squads/squads-hud-library");
+const {
+  cleanUpSquadsHud,
+  claimSquadsHudForLaunch,
+  removeSquadsHud,
+  scheduleSquadsHudCleanup,
+} = await import("@/lib/squads/squads-hud-library");
+const { useLaunchProgress } = await import("@/lib/launch-progress");
 
 const current: SquadsHudCheck = {
   base: "current",
@@ -150,13 +162,15 @@ const current: SquadsHudCheck = {
   hudMods: [],
 };
 
-const entry = (shard: number, pak: string) => ({
-  enabled: true,
-  shard,
-  currentVpks: [pak],
-  disabledVpks: [],
-  originalVpkNames: [],
-});
+function entry(shard: number, pak: string) {
+  return {
+    enabled: true,
+    shard,
+    currentVpks: [pak],
+    disabledVpks: [],
+    originalVpkNames: [],
+  };
+}
 
 const profile = (id: string, mods: LocalMod[]): ModProfile => ({
   id: createProfileId(id),
@@ -221,7 +235,8 @@ beforeEach(() => {
   ]) {
     fn.mockClear();
   }
-  usePersistedStore.setState({ hotSwapEnabled: true });
+  usePersistedStore.setState({ hotSwapEnabled: true, squadsIconHud: true });
+  useLaunchProgress.setState({ inFlight: null, progress: null });
   setProfiles([]);
 });
 
@@ -248,6 +263,7 @@ describe("useSquadsHudLaunch", () => {
 
   it("disables an enabled HUD after a game update and says why", async () => {
     setProfiles([hudMod("local-hud", ModStatus.Installed)]);
+    world.manifest.mods["local-hud"] = entry(1, "pak01_dir.vpk");
     world.check = { ...current, base: "changed" };
 
     await prepare();
@@ -264,6 +280,7 @@ describe("useSquadsHudLaunch", () => {
 
   it("stops the launch when a stale HUD can't be turned off", async () => {
     setProfiles([hudMod("local-hud", ModStatus.Installed)]);
+    world.manifest.mods["local-hud"] = entry(1, "pak01_dir.vpk");
     world.check = null;
     world.fail.add("uninstall_mod");
 
@@ -301,7 +318,9 @@ describe("useSquadsHudLaunch", () => {
     };
     world.check = { ...current, hudMods: ["hud-overhaul"] };
 
-    await prepare();
+    const finish = await prepare();
+    expect(commands()).not.toContain("reorder_mods_by_remote_id");
+    await finish();
 
     const reorder = world.calls.find(
       ([command]) => command === "reorder_mods_by_remote_id",
@@ -313,6 +332,182 @@ describe("useSquadsHudLaunch", () => {
     expect(toastInfo).toHaveBeenCalledWith(
       "squads.advanced.iconHud.overridden:Mod hud-overhaul",
     );
+  });
+});
+
+describe("useSquadsHudLaunch, from the review", () => {
+  const hudEntry = () => entry(1, "pak01_dir.vpk");
+
+  it("decides enabled from the profile manifest, not the store", async () => {
+    // The store says enabled; the manifest, which the game reads, says not.
+    setProfiles([hudMod("local-hud", ModStatus.Installed)]);
+    world.manifest.mods["local-hud"] = { ...hudEntry(), enabled: false };
+    await prepare();
+    expect(performInstall).toHaveBeenCalledTimes(1);
+
+    // The store says disabled; the manifest says the game loads it.
+    performInstall.mockClear();
+    setProfiles([hudMod("local-hud", ModStatus.Downloaded)]);
+    world.manifest.mods["local-hud"] = hudEntry();
+    world.check = { ...current, base: "changed" };
+    await prepare();
+    expect(commands()).toContain("uninstall_mod");
+    expect(world.manifest.mods["local-hud"]?.enabled).toBe(false);
+  });
+
+  it("never adds it back once the user turned the icon HUD off", async () => {
+    usePersistedStore.setState({ squadsIconHud: false });
+    setProfiles([hudMod("local-hud", ModStatus.Downloaded)]);
+
+    await prepare();
+    await prepare();
+
+    expect(processMod).not.toHaveBeenCalled();
+    expect(performInstall).not.toHaveBeenCalled();
+    expect(commands()).not.toContain("check_squads_hud");
+    expect(hudsInActiveProfile()).toHaveLength(0);
+  });
+
+  it("keeps one copy and removes the duplicates before planning", async () => {
+    setProfiles([
+      hudMod("local-a", ModStatus.Installed),
+      hudMod("local-b", ModStatus.Installed),
+      hudMod("local-c"),
+    ]);
+    world.manifest.mods["local-a"] = hudEntry();
+
+    await prepare();
+
+    const purged = world.calls
+      .filter(([command]) => command === "purge_mod")
+      .map(([, args]) => args?.modId);
+    expect(purged).toEqual(["local-b", "local-c"]);
+    expect(hudsInActiveProfile().map((mod) => mod.remoteId)).toEqual([
+      "local-a",
+    ]);
+    expect(processMod).not.toHaveBeenCalled();
+  });
+
+  it("still turns a stale HUD off when the game probe fails, and adds nothing", async () => {
+    setProfiles([hudMod("local-hud", ModStatus.Installed)]);
+    world.manifest.mods["local-hud"] = hudEntry();
+    world.fail.add("is_game_running");
+
+    await prepare();
+
+    expect(commands()).toContain("uninstall_mod");
+    expect(commands()).not.toContain("check_squads_hud");
+    expect(toastWarning).toHaveBeenCalledWith(
+      "squads.advanced.iconHud.unchecked",
+    );
+
+    setProfiles([]);
+    await prepare();
+    expect(processMod).not.toHaveBeenCalled();
+  });
+
+  it("turns the HUD off for the launch, without the override notice, when it can't go last", async () => {
+    const other = modFor("hud-overhaul", ModStatus.Installed);
+    setProfiles([hudMod("local-hud", ModStatus.Installed), other]);
+    world.manifest = {
+      version: 1,
+      mods: {
+        "local-hud": hudEntry(),
+        "hud-overhaul": entry(1, "pak02_dir.vpk"),
+      },
+    };
+    world.check = { ...current, hudMods: ["hud-overhaul"] };
+    world.fail.add("reorder_mods_by_remote_id");
+
+    await (
+      await prepare()
+    )();
+
+    expect(world.manifest.mods["local-hud"]?.enabled).toBe(false);
+    expect(toastInfo).not.toHaveBeenCalled();
+  });
+
+  it("stops the launch when the HUD can neither go last nor be turned off", async () => {
+    setProfiles([hudMod("local-hud", ModStatus.Installed)]);
+    world.manifest = {
+      version: 1,
+      mods: {
+        "local-hud": hudEntry(),
+        other: entry(1, "pak02_dir.vpk"),
+      },
+    };
+    const finish = await prepare();
+    world.fail.add("reorder_mods_by_remote_id");
+    world.fail.add("uninstall_mod");
+
+    await expect(finish()).rejects.toBeDefined();
+  });
+});
+
+describe("cleanUpSquadsHud", () => {
+  const purgedIds = () =>
+    world.calls
+      .filter(([command]) => command === "purge_mod")
+      .map(([, args]) => args?.modId);
+
+  it("takes the HUD out of every profile once the game closes, not on a poll after a launch", async () => {
+    setProfiles(
+      [hudMod("local-a", ModStatus.Installed)],
+      [hudMod("local-b", ModStatus.Installed)],
+    );
+
+    // A launch prepared the HUD; later cycles before the game closes keep it.
+    claimSquadsHudForLaunch();
+    await cleanUpSquadsHud();
+    expect(purgedIds()).toEqual([]);
+
+    scheduleSquadsHudCleanup();
+    await cleanUpSquadsHud();
+    expect(purgedIds()).toEqual(["local-a", "local-b"]);
+
+    // Done until the game closes again.
+    world.calls = [];
+    setProfiles([hudMod("local-c", ModStatus.Installed)]);
+    await cleanUpSquadsHud();
+    expect(purgedIds()).toEqual([]);
+  });
+
+  it("waits while a launch or the game runs, and tries when the probe fails", async () => {
+    setProfiles([hudMod("local-a", ModStatus.Installed)]);
+    scheduleSquadsHudCleanup();
+
+    useLaunchProgress.setState({ inFlight: 7 });
+    await cleanUpSquadsHud();
+    useLaunchProgress.setState({ inFlight: null });
+    world.running = true;
+    await cleanUpSquadsHud();
+    expect(purgedIds()).toEqual([]);
+
+    world.running = false;
+    world.fail.add("is_game_running");
+    await cleanUpSquadsHud();
+    expect(purgedIds()).toEqual(["local-a"]);
+  });
+
+  it("retries a copy it could not remove", async () => {
+    setProfiles([hudMod("local-a", ModStatus.Installed)]);
+    scheduleSquadsHudCleanup();
+    world.fail.add("purge_mod");
+    await cleanUpSquadsHud();
+
+    world.fail.clear();
+    await cleanUpSquadsHud();
+    expect(hudsInActiveProfile()).toHaveLength(0);
+  });
+
+  it("removes a HUD that is not wanted on any cycle", async () => {
+    setProfiles([hudMod("local-a", ModStatus.Installed)]);
+    claimSquadsHudForLaunch();
+    usePersistedStore.setState({ squadsIconHud: false });
+
+    await cleanUpSquadsHud();
+
+    expect(purgedIds()).toEqual(["local-a"]);
   });
 });
 
@@ -345,5 +540,19 @@ describe("removeSquadsHud", () => {
     await removeSquadsHud();
 
     expect(commands()).toEqual(["is_game_running"]);
+  });
+});
+
+describe("removeSquadsHud, duplicates and probe errors", () => {
+  it("removes every copy, and still tries when the game probe fails", async () => {
+    setProfiles([
+      hudMod("local-a", ModStatus.Installed),
+      hudMod("local-b", ModStatus.Installed),
+    ]);
+    world.fail.add("is_game_running");
+
+    await removeSquadsHud();
+
+    expect(hudsInActiveProfile()).toHaveLength(0);
   });
 });

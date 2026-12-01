@@ -299,6 +299,8 @@ describe("applyOwnSkinPicks", () => {
 
     expect(calls).toEqual([]);
     expect(state.ownSkinPicks).toEqual([]);
+    // The version chosen in the wardrobe was lost, so the user hears of it.
+    expect(toasts).toEqual(["wardrobe.pickFailed"]);
   });
 
   it("installs the version chosen in the wardrobe", async () => {
