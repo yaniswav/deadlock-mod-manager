@@ -6,29 +6,21 @@ import { useModProcessor } from "@/hooks/use-mod-processor";
 import { loadOrderOf } from "@/lib/bisect/load-order";
 import { isSquadsHud, ModCategory, SQUADS_HUD_LINK } from "@/lib/constants";
 import logger from "@/lib/logger";
-import { purgeSquadsHud } from "@/lib/squads/remove-squads-hud";
+import {
+  disableSquadsHud,
+  purgeSquadsHud,
+} from "@/lib/squads/squads-hud-library";
 import { planSquadsHud, withLast } from "@/lib/squads/squads-hud";
 import { usePersistedStore } from "@/lib/store";
 import { getProfileVpkSnapshot, isGameRunning } from "@/lib/tauri-commands";
 import type { SquadsHudCheck } from "@/types/generated/SquadsHudCheck";
-import { type LocalMod, ModStatus } from "@/types/mods";
+import { ModStatus } from "@/types/mods";
 
 const SQUADS_HUD_NAME = "Squads icon HUD";
 const SQUADS_HUD_AUTHOR = "Deadlock Mod Manager";
 
 const hudInLibrary = () =>
   usePersistedStore.getState().localMods.find(isSquadsHud);
-
-const disableHud = async (mod: LocalMod, profileFolder: string | null) => {
-  await invoke("uninstall_mod", {
-    modId: mod.remoteId,
-    vpks: mod.installedVpks ?? [],
-    profileFolder,
-  });
-  const store = usePersistedStore.getState();
-  store.setModStatus(mod.remoteId, ModStatus.Downloaded);
-  store.setModEnabledInCurrentProfile(mod.remoteId, false);
-};
 
 /** Moves the HUD to the end of the load order, where every other mod wins. */
 const keepLast = async (profileFolder: string | null) => {
@@ -97,7 +89,7 @@ export const useSquadsHudLaunch = () => {
       if (step === "remove" && current) {
         await purgeSquadsHud(current, profileFolder, state.activeProfileId);
       } else if (step === "disable" && current) {
-        await disableHud(current, profileFolder);
+        await disableSquadsHud(current, profileFolder);
       } else if (step === "add") {
         const added = await processMod(
           {

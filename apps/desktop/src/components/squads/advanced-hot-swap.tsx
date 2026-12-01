@@ -10,7 +10,7 @@ import {
   useHotSwapStatus,
 } from "@/lib/squads/hot-swap";
 import { HOT_SWAP_TOGGLE_ID } from "@/lib/squads/hot-swap-toggle";
-import { removeSquadsHud } from "@/lib/squads/remove-squads-hud";
+import { removeSquadsHud } from "@/lib/squads/squads-hud-library";
 import { requestReception } from "@/lib/squads/reception";
 import { usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
