@@ -1673,20 +1673,23 @@ fn squads(generation: u8, names: &[&str]) -> Vec<String> {
 #[test]
 fn portraits_are_copied_under_each_hero_id() {
   let fixture = fixture();
-  let (atlas, gloat, kali, critical) = (
-    portrait("atlas", "vertical"),
-    portrait("atlas", "card_gloat"),
+  let (bull, gloat, kali, critical) = (
+    portrait("bull", "vertical"),
+    portrait("bull", "card_gloat"),
     portrait("kali", "vertical"),
     portrait("kali", "card_critical"),
   );
+  // Not a game image: atlas's is bull's, so this must not replace it.
+  let stray = portrait("atlas", "vertical");
   let skin = fixture.skin(
     None,
     "100",
     &[
-      (&atlas, b"atlas"),
-      (&gloat, b"atlas gloat"),
+      (&bull, b"bull"),
+      (&gloat, b"bull gloat"),
       (&kali, b"kali"),
       (&critical, b"kali critical"),
+      (&stray, b"stray"),
     ],
   );
   assert_eq!(fixture.apply(None, &[skin]), SquadsOverlayOutcome::Applied);
@@ -1697,8 +1700,8 @@ fn portraits_are_copied_under_each_hero_id() {
     squads(
       1,
       &[
-        "bull_vertical",
-        "bull_card_gloat",
+        "atlas_vertical",
+        "atlas_card_gloat",
         "kali_vertical",
         "kali_card_critical",
         "viper_vertical",
@@ -1708,13 +1711,11 @@ fn portraits_are_copied_under_each_hero_id() {
     )
   );
   let read = |name: &str| fixture.entry(None, &format!("{SQUADS}g1/{name}_psd.vtex_c"));
-  assert_eq!(read("bull_vertical"), b"atlas");
-  assert_eq!(read("bull_card_gloat"), b"atlas gloat");
+  assert_eq!(read("atlas_vertical"), b"bull");
+  assert_eq!(read("atlas_card_gloat"), b"bull gloat");
   assert_eq!(read("viper_vertical"), b"kali");
   assert_eq!(read("viper_card_critical"), b"kali critical");
-  assert!(
-    [&b"atlas"[..], b"atlas gloat", b"kali", b"kali critical"].contains(&&read("marker")[..])
-  );
+  assert!([&b"bull"[..], b"bull gloat", b"kali", b"kali critical"].contains(&&read("marker")[..]));
 }
 
 /// A pick's vertical alone: the HUD falls back to it, so no other portrait of
@@ -1820,6 +1821,10 @@ fn the_portrait_generation_changes_only_with_the_picks() {
   assert_eq!(
     fixture.apply_hideout(None, std::slice::from_ref(&second)),
     SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(
+    fixture.apply(None, std::slice::from_ref(&second)),
+    SquadsOverlayOutcome::Unchanged
   );
   assert_eq!(generation(), 2);
   let expected = squads(2, &["haze_vertical", "marker"]);

@@ -33,25 +33,33 @@ const PORTRAITS: [&str; 3] = [
   "_card_critical_psd.vtex_c",
 ];
 
-/// Heroes whose image code is not their id; any other image code is its hero's id.
+/// Image codes that are not their heroes' ids; any other image code is its
+/// hero's id, unless it is one of these ids.
 /// shortcut: follows heroes.vdata's m_strTopBarVertical; update it if Valve adds
 /// a hero with a different image code.
 const IMAGE_HEROES: [(&str, &[&str]); 8] = [
-  ("atlas", &["bull"]),
-  ("dynamo", &["sumo"]),
-  ("forge", &["engineer"]),
-  ("ghost", &["spectre"]),
-  ("krill", &["digger"]),
-  ("orion", &["archer"]),
-  ("targetdummy", &["generic"]),
+  ("bull", &["atlas"]),
+  ("sumo", &["dynamo"]),
+  ("engineer", &["forge"]),
+  ("spectre", &["ghost"]),
+  ("digger", &["krill"]),
+  ("archer", &["orion"]),
+  ("generic", &["targetdummy"]),
   ("kali", &["kali", "viper"]),
 ];
 
 fn heroes_of(image: &str) -> Vec<&str> {
-  IMAGE_HEROES
-    .iter()
-    .find(|(code, _)| *code == image)
-    .map_or_else(|| vec![image], |(_, heroes)| heroes.to_vec())
+  match IMAGE_HEROES.iter().find(|(code, _)| *code == image) {
+    Some((_, heroes)) => heroes.to_vec(),
+    None
+      if IMAGE_HEROES
+        .iter()
+        .any(|(_, heroes)| heroes.contains(&image)) =>
+    {
+      Vec::new()
+    }
+    None => vec![image],
+  }
 }
 
 /// Copies of hero portraits under `panorama/images/squads/g<generation>/`,
