@@ -13,9 +13,8 @@ import {
   syncResponseSchema,
   syncServerCheckSchema,
 } from "./sync-schemas";
+import type { SquadsBackend, SyncMethod } from "./squads-backend";
 import { syncStatusError } from "./sync-errors";
-
-export type SyncMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export const syncLoginStatusKey = (serverOrigin: string) => [
   "sync",
@@ -68,7 +67,7 @@ export const syncLogout = (serverOrigin: string): Promise<void> =>
  * in Rust. Rejects non-2xx answers and bodies that do not match `schema`.
  * The server's own 401 also signs the app out of it.
  */
-export const syncRequest = async <T>(
+const syncRequest = async <T>(
   serverOrigin: string,
   method: SyncMethod,
   route: string,
@@ -97,4 +96,12 @@ export const syncRequest = async <T>(
     );
   }
   return parsed.data;
+};
+
+export const selfHostedSquadsBackend: SquadsBackend = {
+  signIn: startSyncLogin,
+  signOut: syncLogout,
+  loginStatus: getSyncLoginStatus,
+  info: checkSyncServer,
+  request: syncRequest,
 };

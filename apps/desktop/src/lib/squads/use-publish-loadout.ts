@@ -4,7 +4,7 @@ import {
   UnauthorizedError,
   ValidationError,
 } from "@deadlock-mods/common/client-errors";
-import { type Loadout, ownLoadoutSchema } from "@deadlock-mods/shared";
+import type { Loadout } from "@deadlock-mods/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { getEnabledMods } from "@/hooks/use-bisect";
@@ -12,11 +12,7 @@ import { queryClient } from "@/lib/client";
 import { useLaunchProgress } from "@/lib/launch-progress";
 import logger from "@/lib/logger";
 import { type State, usePersistedStore } from "@/lib/store";
-import {
-  getSyncLoginStatus,
-  syncLoginStatusKey,
-  syncRequest,
-} from "@/lib/sync/sync-client";
+import { getSyncLoginStatus, syncLoginStatusKey } from "@/lib/sync/sync-client";
 import type { SyncLoginStatus } from "@/lib/sync/sync-schemas";
 import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
 import { ModStatus } from "@/types/mods";
@@ -28,6 +24,7 @@ import {
 import { useHotSwapStatus } from "./hot-swap";
 import { friendPlacedModIds, hasSquadWork } from "./provenance";
 import { EMPTY_LOADOUT, shouldPublish } from "./should-publish";
+import { putLoadout } from "./squads-api";
 import { squadsKey } from "./use-squads";
 
 const DEBOUNCE_MS = 5000;
@@ -67,9 +64,6 @@ export const loadoutInput = (state: State): BuildLoadoutInput => {
       : new Map(),
   };
 };
-
-const putLoadout = (origin: string, loadout: Loadout) =>
-  syncRequest(origin, "PUT", "/v1/loadout", ownLoadoutSchema, { loadout });
 
 /** One attempt, never rejects: used while leaving a server, where a failure must not block. */
 export const clearRemoteLoadout = async (origin: string): Promise<void> => {

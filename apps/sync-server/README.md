@@ -104,7 +104,7 @@ location / {
 Public:
 
 - `GET /health`: returns `{"status":"ok"}`, or `{"status":"degraded"}` with status 503 when the database stops taking writes, for example on a full or read-only disk. The write check runs at most every 30 seconds. While degraded, reads keep working.
-- `GET /info`: returns `{"app":"deadlock-mod-manager-sync","protocol":1}`. The app uses it to check an address.
+- `GET /info`: returns `{"app":"deadlock-mod-manager-sync","protocol":1,"auth":"steam-openid"}`. The app uses it to check an address. A server without `auth` counts as Steam sign-in.
 - `GET /join/<code>`: invite landing page that opens the app. It does not reveal whether an invite exists.
 - `/auth/*`: Steam sign-in (`POST /auth/login/start`, `GET /auth/steam/begin`, `GET /auth/steam/callback`, `POST /auth/login/exchange`, `POST /auth/logout`).
 
@@ -114,6 +114,8 @@ Authenticated with `Authorization: Bearer <token>`:
 - `/v1/squads`: create, list, join, invite, leave, delete, remove members, per-squad sharing, squad picks (up to 30 recommended mods per squad), and invitations the owner sends to Steam accounts.
 - `/v1/invitations`: list, accept and decline the invitations sent to you. In `closed` mode an unlisted account may use these before it belongs to a squad. Every answer is the same whether or not the invited account exists, and the owner cannot tell a declined invitation from one not answered yet.
 - `/v1/loadout`: read and publish your own active skins.
+
+The paths and the `/info` schema are shared with the app in `packages/shared` (`SYNC_ROUTES`, `syncServerInfoSchema`). The app reaches a server only through the `SquadsBackend` interface in `apps/desktop/src/lib/sync/squads-backend.ts`. This server is its only implementation. Another backend, such as the Deadlock Mod Manager API, would implement that interface and serve the same routes.
 
 ## Data and backups
 
