@@ -1990,6 +1990,29 @@ fn a_scene_over_the_cap_is_left_out() {
 }
 
 #[test]
+fn the_hero_prefab_takes_the_scene_budget_before_the_postgame_portrait() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", &[(POSTGAME, b"postgame"), (SCENE, b"prefab")]);
+  let (shown, hidden) = resolve_skins(
+    &SkinLookup::load(&fixture.addons(None), &fixture.store()).unwrap(),
+    Wanted {
+      skins: &[skin],
+      hidden: &[],
+    },
+  )
+  .unwrap()
+  .unwrap();
+  // Each fits the 10 bytes alone, not both together.
+  let Ok(plan) = build::plan_scenes((&shown, &hidden), 10) else {
+    panic!("planning failed");
+  };
+  assert_eq!(
+    plan.keys().cloned().collect::<Vec<_>>(),
+    [Path::new("hero_prefabs").join("hero.vpk")]
+  );
+}
+
+#[test]
 fn a_pick_change_removes_the_scene_no_longer_needed() {
   let fixture = fixture();
   let first = fixture.skin(None, "100", &[(SCENE, b"scene")]);

@@ -2536,6 +2536,7 @@
       "copyFailed": "Couldn't copy the match ID",
       "previous": "Previous match",
       "next": "Next match",
+    "atClose": "At game close",
       "victory": "Victory",
       "defeat": "Defeat",
       "abandonedAt": "You were recorded as abandoning at {{time}}.",
@@ -4359,7 +4360,7 @@
         "foreignFile": "New skins wait until the game closes: a game file this app didn't make is in the way. Remove the other mod that changes the starting map to use this option",
         "unsupportedProfile": "New skins wait until the game closes: this profile isn't supported",
         "gameNotRunning": "New skins wait until the game is running",
-        "tooLarge": "New skins wait until the game closes: together they're over 384 MB",
+        "tooLarge": "New skins wait until the game closes: together they're over 512 MB",
         "lowDiskSpace": "New skins wait for free disk space. Free some space on the drive the game or this app is on"
       },
       "skipped": {
@@ -4892,6 +4893,7 @@
     "picked": "New look for your next match",
     "now": "Now",
     "next": "Next match",
+    "atClose": "At game close",
     "installed": "Installed",
     "wearing": "Wearing now",
     "fromNextMatch": "From your next match",
@@ -4920,7 +4922,8 @@
       "live": "Showing in game now.",
       "keeps": "Kept after you close the game.",
       "iconsNextLaunch": "Most hero portraits update after a match. Some icons, like the in-match top bar, update the next time you start the game.",
-      "whenShown": "Model and voice: from your next match · Some icons: next time you start the game"
+      "whenShown": "Model and voice: from your next match · Some icons: next time you start the game",
+      "withIconHud": "Model, voice and most portraits (including the top bar and kill feed) update from your next match. The loading screen and Select Hero art keep your launch skin only if that skin has its own hero scene."
     },
     "emptyHero": {
       "title": "No {{hero}} skins yet",

@@ -5,8 +5,10 @@ import {
   loadedLook,
   type OwnSkinSource,
   pickApplyProblem,
+  pickIconsKey,
   pickNowOutcome,
   pickStatus,
+  pickWaitsForClose,
   pickWornStatus,
   unavailableReason,
   wardrobeHeroes,
@@ -290,6 +292,44 @@ describe("pickStatus", () => {
       kind: "refused",
       reason: "lowDiskSpace",
     });
+  });
+});
+
+const waits = (status: HotSwapStatus | null) =>
+  pickWaitsForClose(pickStatus("Haze", status, false), status);
+
+describe("pickWaitsForClose", () => {
+  it("drops the next-match promise when the match's map refused the pick", () => {
+    expect(waits({ kind: "refused", reason: "tooLarge" })).toBe(true);
+    expect(waits({ kind: "nothing" })).toBe(true);
+  });
+
+  it("keeps it when only the hideout's copy was refused or the pick is ready", () => {
+    expect(
+      waits({
+        kind: "applied",
+        heroes: ["Haze"],
+        at: 0,
+        hideoutRefused: "tooLarge",
+      }),
+    ).toBe(false);
+    expect(waits(applied(["Haze"]))).toBe(false);
+    expect(waits({ kind: "inUse" })).toBe(false);
+    expect(waits(null)).toBe(false);
+  });
+});
+
+describe("pickIconsKey", () => {
+  it("says the icons follow the pick while the Squads icon HUD is loaded", () => {
+    expect(pickIconsKey("ready", true)).toBe("wardrobe.status.withIconHud");
+    expect(pickIconsKey("live", true)).toBe("wardrobe.status.withIconHud");
+  });
+
+  it("keeps the next-launch wording without it", () => {
+    expect(pickIconsKey("ready", false)).toBe("wardrobe.status.whenShown");
+    expect(pickIconsKey("refused", false)).toBe(
+      "wardrobe.status.iconsNextLaunch",
+    );
   });
 });
 

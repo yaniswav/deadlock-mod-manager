@@ -22,17 +22,25 @@ const MEDIA = "h-40";
 const CardBadge = ({
   card,
   mode,
+  waitsForClose,
 }: {
   card: WardrobeCard;
   mode: WardrobeMode;
+  waitsForClose: boolean;
 }) => {
   const { t } = useTranslation();
   // With the game closed a pick goes on right away, so nothing waits.
   if (card.next && mode !== "now") {
     return (
-      <span className='absolute top-2 left-2 z-10 flex h-[22px] items-center gap-1 rounded-md bg-primary px-2 font-semibold text-[11px] text-primary-foreground motion-safe:fade-in motion-safe:zoom-in-90 motion-safe:animate-in'>
+      <span
+        className={cn(
+          "absolute top-2 left-2 z-10 flex h-[22px] items-center gap-1 rounded-md px-2 font-semibold text-[11px] motion-safe:fade-in motion-safe:zoom-in-90 motion-safe:animate-in",
+          waitsForClose
+            ? "bg-amber-600 text-white dark:bg-amber-500 dark:text-black"
+            : "bg-primary text-primary-foreground",
+        )}>
         <Clock className='h-3 w-3' strokeWidth={3} />
-        {t("wardrobe.next")}
+        {t(waitsForClose ? "wardrobe.atClose" : "wardrobe.next")}
       </span>
     );
   }
@@ -69,6 +77,8 @@ interface WardrobeSkinCardProps {
   onPick: () => void;
   /** A version was chosen for a skin that needed one, so its files are checked again. */
   onVersionChosen: () => void;
+  /** The pick will not show from the next match, only once the game closes. */
+  waitsForClose: boolean;
 }
 
 type CardProps = SkinCardState & SkinCardLook & { onWear: () => void };
@@ -81,6 +91,7 @@ export const WardrobeSkinCard = ({
   busy,
   onPick,
   onVersionChosen,
+  waitsForClose,
 }: WardrobeSkinCardProps) => {
   const state: CardProps = {
     mode: "wear",
@@ -90,7 +101,7 @@ export const WardrobeSkinCard = ({
     disabled: mode === "view" || busy || card.availability !== "ready",
     // Picking the worn skin again still counts: it keeps a friend's skin off.
     onWear: onPick,
-    badge: <CardBadge card={card} mode={mode} />,
+    badge: <CardBadge card={card} mode={mode} waitsForClose={waitsForClose} />,
     mediaClassName: MEDIA,
   };
   return mod ? (

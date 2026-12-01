@@ -67,7 +67,7 @@ const WORK_PREFIX: &str = "build-";
 /// A built overlay waiting for its destination, beside the build folders.
 const PENDING_PREFIX: &str = "pending-";
 /// Bump when the build changes, so existing overlays are rebuilt.
-const BUILD_VERSION: u32 = 7;
+const BUILD_VERSION: u32 = 8;
 /// The HUD script looks for portraits in `g0` to `g63`.
 const GENERATIONS: u8 = 64;
 
