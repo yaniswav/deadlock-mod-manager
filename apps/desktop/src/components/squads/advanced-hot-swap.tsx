@@ -45,6 +45,8 @@ export const AdvancedHotSwap = () => {
   const setGuard = usePersistedStore(
     (state) => state.setHotSwapMatchmakingGuard,
   );
+  const iconHud = usePersistedStore((state) => state.squadsIconHud);
+  const setIconHud = usePersistedStore((state) => state.setSquadsIconHud);
   const gamePath = usePersistedStore((state) => state.gamePath);
   const status = useHotSwapStatus((state) => state.status);
   const [confirming, setConfirming] = useState(false);
@@ -109,18 +111,29 @@ export const AdvancedHotSwap = () => {
         title={t("squads.advanced.hotSwap")}
       />
       {enabled && (
-        <SettingToggleRow
-          checked={guard}
-          description={t("squads.advanced.hotSwapMatchmakingGuardDescription")}
-          id='toggle-squads-hot-swap-matchmaking-guard'
-          notes={
-            <p className='text-muted-foreground text-xs'>
-              {t("squads.advanced.iconHudNote")}
-            </p>
-          }
-          onCheckedChange={setGuard}
-          title={t("squads.advanced.hotSwapMatchmakingGuard")}
-        />
+        <>
+          <SettingToggleRow
+            checked={guard}
+            description={t(
+              "squads.advanced.hotSwapMatchmakingGuardDescription",
+            )}
+            id='toggle-squads-hot-swap-matchmaking-guard'
+            onCheckedChange={setGuard}
+            title={t("squads.advanced.hotSwapMatchmakingGuard")}
+          />
+          <SettingToggleRow
+            checked={iconHud}
+            description={t("squads.advanced.iconHud.description")}
+            id='toggle-squads-icon-hud'
+            notes={
+              <p className='text-muted-foreground text-xs'>
+                {t("squads.advanced.iconHudNote")}
+              </p>
+            }
+            onCheckedChange={setIconHud}
+            title={t("squads.advanced.iconHud.title")}
+          />
+        </>
       )}
       <ConfirmSquadActionDialog
         actionLabel={t("squads.advanced.hotSwapConfirmAction")}

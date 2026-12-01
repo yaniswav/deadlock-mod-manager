@@ -14,6 +14,7 @@ import { stopHeroDetection } from "@/hooks/use-hero-detection";
 import { useLaunchFixes } from "@/hooks/use-launch-fixes";
 import { useLaunchMissingSkins } from "@/hooks/use-launch-missing-skins";
 import { useSquadsHudLaunch } from "@/hooks/use-squads-hud";
+import { scheduleSquadsHudCleanup } from "@/lib/squads/squads-hud-library";
 import {
   launchRandomizerStep,
   useLaunchRandomizer,
@@ -163,6 +164,8 @@ export const useLaunch = () => {
       launch_mode: vanilla ? "vanilla" : "modded",
     });
     const resumeAutoReset = pauseGameinfoAutoReset();
+    // A HUD prepared for a game that never started must not wait for a close.
+    let squadsHudUnstarted = false;
     try {
       await checkMapCommandInAutoexec();
       if (mapModsLaunchWarning) {
@@ -233,7 +236,10 @@ export const useLaunch = () => {
         : (activeProfile?.folderName ?? null);
 
       // After squad skins, which may add mods the HUD must load after.
-      if (!vanilla) await prepareSquadsHud(profileFolder);
+      squadsHudUnstarted = !vanilla;
+      const finishSquadsHud = vanilla
+        ? null
+        : await prepareSquadsHud(profileFolder);
 
       // Dialogs replace the checklist; starting the game brings it back.
       if (!vanilla && !(await prepareModFixes(profileFolder, clearProgress))) {
@@ -272,6 +278,8 @@ export const useLaunch = () => {
             // A squad swap still running must finish before the game starts.
             await squadSkins.settle();
             if (isCancelled()) return false;
+            // Last, so mods enabled by any step above still win over it.
+            await finishSquadsHud?.();
             return startGame(args);
           },
           () => {
@@ -292,6 +300,7 @@ export const useLaunch = () => {
         attempt.finish("cancelled");
         return;
       }
+      squadsHudUnstarted = false;
 
       const state = usePersistedStore.getState();
       const enabledModCount = vanilla
@@ -337,6 +346,7 @@ export const useLaunch = () => {
         ),
       );
     } finally {
+      if (squadsHudUnstarted) scheduleSquadsHudCleanup();
       stopWatchingCancel();
       resumeAutoReset();
     }

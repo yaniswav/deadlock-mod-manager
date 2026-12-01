@@ -49,7 +49,7 @@ import {
   removeNextMatchSkins,
   updateNextMatch,
 } from "./hot-swap";
-import { removeSquadsHudFromProfiles } from "./squads-hud-library";
+import { cleanUpSquadsHud } from "./squads-hud-library";
 import {
   awaitsDownload,
   offeredAtLaunch,
@@ -813,13 +813,11 @@ export const receptionCycle = async (
   swap: Swap,
 ): Promise<void> => {
   if (!(await storageReady()).ok) return;
+  await cleanUpSquadsHud();
   // The next-match skins go before the installs that waited for the game to
   // close; the skins picked in game go on before friends' skins are planned.
   if (!(await isGameRunning().catch(() => true))) {
     if (!(await removeNextMatchSkins())) return;
-    if (!usePersistedStore.getState().hotSwapEnabled) {
-      await removeSquadsHudFromProfiles();
-    }
     await applyOwnSkinPicks(
       swap,
       () => !isBlocked(usePersistedStore.getState(), trigger),

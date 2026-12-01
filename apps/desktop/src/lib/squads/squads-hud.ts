@@ -8,26 +8,28 @@ type SquadsHudStep = "remove" | "disable" | "add" | "enable";
 
 export type SquadsHudPlan = {
   steps: SquadsHudStep[];
-  /** Why the HUD stays out of this launch, when next-match skins want it. */
+  /** Why the HUD stays out of this launch when it is wanted. */
   notice: "outdated" | "unchecked" | null;
 };
 
 /**
- * The icon HUD follows next-match skins, and only loads over the game layout
- * it was built from. A failed check (`check` null) keeps it out too.
+ * The icon HUD loads while it is wanted (next-match skins on, the icon HUD
+ * setting on), and only over the game layout it was built from. A failed
+ * check (`check` null) keeps it out too. `enabledInProfile` comes from the
+ * profile's manifest.
  */
 export const planSquadsHud = ({
-  nextMatchSkins,
+  wanted,
   check,
   inLibrary,
   enabledInProfile,
 }: {
-  nextMatchSkins: boolean;
+  wanted: boolean;
   check: SquadsHudCheck | null;
   inLibrary: boolean;
   enabledInProfile: boolean;
 }): SquadsHudPlan => {
-  if (!nextMatchSkins) {
+  if (!wanted) {
     return { steps: inLibrary ? ["remove"] : [], notice: null };
   }
   if (check?.base !== "current") {
