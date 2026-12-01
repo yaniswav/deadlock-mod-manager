@@ -205,6 +205,40 @@ export const pickApplyProblem = (
       ? { kind: "failed" }
       : null;
 
+/**
+ * A pending pick that will not show from the next match: the match's map
+ * refused it, or it waits for the game to close. A hideout-only refusal still
+ * shows from the next match.
+ */
+export const pickWaitsForClose = (
+  status: PickStatus,
+  hotSwap: HotSwapStatus | null,
+): boolean =>
+  status.kind === "waitsForClose" ||
+  (status.kind === "refused" && hotSwap?.kind === "refused");
+
+/** Picks on their way into the next match, where the model and the icons arrive at different times. */
+const ON_THE_WAY: ReadonlySet<PickStatus["kind"]> = new Set([
+  "preparing",
+  "ready",
+  "readyHideoutLater",
+  "inMatch",
+]);
+
+/**
+ * When the icons follow a pick. The Squads icon HUD, loaded only while it
+ * matches the game's HUD layout, brings the top bar and kill feed along.
+ */
+export const pickIconsKey = (
+  kind: PickStatus["kind"],
+  iconHudLoaded: boolean,
+) =>
+  iconHudLoaded
+    ? "wardrobe.status.withIconHud"
+    : ON_THE_WAY.has(kind)
+      ? "wardrobe.status.whenShown"
+      : "wardrobe.status.iconsNextLaunch";
+
 /** Whether a pick made with the game closed is what the hero now wears. */
 export const pickWornStatus = (
   pick: string | null,

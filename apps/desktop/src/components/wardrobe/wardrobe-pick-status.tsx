@@ -7,7 +7,7 @@ import {
 import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { PickStatus } from "@/lib/squads/wardrobe";
+import { type PickStatus, pickIconsKey } from "@/lib/squads/wardrobe";
 import { cn } from "@/lib/utils";
 
 const ICONS = {
@@ -40,16 +40,14 @@ const PUT_ON_NOW: ReadonlySet<PickStatus["kind"]> = new Set([
   "gameStarted",
 ]);
 
-/** Picks on their way into the next match, where the model and the icons arrive at different times. */
-const ON_THE_WAY: ReadonlySet<PickStatus["kind"]> = new Set([
-  "preparing",
-  "ready",
-  "readyHideoutLater",
-  "inMatch",
-]);
-
 /** Where a pick stands, that it outlives the game session, and when its model and icons show. */
-export const WardrobePickStatus = ({ status }: { status: PickStatus }) => {
+export const WardrobePickStatus = ({
+  status,
+  iconHudLoaded,
+}: {
+  status: PickStatus;
+  iconHudLoaded: boolean;
+}) => {
   const { t } = useTranslation();
   const text = pickStatusText(t, status);
 
@@ -85,11 +83,7 @@ export const WardrobePickStatus = ({ status }: { status: PickStatus }) => {
             {t("wardrobe.status.keeps")}
           </p>
           <p className='pl-5 text-muted-foreground'>
-            {t(
-              ON_THE_WAY.has(status.kind)
-                ? "wardrobe.status.whenShown"
-                : "wardrobe.status.iconsNextLaunch",
-            )}
+            {t(pickIconsKey(status.kind, iconHudLoaded))}
           </p>
         </>
       )}

@@ -12,6 +12,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useIsHeroAvailable } from "@/hooks/use-player-stats";
+import { isSquadsHud } from "@/lib/constants";
 import { groupModsByHero } from "@/lib/mods/hero-mods";
 import { filterHiddenNSFWItems } from "@/lib/mods/nsfw-visibility";
 import {
@@ -29,6 +30,7 @@ import {
   pickNowOutcome,
   pickStatus,
   pickToastId,
+  pickWaitsForClose,
   type WardrobeMode,
   wardrobeHeroes,
   wardrobeHeroState,
@@ -36,6 +38,7 @@ import {
 import { usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
 import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
+import { ModStatus } from "@/types/mods";
 import { WardrobeHeroRail } from "./wardrobe-hero-rail";
 import { WardrobeNotice } from "./wardrobe-notice";
 import { pickStatusText, WardrobePickStatus } from "./wardrobe-pick-status";
@@ -69,6 +72,15 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
   const setOwnSkinPick = usePersistedStore((state) => state.setOwnSkinPick);
   const updateModsFilters = usePersistedStore(
     (state) => state.updateModsFilters,
+  );
+  // The launch takes the HUD out of the profile while it does not match the game's layout.
+  const iconHudLoaded = usePersistedStore((state) =>
+    state.localMods.some(
+      (mod) =>
+        isSquadsHud(mod) &&
+        mod.status === ModStatus.Installed &&
+        state.isModEnabledInCurrentProfile(mod.remoteId),
+    ),
   );
   const hotSwapStatus = useHotSwapStatus((state) => state.status);
   const overlayPicks = useOverlayPicks((state) => state.picks);
@@ -270,6 +282,8 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
         : state.live
           ? { kind: "live" }
           : null;
+  const waitsForClose =
+    status !== null && pickWaitsForClose(status, hotSwapStatus);
   const hasVisibleSkin = skins.some((mod) => visible.has(mod.remoteId));
   // A hidden skin worn now still gets the grid, so Default can take it off.
   const wearsSkin = state.cards.some(
@@ -296,7 +310,15 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
       <WardrobeStage
         hero={hero}
         selected={selected}
-        status={status && <WardrobePickStatus status={status} />}
+        status={
+          status && (
+            <WardrobePickStatus
+              // A pick that waits for the close changes no icon this session.
+              iconHudLoaded={iconHudLoaded && !waitsForClose}
+              status={status}
+            />
+          )
+        }
         wearingNow={wearingNow}
       />
       <div className='flex flex-col gap-5 pt-1 pb-6'>
@@ -345,6 +367,7 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
                         pick.mutate({ hero, remoteId: card.remoteId, mode })
                       }
                       onVersionChosen={() => sources.refetch()}
+                      waitsForClose={waitsForClose}
                     />
                   ))}
               </div>

@@ -104,8 +104,10 @@ fn plan_portraits(sources: &BTreeMap<String, usize>, generation: u8) -> BTreeMap
 
 /// The skin and base-game bytes one overlay may add to its map; the map's own
 /// bytes do not count. `pack_directory` holds the whole archive in memory next
-/// to a running game. The `tooLarge` refusal text names this cap.
-pub(super) const MAX_SKIN_BYTES: u64 = 384 << 20;
+/// to a running game: with the hideout's ~300 MB map that peaks under 1 GB.
+/// The `tooLarge` refusal text names this cap; changing it needs a
+/// `BUILD_VERSION` bump, since refusals are cached by fingerprint.
+pub(super) const MAX_SKIN_BYTES: u64 = 512 << 20;
 
 pub(super) enum BuildError {
   Refused(SquadsOverlayRefusal),
@@ -303,12 +305,13 @@ pub(super) fn build_overlay(
 }
 
 /// The `maps/ui` folders whose VPKs the game opens by name for a hero scene:
-/// Select Hero, the loading screen and the post-game screen.
+/// Select Hero, the loading screen and the post-game screen. The scene budget
+/// goes to them in this order.
 pub(super) const UI_SCENE_DIRS: [&str; 2] = ["hero_prefabs", "hero_postgame_portrait"];
 
 /// The hero scenes one overlay may write together; a scene that would go over
-/// is left out, not the pick.
-pub(super) const MAX_SCENE_BYTES: u64 = 64 << 20;
+/// is left out, not the pick. One hero's prefab and post-game portrait fit.
+pub(super) const MAX_SCENE_BYTES: u64 = 192 << 20;
 
 /// `maps/ui/<dir>/<name>.vpk` as `<dir>/<name>.vpk`, for a plain VPK name.
 fn ui_scene(key: &str) -> Option<PathBuf> {
@@ -337,35 +340,38 @@ pub(super) fn plan_scenes(
   }
   let mut plan = BTreeMap::new();
   let mut bytes = 0u64;
-  for pick in skins {
-    let mut pick_scenes = HashSet::new();
-    for skin in pick {
-      let archive = open(skin)?;
-      for entry in archive.list_entries() {
-        let Some(scene) = ui_scene(&entry_key(&entry)) else {
-          continue;
-        };
-        if !pick_scenes.insert(scene.clone()) {
-          continue;
+  for dir in UI_SCENE_DIRS {
+    for pick in skins {
+      let mut pick_scenes = HashSet::new();
+      for skin in pick {
+        let archive = open(skin)?;
+        for entry in archive.list_entries() {
+          let Some(scene) = ui_scene(&entry_key(&entry)).filter(|scene| scene.starts_with(dir))
+          else {
+            continue;
+          };
+          if !pick_scenes.insert(scene.clone()) {
+            continue;
+          }
+          if plan.contains_key(&scene) {
+            return Err(BuildError::Refused(SquadsOverlayRefusal::SkinCollision {
+              path: entry_key(&entry),
+            }));
+          }
+          if mounted.contains(&scene) {
+            continue;
+          }
+          let size = archive.entry_size(&entry).unwrap_or(0);
+          if bytes + size > max_bytes {
+            log::info!(
+              "Squads overlay leaves out hero scene {} ({size} bytes): over the size cap",
+              scene.display()
+            );
+            continue;
+          }
+          bytes += size;
+          plan.insert(scene, (skin.clone(), entry));
         }
-        if plan.contains_key(&scene) {
-          return Err(BuildError::Refused(SquadsOverlayRefusal::SkinCollision {
-            path: entry_key(&entry),
-          }));
-        }
-        if mounted.contains(&scene) {
-          continue;
-        }
-        let size = archive.entry_size(&entry).unwrap_or(0);
-        if bytes + size > max_bytes {
-          log::info!(
-            "Squads overlay leaves out hero scene {} ({size} bytes): over the size cap",
-            scene.display()
-          );
-          continue;
-        }
-        bytes += size;
-        plan.insert(scene, (skin.clone(), entry));
       }
     }
   }
