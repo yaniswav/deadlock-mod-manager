@@ -31,11 +31,15 @@ mock.module("@/components/providers/model-conflict", () => ({
   useModelConflictPrompt: () => async () => null,
 }));
 let treeOnDisk: ModFileTree;
+let readFails = false;
 mock.module("@/lib/mods/read-mod-file-tree", () => ({
-  readModFileTree: async () => treeOnDisk,
+  readModFileTree: async () => {
+    if (readFails) throw new Error("No mod folder");
+    return treeOnDisk;
+  },
 }));
 
-const { silentFileTree, useUnattendedModSwap } =
+const { silentFileTree, silentFileTreeOrDisabled, useUnattendedModSwap } =
   await import("./use-unattended-mod-swap");
 const { setGameGuardPrompt } = await import("@/lib/game-guard");
 const { usePersistedStore } = await import("@/lib/store");
@@ -269,5 +273,92 @@ describe("picking a mod's files unattended", () => {
         { selectedVpks: BLUE },
       ),
     ).toBe(red);
+  });
+
+  it("puts on the version the user chose for their own skin, unless it was installed before", async () => {
+    const red: ModFileTree = {
+      ...VARIANTS,
+      files: VARIANTS.files.map((f) => ({
+        ...f,
+        is_selected: f.path.includes("Red"),
+      })),
+    };
+    // One archive, so no download-time choice picks the VPK.
+    const own = {
+      ...mod,
+      downloads: [archive("skin.zip")],
+      installedFileTree: VARIANTS,
+    };
+    expect(await silentFileTree(own)).toBeNull();
+    expect(await silentFileTree(own, undefined, undefined, red)).toBe(red);
+    const installedBefore = {
+      ...own,
+      installedVpks: ["pak01-blue_dir.vpk"],
+    };
+    expect(
+      await silentFileTree(installedBefore, undefined, undefined, red),
+    ).toBe(VARIANTS);
+  });
+});
+
+const names = (tree: ModFileTree | null) =>
+  tree?.files.filter((f) => f.is_selected).map((f) => f.name) ?? null;
+
+describe("silentFileTreeOrDisabled", () => {
+  const snapshot = {
+    manifest: {
+      version: 1,
+      mods: {
+        "42": {
+          enabled: false,
+          shard: 1,
+          currentVpks: [],
+          disabledVpks: ["42_red_dir.vpk"],
+          originalVpkNames: ["red_dir.vpk"],
+        },
+      },
+    },
+    files: ["42_red_dir.vpk", "42_blue_dir.vpk"].map((filename) => ({
+      shard: 1,
+      filename,
+      locator: filename,
+    })),
+  };
+  const EMPTY: ModFileTree = {
+    files: [],
+    total_files: 0,
+    has_multiple_files: false,
+  };
+
+  it("puts back the VPK the profile kept disabled when the download cannot be read", async () => {
+    for (const fails of [true, false]) {
+      readFails = fails;
+      treeOnDisk = EMPTY;
+      expect(names(await silentFileTreeOrDisabled(mod, snapshot))).toEqual([
+        "red_dir.vpk",
+      ]);
+    }
+    readFails = false;
+  });
+
+  it("keeps a readable tree and a needed file choice, and gives nothing without a usable entry", async () => {
+    treeOnDisk = SINGLE_FILE;
+    expect(await silentFileTreeOrDisabled(mod, snapshot)).toBe(SINGLE_FILE);
+    treeOnDisk = ARCHIVED_VARIANTS;
+    expect(await silentFileTreeOrDisabled(mod, snapshot)).toBeNull();
+    readFails = true;
+    expect(await silentFileTreeOrDisabled(mod, undefined)).toBeNull();
+    expect(
+      await silentFileTreeOrDisabled(mod, { ...snapshot, files: [] }),
+    ).toBeNull();
+    readFails = false;
+  });
+
+  it("gives nothing when no file is selected, as the next-match overlay reads it", async () => {
+    treeOnDisk = {
+      ...SINGLE_FILE,
+      files: [{ ...file("pak01_dir.vpk", ""), is_selected: false }],
+    };
+    expect(await silentFileTreeOrDisabled(mod, snapshot)).toBeNull();
   });
 });

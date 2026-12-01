@@ -10,7 +10,7 @@ import {
   dependentsOf,
   type SwapAnalytics,
   type SwapProfile,
-  silentFileTree,
+  silentFileTreeOrDisabled,
   type useUnattendedModSwap,
 } from "@/hooks/use-unattended-mod-swap";
 import { queryClient } from "@/lib/client";
@@ -29,8 +29,13 @@ import { selectAllowNsfwFromSquads } from "@/lib/store/slices/sync-server";
 import { confirmPendingWrites, storageReady } from "@/lib/store/storage";
 import { getSyncLoginStatus, syncLoginStatusKey } from "@/lib/sync/sync-client";
 import { getProfileVpkSnapshot, isGameRunning } from "@/lib/tauri-commands";
-import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
-import type { ProfileId, VpkManifest } from "@/types/profiles";
+import {
+  type LocalMod,
+  type ModDownloadItem,
+  type ModFileTree,
+  ModStatus,
+} from "@/types/mods";
+import type { ProfileId } from "@/types/profiles";
 import {
   type ExecutionResult,
   type ExecutorDeps,
@@ -39,10 +44,12 @@ import {
 } from "./execute-plan";
 import { hotSwapSkins } from "./hot-swap-skins";
 import {
+  NO_FRIEND_SKINS,
   type NextMatchSkins,
   removeNextMatchSkins,
   updateNextMatch,
 } from "./hot-swap";
+import { cleanUpSquadsHud } from "./squads-hud-library";
 import {
   awaitsDownload,
   offeredAtLaunch,
@@ -60,6 +67,7 @@ import {
   type ReceptionTrigger,
   receptionSession,
   reportLaunchMissing,
+  requestReception,
   retrySharedFileChoices,
   type SquadProposal,
   settleKeptHeroProposals,
@@ -72,6 +80,7 @@ import {
 } from "./reception";
 import {
   activeSkinsByHero,
+  downloadAheadMembers,
   filesToDownload,
   friendSkinHeroes,
   friendSkinsToInstall,
@@ -96,6 +105,7 @@ import type {
   SquadMemberState,
 } from "./reconcile.types";
 import { memberLabel } from "./member-label";
+import { applyOwnSkinPicks, releaseHeldOffers } from "./own-skin-picks";
 import { useSquadActivity } from "./squad-activity";
 import {
   mayQueueSquadDownload,
@@ -198,26 +208,43 @@ type CycleContext = {
   profile: SwapProfile;
   catalog: ReadonlyMap<string, ModDto>;
   memberNames: ReadonlyMap<string, string>;
+  /** Members whose offers may download before an answer. */
+  downloadAhead: ReadonlySet<string>;
   proposals: SquadProposal[];
   plan: ReconciliationPlan;
   gameRunning: boolean;
 };
+
+/**
+ * How a friend's skin is queued. One that lands while the game runs can still
+ * show from a later match, so reception plans again once it is on disk: the
+ * store's own trigger skips changes made during a cycle.
+ */
+export const squadDownloadOptions = (
+  allFiles: ModDownloadItem[],
+  profileFolder: string | null,
+  gameRunning: boolean,
+): Parameters<typeof queueModDownload>[2] => ({
+  allFiles,
+  profileFolder,
+  analyticsEntryPoint: "other",
+  forSquad: true,
+  ...(gameRunning && { onComplete: () => void requestReception("change") }),
+});
 
 const findMod = (remoteId: string): LocalMod | undefined =>
   usePersistedStore
     .getState()
     .localMods.find((mod) => mod.remoteId === remoteId);
 
-const readManifest = (folder: string | null) =>
-  getProfileVpkSnapshot(folder)
-    .then((snapshot) => snapshot.manifest)
-    .catch((error) => {
-      logger
-        .withMetadata({ profileFolder: folder })
-        .withError(error)
-        .warn("Picking squad skin files without the profile manifest");
-      return undefined;
-    });
+const readSnapshot = (folder: string | null) =>
+  getProfileVpkSnapshot(folder).catch((error) => {
+    logger
+      .withMetadata({ profileFolder: folder })
+      .withError(error)
+      .warn("Picking squad skin files without the profile manifest");
+    return undefined;
+  });
 
 const executorDeps = (context: CycleContext): ExecutorDeps => {
   const { trigger, signal, swap, profile, catalog, plan, gameRunning } =
@@ -259,21 +286,21 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       .getState()
       .friendSkinRecords.filter((record) => record.profileId === profile.id),
   );
-  let manifest: Promise<VpkManifest | undefined> | undefined;
+  let snapshot: ReturnType<typeof readSnapshot> | undefined;
   const trees = new Map<string, ModFileTree | null>();
   // Read once the first time, with the user's own skins still installed, so
   // their file choice can be reused when they go back on.
   const installTree = async (mod: LocalMod) => {
     if (!trees.has(mod.remoteId)) {
-      manifest ??= readManifest(profile.folder);
+      snapshot ??= readSnapshot(profile.folder);
       const friend = friendSkins.get(mod.remoteId);
       trees.set(
         mod.remoteId,
         mod.usesCriticalPaths
           ? null
-          : await silentFileTree(
+          : await silentFileTreeOrDisabled(
               mod,
-              await manifest,
+              await snapshot,
               friend && {
                 selectedFiles: friend.selectedFiles,
                 selectedVpks: friend.selectedVpks,
@@ -298,7 +325,9 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
     }
     const tree =
       mod.installedFileTree ?? (await readModFileTree(mod).catch(() => null));
-    if (tree) markNeedsVariantChoice(mod.remoteId, mod.name, tree, friend);
+    if (tree && tree.files.length > 0) {
+      markNeedsVariantChoice(mod.remoteId, mod.name, tree, friend);
+    }
   };
   const readinessOf = async (remoteId: string): Promise<Readiness> => {
     const mod = findMod(remoteId);
@@ -332,23 +361,23 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       }
       clearFileChoice(mod.remoteId);
       // A launch may have begun, the game started, the profile changed or the mod been added while the files were listed.
+      const running = await isGameRunning().catch(() => true);
       if (
         !mayStartSquadDownload(
           usePersistedStore.getState(),
           profile.id,
           launchHoldsReception(useLaunchProgress.getState()),
           mod.remoteId,
-          await isGameRunning().catch(() => true),
+          running,
         )
       ) {
         return;
       }
-      queueModDownload(listed, files, {
-        allFiles: downloads,
-        profileFolder: profile.folder,
-        analyticsEntryPoint: "other",
-        forSquad: true,
-      });
+      queueModDownload(
+        listed,
+        files,
+        squadDownloadOptions(downloads, profile.folder, running),
+      );
     } catch (error) {
       logger
         .withMetadata({ remoteId: mod.remoteId })
@@ -415,7 +444,6 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
     logger
       .withMetadata({
         heroKey: action.heroKey,
-        memberId: action.memberId,
         remoteId: action.remoteId,
         reason: action.reason,
       })
@@ -475,8 +503,14 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       );
     },
     fileUnit: changingFiles,
-    download: trigger === "launch" || gameRunning ? null : download,
-    downloadAhead: usePersistedStore.getState().downloadInBackground,
+    download:
+      trigger === "launch" ||
+      (gameRunning && !usePersistedStore.getState().hotSwapEnabled)
+        ? null
+        : download,
+    downloadAhead: (memberId) =>
+      usePersistedStore.getState().downloadInBackground &&
+      context.downloadAhead.has(memberId),
     saveRecord: (record) => {
       usePersistedStore.getState().saveFriendSkinRecord(record);
       if (!record.swapPending) {
@@ -606,7 +640,6 @@ const removeUnusedSquadDownloads = async (
         .withMetadata({ remoteId })
         .info("Removed an unused squad skin download");
     } catch (error) {
-      current.setModStatus(remoteId, ModStatus.FailedToRemove);
       current.setModStatus(remoteId, ModStatus.Downloaded);
       logger
         .withMetadata({ remoteId })
@@ -614,12 +647,6 @@ const removeUnusedSquadDownloads = async (
         .warn("Could not remove an unused squad skin download");
     }
   }
-};
-
-const NO_FRIEND_SKINS: NextMatchSkins = {
-  skins: { ready: [], notDownloaded: [] },
-  memberNames: new Map(),
-  profileFolder: null,
 };
 
 /** Set by a cycle that could tell which friend skins the next match should show. */
@@ -638,6 +665,8 @@ const planAndApply = async (
   const { friendSkinRecords } = usePersistedStore.getState();
   if (!hasSquadWork(before.syncServerUrl, friendSkinRecords)) {
     nextMatch.skins = NO_FRIEND_SKINS;
+    // Without a squad no offer waits, and none should be dismissed later.
+    releaseHeldOffers([]);
     if (useSquadProposals.getState().proposals.length > 0) {
       useSquadProposals.getState().setProposals([]);
     }
@@ -675,6 +704,7 @@ const planAndApply = async (
     if (stale.length > 0) {
       usePersistedStore.getState().forgetFriendSkinDismissals(stale);
     }
+    releaseHeldOffers(members);
     settleWithdrawnProposals(publishedOffers(members));
     settleKeptHeroProposals(
       new Set(usePersistedStore.getState().keepOwnSkinHeroes),
@@ -758,6 +788,9 @@ const planAndApply = async (
     profile: { id: profileId, folder: profileFolder },
     catalog,
     memberNames,
+    downloadAhead: signedIn
+      ? downloadAheadMembers(signedIn.squads, signedIn.steamId, state)
+      : new Set(),
     proposals: [],
     plan,
     gameRunning,
@@ -780,12 +813,15 @@ export const receptionCycle = async (
   swap: Swap,
 ): Promise<void> => {
   if (!(await storageReady()).ok) return;
-  // The next-match skins go before the installs that waited for the game to close.
-  if (
-    !(await isGameRunning().catch(() => true)) &&
-    !(await removeNextMatchSkins())
-  ) {
-    return;
+  await cleanUpSquadsHud();
+  // The next-match skins go before the installs that waited for the game to
+  // close; the skins picked in game go on before friends' skins are planned.
+  if (!(await isGameRunning().catch(() => true))) {
+    if (!(await removeNextMatchSkins())) return;
+    await applyOwnSkinPicks(
+      swap,
+      () => !isBlocked(usePersistedStore.getState(), trigger),
+    );
   }
   const nextMatch: NextMatch = { skins: null };
   try {
@@ -801,6 +837,7 @@ export const receptionCycle = async (
         await isGameRunning().catch(() => false),
         usePersistedStore.getState().hotSwapEnabled,
         nextMatch.skins,
+        isBlocked(usePersistedStore.getState(), trigger),
       );
     }
   }

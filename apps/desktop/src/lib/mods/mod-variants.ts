@@ -5,7 +5,7 @@ import type {
   ModFile,
   ModFileTree,
 } from "@/types/mods";
-import type { VpkManifest } from "@/types/profiles";
+import type { ProfileVpkSnapshot, VpkManifest } from "@/types/profiles";
 
 /**
  * `downloads` lists every file the mod offers, so it only stands in when no
@@ -25,6 +25,36 @@ export const previousInstallSelection = (
     (mod.installedVpks?.length ?? 0) > 0 ||
     (entry?.disabledVpks.length ?? 0) > 0;
   return wasInstalled ? mod.installedFileTree : undefined;
+};
+
+/**
+ * The VPKs a disabled mod last had on, from its profile entry, as a tree that
+ * selects only them: without a tree, `install_mod` would put on every copy the
+ * profile keeps. Undefined unless each one is still in the profile.
+ */
+export const disabledVpkSelection = (
+  remoteId: string,
+  { manifest, files }: Pick<ProfileVpkSnapshot, "manifest" | "files">,
+): ModFileTree | undefined => {
+  const entry = manifest.mods[remoteId];
+  if (!entry || entry.enabled || entry.disabledVpks.length === 0) {
+    return undefined;
+  }
+  const prefix = `${remoteId}_`;
+  const inProfile = new Set(files.map((file) => file.filename));
+  const kept = entry.disabledVpks.every(
+    (vpk) => vpk.startsWith(prefix) && inProfile.has(vpk),
+  );
+  if (!kept) return undefined;
+  const selected = entry.disabledVpks.map((vpk): ModFile => {
+    const name = vpk.slice(prefix.length);
+    return { name, path: name, size: 0, is_selected: true, archive_name: "" };
+  });
+  return {
+    files: selected,
+    total_files: selected.length,
+    has_multiple_files: selected.length > 1,
+  };
 };
 
 /**

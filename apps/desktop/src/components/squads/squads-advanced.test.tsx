@@ -4,6 +4,7 @@ import { createInstance } from "i18next";
 import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
+import { MemoryRouter } from "react-router";
 import en from "@/locales/en.json";
 
 const noop = () => undefined;
@@ -64,6 +65,9 @@ mock.module("@/lib/squads/hot-swap", () => ({
   useHotSwapStatus: <T,>(select: (value: { status: null }) => T): T =>
     select({ status: null }),
   removeNextMatchSkins: async () => true,
+}));
+mock.module("@/lib/squads/squads-hud-library", () => ({
+  removeSquadsHud: async () => undefined,
 }));
 mock.module("@/lib/squads/reception", () => ({
   requestReception: async () => undefined,
@@ -190,7 +194,9 @@ const render = async (element: ReactElement) => {
   });
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <I18nextProvider i18n={i18n}>{element}</I18nextProvider>
+      <I18nextProvider i18n={i18n}>
+        <MemoryRouter>{element}</MemoryRouter>
+      </I18nextProvider>
     </QueryClientProvider>,
   );
 };

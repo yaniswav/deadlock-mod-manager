@@ -1,12 +1,13 @@
 import type { Loadout } from "@deadlock-mods/shared";
+import { Button } from "@deadlock-mods/ui/components/button";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { HeroIcon } from "@/components/heroes/hero-icon";
-import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
 import { skinsNeedingFileChoice } from "@/lib/squads/file-choice";
 import { useNeedsFileChoice } from "@/lib/squads/reception";
 import { useModNames } from "@/lib/squads/use-mod-names";
 import { usePersistedStore } from "@/lib/store";
+import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
 import { ChooseSharedVariantButton } from "./choose-shared-variant-button";
 import { MemberSkinDownload } from "./member-skin-download";
 
@@ -15,7 +16,7 @@ const LINK_CLASS =
 
 type MemberLoadoutProps = {
   loadout: Loadout;
-  /** Offers a way to the Hero Skins page next to each hero: the user's own row. */
+  /** Opens the wardrobe on each hero from its row: the user's own loadout. */
   canChangeSkins?: boolean;
 };
 
@@ -24,7 +25,7 @@ export const MemberLoadout = ({
   canChangeSkins = false,
 }: MemberLoadoutProps) => {
   const { t } = useTranslation();
-  const skinsEnabled = useFeatureEnabled("skins");
+  const showWardrobe = useWardrobeDialog((s) => s.show);
   const needsFileChoice = useNeedsFileChoice((state) => state.mods);
   const localMods = usePersistedStore((state) => state.localMods);
   const heroes = loadout.heroes
@@ -60,10 +61,16 @@ export const MemberLoadout = ({
                 )
                 .join(", ")}
             </span>
-            {canChangeSkins && skinsEnabled && (
-              <Link className={`ml-auto ${LINK_CLASS}`} to='/skins'>
+            {canChangeSkins && (
+              <Button
+                className={`ml-auto h-auto ${LINK_CLASS}`}
+                onClick={(event) =>
+                  showWardrobe(event.currentTarget, hero.heroKey)
+                }
+                size='no-padding'
+                variant='link'>
                 {t("squads.member.changeSkin")}
-              </Link>
+              </Button>
             )}
           </div>
           {hero.skins.map((mod) => (

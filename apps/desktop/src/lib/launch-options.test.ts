@@ -74,6 +74,7 @@ describe("getAdditionalArgs", () => {
   beforeEach(() => {
     usePersistedStore.setState({
       gamePresenceEnabled: false,
+      hotSwapEnabled: false,
       autoCondebugEnabled:
         usePersistedStore.getInitialState().autoCondebugEnabled,
       localMods: [],
@@ -112,6 +113,19 @@ describe("getAdditionalArgs", () => {
     });
 
     expect(await getAdditionalArgs()).toBe("-condebug");
+  });
+
+  it("writes the console log while next-match skins pause for matchmaking", async () => {
+    serverSettings = Promise.resolve([]);
+    usePersistedStore.setState({
+      settings: {},
+      hotSwapEnabled: true,
+      hotSwapMatchmakingGuard: true,
+    });
+    expect(await getAdditionalArgs()).toBe("-condebug");
+
+    usePersistedStore.setState({ hotSwapMatchmakingGuard: false });
+    expect(await getAdditionalArgs()).toBe("");
   });
 
   it("leaves logging disabled when game presence is off", async () => {

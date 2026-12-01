@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { WardrobeEntry } from "@/components/wardrobe/wardrobe-entry";
 import { syncServerStatus } from "@/lib/sync/server-status";
 import {
   useSyncLoginStatus,
@@ -51,6 +52,7 @@ export const SquadsServer = ({ serverOrigin }: { serverOrigin: string }) => {
           steamId={steamId}
         />
       )}
+      <WardrobeEntry />
       <SquadsAdvanced serverOrigin={serverOrigin} steamId={steamId} />
     </>
   );

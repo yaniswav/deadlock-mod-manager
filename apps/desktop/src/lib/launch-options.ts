@@ -47,13 +47,23 @@ const pruneOrphanedLaunchOptions = async () => {
 
 export const getAdditionalArgs = async () => {
   await pruneOrphanedLaunchOptions();
-  const { settings, gamePresenceEnabled, autoCondebugEnabled, localMods } =
-    usePersistedStore.getState();
+  const {
+    settings,
+    gamePresenceEnabled,
+    autoCondebugEnabled,
+    localMods,
+    hotSwapEnabled,
+    hotSwapMatchmakingGuard,
+  } = usePersistedStore.getState();
   const additionalArgs: string[] = [];
-  // The live bridge reports through the console log, which only -condebug writes.
+  // The live bridge and the matchmaking pause read the console log, which only -condebug writes.
   const liveBridgeInstalled = localMods.some(isLiveBridge);
+  const matchmakingGuard = hotSwapEnabled && hotSwapMatchmakingGuard;
 
-  if (autoCondebugEnabled && (gamePresenceEnabled || liveBridgeInstalled)) {
+  if (
+    autoCondebugEnabled &&
+    (gamePresenceEnabled || liveBridgeInstalled || matchmakingGuard)
+  ) {
     additionalArgs.push("-condebug");
   }
 

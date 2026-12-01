@@ -14,6 +14,8 @@ import {
   setReceptionCycle,
 } from "@/lib/squads/reception";
 import { receptionCycle } from "@/lib/squads/reception-cycle";
+import { scheduleSquadsHudCleanup } from "@/lib/squads/squads-hud-library";
+import { useMatchmakingGuard } from "@/lib/squads/use-matchmaking-guard";
 import { squadsKey } from "@/lib/squads/use-squads";
 import { type State, usePersistedStore } from "@/lib/store";
 import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
@@ -37,6 +39,9 @@ const RECEPTION_INPUTS = [
   "allowNsfwFromSquads",
   "downloadInBackground",
   "hotSwapEnabled",
+  "hotSwapMatchmakingGuard",
+  "squadsIconHud",
+  "ownSkinPicks",
   "keepOwnSkinHeroes",
 ] as const satisfies readonly (keyof State)[];
 
@@ -58,6 +63,8 @@ export const SquadReceptionRenderer = () => {
     staleTime: STALE_TIME_POLL,
     enabled: !!gamePath,
   });
+
+  useMatchmakingGuard(gameRunning === true);
 
   const navigate = useNavigate();
 
@@ -127,6 +134,7 @@ export const SquadReceptionRenderer = () => {
     const previous = wasRunning.current;
     wasRunning.current = gameRunning;
     if (didGameExit(previous, gameRunning)) {
+      scheduleSquadsHudCleanup();
       void requestReception("gameClosed");
     }
   }, [gameRunning]);

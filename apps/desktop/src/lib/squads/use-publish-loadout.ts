@@ -4,7 +4,7 @@ import {
   UnauthorizedError,
   ValidationError,
 } from "@deadlock-mods/common/client-errors";
-import { type Loadout, ownLoadoutSchema } from "@deadlock-mods/shared";
+import type { Loadout } from "@deadlock-mods/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { getEnabledMods } from "@/hooks/use-bisect";
@@ -12,17 +12,19 @@ import { queryClient } from "@/lib/client";
 import { useLaunchProgress } from "@/lib/launch-progress";
 import logger from "@/lib/logger";
 import { type State, usePersistedStore } from "@/lib/store";
-import {
-  getSyncLoginStatus,
-  syncLoginStatusKey,
-  syncRequest,
-} from "@/lib/sync/sync-client";
+import { getSyncLoginStatus, syncLoginStatusKey } from "@/lib/sync/sync-client";
 import type { SyncLoginStatus } from "@/lib/sync/sync-schemas";
 import { subscribeSyncLoginResults } from "@/lib/sync/use-sync-auth";
 import { ModStatus } from "@/types/mods";
-import { type BuildLoadoutInput, buildLoadout } from "./build-loadout";
+import {
+  type BuildLoadoutInput,
+  buildLoadout,
+  shownOwnPicks,
+} from "./build-loadout";
+import { useHotSwapStatus } from "./hot-swap";
 import { friendPlacedModIds, hasSquadWork } from "./provenance";
 import { EMPTY_LOADOUT, shouldPublish } from "./should-publish";
+import { putLoadout } from "./squads-api";
 import { squadsKey } from "./use-squads";
 
 const DEBOUNCE_MS = 5000;
@@ -31,7 +33,11 @@ const MAX_RETRY_DELAY_MS = 30_000;
 
 type PublishVariables = { origin: string; loadout: Loadout };
 
-/** What the active profile publishes from: friend skins on it stay out, the skins they replaced stay in. */
+/**
+ * What the active profile publishes from: friend skins on it stay out, the
+ * skins they replaced stay in. With the next-match option on, a skin picked in
+ * game is the hero's skin from the pick on, not from the game's close.
+ */
 export const loadoutInput = (state: State): BuildLoadoutInput => {
   const records = state.friendSkinRecords.filter(
     (record) => record.profileId === state.activeProfileId,
@@ -47,11 +53,17 @@ export const loadoutInput = (state: State): BuildLoadoutInput => {
         displaced.has(mod.remoteId) && mod.status !== ModStatus.Installed,
     ),
     mainHeroes: state.mainHeroes,
+    ownPicks: state.hotSwapEnabled
+      ? shownOwnPicks(
+          state.ownSkinPicks.filter(
+            (pick) => pick.profileId === state.activeProfileId,
+          ),
+          state.localMods,
+          useHotSwapStatus.getState().status,
+        )
+      : new Map(),
   };
 };
-
-const putLoadout = (origin: string, loadout: Loadout) =>
-  syncRequest(origin, "PUT", "/v1/loadout", ownLoadoutSchema, { loadout });
 
 /** One attempt, never rejects: used while leaving a server, where a failure must not block. */
 export const clearRemoteLoadout = async (origin: string): Promise<void> => {
@@ -212,11 +224,15 @@ export const usePublishLoadout = () => {
         state.syncServerUrl !== previous.syncServerUrl ||
         state.shareSkins !== previous.shareSkins ||
         state.friendSkinRecords !== previous.friendSkinRecords ||
-        state.mainHeroes !== previous.mainHeroes
+        state.mainHeroes !== previous.mainHeroes ||
+        state.ownSkinPicks !== previous.ownSkinPicks ||
+        state.hotSwapEnabled !== previous.hotSwapEnabled
       ) {
         schedule();
       }
     });
+    // A pick counts once the next match is known to show it.
+    const unsubscribeHotSwap = useHotSwapStatus.subscribe(schedule);
     const unsubscribeLaunch = useLaunchProgress.subscribe((state, previous) => {
       if (isRandomizerPending(previous) && !isRandomizerPending(state)) {
         schedule();
@@ -232,6 +248,7 @@ export const usePublishLoadout = () => {
     return () => {
       clearTimeout(timer);
       unsubscribeStore();
+      unsubscribeHotSwap();
       unsubscribeLaunch();
       unsubscribeLogin();
     };

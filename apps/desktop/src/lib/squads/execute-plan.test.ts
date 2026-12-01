@@ -172,7 +172,7 @@ type FakeOptions = {
   persistFails?: boolean;
   stopped?: boolean;
   downloads?: boolean;
-  downloadAhead?: boolean;
+  downloadAhead?: (memberId: string) => boolean;
   neverReady?: string;
   stuckOff?: string[];
 };
@@ -213,7 +213,7 @@ const fakeDeps = (w: World, options: FakeOptions = {}): ExecutorDeps => {
     },
     ownSkinStuckOff: (id) => options.stuckOff?.push(id),
     fileUnit: (unit) => unit(),
-    downloadAhead: options.downloadAhead ?? false,
+    downloadAhead: options.downloadAhead ?? (() => false),
     download:
       options.downloads === false
         ? null
@@ -313,6 +313,10 @@ describe("executePlan", () => {
 
     await cycle(w, [carol]);
     expect(w.log).toEqual(["download s1"]);
+    // Landed mid-game: planned again, it still waits for the close.
+    await cycle(w, [carol]);
+    expect(w.log).toEqual(["download s1"]);
+    expect([...here(w)]).toEqual([]);
 
     w.gameRunning = false;
     await cycle(w, [carol]);
@@ -640,6 +644,8 @@ describe("executePlan", () => {
   });
 });
 
+const everyone = () => true;
+
 describe("downloading friends' skins ahead", () => {
   const withOwnSkin = () =>
     world({
@@ -650,13 +656,13 @@ describe("downloading friends' skins ahead", () => {
   it("downloads an ask friend's pick before the answer and puts it on only once answered", async () => {
     const w = withOwnSkin();
 
-    await cycle(w, [alice], { downloadAhead: true });
+    await cycle(w, [alice], { downloadAhead: everyone });
     expect(w.log).toEqual(["download h1"]);
     expect([...here(w)]).toEqual(["mine"]);
 
     w.log = [];
     w.accepted.add(ACCEPT_H1);
-    await cycle(w, [alice], { downloadAhead: true });
+    await cycle(w, [alice], { downloadAhead: everyone });
     expect(w.log).not.toContain("download h1");
     expect([...here(w)]).toEqual(["h1"]);
   });
@@ -668,18 +674,26 @@ describe("downloading friends' skins ahead", () => {
 
     const ignored = withOwnSkin();
     await cycle(ignored, [{ ...alice, mode: "ignore" }], {
-      downloadAhead: true,
+      downloadAhead: everyone,
     });
     expect(ignored.log).toEqual([]);
 
     const dismissed = withOwnSkin();
     dismissed.dismissed.add(dismissedKey("alice", "haze", "h1"));
-    await cycle(dismissed, [alice], { downloadAhead: true });
+    await cycle(dismissed, [alice], { downloadAhead: everyone });
     expect(dismissed.log).toEqual([]);
 
     const ownSkin = withOwnSkin();
-    await cycle(ownSkin, [{ ...alice, mode: "auto" }], { downloadAhead: true });
+    await cycle(ownSkin, [{ ...alice, mode: "auto" }], {
+      downloadAhead: everyone,
+    });
     expect(ownSkin.log).toEqual([]);
     expect([...here(ownSkin)]).toEqual(["mine"]);
+
+    const unanswered = withOwnSkin();
+    await cycle(unanswered, [alice], {
+      downloadAhead: (memberId) => memberId !== "alice",
+    });
+    expect(unanswered.log).toEqual([]);
   });
 });

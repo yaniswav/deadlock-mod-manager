@@ -4,6 +4,7 @@ import {
   deriveActiveArchiveNames,
   deriveActiveVariantCount,
   deriveReusableFilesForArchive,
+  disabledVpkSelection,
   friendFileSelection,
   getQueuedDownloads,
   requiresFileSelection,
@@ -16,6 +17,7 @@ import type {
   ModFile,
   ModFileTree,
 } from "@/types/mods";
+import type { ProfileVpkSnapshot, VpkManifestEntry } from "@/types/profiles";
 
 const file = (
   name: string,
@@ -516,5 +518,67 @@ describe("friendFileSelection", () => {
         ),
       ),
     ).toEqual(["a.zip/a.vpk", "loose.vpk"]);
+  });
+});
+
+// A downloaded mod whose archives were cleaned up keeps one of its three
+// variants as the one it last had on.
+const HAZE = ["battle", "noultmusic", "sad"].map(
+  (variant) => `731215_pak36-${variant}-52d51_dir.vpk`,
+);
+const entry = (
+  overrides: Partial<VpkManifestEntry> = {},
+): VpkManifestEntry => ({
+  enabled: false,
+  shard: 1,
+  currentVpks: [],
+  disabledVpks: ["731215_pak36-battle-52d51_dir.vpk"],
+  originalVpkNames: ["pak36-battle-52d51_dir.vpk"],
+  ...overrides,
+});
+const snapshot = (
+  modEntry: VpkManifestEntry | undefined,
+  filenames: readonly string[] = HAZE,
+): Pick<ProfileVpkSnapshot, "manifest" | "files"> => ({
+  manifest: {
+    version: 1,
+    mods: modEntry ? { "731215": modEntry } : {},
+  },
+  files: filenames.map((filename) => ({
+    shard: 1,
+    filename,
+    locator: filename,
+  })),
+});
+
+describe("disabledVpkSelection", () => {
+  it("selects only the VPKs the mod last had on, without their prefix", () => {
+    expect(disabledVpkSelection("731215", snapshot(entry()))).toEqual({
+      files: [
+        {
+          name: "pak36-battle-52d51_dir.vpk",
+          path: "pak36-battle-52d51_dir.vpk",
+          size: 0,
+          is_selected: true,
+          archive_name: "",
+        },
+      ],
+      total_files: 1,
+      has_multiple_files: false,
+    });
+  });
+
+  it("gives nothing for an enabled, unknown, or emptied entry, or a file gone from the profile", () => {
+    for (const unusable of [
+      snapshot(entry({ enabled: true })),
+      snapshot(undefined),
+      snapshot(entry({ disabledVpks: [] })),
+      snapshot(entry(), HAZE.slice(1)),
+      snapshot(entry({ disabledVpks: ["999_pak36-battle-52d51_dir.vpk"] }), [
+        "999_pak36-battle-52d51_dir.vpk",
+      ]),
+    ]) {
+      expect(disabledVpkSelection("731215", unusable)).toBeUndefined();
+    }
   });
 });

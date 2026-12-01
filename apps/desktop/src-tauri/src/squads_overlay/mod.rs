@@ -1,25 +1,36 @@
-//! Squads hot swap: friends' skins the running game picks up on its next match.
+//! Squads hot swap: friends' skins and the player's own picks, which the
+//! running game picks up on its next match.
 //!
 //! The game opens map VPKs by name on every world load and searches the mounted
 //! addons folder before `citadel/maps`, so `<profile addons>/maps/start.vpk`
 //! holding the original map plus skin files applies the skins without a
 //! restart. Addon paks, by contrast, are only read at startup.
 //!
+//! `start.vpk` loads with every match and is free in the hideout;
+//! `dl_hideout.vpk` is held open in the hideout and free during a match. Each
+//! is built once its skins change and kept beside the record until its
+//! destination is free.
+//!
 //! These commands run while the game runs, so they bypass the game guard; path
 //! confinement is their protection. They take no path from the webview, and
-//! only ever write or delete `<addons>[/profile_*]/maps/start.vpk` and its
-//! temp file. Deletion is further limited to paths in the record DMM keeps in
-//! its app data folder.
+//! only ever write or delete `<addons>[/profile_*]/maps/{start,dl_hideout}.vpk`,
+//! `<addons>[/profile_*]/maps/ui/{hero_prefabs,hero_postgame_portrait}/*.vpk`
+//! and their temp file. Deletion and overwriting are further limited to files
+//! DMM wrote: a map overlay carries DMM's marker entry, and a hero scene has
+//! a hash the record DMM keeps in its app data folder lists for its path.
 //!
-//! shortcut: a friend restoring or removing a skin mid-session waits until the
-//! game closes. Their old pak was mounted at launch and cannot be unmounted;
-//! hiding it would need the vanilla files backfilled from pak01 into the overlay.
+//! The hero scene of Select Hero, the loading screen and the post-game screen
+//! is a VPK of `maps/ui` the game opens by name when it shows it. A pick's
+//! scene is written there loose, unless a launch-mounted pak ships that name:
+//! addon paks are searched before the addons folder.
 //!
-//! shortcut: a hero whose previous skin pak was mounted at launch can show a mix
-//! of both skins when the new skin does not ship every path the old one did.
-//! Backfill the old skin's extra paths from pak01 if this shows up in practice.
+//! A skin pak mounted at launch cannot be unmounted. The overlay hides one by
+//! shipping the game's own file, read from pak01, for every cosmetic path the
+//! mounted pak ships and the new skin does not; the map file wins over addons.
 
 mod build;
+mod probe;
+mod space;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -40,8 +51,12 @@ use crate::errors::Error;
 use crate::mod_manager::ModManager;
 use crate::mod_manager::file_tree::is_plain_vpk_name;
 use crate::mod_manager::shard::ProfileBase;
+use crate::mod_manager::vpk_manager::VpkManager;
 use crate::mod_manager::vpk_manifest::ProfileVpkManifest;
 use build::BuildError;
+use probe::in_use;
+use source2_model::vpk_extract::VpkArchive;
+use space::SpaceProbe;
 
 const RECORD_FILE: &str = "squads-overlay.json";
 const OVERLAY_DIR: &str = "maps";
@@ -50,28 +65,89 @@ const TEMP_FILE: &str = ".dmm-squads-overlay.tmp";
 /// Beside the record, outside the game folder: builds unpack there.
 const WORK_DIR: &str = "squads-overlay-work";
 const WORK_PREFIX: &str = "build-";
+/// A built overlay waiting for its destination, beside the build folders.
+const PENDING_PREFIX: &str = "pending-";
 /// Bump when the build changes, so existing overlays are rebuilt.
-const BUILD_VERSION: u32 = 1;
+const BUILD_VERSION: u32 = 9;
+/// The HUD script looks for portraits in `g0` to `g63`.
+const GENERATIONS: u8 = 64;
 
 /// One overlay operation at a time: the reception poll, launch and the
 /// settings toggle can all reach these files.
 static OVERLAY_LOCK: Mutex<()> = Mutex::new(());
 
+/// The last outcome logged per map file, so a wait the reception poll and the
+/// hideout retry repeat is logged once.
+static LOGGED: Mutex<BTreeMap<&'static str, String>> = Mutex::new(BTreeMap::new());
+
+/// Logs `outcome` for `subject`, a map file or the removal, unless it was the last one logged.
+fn log_outcome(subject: &'static str, outcome: &str) {
+  let mut logged = LOGGED
+    .lock()
+    .unwrap_or_else(std::sync::PoisonError::into_inner);
+  if logged.get(subject).map(String::as_str) != Some(outcome) {
+    log::info!("Squads overlay {subject} {outcome}");
+    logged.insert(subject, outcome.to_string());
+  }
+}
+
+/// A later outcome of `subject` is logged even when it repeats an earlier one.
+fn forget_logged(subject: &'static str) {
+  LOGGED
+    .lock()
+    .unwrap_or_else(std::sync::PoisonError::into_inner)
+    .remove(subject);
+}
+
+const REMOVAL: &str = "removal";
+
+/// The matchmaking guard retries a failed removal every few hundred
+/// milliseconds; a failure that lasts is logged this often.
+const FAILURE_LOG_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
+
+static PATH_FAILURE_LOGGED: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+static GUARD_FAILURE_LOGGED: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+
+fn failure_log_due(last: Option<std::time::Instant>, now: std::time::Instant) -> bool {
+  last.is_none_or(|at| now.duration_since(at) >= FAILURE_LOG_EVERY)
+}
+
+/// Whether a failure may be logged now, taking the slot when it may.
+fn take_failure_log(slot: &Mutex<Option<std::time::Instant>>) -> bool {
+  let mut last = slot
+    .lock()
+    .unwrap_or_else(std::sync::PoisonError::into_inner);
+  let now = std::time::Instant::now();
+  let due = failure_log_due(*last, now);
+  if due {
+    *last = Some(now);
+  }
+  due
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
 pub enum SquadsOverlayMap {
-  // shortcut: start.vpk only, so skins apply from the next match but not in the
-  // hideout. dl_hideout.vpk is 306 MB and pack_directory builds archives in
-  // memory; add it once packing streams to disk.
+  /// Loaded at the start of every match.
   Start,
+  /// The hideout, about 300 MB. Never `dl_midtown.vpk`, the match map.
+  DlHideout,
 }
 
 impl SquadsOverlayMap {
+  const ALL: [Self; 2] = [Self::Start, Self::DlHideout];
+
   fn file_name(self) -> &'static str {
     match self {
       Self::Start => "start.vpk",
+      Self::DlHideout => "dl_hideout.vpk",
     }
+  }
+
+  fn of_path(path: &Path) -> Option<Self> {
+    let name = path.file_name()?.to_str()?;
+    Self::ALL.into_iter().find(|map| map.file_name() == name)
   }
 }
 
@@ -87,6 +163,43 @@ pub struct SquadsOverlaySkin {
   pub vpk_names: Vec<String>,
 }
 
+/// Where a skin's VPKs are found, as the overlay reads them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub enum SquadsSkinSource {
+  /// Enabled in the profile the game mounted: on screen since launch.
+  Mounted,
+  /// Downloaded or disabled, in that profile's folder.
+  Profile,
+  /// Only in DMM's mod library.
+  Library,
+  /// Cannot show without installing it: files missing, an archive not
+  /// unpacked yet, or a file pick that matches no single VPK.
+  Unavailable,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct SquadsSwappableSkin {
+  pub mod_id: String,
+  pub source: SquadsSkinSource,
+}
+
+/// What one overlay shows, and the mounted mods whose cosmetic files it hides.
+#[derive(Clone, Copy)]
+struct Wanted<'a> {
+  skins: &'a [SquadsOverlaySkin],
+  hidden: &'a [String],
+}
+
+impl Wanted<'_> {
+  fn is_empty(&self) -> bool {
+    self.skins.is_empty() && self.hidden.is_empty()
+  }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(
@@ -99,12 +212,12 @@ pub enum SquadsOverlayRefusal {
   MapOverlap {
     path: String,
   },
-  /// Two skin VPKs ship the same file.
+  /// Two picks ship the same file.
   SkinCollision {
     path: String,
   },
-  /// The mod's VPKs are not in the profile folder: neither installed nor
-  /// placed there by a download.
+  /// The mod's VPKs are neither in the profile folder nor ready in the mod
+  /// library.
   MissingSkin {
     mod_id: String,
   },
@@ -114,8 +227,20 @@ pub enum SquadsOverlayRefusal {
   ForeignFile,
   /// The game did not mount the default profile or a `profile_*` folder.
   UnsupportedProfile,
+  /// Only Windows can tell whether the game holds an overlay file open.
+  UnsupportedPlatform,
   GameNotRunning,
+  /// The matchmaking guard holds the skins out until back in the hideout.
+  Matchmaking,
   TooLarge,
+  /// A volume lacks the free space the copies of a build and its install
+  /// need at once.
+  LowDiskSpace {
+    #[ts(type = "number")]
+    needed: u64,
+    #[ts(type = "number")]
+    available: u64,
+  },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -124,7 +249,8 @@ pub enum SquadsOverlayRefusal {
 pub enum SquadsOverlayOutcome {
   Applied,
   Unchanged,
-  /// The game holds the file open; retry later (start.vpk is free in the hideout).
+  /// The game holds the file open; retry later. start.vpk is free in the
+  /// hideout, dl_hideout.vpk during a match.
   Deferred,
   Refused {
     reason: SquadsOverlayRefusal,
@@ -139,6 +265,9 @@ pub struct SquadsOverlayStatus {
   pub installed: bool,
   /// An installed overlay was built from a map the game no longer ships.
   pub stale: bool,
+  /// Maps whose overlay, as last written, the game holds open: it has loaded
+  /// it, since a held destination is never written.
+  pub loaded_by_game: Vec<SquadsOverlayMap>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -164,30 +293,59 @@ struct CachedHash {
 #[serde(rename_all = "camelCase")]
 struct Record {
   overlays: BTreeMap<PathBuf, Option<BuiltOverlay>>,
-  /// Skin VPK hashes, reused while size and modification time match, so the
-  /// reception poll does not rehash every skin each minute.
+  /// Skin and original map hashes, reused while size and modification time
+  /// match, so the reception poll does not rehash them each minute.
   skin_hashes: BTreeMap<PathBuf, CachedHash>,
-  /// The fingerprint of the last build that was refused (`Ok`) or failed
-  /// (`Err`), so the reception poll does not redo it until a skin or the map
-  /// changes. Cleared by every removal.
+  /// Per map file name, the fingerprint of the last build that was refused
+  /// (`Ok`) or failed (`Err`), so the reception poll does not redo it until a
+  /// skin or the map changes. Cleared by every removal.
   #[serde(default)]
-  failed_build: Option<(String, Result<SquadsOverlayRefusal, String>)>,
+  failed_builds: BTreeMap<String, (String, Result<SquadsOverlayRefusal, String>)>,
+  /// Per map file name, the overlay built at `pending_path` and not installed
+  /// yet. Cleared by every removal.
+  #[serde(default)]
+  pending: BTreeMap<String, BuiltOverlay>,
+  /// The `g<N>` folder of both maps' hero portraits; the next one once the
+  /// shown or hidden VPKs change, so the HUD does not show images it cached.
+  #[serde(default)]
+  generation: u8,
+  /// The `content_key` that `generation` was taken for.
+  #[serde(default)]
+  generation_content: String,
+  /// Every hero scene path DMM has written, kept after removal like `overlays`.
+  #[serde(default)]
+  scenes: BTreeSet<PathBuf>,
+  /// Per hero scene path, the SHA-256 of what DMM wrote there: a file with
+  /// another hash is not DMM's. A path missing here predates the hashes and
+  /// is DMM's by its path alone.
+  #[serde(default)]
+  scene_sha256: BTreeMap<PathBuf, BTreeSet<String>>,
+  /// The `content_key` and profile folder the scenes were last fully written
+  /// for, so the polls do not reopen every skin. Cleared by every removal.
+  #[serde(default)]
+  scenes_synced: String,
 }
 
 impl Record {
+  /// An unparsable record is moved aside and a new one started: map
+  /// overlays are still found by their marker, hero scenes are not.
   fn load(path: &Path) -> Result<Self, Error> {
-    match fs::read(path) {
-      Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
-        Error::InvalidInput(format!(
-          "The Squads hot swap record {} is unreadable ({error}). With the game closed, \
-           delete start.vpk from the maps folders in the game's addons folders, then delete \
-           this file.",
-          path.display()
-        ))
-      }),
-      Err(error) if error.kind() == ErrorKind::NotFound => Ok(Self::default()),
-      Err(error) => Err(error.into()),
-    }
+    let bytes = match fs::read(path) {
+      Ok(bytes) => bytes,
+      Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Self::default()),
+      Err(error) => return Err(error.into()),
+    };
+    serde_json::from_slice(&bytes).or_else(|error| {
+      let mut corrupt = path.as_os_str().to_owned();
+      corrupt.push(".corrupt");
+      fs::rename(path, &corrupt)?;
+      log::warn!(
+        "The Squads hot swap record was unreadable ({error}); moved to {} and started anew. \
+         Hero scenes it listed stay in the maps/ui folders of the game's addons folders",
+        Path::new(&corrupt).display()
+      );
+      Ok(Self::default())
+    })
   }
 
   fn save(&self, path: &Path) -> Result<(), Error> {
@@ -204,7 +362,7 @@ impl Record {
     Ok(())
   }
 
-  fn skin_sha256(&mut self, path: &Path) -> Result<String, Error> {
+  fn file_sha256(&mut self, path: &Path) -> Result<String, Error> {
     let metadata = fs::metadata(path)?;
     let (size, modified) = (metadata.len(), metadata.modified()?);
     if let Some(cached) = self.skin_hashes.get(path)
@@ -253,19 +411,34 @@ fn mounted_profile(marker_paths: &[String]) -> Option<Option<String>> {
   })
 }
 
-/// The only place an overlay is ever written.
-fn overlay_path(game_path: &Path, profile: Option<&str>, map: SquadsOverlayMap) -> Option<PathBuf> {
-  let base = match profile {
-    None => addons_dir(game_path),
-    Some(folder) if is_profile_folder(folder) => addons_dir(game_path).join(folder),
-    Some(_) => return None,
-  };
-  Some(base.join(OVERLAY_DIR).join(map.file_name()))
+fn profile_addons(game_path: &Path, profile: Option<&str>) -> Option<PathBuf> {
+  match profile {
+    None => Some(addons_dir(game_path)),
+    Some(folder) if is_profile_folder(folder) => Some(addons_dir(game_path).join(folder)),
+    Some(_) => None,
+  }
 }
 
-/// Whether `path` is exactly an overlay path of some profile of `game_path`.
+/// The only place an overlay is ever written.
+fn overlay_path(game_path: &Path, profile: Option<&str>, map: SquadsOverlayMap) -> Option<PathBuf> {
+  Some(
+    profile_addons(game_path, profile)?
+      .join(OVERLAY_DIR)
+      .join(map.file_name()),
+  )
+}
+
+/// Only ever read: the base game's files that hide a mounted skin.
+fn vanilla_pak(game_path: &Path) -> PathBuf {
+  game_path.join("game").join("citadel").join("pak01_dir.vpk")
+}
+
+/// Whether `path` is exactly an overlay or hero scene path of some profile of
+/// `game_path`.
 fn is_overlay_path(game_path: &Path, path: &Path) -> bool {
-  let map = SquadsOverlayMap::Start;
+  let Some(map) = SquadsOverlayMap::of_path(path) else {
+    return is_scene_path(game_path, path);
+  };
   let profiled = path
     .parent()
     .and_then(Path::parent)
@@ -275,39 +448,44 @@ fn is_overlay_path(game_path: &Path, path: &Path) -> bool {
   overlay_path(game_path, None, map).as_deref() == Some(path) || profiled.as_deref() == Some(path)
 }
 
+const UI_DIR: &str = "ui";
+
+/// `<addons>[/profile_*]/maps/ui/<scene folder>/<plain name>.vpk`, exactly.
+fn is_scene_path(game_path: &Path, path: &Path) -> bool {
+  fn name_of(path: Option<&Path>) -> Option<&str> {
+    path?.file_name()?.to_str()
+  }
+  let (Some(name), Some(dir)) = (name_of(Some(path)), name_of(path.parent())) else {
+    return false;
+  };
+  if !is_plain_vpk_name(name) || !build::UI_SCENE_DIRS.contains(&dir) {
+    return false;
+  }
+  let expected = |profile: Option<&str>| {
+    profile_addons(game_path, profile)
+      .map(|addons| addons.join(OVERLAY_DIR).join(UI_DIR).join(dir).join(name))
+  };
+  expected(None).as_deref() == Some(path)
+    || name_of(path.ancestors().nth(4))
+      .and_then(|profile| expected(Some(profile)))
+      .as_deref()
+      == Some(path)
+}
+
 fn is_symlink(path: &Path) -> bool {
   fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink())
 }
 
-/// Whether the game holds `path` open: an exclusive open fails with a sharing
-/// violation. A missing file is free.
-fn in_use(path: &Path) -> Result<bool, Error> {
-  #[cfg(windows)]
-  {
-    use std::os::windows::fs::OpenOptionsExt;
-    const ERROR_SHARING_VIOLATION: i32 = 32;
-    const ERROR_LOCK_VIOLATION: i32 = 33;
-    match fs::OpenOptions::new().read(true).share_mode(0).open(path) {
-      Ok(_) => Ok(false),
-      Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
-      Err(error)
-        if matches!(
-          error.raw_os_error(),
-          Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)
-        ) =>
-      {
-        Ok(true)
-      }
-      Err(error) => Err(error.into()),
-    }
-  }
-  // shortcut: only Windows is probed; elsewhere replacing an open file is safe
-  // for the reader, but the game may keep reading the old inode.
-  #[cfg(not(windows))]
-  {
-    let _ = path;
-    Ok(false)
-  }
+/// A failed open, rename or delete because another process holds the file.
+fn is_sharing_violation(error: &std::io::Error) -> bool {
+  const ERROR_SHARING_VIOLATION: i32 = 32;
+  const ERROR_LOCK_VIOLATION: i32 = 33;
+  const ERROR_USER_MAPPED_FILE: i32 = 1224;
+  cfg!(windows)
+    && matches!(
+      error.raw_os_error(),
+      Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION | ERROR_USER_MAPPED_FILE)
+    )
 }
 
 enum Removal {
@@ -316,7 +494,29 @@ enum Removal {
   InUse,
 }
 
-fn remove_overlay(game_path: &Path, path: &Path) -> Result<Removal, Error> {
+/// Whether the map overlay at `path` is DMM's: it carries the marker, or it
+/// is a recorded overlay from before the marker, matched by size.
+fn owns_map(path: &Path, recorded: Option<&BuiltOverlay>) -> bool {
+  build::has_marker(path)
+    || recorded
+      .is_some_and(|built| fs::metadata(path).is_ok_and(|metadata| metadata.len() == built.size))
+}
+
+/// Whether the hero scene at `path` is DMM's, by the hashes recorded for it.
+fn owns_scene(record: &Record, path: &Path) -> bool {
+  match record.scene_sha256.get(path) {
+    Some(hashes) => sha256_file(path).is_ok_and(|sha256| hashes.contains(&sha256)),
+    None => record.scenes.contains(path),
+  }
+}
+
+/// Removes the file at `path` when `owned` says it is DMM's; any other file
+/// there is left alone.
+fn remove_overlay(
+  game_path: &Path,
+  path: &Path,
+  owned: impl FnOnce() -> bool,
+) -> Result<Removal, Error> {
   let Some(dir) = path.parent().filter(|_| is_overlay_path(game_path, path)) else {
     log::warn!("Squads overlay record names a path outside the overlay folders; leaving it");
     return Ok(Removal::Absent);
@@ -328,18 +528,29 @@ fn remove_overlay(game_path: &Path, path: &Path) -> Result<Removal, Error> {
     );
     return Ok(Removal::Absent);
   }
-  if in_use(path)? {
+  if path.exists() && !owned() {
+    log::warn!("{} is not a file DMM wrote; leaving it", path.display());
+    return Ok(Removal::Absent);
+  }
+  if in_use(path) {
     return Ok(Removal::InUse);
   }
   let removal = match fs::remove_file(path) {
     Ok(()) => Removal::Removed,
     Err(error) if error.kind() == ErrorKind::NotFound => Removal::Absent,
-    Err(_) if in_use(path)? => return Ok(Removal::InUse),
+    Err(error) if is_sharing_violation(&error) || in_use(path) => return Ok(Removal::InUse),
     Err(error) => return Err(error.into()),
   };
   let _ = fs::remove_file(dir.join(TEMP_FILE));
-  // Leaves the folder alone unless it is empty.
-  let _ = fs::remove_dir(dir);
+  // Leaves each folder alone unless it is empty: a scene's folder, `ui`, then `maps`.
+  let folders = if SquadsOverlayMap::of_path(path).is_some() {
+    1
+  } else {
+    3
+  };
+  for folder in path.ancestors().skip(1).take(folders) {
+    let _ = fs::remove_dir(folder);
+  }
   Ok(removal)
 }
 
@@ -354,21 +565,35 @@ fn install(built: &Path, destination: &Path) -> Result<bool, Error> {
   }
   fs::create_dir_all(dir)?;
   let temp = dir.join(TEMP_FILE);
-  fs::copy(built, &temp)?;
+  // Removed, then created new: a link planted at the temp name is never followed.
+  match fs::remove_file(&temp) {
+    Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
+    _ => {}
+  }
+  let copied = fs::OpenOptions::new()
+    .write(true)
+    .create_new(true)
+    .open(&temp)
+    .and_then(|mut file| {
+      std::io::copy(&mut fs::File::open(built)?, &mut file)?;
+      // On disk before the rename makes it the game's file.
+      file.sync_all()
+    });
+  if let Err(error) = copied {
+    let _ = fs::remove_file(&temp);
+    return Err(error.into());
+  }
   // The game may have opened the file since the first probe, and a rename
   // succeeds over a reader that shares delete access.
-  match in_use(destination) {
-    Ok(false) => {}
-    busy => {
-      let _ = fs::remove_file(&temp);
-      return busy.map(|_| false);
-    }
+  if in_use(destination) {
+    let _ = fs::remove_file(&temp);
+    return Ok(false);
   }
   match fs::rename(&temp, destination) {
     Ok(()) => Ok(true),
     Err(error) => {
       let _ = fs::remove_file(&temp);
-      if in_use(destination)? {
+      if is_sharing_violation(&error) || in_use(destination) {
         Ok(false)
       } else {
         Err(error.into())
@@ -377,42 +602,193 @@ fn install(built: &Path, destination: &Path) -> Result<bool, Error> {
   }
 }
 
-/// The VPKs of each skin, as `install_mod` would mount them.
-fn resolve_skins(
-  addons: &Path,
-  skins: &[SquadsOverlaySkin],
-) -> Result<Result<Vec<PathBuf>, SquadsOverlayRefusal>, Error> {
-  let base = ProfileBase::new(addons.to_path_buf())?;
-  let manifest = ProfileVpkManifest::load(addons)?;
-  let mut resolved = Vec::new();
-  for skin in skins {
+/// A profile folder and its manifest, read once per overlay or query.
+struct SkinLookup<'a> {
+  addons: &'a Path,
+  store: &'a Path,
+  base: ProfileBase,
+  manifest: ProfileVpkManifest,
+}
+
+impl<'a> SkinLookup<'a> {
+  fn load(addons: &'a Path, store: &'a Path) -> Result<Self, Error> {
+    Ok(Self {
+      addons,
+      store,
+      base: ProfileBase::new(addons.to_path_buf())?,
+      manifest: ProfileVpkManifest::load(addons)?,
+    })
+  }
+
+  /// A skin's VPKs as `install_mod` would mount them, in mount order: the
+  /// enabled files, else the prefixed copies in the profile, else the mod
+  /// library's copies.
+  fn resolve(&self, skin: &SquadsOverlaySkin) -> Result<(SquadsSkinSource, Vec<PathBuf>), Error> {
     ModManager::ensure_safe_mod_id(&skin.mod_id)?;
     if let Some(name) = skin.vpk_names.iter().find(|name| !is_plain_vpk_name(name)) {
       return Err(Error::InvalidInput(format!("Invalid VPK name: {name}")));
     }
-    let paths = match manifest.mods.get(&skin.mod_id) {
-      Some(entry) if entry.enabled => entry.file_paths(&base),
-      _ => downloaded_vpks(addons, skin)?,
-    };
-    if paths.is_empty() || !paths.iter().all(|path| path.is_file()) {
+    let unavailable = (SquadsSkinSource::Unavailable, Vec::new());
+    let entry = self.manifest.mods.get(&skin.mod_id);
+    if let Some(entry) = entry
+      && entry.enabled
+    {
+      let mut paths = entry.file_paths(&self.base);
+      let found = !paths.is_empty() && paths.iter().all(|path| path.is_file());
+      // The lowest pak number mounts first (see `conflicts`).
+      paths.sort_by_cached_key(|path| {
+        let pak = path
+          .file_name()
+          .and_then(|name| name.to_str())
+          .and_then(VpkManager::enabled_vpk_number);
+        (pak.unwrap_or(u32::MAX), path.clone())
+      });
+      return Ok(if found {
+        (SquadsSkinSource::Mounted, paths)
+      } else {
+        unavailable
+      });
+    }
+    let mut paths = downloaded_vpks(self.addons, skin)?;
+    if !paths.is_empty() {
+      // `install_mod` enables them in file-tree order, which `vpk_names`
+      // follows, else in the order they were disabled.
+      let order: Vec<String> = if skin.vpk_names.is_empty() {
+        entry
+          .map(|entry| entry.disabled_vpks.clone())
+          .unwrap_or_default()
+      } else {
+        let id = &skin.mod_id;
+        skin
+          .vpk_names
+          .iter()
+          .map(|name| format!("{id}_{name}"))
+          .collect()
+      };
+      paths.sort_by_cached_key(|path| {
+        let name = path.file_name().and_then(|name| name.to_str());
+        let position = order
+          .iter()
+          .position(|wanted| Some(wanted.as_str()) == name);
+        (position.unwrap_or(usize::MAX), path.clone())
+      });
+      return Ok((SquadsSkinSource::Profile, paths));
+    }
+    let library = self.store.join(&skin.mod_id);
+    for folder in ["files", "extracted"] {
+      let paths = library_vpks(&library.join(folder), &skin.vpk_names)?;
+      if !paths.is_empty() {
+        return Ok((SquadsSkinSource::Library, paths));
+      }
+    }
+    Ok(unavailable)
+  }
+
+  /// The files of the `hidden` mods the game mounted at launch; a mod it did
+  /// not mount has nothing to hide.
+  fn mounted(&self, hidden: &[String]) -> Result<Vec<PathBuf>, Error> {
+    let mut paths = Vec::new();
+    for mod_id in hidden {
+      ModManager::ensure_safe_mod_id(mod_id)?;
+      if let Some(entry) = self.manifest.mods.get(mod_id)
+        && entry.enabled
+      {
+        paths.extend(
+          entry
+            .file_paths(&self.base)
+            .into_iter()
+            .filter(|path| path.is_file()),
+        );
+      }
+    }
+    Ok(paths)
+  }
+}
+
+/// The shown VPKs, one list per pick in mount order, and the hidden VPKs.
+type ResolvedSkins = (Vec<Vec<PathBuf>>, Vec<PathBuf>);
+
+/// The shown and the hidden VPKs of `wanted`.
+fn resolve_skins(
+  lookup: &SkinLookup,
+  wanted: Wanted,
+) -> Result<Result<ResolvedSkins, SquadsOverlayRefusal>, Error> {
+  let mut shown = Vec::new();
+  let mut seen = BTreeSet::new();
+  for skin in wanted.skins {
+    if !seen.insert(&skin.mod_id) {
+      continue;
+    }
+    let (source, paths) = lookup.resolve(skin)?;
+    if source == SquadsSkinSource::Unavailable {
       return Ok(Err(SquadsOverlayRefusal::MissingSkin {
         mod_id: skin.mod_id.clone(),
       }));
     }
-    resolved.extend(paths);
+    shown.push(paths);
   }
-  resolved.sort();
-  resolved.dedup();
-  Ok(Ok(resolved))
+  // Picks never share a path, so their order only keeps the fingerprint stable.
+  shown.sort();
+  let mut hidden = lookup.mounted(wanted.hidden)?;
+  hidden.sort();
+  hidden.dedup();
+  Ok(Ok((shown, hidden)))
+}
+
+fn collect_vpks(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), Error> {
+  let entries = match fs::read_dir(dir) {
+    Ok(entries) => entries,
+    Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+    Err(error) => return Err(error.into()),
+  };
+  for entry in entries {
+    let entry = entry?;
+    // Links are not followed out of the library.
+    let kind = entry.file_type()?;
+    let path = entry.path();
+    if kind.is_dir() {
+      collect_vpks(&path, out)?;
+    } else if kind.is_file()
+      && path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("vpk"))
+    {
+      out.push(path);
+    }
+  }
+  Ok(())
+}
+
+/// The VPKs of a library folder named `names`, each matching exactly one
+/// file, or all of them when `names` is empty. Empty when a name matches none
+/// or several.
+///
+/// shortcut: an archive holding two VPKs with the same file name gets
+/// qualified names in its file tree, which match nothing here, so that pick is
+/// unavailable until it is installed. Resolve through the download's file tree
+/// if such skins turn up.
+fn library_vpks(dir: &Path, names: &[String]) -> Result<Vec<PathBuf>, Error> {
+  let mut found = Vec::new();
+  collect_vpks(dir, &mut found)?;
+  found.sort();
+  if names.is_empty() {
+    return Ok(found);
+  }
+  let mut picked = Vec::new();
+  for name in names {
+    let mut matches = found
+      .iter()
+      .filter(|path| path.file_name().and_then(|file| file.to_str()) == Some(name.as_str()));
+    match (matches.next(), matches.next()) {
+      (Some(path), None) => picked.push(path.clone()),
+      _ => return Ok(Vec::new()),
+    }
+  }
+  Ok(picked)
 }
 
 /// A downloaded, not yet installed mod's `<mod id>_<name>.vpk` files. Names
 /// come from listing the folder; `vpk_names` only filters them.
-///
-/// shortcut: a download whose archive holds several VPKs keeps them in the mod
-/// store until install picks one, so such a skin is `MissingSkin` and waits
-/// until the game closes. Showing it would mean resolving the file-tree paths
-/// in the store's `extracted` folder here, without taking paths from the webview.
 fn downloaded_vpks(addons: &Path, skin: &SquadsOverlaySkin) -> Result<Vec<PathBuf>, Error> {
   let prefix = format!("{}_", skin.mod_id);
   let mut paths = Vec::new();
@@ -434,22 +810,64 @@ fn downloaded_vpks(addons: &Path, skin: &SquadsOverlaySkin) -> Result<Vec<PathBu
   Ok(paths)
 }
 
-fn fingerprint(
+/// What the shown and hidden VPKs add to an overlay, whichever its map.
+fn content_key(
   record: &mut Record,
-  map: SquadsOverlayMap,
-  original_sha256: &str,
-  skins: &[PathBuf],
+  (shown, hidden): (&[Vec<PathBuf>], &[PathBuf]),
+  vanilla: &Path,
 ) -> Result<String, Error> {
   let mut hasher = Sha256::new();
-  hasher.update(format!("{BUILD_VERSION}\n{map:?}\n{original_sha256}\n"));
+  hasher.update(format!("{BUILD_VERSION}\n"));
+  // In order: within a pick, the first VPK wins a shared path.
+  for pick in shown {
+    let mut hashes = Vec::new();
+    for path in pick {
+      hashes.push(record.file_sha256(path)?);
+    }
+    hasher.update(format!("show:{}\n", hashes.join(",")));
+  }
   let mut hashes = BTreeSet::new();
-  for skin in skins {
-    hashes.insert(record.skin_sha256(skin)?);
+  for path in hidden {
+    hashes.insert(record.file_sha256(path)?);
   }
   for hash in hashes {
-    hasher.update(format!("{hash}\n"));
+    hasher.update(format!("hide:{hash}\n"));
+  }
+  if !hidden.is_empty() {
+    // Size and time rather than a hash: pak01's directory is large and every
+    // patch rewrites it.
+    let identity = fs::metadata(vanilla)
+      .and_then(|metadata| Ok((metadata.len(), metadata.modified()?)))
+      .ok();
+    hasher.update(format!("vanilla:{identity:?}\n"));
   }
   Ok(format!("{:x}", hasher.finalize()))
+}
+
+fn fingerprint(
+  map: SquadsOverlayMap,
+  original_sha256: &str,
+  content_key: &str,
+  generation: u8,
+) -> String {
+  let mut hasher = Sha256::new();
+  hasher.update(format!(
+    "{map:?}\n{original_sha256}\n{content_key}\n{generation}\n"
+  ));
+  format!("{:x}", hasher.finalize())
+}
+
+/// About the size of the built overlay: the map plus what skins and the base
+/// game may add, which the build caps.
+fn expected_size(
+  original: &Path,
+  (shown, hidden): (&[Vec<PathBuf>], &[PathBuf]),
+) -> Result<u64, Error> {
+  let mut added = 0u64;
+  for path in shown.iter().flatten().chain(hidden) {
+    added = added.saturating_add(fs::metadata(path)?.len());
+  }
+  Ok(fs::metadata(original)?.len() + added.min(build::MAX_SKIN_BYTES))
 }
 
 fn original_map(game_path: &Path, map: SquadsOverlayMap) -> PathBuf {
@@ -470,6 +888,10 @@ fn work_root(record_path: &Path) -> PathBuf {
   record_path.with_file_name(WORK_DIR)
 }
 
+fn pending_path(record_path: &Path, map: SquadsOverlayMap) -> PathBuf {
+  work_root(record_path).join(format!("{PENDING_PREFIX}{}", map.file_name()))
+}
+
 /// Deletes build folders a crash left behind. Callers hold the lock, so no
 /// build is running.
 fn sweep_work(record_path: &Path) {
@@ -477,26 +899,46 @@ fn sweep_work(record_path: &Path) {
     return;
   };
   for entry in entries.flatten() {
-    if entry.file_name().to_string_lossy().starts_with(WORK_PREFIX)
-      && let Err(error) = fs::remove_dir_all(entry.path())
-    {
-      log::warn!("Could not delete an old Squads overlay build folder: {error}");
+    if !entry.file_name().to_string_lossy().starts_with(WORK_PREFIX) {
+      continue;
+    }
+    let removed = if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+      fs::remove_dir_all(entry.path())
+    } else {
+      fs::remove_file(entry.path())
+    };
+    if let Err(error) = removed {
+      log::warn!("Could not delete an old Squads overlay build file: {error}");
     }
   }
 }
 
-/// Builds the overlay of `profile` for exactly `skins`, removing overlays
-/// left in other profiles or built from an older map.
+/// An IO failure that may pass on its own, such as a full disk or a file
+/// another program locks, so it is not remembered as the build's outcome.
+fn is_transient(error: &Error) -> bool {
+  matches!(error, Error::Io(io) if !matches!(io.kind(), ErrorKind::UnexpectedEof | ErrorKind::InvalidData))
+}
+
+/// Builds the overlay of `profile` for exactly `wanted`, removing overlays
+/// left in other profiles or built from an older map. `store` is the mod
+/// library.
 fn apply(
   game_path: &Path,
   record_path: &Path,
+  store: &Path,
   profile: Option<&str>,
   map: SquadsOverlayMap,
-  skins: &[SquadsOverlaySkin],
+  wanted: Wanted,
+  space: SpaceProbe,
 ) -> Result<SquadsOverlayOutcome, Error> {
   let _lock = lock();
-  if skins.is_empty() {
+  if wanted.is_empty() {
     return remove_all_locked(game_path, record_path);
+  }
+  if crate::live_match::guard::holds() {
+    return Ok(SquadsOverlayOutcome::Refused {
+      reason: SquadsOverlayRefusal::Matchmaking,
+    });
   }
   let Some(destination) = overlay_path(game_path, profile, map) else {
     return Ok(SquadsOverlayOutcome::Refused {
@@ -511,9 +953,13 @@ fn apply(
     &mut record,
     record_path,
     &destination,
-    map,
-    skins,
+    (map, store),
+    wanted,
+    space,
   );
+  if let Ok(SquadsOverlayOutcome::Refused { reason }) = &outcome {
+    log_outcome(map.file_name(), &format!("refused: {reason:?}"));
+  }
   record.skin_hashes.retain(|path, _| path.is_file());
   if record != loaded {
     record.save(record_path)?;
@@ -526,34 +972,40 @@ fn apply_with_record(
   record: &mut Record,
   record_path: &Path,
   destination: &Path,
-  map: SquadsOverlayMap,
-  skins: &[SquadsOverlaySkin],
+  (map, store): (SquadsOverlayMap, &Path),
+  wanted: Wanted,
+  space: SpaceProbe,
 ) -> Result<SquadsOverlayOutcome, Error> {
-  // Built from a copy outside the game folder; the original is hashed again
-  // before install to catch a game update during the build.
-  let root = work_root(record_path);
-  fs::create_dir_all(&root)?;
-  let work = tempfile::Builder::new()
-    .prefix(WORK_PREFIX)
-    .tempdir_in(&root)?;
+  // Read in place, sharing it with the game; checked again before install to
+  // catch a game update during the build.
   let original = original_map(game_path, map);
-  let copy = work.path().join("original.vpk");
-  fs::copy(&original, &copy)?;
-  let original_sha256 = sha256_file(&copy)?;
-  let leftovers: Vec<PathBuf> = record
-    .overlays
-    .iter()
-    .filter(|(path, built)| {
-      path.as_path() != destination
-        || built
-          .as_ref()
-          .is_some_and(|built| built.original_sha256 != original_sha256)
-    })
-    .filter(|(path, _)| path.exists())
-    .map(|(path, _)| path.clone())
-    .collect();
+  if let Err(error) = fs::File::open(&original)
+    && is_sharing_violation(&error)
+  {
+    log_outcome(map.file_name(), "deferred: the game holds the original map");
+    return Ok(SquadsOverlayOutcome::Deferred);
+  }
+  let original_sha256 = record.file_sha256(&original)?;
+  // Other profiles' overlays, and any of this profile's built from an older
+  // map: a game update makes each map's overlay stale.
+  let mut leftovers = Vec::new();
+  for (path, built) in record.overlays.clone() {
+    if !path.exists() {
+      continue;
+    }
+    let stale = match (built, SquadsOverlayMap::of_path(&path)) {
+      (Some(built), Some(of)) => {
+        built.original_sha256 != record.file_sha256(&original_map(game_path, of))?
+      }
+      _ => false,
+    };
+    if path.parent() != destination.parent() || stale {
+      leftovers.push(path);
+    }
+  }
   for path in leftovers {
-    match remove_overlay(game_path, &path)? {
+    let recorded = record.overlays.get(&path).cloned().flatten();
+    match remove_overlay(game_path, &path, || owns_map(&path, recorded.as_ref()))? {
       Removal::InUse => log::warn!(
         "Squads overlay {} is in use; removing it later",
         path.display()
@@ -563,9 +1015,10 @@ fn apply_with_record(
       }
     }
   }
-  // Recorded paths are DMM's; anything else there is the user's, and every
-  // later sweep would delete it once overwritten.
-  if !record.overlays.contains_key(destination) && fs::symlink_metadata(destination).is_ok() {
+  // A file there DMM did not write is the user's, and every later sweep would
+  // delete it once overwritten.
+  let recorded = record.overlays.get(destination).cloned().flatten();
+  if fs::symlink_metadata(destination).is_ok() && !owns_map(destination, recorded.as_ref()) {
     return Ok(SquadsOverlayOutcome::Refused {
       reason: SquadsOverlayRefusal::ForeignFile,
     });
@@ -575,18 +1028,53 @@ fn apply_with_record(
     .parent()
     .and_then(Path::parent)
     .ok_or_else(|| Error::InvalidInput("Overlay path has no profile folder".into()))?;
-  let skins = match resolve_skins(addons, skins)? {
-    Ok(skins) => skins,
+  let (shown, hidden) = match resolve_skins(&SkinLookup::load(addons, store)?, wanted)? {
+    Ok(resolved) => resolved,
     Err(reason) => return Ok(SquadsOverlayOutcome::Refused { reason }),
   };
-  let fingerprint = fingerprint(record, map, &original_sha256, &skins)?;
+  let vanilla = vanilla_pak(game_path);
+  let content = content_key(record, (&shown, &hidden), &vanilla)?;
+  if record.generation_content != content {
+    record.generation = (record.generation + 1) % GENERATIONS;
+    record.generation_content = content;
+  }
+  let generation = record.generation;
+  let content = record.generation_content.clone();
+  // shortcut: scenes go in before the map build, so a map refused below leaves
+  // them until the next removal; check the maps first if that shows wrong scenes.
+  // A scene problem never holds the map back.
+  if let Err(error) = sync_scenes(
+    game_path,
+    record,
+    (record_path, space),
+    addons,
+    (&shown, &hidden),
+    &content,
+  ) {
+    log_outcome(SCENES, &format!("failed: {error}"));
+  }
+  let fingerprint = fingerprint(
+    map,
+    &original_sha256,
+    &record.generation_content,
+    generation,
+  );
+  let name = map.file_name().to_string();
+  let pending = pending_path(record_path, map);
   if let Some(Some(built)) = record.overlays.get(destination)
     && built.fingerprint == fingerprint
     && fs::metadata(destination).is_ok_and(|metadata| metadata.len() == built.size)
+    // The game may hold its loaded overlay without read sharing: then it is the one installed.
+    && (build::has_marker(destination) || in_use(destination))
   {
+    // A pick taken back before its build could go in.
+    if record.pending.remove(&name).is_some() {
+      let _ = fs::remove_file(&pending);
+    }
+    forget_logged(map.file_name());
     return Ok(SquadsOverlayOutcome::Unchanged);
   }
-  if let Some((failed_for, result)) = &record.failed_build
+  if let Some((failed_for, result)) = record.failed_builds.get(&name)
     && *failed_for == fingerprint
   {
     return match result {
@@ -596,44 +1084,248 @@ fn apply_with_record(
       Err(message) => Err(Error::InvalidInput(message.clone())),
     };
   }
-  if in_use(destination)? {
-    return Ok(SquadsOverlayOutcome::Deferred);
-  }
 
-  let built = match build::build_overlay(&copy, &skins, work.path()) {
-    Ok(built) => built,
-    Err(BuildError::Refused(reason)) => {
-      record.failed_build = Some((fingerprint, Ok(reason.clone())));
-      return Ok(SquadsOverlayOutcome::Refused { reason });
+  // Built as soon as the skins change, even while the game holds the
+  // destination, so a retry only installs it.
+  let built = match record.pending.get(&name) {
+    Some(built)
+      if built.fingerprint == fingerprint
+        && fs::metadata(&pending).is_ok_and(|metadata| metadata.len() == built.size) =>
+    {
+      built.clone()
     }
-    Err(BuildError::Failed(error)) => {
-      record.failed_build = Some((fingerprint, Err(error.to_string())));
-      return Err(error);
+    _ => {
+      if record.pending.remove(&name).is_some() {
+        let _ = fs::remove_file(&pending);
+      }
+      let root = work_root(record_path);
+      // The build unpacks the map beside its archive, and the install copies
+      // that archive into the addons folder later.
+      let expected = expected_size(&original, (&shown, &hidden))?;
+      if let Some(reason) = space::check(
+        space,
+        &[(&root, expected.saturating_mul(2)), (destination, expected)],
+      ) {
+        return Ok(SquadsOverlayOutcome::Refused { reason });
+      }
+      fs::create_dir_all(&root)?;
+      let work = tempfile::Builder::new()
+        .prefix(WORK_PREFIX)
+        .tempdir_in(&root)?;
+      let output = match build::build_overlay(
+        &original,
+        (&shown, &hidden),
+        &vanilla,
+        work.path(),
+        build::MAX_SKIN_BYTES,
+        generation,
+      ) {
+        Ok(output) => output,
+        Err(BuildError::Refused(reason)) => {
+          record
+            .failed_builds
+            .insert(name, (fingerprint, Ok(reason.clone())));
+          return Ok(SquadsOverlayOutcome::Refused { reason });
+        }
+        Err(BuildError::Failed(error)) => {
+          if !is_transient(&error) {
+            record
+              .failed_builds
+              .insert(name, (fingerprint, Err(error.to_string())));
+          }
+          return Err(error);
+        }
+      };
+      fs::rename(&output, &pending)?;
+      let built = BuiltOverlay {
+        original_sha256: original_sha256.clone(),
+        fingerprint,
+        size: fs::metadata(&pending)?.len(),
+      };
+      record.pending.insert(name.clone(), built.clone());
+      built
     }
   };
-  if sha256_file(&original)? != original_sha256 {
+  if record.file_sha256(&original)? != built.original_sha256 {
+    record.pending.remove(&name);
+    let _ = fs::remove_file(&pending);
     return Ok(SquadsOverlayOutcome::Refused {
       reason: SquadsOverlayRefusal::OriginalChanged,
     });
   }
-  // Recorded before the file exists, so a crash mid-install still leaves a
-  // path the next sweep removes.
-  record.overlays.insert(destination.to_path_buf(), None);
-  record.save(record_path)?;
-  if !install(&built, destination)? {
+  // The guard may have started a hold during the build.
+  if crate::live_match::guard::holds() {
+    return Ok(SquadsOverlayOutcome::Refused {
+      reason: SquadsOverlayRefusal::Matchmaking,
+    });
+  }
+  // Probed before the copy: the game holds the hideout's file for as long as
+  // the player stays there, and each retry would copy 300 MB for nothing.
+  if in_use(destination) {
+    log_outcome(map.file_name(), "deferred: the game holds the destination");
     return Ok(SquadsOverlayOutcome::Deferred);
   }
-  record.overlays.insert(
-    destination.to_path_buf(),
-    Some(BuiltOverlay {
-      original_sha256,
-      fingerprint,
-      size: fs::metadata(&built)?.len(),
-    }),
+  if let Some(reason) = space::check(space, &[(destination, built.size)]) {
+    return Ok(SquadsOverlayOutcome::Refused { reason });
+  }
+  // Recorded before the file exists, so a crash mid-install still leaves a
+  // path the next sweep removes.
+  record
+    .overlays
+    .entry(destination.to_path_buf())
+    .or_insert(None);
+  record.save(record_path)?;
+  if !install(&pending, destination)? {
+    log_outcome(
+      map.file_name(),
+      "deferred: the game opened the destination during the copy",
+    );
+    return Ok(SquadsOverlayOutcome::Deferred);
+  }
+  record
+    .overlays
+    .insert(destination.to_path_buf(), Some(built));
+  record.pending.remove(&name);
+  record.failed_builds.remove(&name);
+  if let Err(error) = fs::remove_file(&pending) {
+    log::warn!("Could not delete a built Squads overlay: {error}");
+  }
+  // Every write is logged, even one that repeats the last counts.
+  forget_logged(map.file_name());
+  log_outcome(
+    map.file_name(),
+    &format!(
+      "written: {} skin files shown, {} hidden",
+      shown.iter().map(Vec::len).sum::<usize>(),
+      hidden.len()
+    ),
   );
-  record.failed_build = None;
-  log::info!("Squads overlay written for {} skins", skins.len());
   Ok(SquadsOverlayOutcome::Applied)
+}
+
+const SCENES: &str = "hero scenes";
+
+/// Writes into `addons` the hero scenes the picks ship and removes the recorded
+/// ones no longer wanted, in any profile. One the game holds, or that lacks
+/// free space, is left for the next call. A plan refused or failed for good
+/// is remembered until the picks change, and takes out the scenes written
+/// before it.
+fn sync_scenes(
+  game_path: &Path,
+  record: &mut Record,
+  (record_path, space): (&Path, SpaceProbe),
+  addons: &Path,
+  resolved: (&[Vec<PathBuf>], &[PathBuf]),
+  content: &str,
+) -> Result<(), Error> {
+  let synced = format!("{content}\n{}", addons.display());
+  if record.scenes_synced == synced
+    || record
+      .failed_builds
+      .get(SCENES)
+      .is_some_and(|(failed_for, _)| *failed_for == synced)
+  {
+    return Ok(());
+  }
+  let (plan, problem) = match build::plan_scenes(resolved, build::MAX_SCENE_BYTES) {
+    Ok(plan) => (plan, None),
+    Err(BuildError::Refused(reason)) => (BTreeMap::new(), Some(Ok(reason))),
+    Err(BuildError::Failed(error)) if is_transient(&error) => return Err(error),
+    Err(BuildError::Failed(error)) => (BTreeMap::new(), Some(Err(error.to_string()))),
+  };
+  let ui = addons.join(OVERLAY_DIR).join(UI_DIR);
+  let wanted: BTreeMap<PathBuf, (PathBuf, String)> = plan
+    .into_iter()
+    .map(|(scene, source)| (ui.join(scene), source))
+    .collect();
+  let mut retry = false;
+  for path in record.scenes.clone() {
+    if !wanted.contains_key(&path) && fs::symlink_metadata(&path).is_ok() {
+      let removal = remove_overlay(game_path, &path, || owns_scene(record, &path))?;
+      retry |= matches!(removal, Removal::InUse);
+    }
+  }
+  if !wanted.is_empty() && (is_symlink(&addons.join(OVERLAY_DIR)) || is_symlink(&ui)) {
+    return Err(Error::UnauthorizedPath(ui.display().to_string()));
+  }
+  for (path, (skin, entry)) in &wanted {
+    if !is_scene_path(game_path, path) {
+      return Err(Error::UnauthorizedPath(path.display().to_string()));
+    }
+    if fs::symlink_metadata(path).is_ok() && !owns_scene(record, path) {
+      log_outcome(SCENES, "left a hero scene DMM did not write in place");
+      continue;
+    }
+    let bytes = VpkArchive::open(skin)
+      .and_then(|archive| archive.extract_entry(entry))
+      .map_err(|error| {
+        Error::InvalidInput(format!(
+          "Could not read {entry} of {}: {error}",
+          skin.display()
+        ))
+      })?;
+    let sha256 = format!("{:x}", Sha256::digest(&bytes));
+    // Checked before the probe: the scene on screen is held and already right.
+    if fs::read(path).is_ok_and(|current| current == bytes) {
+      record
+        .scene_sha256
+        .insert(path.clone(), BTreeSet::from([sha256]));
+      continue;
+    }
+    if in_use(path) {
+      retry = true;
+      continue;
+    }
+    let root = work_root(record_path);
+    let size = bytes.len() as u64;
+    if space::check(space, &[(&root, size), (path, size)]).is_some() {
+      retry = true;
+      continue;
+    }
+    fs::create_dir_all(&root)?;
+    // Named like a build folder, so a crash leaves nothing the next sweep misses.
+    let mut built = tempfile::Builder::new()
+      .prefix(WORK_PREFIX)
+      .tempfile_in(&root)?;
+    built.write_all(&bytes)?;
+    built.as_file().sync_all()?;
+    // Recorded before the file exists, as the maps are; the hash it replaces
+    // stays DMM's until the install goes through.
+    record.scenes.insert(path.clone());
+    record
+      .scene_sha256
+      .entry(path.clone())
+      .or_default()
+      .insert(sha256.clone());
+    record.save(record_path)?;
+    if install(built.path(), path)? {
+      record
+        .scene_sha256
+        .insert(path.clone(), BTreeSet::from([sha256]));
+    } else {
+      retry = true;
+    }
+  }
+  if retry {
+    log_outcome(
+      SCENES,
+      "deferred: the game holds a hero scene or its volume is full",
+    );
+  } else if let Some(problem) = problem {
+    let outcome = match &problem {
+      Ok(reason) => format!("refused: {reason:?}"),
+      Err(message) => format!("failed: {message}"),
+    };
+    log_outcome(SCENES, &outcome);
+    record
+      .failed_builds
+      .insert(SCENES.to_string(), (synced, problem));
+  } else {
+    record.scenes_synced = synced;
+    forget_logged(SCENES);
+    log_outcome(SCENES, &format!("written: {} shown", wanted.len()));
+  }
+  Ok(())
 }
 
 fn remove_all(game_path: &Path, record_path: &Path) -> Result<SquadsOverlayOutcome, Error> {
@@ -641,32 +1333,96 @@ fn remove_all(game_path: &Path, record_path: &Path) -> Result<SquadsOverlayOutco
   remove_all_locked(game_path, record_path)
 }
 
+/// The map overlay paths of every profile that the record lacks but whose file
+/// carries DMM's marker: left by a record that was lost or unreadable.
+fn unrecorded_overlays(game_path: &Path, record: &Record) -> Vec<PathBuf> {
+  let mut profiles = vec![None];
+  if let Ok(entries) = fs::read_dir(addons_dir(game_path)) {
+    profiles.extend(
+      entries
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| is_profile_folder(name))
+        .map(Some),
+    );
+  }
+  profiles
+    .iter()
+    .flat_map(|profile| {
+      SquadsOverlayMap::ALL.map(|map| overlay_path(game_path, profile.as_deref(), map))
+    })
+    .flatten()
+    .filter(|path| {
+      !record.overlays.contains_key(path)
+        && !is_symlink(path)
+        && path.is_file()
+        && build::has_marker(path)
+    })
+    .collect()
+}
+
 fn remove_all_locked(game_path: &Path, record_path: &Path) -> Result<SquadsOverlayOutcome, Error> {
   let mut record = Record::load(record_path)?;
   let loaded = record.clone();
+  for path in unrecorded_overlays(game_path, &record) {
+    log::warn!(
+      "Squads overlay {} is not in the record; removing it by its marker",
+      path.display()
+    );
+    record.overlays.insert(path, None);
+  }
   let (mut removed, mut deferred) = (false, false);
   let mut first_error = None;
-  let paths: Vec<PathBuf> = record.overlays.keys().cloned().collect();
+  let mut warn_failures = None;
+  // Scenes first, so their removal can take the `maps` folder the maps leave.
+  let paths: Vec<PathBuf> = record
+    .scenes
+    .iter()
+    .chain(record.overlays.keys())
+    .cloned()
+    .collect();
   for path in paths {
-    match remove_overlay(game_path, &path) {
+    let recorded = record.overlays.get(&path).cloned();
+    let map = recorded.is_some();
+    let owned = || match &recorded {
+      Some(built) => owns_map(&path, built.as_ref()),
+      None => owns_scene(&record, &path),
+    };
+    match remove_overlay(game_path, &path, owned) {
       Ok(Removal::InUse) => deferred = true,
       Ok(Removal::Removed) => {
         removed = true;
-        record.overlays.insert(path, None);
+        if map {
+          record.overlays.insert(path, None);
+        }
       }
       Ok(Removal::Absent) => {
-        record.overlays.insert(path, None);
+        if map {
+          record.overlays.insert(path, None);
+        }
       }
       Err(error) => {
-        log::warn!(
-          "Could not remove Squads overlay {}: {error}",
-          path.display()
-        );
+        if *warn_failures.get_or_insert_with(|| take_failure_log(&PATH_FAILURE_LOGGED)) {
+          log::warn!(
+            "Could not remove Squads overlay {}: {error}",
+            path.display()
+          );
+        }
         first_error.get_or_insert(error);
       }
     }
   }
-  record.failed_build = None;
+  record.failed_builds.clear();
+  record.pending.clear();
+  record.scenes_synced.clear();
+  for map in SquadsOverlayMap::ALL {
+    match fs::remove_file(pending_path(record_path, map)) {
+      Err(error) if error.kind() != ErrorKind::NotFound => {
+        log::warn!("Could not delete a built Squads overlay: {error}");
+      }
+      _ => {}
+    }
+  }
   sweep_work(record_path);
   if record != loaded {
     record.save(record_path)?;
@@ -674,39 +1430,51 @@ fn remove_all_locked(game_path: &Path, record_path: &Path) -> Result<SquadsOverl
   if let Some(error) = first_error {
     return Err(error);
   }
-  Ok(if deferred {
-    SquadsOverlayOutcome::Deferred
-  } else if removed {
+  if deferred {
+    log_outcome(REMOVAL, "deferred: the game holds an overlay");
+    return Ok(SquadsOverlayOutcome::Deferred);
+  }
+  for map in SquadsOverlayMap::ALL {
+    forget_logged(map.file_name());
+  }
+  forget_logged(SCENES);
+  forget_logged(REMOVAL);
+  Ok(if removed {
+    log::info!("Squads overlays removed");
     SquadsOverlayOutcome::Removed
   } else {
     SquadsOverlayOutcome::Unchanged
   })
 }
 
-fn status(
-  game_path: &Path,
-  record_path: &Path,
-  map: SquadsOverlayMap,
-) -> Result<SquadsOverlayStatus, Error> {
+fn status(game_path: &Path, record_path: &Path) -> Result<SquadsOverlayStatus, Error> {
   let _lock = lock();
-  let record = Record::load(record_path)?;
-  let installed: Vec<Option<&BuiltOverlay>> = record
-    .overlays
-    .iter()
-    .filter(|(path, _)| path.is_file())
-    .map(|(_, built)| built.as_ref())
-    .collect();
-  let stale = if installed.is_empty() {
-    false
-  } else {
-    let current = sha256_file(&original_map(game_path, map))?;
-    installed
-      .iter()
-      .any(|built| built.is_none_or(|built| built.original_sha256 != current))
-  };
+  let mut record = Record::load(record_path)?;
+  let loaded = record.clone();
+  let (mut installed, mut stale, mut loaded_by_game) = (false, false, Vec::new());
+  for (path, built) in loaded.overlays.iter().filter(|(path, _)| path.is_file()) {
+    installed = true;
+    let Some(map) = SquadsOverlayMap::of_path(path) else {
+      continue;
+    };
+    if let Some(built) = built
+      && fs::metadata(path).is_ok_and(|metadata| metadata.len() == built.size)
+      && in_use(path)
+    {
+      loaded_by_game.push(map);
+    }
+    let current = record.file_sha256(&original_map(game_path, map))?;
+    stale |= built
+      .as_ref()
+      .is_none_or(|built| built.original_sha256 != current);
+  }
+  if record != loaded {
+    record.save(record_path)?;
+  }
   Ok(SquadsOverlayStatus {
-    installed: !installed.is_empty(),
+    installed,
     stale,
+    loaded_by_game,
   })
 }
 
@@ -722,45 +1490,121 @@ async fn blocking<T: Send + 'static>(
     .map_err(|error| Error::BackgroundTaskFailed(format!("Squads overlay task failed: {error}")))?
 }
 
-/// Rebuilds the active profile's overlay for exactly `skins` (one per hero).
-/// An empty list removes it.
+fn swappable_skins(
+  addons: &Path,
+  store: &Path,
+  skins: &[SquadsOverlaySkin],
+) -> Result<Vec<SquadsSwappableSkin>, Error> {
+  let lookup = SkinLookup::load(addons, store)?;
+  skins
+    .iter()
+    .map(|skin| {
+      Ok(SquadsSwappableSkin {
+        mod_id: skin.mod_id.clone(),
+        source: lookup.resolve(skin)?.0,
+      })
+    })
+    .collect()
+}
+
+struct MountedGame {
+  game_path: PathBuf,
+  running: bool,
+  /// `None` when the game did not mount the default profile or a `profile_*` folder.
+  profile: Option<Option<String>>,
+  store: PathBuf,
+}
+
+fn mounted_game() -> Result<MountedGame, Error> {
+  let mut manager = MANAGER
+    .lock()
+    .map_err(|_| Error::BackgroundTaskFailed("Mod manager lock poisoned".into()))?;
+  let game_path = manager
+    .get_steam_manager()
+    .get_game_path()
+    .cloned()
+    .ok_or(Error::GamePathNotSet)?;
+  let running = manager.is_game_running()?;
+  let markers = manager
+    .get_config_manager()
+    .marker_addons_paths(&game_path)?;
+  Ok(MountedGame {
+    store: manager.get_mods_store_path()?,
+    profile: mounted_profile(&markers),
+    game_path,
+    running,
+  })
+}
+
+/// Rebuilds the mounted profile's overlay to show exactly `skins` (one per
+/// hero) and hide the mounted mods in `hidden`. Two empty lists remove it.
 #[tauri::command]
 pub async fn apply_squads_overlay(
   app: AppHandle,
   map: SquadsOverlayMap,
   skins: Vec<SquadsOverlaySkin>,
+  hidden: Vec<String>,
 ) -> Result<SquadsOverlayOutcome, Error> {
   let record = record_path(&app)?;
-  if skins.is_empty() {
+  if skins.is_empty() && hidden.is_empty() {
     let game_path = crate::commands::state::game_path()?;
     return blocking(move || remove_all(&game_path, &record)).await;
   }
-  let (game_path, running, markers) = {
-    let mut manager = MANAGER
-      .lock()
-      .map_err(|_| Error::BackgroundTaskFailed("Mod manager lock poisoned".into()))?;
-    let game_path = manager
-      .get_steam_manager()
-      .get_game_path()
-      .cloned()
-      .ok_or(Error::GamePathNotSet)?;
-    let running = manager.is_game_running()?;
-    let markers = manager
-      .get_config_manager()
-      .marker_addons_paths(&game_path)?;
-    (game_path, running, markers)
-  };
-  if !running {
+  if !cfg!(windows) {
+    log_outcome(map.file_name(), "refused: only Windows is supported");
+    return Ok(SquadsOverlayOutcome::Refused {
+      reason: SquadsOverlayRefusal::UnsupportedPlatform,
+    });
+  }
+  let game = mounted_game()?;
+  if !game.running {
+    log_outcome(map.file_name(), "refused: the game is not running");
     return Ok(SquadsOverlayOutcome::Refused {
       reason: SquadsOverlayRefusal::GameNotRunning,
     });
   }
-  let Some(profile) = mounted_profile(&markers) else {
+  let Some(profile) = game.profile else {
+    log_outcome(
+      map.file_name(),
+      "refused: the game did not mount a DMM profile",
+    );
     return Ok(SquadsOverlayOutcome::Refused {
       reason: SquadsOverlayRefusal::UnsupportedProfile,
     });
   };
-  blocking(move || apply(&game_path, &record, profile.as_deref(), map, &skins)).await
+  blocking(move || {
+    let wanted = Wanted {
+      skins: &skins,
+      hidden: &hidden,
+    };
+    apply(
+      &game.game_path,
+      &record,
+      &game.store,
+      profile.as_deref(),
+      map,
+      wanted,
+      &space::disk_volume,
+    )
+  })
+  .await
+}
+
+/// Where each skin of the profile the game mounted would be read from, as
+/// `apply_squads_overlay` resolves it. `Mounted` is the skin shown since launch.
+/// `None` when the game did not mount a DMM profile.
+#[tauri::command]
+pub async fn get_squads_swappable_skins(
+  skins: Vec<SquadsOverlaySkin>,
+) -> Result<Option<Vec<SquadsSwappableSkin>>, Error> {
+  let game = mounted_game()?;
+  let Some(addons) = game
+    .profile
+    .and_then(|profile| profile_addons(&game.game_path, profile.as_deref()))
+  else {
+    return Ok(None);
+  };
+  blocking(move || swappable_skins(&addons, &game.store, &skins).map(Some)).await
 }
 
 /// Removes every overlay DMM wrote, in any profile. Run it when the feature is
@@ -774,31 +1618,106 @@ pub async fn remove_squads_overlays(app: AppHandle) -> Result<SquadsOverlayOutco
 }
 
 #[tauri::command]
-pub async fn get_squads_overlay_status(
-  app: AppHandle,
-  map: SquadsOverlayMap,
-) -> Result<SquadsOverlayStatus, Error> {
+pub async fn get_squads_overlay_status(app: AppHandle) -> Result<SquadsOverlayStatus, Error> {
   let record = record_path(&app)?;
   let game_path = crate::commands::state::game_path()?;
-  blocking(move || status(&game_path, &record, map)).await
+  blocking(move || status(&game_path, &record)).await
+}
+
+/// Removes every overlay for the matchmaking guard, on its own thread. True
+/// once none is left; a file the game holds or a failed delete is retried.
+pub(crate) fn remove_for_guard(app: &AppHandle, game_path: &Path) -> bool {
+  let outcome = record_path(app).and_then(|record| remove_all(game_path, &record));
+  match outcome {
+    Ok(SquadsOverlayOutcome::Removed) => {
+      log::info!("Squads overlays removed for the matchmaking guard");
+      true
+    }
+    Ok(SquadsOverlayOutcome::Deferred) => false,
+    Ok(_) => true,
+    Err(error) => {
+      if take_failure_log(&GUARD_FAILURE_LOGGED) {
+        log::warn!("The matchmaking guard could not remove the Squads overlays: {error}");
+      }
+      false
+    }
+  }
 }
 
 /// Overlays are for the session they were built in: none may reach a new
-/// launch, modded or vanilla. One the game still holds open means the game is
-/// already running, so the launch only focuses it.
-pub(crate) async fn remove_before_launch(app: &AppHandle) -> Result<(), Error> {
-  let record = record_path(app)?;
-  let Ok(game_path) = crate::commands::state::game_path() else {
-    return Ok(());
+/// launch, modded or vanilla. A launch while the game runs only focuses it, so
+/// that session keeps its overlays. A removal that fails is logged and never
+/// stops the launch.
+pub(crate) async fn remove_before_launch(app: &AppHandle) {
+  let (Ok(record), Ok(game_path)) = (record_path(app), crate::commands::state::game_path()) else {
+    return;
   };
-  match blocking(move || remove_all(&game_path, &record)).await? {
-    SquadsOverlayOutcome::Deferred => {
+  // A failed check still removes: an overlay the game holds is left anyway.
+  let running = MANAGER
+    .lock()
+    .ok()
+    .and_then(|mut manager| manager.is_game_running().ok())
+    .unwrap_or(false);
+  let removal = blocking(move || {
+    sweep_before_launch(&game_path, &record, running);
+    Ok(())
+  });
+  if let Err(error) = removal.await {
+    log::warn!("Could not remove Squads overlays before launch; launching anyway: {error}");
+  }
+}
+
+fn sweep_before_launch(game_path: &Path, record_path: &Path, game_running: bool) {
+  if game_running {
+    log::info!("The game is running; its Squads overlays stay for this session");
+    return;
+  }
+  match remove_all(game_path, record_path) {
+    Ok(SquadsOverlayOutcome::Deferred) => {
       log::warn!("A Squads overlay is in use by the game and stays until it closes");
     }
-    SquadsOverlayOutcome::Removed => log::info!("Removed Squads overlays before launch"),
-    _ => {}
+    Ok(SquadsOverlayOutcome::Removed) => log::info!("Removed Squads overlays before launch"),
+    Ok(_) => {}
+    Err(error) => {
+      log::warn!("Could not remove Squads overlays before launch; launching anyway: {error}");
+    }
   }
-  Ok(())
+}
+
+/// What the log tells the player when DMM closes with overlays the game holds.
+const LEFT_IN_GAME: &str = "Next-match skins are still in the game folder; open DMM after \
+                            closing the game to remove them";
+
+/// Removes every overlay as DMM exits, so none reaches a launch from Steam. One
+/// the game holds stays recorded for the next start to remove. Gives up rather
+/// than wait on a running overlay operation or the mod manager.
+pub(crate) fn remove_on_exit(app: &AppHandle) {
+  let Ok(record) = record_path(app) else {
+    return;
+  };
+  let game_path = MANAGER
+    .try_lock()
+    .ok()
+    .and_then(|manager| manager.get_steam_manager().get_game_path().cloned());
+  let lock = match OVERLAY_LOCK.try_lock() {
+    Ok(guard) => Some(guard),
+    Err(std::sync::TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
+    Err(std::sync::TryLockError::WouldBlock) => None,
+  };
+  let (Some(game_path), Some(_lock)) = (game_path, lock) else {
+    if record.is_file() {
+      log::warn!("Squads overlays were busy as DMM closed. {LEFT_IN_GAME}");
+    }
+    return;
+  };
+  match remove_all_locked(&game_path, &record) {
+    Ok(SquadsOverlayOutcome::Deferred) => log::warn!("{LEFT_IN_GAME}"),
+    Ok(SquadsOverlayOutcome::Removed) => log::info!("Removed Squads overlays as DMM closed"),
+    Ok(_) => {}
+    Err(error) => {
+      log::warn!("Could not remove Squads overlays as DMM closed ({error}). {LEFT_IN_GAME}")
+    }
+  }
 }
 
 #[cfg(test)]

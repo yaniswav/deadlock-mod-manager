@@ -12,6 +12,7 @@ import { useKeybindsDialog } from "@/lib/keybinds-dialog";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { flushPendingWrites } from "@/lib/store/storage";
+import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
 
 const logger = createLogger("app-commands");
 
@@ -110,6 +111,7 @@ export const useAppCommands = (): KeybindHandlers => {
   const getActiveProfile = usePersistedStore((s) => s.getActiveProfile);
   const markFeatureUsed = usePersistedStore((s) => s.markFeatureUsed);
   const showKeybinds = useKeybindsDialog((s) => s.show);
+  const showWardrobe = useWardrobeDialog((s) => s.show);
 
   const openFolder = async (command: string, args?: InvokeArgs) => {
     try {
@@ -141,6 +143,7 @@ export const useAppCommands = (): KeybindHandlers => {
     openKeybinds: () => showKeybinds(),
     launchModded: () => launchGame(false),
     launchVanilla: () => launchGame(true),
+    openWardrobe: () => showWardrobe(),
     openModsFolder: () => {
       markFeatureUsed("mods-folder-shortcut");
       return openFolder("open_mods_folder", {

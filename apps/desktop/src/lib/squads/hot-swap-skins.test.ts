@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { ModStatus } from "@/types/mods";
 import { createProfileId } from "@/types/profiles";
-import { hotSwapSkins, hotSwapStep } from "./hot-swap-skins";
+import { hotSwapSkins, hotSwapStep, nextMatchHeroes } from "./hot-swap-skins";
 import type {
   InstallAction,
   ReconcileAction,
@@ -118,19 +118,13 @@ describe("hotSwapSkins", () => {
 });
 
 describe("hotSwapStep", () => {
-  const skin = {
-    heroKey: "Haze",
-    memberId: "alice",
-    mod: { remoteId: "haze-skin", submissionType: "mod" as const },
-  };
-
   it("does nothing while the game is closed", () => {
-    expect(hotSwapStep(false, true, [skin])).toBe("none");
-    expect(hotSwapStep(false, false, [])).toBe("none");
+    expect(hotSwapStep(false, true, 1)).toBe("none");
+    expect(hotSwapStep(false, false, 0)).toBe("none");
   });
 
   it("removes while the option is off, even when skins are waiting", () => {
-    expect(hotSwapStep(true, false, [skin])).toBe("remove");
+    expect(hotSwapStep(true, false, 1)).toBe("remove");
     expect(hotSwapStep(true, false, null)).toBe("remove");
   });
 
@@ -138,8 +132,78 @@ describe("hotSwapStep", () => {
     expect(hotSwapStep(true, true, null)).toBe("none");
   });
 
-  it("removes when no skin is wanted and applies otherwise", () => {
-    expect(hotSwapStep(true, true, [])).toBe("remove");
-    expect(hotSwapStep(true, true, [skin])).toBe("apply");
+  it("removes when no hero changes and applies otherwise", () => {
+    expect(hotSwapStep(true, true, 0)).toBe("remove");
+    expect(hotSwapStep(true, true, 1)).toBe("apply");
+  });
+});
+
+const friend = (heroKey: string, remoteId: string) => ({
+  heroKey,
+  memberId: "alice",
+  mod: { remoteId, submissionType: "mod" as const },
+});
+
+describe("nextMatchHeroes", () => {
+  const mounted = new Map([
+    ["Haze", ["haze-launch"]],
+    ["Vindicta", ["vindicta-launch"]],
+  ]);
+  const summary = (
+    friends: ReturnType<typeof friend>[],
+    own: { heroKey: string; remoteId: string | null }[],
+  ) =>
+    nextMatchHeroes(friends, own, mounted).map(
+      (hero) =>
+        `${hero.heroKey}:${hero.show}-${hero.hide.join(",")}${hero.friend ? ":friend" : ""}`,
+    );
+
+  it("lets an own pick beat a friend's skin for the same hero", () => {
+    expect(
+      summary(
+        [friend("Haze", "friend-haze"), friend("Vindicta", "friend-vindicta")],
+        [{ heroKey: "Haze", remoteId: "own-haze" }],
+      ),
+    ).toEqual([
+      "Haze:own-haze-haze-launch",
+      "Vindicta:friend-vindicta-vindicta-launch:friend",
+    ]);
+  });
+
+  it("hides the launch skin for the default look", () => {
+    expect(summary([], [{ heroKey: "Haze", remoteId: null }])).toEqual([
+      "Haze:null-haze-launch",
+    ]);
+  });
+
+  it("changes nothing for a pick that is the launch skin", () => {
+    expect(
+      summary(
+        [friend("Haze", "friend-haze")],
+        [{ heroKey: "Haze", remoteId: "haze-launch" }],
+      ),
+    ).toEqual([]);
+  });
+
+  it("hides nothing on a hero without a launch skin", () => {
+    expect(
+      summary(
+        [],
+        [
+          { heroKey: "Paradox", remoteId: "own-paradox" },
+          { heroKey: "Lash", remoteId: null },
+        ],
+      ),
+    ).toEqual(["Paradox:own-paradox-"]);
+  });
+
+  it("ships a launch skin picked over its mounted sibling", () => {
+    expect(
+      nextMatchHeroes(
+        [],
+        [{ heroKey: "Haze", remoteId: "a" }],
+        new Map([["Haze", ["a", "b"]]]),
+      ).map((hero) => `${hero.heroKey}:${hero.show}-${hero.hide.join(",")}`),
+    ).toEqual(["Haze:a-b"]);
   });
 });
