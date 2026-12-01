@@ -75,23 +75,26 @@ export const silentFileTree = async (
 };
 
 /**
- * `silentFileTree`, or for a download whose files cannot be read (its archives
- * were cleaned up), the VPKs its profile entry kept disabled. Null when neither
- * gives a tree.
+ * The one way squad skins resolve their files, for the next-match overlay and
+ * for the install at game close alike: `silentFileTree`, or for a download
+ * whose files cannot be read (its archives were cleaned up), the VPKs its
+ * profile entry kept disabled. Null when neither selects a file.
  */
 export const silentFileTreeOrDisabled = async (
   mod: LocalMod,
   snapshot: Pick<ProfileVpkSnapshot, "manifest" | "files"> | undefined,
   friend?: FriendFileChoice,
 ): Promise<ModFileTree | null> => {
-  const tree = await silentFileTree(mod, snapshot?.manifest, friend).catch(
+  const read = await silentFileTree(mod, snapshot?.manifest, friend).catch(
     () => undefined,
   );
   // Null means a choice between files that could be read.
-  if (tree === null || (tree && tree.files.length > 0) || !snapshot) {
-    return tree ?? null;
-  }
-  return disabledVpkSelection(mod.remoteId, snapshot) ?? tree ?? null;
+  const tree =
+    read === null || (read && read.files.length > 0) || !snapshot
+      ? read
+      : (disabledVpkSelection(mod.remoteId, snapshot) ?? read);
+  // No selected file would put on every VPK, which no silent install guesses.
+  return tree?.files.some((file) => file.is_selected) ? tree : null;
 };
 
 /** Installed mods outside `active` that need one of its members to work. */

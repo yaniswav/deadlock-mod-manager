@@ -76,10 +76,12 @@ const knownFriendSkins = (): NextMatchSkins | null =>
 const readSnapshot = (folder: string | null) =>
   getProfileVpkSnapshot(folder).catch(() => undefined);
 
+type Snapshot = Awaited<ReturnType<typeof readSnapshot>>;
+
 /** The VPKs an install would pick; null when they cannot be picked without asking. */
 const overlaySkin = async (
   remoteId: string,
-  snapshot: ReturnType<typeof readSnapshot>,
+  snapshot: Snapshot,
   friend: HotSwapSkin | null,
 ): Promise<SquadsOverlaySkin | null> => {
   const local = usePersistedStore
@@ -91,7 +93,7 @@ const overlaySkin = async (
   }
   const tree = await silentFileTreeOrDisabled(
     local,
-    await snapshot,
+    snapshot,
     friend
       ? {
           selectedFiles: friend.mod.selectedFiles,
@@ -100,11 +102,14 @@ const overlaySkin = async (
         }
       : undefined,
   );
-  const vpkNames =
-    tree?.files.filter((file) => file.is_selected).map((file) => file.name) ??
-    [];
-  // No names means every VPK, which is not what the install would put on.
-  return vpkNames.length > 0 ? { modId: local.remoteId, vpkNames } : null;
+  return (
+    tree && {
+      modId: local.remoteId,
+      vpkNames: tree.files
+        .filter((file) => file.is_selected)
+        .map((file) => file.name),
+    }
+  );
 };
 
 /**
@@ -115,7 +120,7 @@ const overlaySkin = async (
 export const swappableOwnSkins = async (
   remoteIds: readonly string[],
 ): Promise<Map<string, SquadsSkinSource> | null> => {
-  const snapshot = readSnapshot(
+  const snapshot = await readSnapshot(
     usePersistedStore.getState().getActiveProfile()?.folderName ?? null,
   );
   const skins = await Promise.all(
@@ -139,7 +144,7 @@ export const swappableOwnSkins = async (
 export const ownSkinSourcesWhileClosed = async (
   remoteIds: readonly string[],
 ): Promise<Map<string, SquadsSkinSource>> => {
-  const snapshot = readSnapshot(
+  const snapshot = await readSnapshot(
     usePersistedStore.getState().getActiveProfile()?.folderName ?? null,
   );
   const installed = new Set(
@@ -362,7 +367,17 @@ export const updateNextMatch = async (
       memberName: memberName(skin.memberId),
       key: `hotSwapSkinWaits:${skin.memberId}:${skin.heroKey}:${skin.mod.remoteId}`,
     });
-  const snapshot = readSnapshot(state.getActiveProfile()?.folderName ?? null);
+  const snapshot = await readSnapshot(
+    state.getActiveProfile()?.folderName ?? null,
+  );
+  if (!snapshot && heroes.some((hero) => hero.show !== null)) {
+    // Without it a pick whose download was cleaned up would drop from the set,
+    // and the next cycle that reads it would put it back.
+    logger.info(
+      "Next-match skins stay as they are: the profile could not be read",
+    );
+    return;
+  }
   const resolved: ResolvedHero[] = [];
   for (const hero of heroes) {
     const skin =

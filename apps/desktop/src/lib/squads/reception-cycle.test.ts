@@ -46,7 +46,7 @@ mock.module("./use-squads", () => ({
 }));
 mock.module("@/hooks/use-unattended-mod-swap", () => ({
   dependentsOf: () => [],
-  silentFileTree: async () => null,
+  silentFileTreeOrDisabled: async () => null,
 }));
 mock.module("./hot-swap", () => ({
   NO_FRIEND_SKINS: { skins: { ready: [], notDownloaded: [] } },

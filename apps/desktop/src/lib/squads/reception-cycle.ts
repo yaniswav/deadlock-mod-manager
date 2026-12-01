@@ -10,7 +10,7 @@ import {
   dependentsOf,
   type SwapAnalytics,
   type SwapProfile,
-  silentFileTree,
+  silentFileTreeOrDisabled,
   type useUnattendedModSwap,
 } from "@/hooks/use-unattended-mod-swap";
 import { queryClient } from "@/lib/client";
@@ -35,7 +35,7 @@ import {
   type ModFileTree,
   ModStatus,
 } from "@/types/mods";
-import type { ProfileId, VpkManifest } from "@/types/profiles";
+import type { ProfileId } from "@/types/profiles";
 import {
   type ExecutionResult,
   type ExecutorDeps,
@@ -233,16 +233,14 @@ const findMod = (remoteId: string): LocalMod | undefined =>
     .getState()
     .localMods.find((mod) => mod.remoteId === remoteId);
 
-const readManifest = (folder: string | null) =>
-  getProfileVpkSnapshot(folder)
-    .then((snapshot) => snapshot.manifest)
-    .catch((error) => {
-      logger
-        .withMetadata({ profileFolder: folder })
-        .withError(error)
-        .warn("Picking squad skin files without the profile manifest");
-      return undefined;
-    });
+const readSnapshot = (folder: string | null) =>
+  getProfileVpkSnapshot(folder).catch((error) => {
+    logger
+      .withMetadata({ profileFolder: folder })
+      .withError(error)
+      .warn("Picking squad skin files without the profile manifest");
+    return undefined;
+  });
 
 const executorDeps = (context: CycleContext): ExecutorDeps => {
   const { trigger, signal, swap, profile, catalog, plan, gameRunning } =
@@ -284,21 +282,21 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       .getState()
       .friendSkinRecords.filter((record) => record.profileId === profile.id),
   );
-  let manifest: Promise<VpkManifest | undefined> | undefined;
+  let snapshot: ReturnType<typeof readSnapshot> | undefined;
   const trees = new Map<string, ModFileTree | null>();
   // Read once the first time, with the user's own skins still installed, so
   // their file choice can be reused when they go back on.
   const installTree = async (mod: LocalMod) => {
     if (!trees.has(mod.remoteId)) {
-      manifest ??= readManifest(profile.folder);
+      snapshot ??= readSnapshot(profile.folder);
       const friend = friendSkins.get(mod.remoteId);
       trees.set(
         mod.remoteId,
         mod.usesCriticalPaths
           ? null
-          : await silentFileTree(
+          : await silentFileTreeOrDisabled(
               mod,
-              await manifest,
+              await snapshot,
               friend && {
                 selectedFiles: friend.selectedFiles,
                 selectedVpks: friend.selectedVpks,
