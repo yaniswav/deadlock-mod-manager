@@ -131,7 +131,10 @@ fn build_tree(root: &Path, files: Vec<PathBuf>) -> Result<(Tree, Vec<u8>)> {
         .ok()
         .and_then(|total| usize::try_from(total).ok())
         .ok_or_else(|| VpkManagerError::Vpk("VPK data section is too large".to_string()))?;
-    let mut data = Vec::with_capacity(capacity);
+    // An error rather than an abort when memory is short: callers may run beside the game.
+    let mut data = Vec::new();
+    data.try_reserve_exact(capacity)
+        .map_err(|_| VpkManagerError::Vpk(format!("not enough memory to pack {capacity} bytes")))?;
 
     for relative in files {
         let source_path = root.join(&relative);
