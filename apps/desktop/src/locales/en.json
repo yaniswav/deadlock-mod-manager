@@ -4880,6 +4880,7 @@
     "picked": "New look for your next match",
     "now": "Now",
     "next": "Next match",
+    "installed": "Installed",
     "wearing": "Wearing now",
     "fromNextMatch": "From your next match",
     "unavailable": "Can't change mid-game. Put it on in My Mods once the game is closed.",
@@ -4896,6 +4897,7 @@
       "inMatch": "Waiting: you're in a match. It applies once you're back in the hideout.",
       "waitsForClose": "This one can't show mid-game. It goes on when you close the game.",
       "failed": "Couldn't get your next match ready. Try again in a moment.",
+      "live": "Showing in game now.",
       "keeps": "Kept after you close the game."
     },
     "emptyHero": {

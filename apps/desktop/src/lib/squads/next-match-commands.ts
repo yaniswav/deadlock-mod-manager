@@ -3,6 +3,7 @@ import logger from "@/lib/logger";
 import type { SquadsOverlayMap } from "@/types/generated/SquadsOverlayMap";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
+import type { SquadsOverlayStatus } from "@/types/generated/SquadsOverlayStatus";
 import type { SquadsSwappableSkin } from "@/types/generated/SquadsSwappableSkin";
 
 const applyOverlay =
@@ -30,6 +31,10 @@ export const getSquadsSwappableSkins = (skins: SquadsOverlaySkin[]) =>
   invoke<SquadsSwappableSkin[] | null>("get_squads_swappable_skins", {
     skins,
   });
+
+/** Which overlays exist, and which of them the running game has loaded. */
+export const getSquadsOverlayStatus = () =>
+  invoke<SquadsOverlayStatus>("get_squads_overlay_status");
 
 let removals = 0;
 

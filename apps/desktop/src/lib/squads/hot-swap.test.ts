@@ -113,6 +113,7 @@ const {
   swappableOwnSkins,
   updateNextMatch,
   useHotSwapStatus,
+  useOverlayPicks,
 } = await import("./hot-swap");
 const { useSquadActivity } = await import("./squad-activity");
 
@@ -148,6 +149,7 @@ describe("updateNextMatch", () => {
     removalDeferred = false;
     useSquadActivity.setState({ events: [] });
     useHotSwapStatus.setState({ status: null });
+    useOverlayPicks.setState({ picks: {} });
     silentTree = null;
     snapshotFails = false;
   });
@@ -425,6 +427,40 @@ describe("updateNextMatch", () => {
       kind: "applied",
       heroes: ["Haze", "Vindicta"],
     });
+  });
+
+  it("remembers the own picks each written map shows until a removal", async () => {
+    ownSkinPicks = [
+      { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
+    ];
+    const held = () =>
+      Object.fromEntries(
+        Object.entries(useOverlayPicks.getState().picks).map(([map, picks]) => [
+          map,
+          [...(picks ?? [])],
+        ]),
+      );
+
+    hideoutOutcome = async () => ({ status: "deferred" });
+    await updateNextMatch(
+      true,
+      true,
+      next([skin("Haze", "a"), skin("Vindicta", "b")]),
+      false,
+    );
+    await hideoutSettled();
+    expect(held()).toEqual({ start: [["Haze", "own-haze"]] });
+
+    hideoutOutcome = async () => ({ status: "applied" });
+    await updateNextMatch(true, true, next([]), false);
+    await hideoutSettled();
+    expect(held()).toEqual({
+      start: [["Haze", "own-haze"]],
+      dlHideout: [["Haze", "own-haze"]],
+    });
+
+    expect(await removeNextMatchSkins()).toBe(true);
+    expect(held()).toEqual({});
   });
 
   it("builds a default-look pick, which shows no skin, instead of removing", async () => {

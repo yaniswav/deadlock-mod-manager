@@ -3,6 +3,7 @@ import { silentFileTreeOrDisabled } from "@/hooks/use-unattended-mod-swap";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { getProfileVpkSnapshot } from "@/lib/tauri-commands";
+import type { SquadsOverlayMap } from "@/types/generated/SquadsOverlayMap";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlayRefusal } from "@/types/generated/SquadsOverlayRefusal";
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
@@ -51,6 +52,31 @@ export const useHotSwapStatus = create<{ status: HotSwapStatus | null }>()(
 
 const setStatus = (status: HotSwapStatus | null) =>
   useHotSwapStatus.setState({ status });
+
+/** Per map, the own pick each hero wears in the overlay last written there. */
+export type OverlayPicks = Partial<
+  Record<SquadsOverlayMap, ReadonlyMap<string, string | null>>
+>;
+
+export const useOverlayPicks = create<{ picks: OverlayPicks }>()(() => ({
+  picks: {},
+}));
+
+const setOverlayPicks = (
+  map: SquadsOverlayMap,
+  outcome: SquadsOverlayOutcome,
+  heroes: readonly NextMatchHero[],
+) => {
+  if (outcome.status !== "applied" && outcome.status !== "unchanged") return;
+  const picks = new Map(
+    heroes.flatMap((hero): [string, string | null][] =>
+      hero.friend ? [] : [[hero.heroKey, hero.show]],
+    ),
+  );
+  useOverlayPicks.setState((state) => ({
+    picks: { ...state.picks, [map]: picks },
+  }));
+};
 
 export type NextMatchSkins = {
   skins: HotSwapSkins;
@@ -250,6 +276,7 @@ export const removeNextMatchSkins = async (): Promise<boolean> => {
     return false;
   }
   setStatus(null);
+  useOverlayPicks.setState({ picks: {} });
   return true;
 };
 
@@ -279,6 +306,7 @@ const setHideoutPending = (hideoutPending: boolean) => {
 const updateHideout = async (
   skins: SquadsOverlaySkin[],
   hidden: string[],
+  heroes: readonly NextMatchHero[],
   wanted: () => boolean,
 ): Promise<boolean> => {
   if (!wanted()) return false;
@@ -299,6 +327,7 @@ const updateHideout = async (
       .withMetadata({ reason: outcome.reason })
       .info("Skins cannot show in the hideout");
   }
+  setOverlayPicks("dlHideout", outcome, heroes);
   setHideoutPending(outcome.status === "deferred");
   return outcome.status === "deferred";
 };
@@ -317,6 +346,7 @@ let hideoutRetry: ReturnType<typeof setTimeout> | undefined;
 const queueHideout = (
   skins: SquadsOverlaySkin[],
   hidden: string[],
+  heroes: readonly NextMatchHero[],
   wanted: () => boolean,
 ) => {
   const request = ++hideoutRequest;
@@ -325,7 +355,7 @@ const queueHideout = (
     hideoutQueue = hideoutQueue
       .then(async () => {
         if (request !== hideoutRequest) return;
-        const waits = await updateHideout(skins, hidden, wanted);
+        const waits = await updateHideout(skins, hidden, heroes, wanted);
         if (waits && request === hideoutRequest) {
           hideoutRetry = setTimeout(attempt, HIDEOUT_RETRY_MS);
         }
@@ -461,14 +491,12 @@ export const updateNextMatch = async (
       rememberFriendSkins();
       return;
     }
-    recordOutcome(
-      outcome,
-      resolved.map(({ hero }) => hero),
-      memberName,
-    );
+    const shown = resolved.map(({ hero }) => hero);
+    recordOutcome(outcome, shown, memberName);
+    setOverlayPicks("start", outcome, shown);
     if (outcome.status !== "refused") {
       // Building the hideout's 300 MB map takes seconds; a pick shows as soon as the match's map is in.
-      queueHideout(skins(), hidden(), wanted);
+      queueHideout(skins(), hidden(), shown, wanted);
     }
   } catch (error) {
     setStatus({ kind: "failed" });

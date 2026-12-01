@@ -761,7 +761,8 @@ fn an_overlay_of_an_updated_map_is_removed() {
     status(&fixture),
     SquadsOverlayStatus {
       installed: true,
-      stale: false
+      stale: false,
+      loaded_by_game: Vec::new()
     }
   );
 
@@ -1159,7 +1160,8 @@ fn both_maps_get_an_overlay_and_a_removal_takes_both() {
     status(&fixture.game, &fixture.record).unwrap(),
     SquadsOverlayStatus {
       installed: true,
-      stale: false
+      stale: false,
+      loaded_by_game: Vec::new()
     }
   );
 
@@ -1445,4 +1447,42 @@ fn overlay_paths_are_start_and_hideout_only() {
     &fixture.game,
     &original_map(&fixture.game, SquadsOverlayMap::DlHideout)
   ));
+}
+
+/// A held overlay was loaded by the game; one rewritten since, or not held, was not.
+#[cfg(windows)]
+#[test]
+fn status_names_the_overlays_the_game_holds() {
+  use std::os::windows::fs::OpenOptionsExt;
+
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  fixture.apply(None, std::slice::from_ref(&skin));
+  fixture.apply_hideout(None, &[skin]);
+  let loaded = |fixture: &Fixture| {
+    status(&fixture.game, &fixture.record)
+      .unwrap()
+      .loaded_by_game
+  };
+  assert!(loaded(&fixture).is_empty());
+
+  let held = fs::OpenOptions::new()
+    .read(true)
+    .share_mode(0)
+    .open(fixture.overlay(None))
+    .unwrap();
+  assert_eq!(loaded(&fixture), vec![SquadsOverlayMap::Start]);
+  drop(held);
+
+  // A file that is not the one last written is not the pick's overlay.
+  let overlay = fixture.overlay(None);
+  let mut bytes = fs::read(&overlay).unwrap();
+  bytes.push(0);
+  fs::write(&overlay, bytes).unwrap();
+  let _held = fs::OpenOptions::new()
+    .read(true)
+    .share_mode(0)
+    .open(&overlay)
+    .unwrap();
+  assert!(loaded(&fixture).is_empty());
 }

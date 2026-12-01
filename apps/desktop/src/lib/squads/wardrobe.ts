@@ -1,6 +1,7 @@
+import type { SquadsOverlayMap } from "@/types/generated/SquadsOverlayMap";
 import type { SquadsSkinSource } from "@/types/generated/SquadsSkinSource";
 import type { LocalMod } from "@/types/mods";
-import type { HotSwapStatus } from "./hot-swap";
+import type { HotSwapStatus, OverlayPicks } from "./hot-swap";
 
 /** What a wardrobe card shows of one of the user's skins. */
 export type WardrobeSkin = Pick<
@@ -32,8 +33,10 @@ type WardrobeAvailability = "ready" | "checking" | "unavailable";
 export type WardrobeCard = {
   /** Null is the hero's default look. */
   remoteId: string | null;
-  /** Worn since the game started. */
+  /** Worn in game now: since the game started, or from a loaded pick. */
   now: boolean;
+  /** Mounted when the game started, no longer worn since a pick loaded. */
+  installed: boolean;
   /** What the hero wears from the next match. */
   selected: boolean;
   /** The pick that differs from what the game started with. */
@@ -43,8 +46,27 @@ export type WardrobeCard = {
 
 export type WardrobeHeroState = {
   cards: WardrobeCard[];
-  /** A pick differs from what the game started with. */
+  /** A pick differs from what the hero wears in game. */
   pending: boolean;
+  /** The pick is what the hero wears in game, from a loaded overlay. */
+  live: boolean;
+};
+
+/**
+ * What the overlays the game has loaded show for a hero, preferring the pick
+ * when one of them shows it. Undefined when none changes the hero.
+ */
+export const loadedLook = (
+  hero: string,
+  pick: string | null | undefined,
+  loaded: readonly SquadsOverlayMap[],
+  shown: OverlayPicks,
+): string | null | undefined => {
+  const looks = loaded.flatMap((map) => {
+    const look = shown[map]?.get(hero);
+    return look === undefined ? [] : [look];
+  });
+  return pick !== undefined && looks.includes(pick) ? pick : looks[0];
 };
 
 /**
@@ -52,28 +74,37 @@ export type WardrobeHeroState = {
  * `sources` is undefined while the files are still being checked; until then
  * the installed skins stand in for the ones the game started with.
  * `pick` is undefined when the user has not picked anything for the hero.
+ * `worn` is the look a loaded overlay shows (see `loadedLook`); it replaces
+ * the skins the game started with.
  */
 export const wardrobeHeroState = (
   skinIds: readonly string[],
   installedIds: readonly string[],
   sources: ReadonlyMap<string, SquadsSkinSource> | undefined,
   pick: string | null | undefined,
+  worn?: string | null,
 ): WardrobeHeroState => {
   const mounted = sources
     ? skinIds.filter((id) => sources.get(id) === "mounted")
     : installedIds.filter((id) => skinIds.includes(id));
+  const wearing = worn === undefined ? mounted : worn === null ? [] : [worn];
   const pending =
     pick !== undefined &&
     (pick === null
-      ? mounted.length > 0
-      : mounted.length !== 1 || mounted[0] !== pick);
+      ? wearing.length > 0
+      : wearing.length !== 1 || wearing[0] !== pick);
   const card = (remoteId: string | null): WardrobeCard => {
     const now =
-      remoteId === null ? mounted.length === 0 : mounted.includes(remoteId);
+      remoteId === null ? wearing.length === 0 : wearing.includes(remoteId);
     const source = remoteId === null ? undefined : sources?.get(remoteId);
     return {
       remoteId,
       now,
+      installed:
+        worn !== undefined &&
+        !now &&
+        remoteId !== null &&
+        mounted.includes(remoteId),
       selected: pick === undefined ? now : remoteId === pick,
       next: pending && remoteId === pick,
       availability:
@@ -86,7 +117,11 @@ export const wardrobeHeroState = (
               : "ready",
     };
   };
-  return { cards: [null, ...skinIds].map(card), pending };
+  return {
+    cards: [null, ...skinIds].map(card),
+    pending,
+    live: worn !== undefined && pick !== undefined && !pending,
+  };
 };
 
 /**
@@ -113,7 +148,8 @@ export type PickStatus =
   | { kind: "inMatch" }
   | { kind: "waitsForClose" }
   | { kind: "refused"; reason: string }
-  | { kind: "failed" };
+  | { kind: "failed" }
+  | { kind: "live" };
 
 /**
  * The refusal or failure the apply after a pick left, to tell right away.
