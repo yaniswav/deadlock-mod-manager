@@ -18,9 +18,10 @@ const COSMETIC_PREFIXES: [&str; 4] = [
   "panorama/images/heroes/",
 ];
 
-/// `pack_directory` holds the whole archive in memory twice while writing it,
-/// next to a running game. The `tooLarge` refusal text names this cap.
-const MAX_SKIN_BYTES: u64 = 384 << 20;
+/// The skin and base-game bytes one overlay may add to its map; the map's own
+/// bytes do not count. `pack_directory` holds the whole archive in memory next
+/// to a running game. The `tooLarge` refusal text names this cap.
+pub(super) const MAX_SKIN_BYTES: u64 = 384 << 20;
 
 pub(super) enum BuildError {
   Refused(SquadsOverlayRefusal),
@@ -62,7 +63,8 @@ fn is_cosmetic(key: &str) -> bool {
 ///
 /// Every cosmetic path a `hidden` pak ships that no skin and no map file does
 /// gets the base game's file from `vanilla`, which is only opened when there is
-/// one; paths the base game lacks are left out.
+/// one; paths the base game lacks are left out. Together they may add at most
+/// `max_skin_bytes`.
 ///
 /// shortcut: a hidden path that another, still shown mounted pak also ships
 /// gets the base game's file too. Leave such paths out if skins sharing
@@ -72,6 +74,7 @@ pub(super) fn build_overlay(
   (skins, hidden): (&[Vec<PathBuf>], &[PathBuf]),
   vanilla: &Path,
   work: &Path,
+  max_skin_bytes: u64,
 ) -> Result<PathBuf, BuildError> {
   let map = open(original)?;
   let map_entries = map.list_entries();
@@ -135,7 +138,7 @@ pub(super) fn build_overlay(
       }
     }
   }
-  if skin_bytes > MAX_SKIN_BYTES {
+  if skin_bytes > max_skin_bytes {
     return Err(BuildError::Refused(SquadsOverlayRefusal::TooLarge));
   }
 
@@ -180,6 +183,8 @@ pub(super) fn build_overlay(
       "Packed {packed_count} files, expected {expected}"
     )));
   }
+  // The unpacked copy of a map is as large as the map; only the archive is needed now.
+  let _ = std::fs::remove_dir_all(&tree);
   verify_map_entries(&map, &map_entries, &output)?;
   Ok(output)
 }
@@ -239,7 +244,13 @@ mod tests {
     let hidden = work.path().join("hidden.vpk");
     vpkmanager::pack_directory(&tree, &hidden).unwrap();
 
-    let packed = match build_overlay(&copy, (&[], &[hidden]), &vanilla, work.path()) {
+    let packed = match build_overlay(
+      &copy,
+      (&[], &[hidden]),
+      &vanilla,
+      work.path(),
+      MAX_SKIN_BYTES,
+    ) {
       Ok(packed) => packed,
       Err(BuildError::Refused(reason)) => panic!("refused: {reason:?}"),
       Err(BuildError::Failed(error)) => panic!("failed: {error}"),
@@ -251,15 +262,12 @@ mod tests {
     );
   }
 
-  /// Reads the installed game's start.vpk; writes only to a temp folder.
-  #[test]
-  #[ignore = "reads the installed game"]
-  fn real_start_vpk_round_trips_byte_identical() {
-    let original = Path::new(GAME).join("maps").join("start.vpk");
+  /// Builds an overlay of the installed game's map, read in place; writes only
+  /// to a temp folder.
+  fn round_trip(map: &str) {
+    let original = Path::new(GAME).join("maps").join(map);
     let work = tempfile::tempdir().unwrap();
-    let copy = work.path().join("original.vpk");
-    std::fs::copy(&original, &copy).unwrap();
-    let entries = open(&copy).ok().unwrap().list_entries();
+    let entries = open(&original).ok().unwrap().list_entries();
     let uppercase = entries
       .iter()
       .filter(|entry| entry.chars().any(|c| c.is_ascii_uppercase()))
@@ -269,18 +277,44 @@ mod tests {
       .filter(|entry| Path::new(entry.as_str()).extension().is_none())
       .count();
     println!(
-      "start.vpk: {} entries, {uppercase} with uppercase, {no_extension} without extension",
+      "{map}: {} entries, {uppercase} with uppercase, {no_extension} without extension",
       entries.len()
     );
 
-    let packed = match build_overlay(&copy, (&[], &[]), Path::new(""), work.path()) {
+    let started = std::time::Instant::now();
+    let packed = match build_overlay(
+      &original,
+      (&[], &[]),
+      Path::new(""),
+      work.path(),
+      MAX_SKIN_BYTES,
+    ) {
       Ok(packed) => packed,
       Err(BuildError::Refused(reason)) => panic!("refused: {reason:?}"),
       Err(BuildError::Failed(error)) => panic!("failed: {error}"),
     };
+    println!(
+      "{map}: built and verified in {:.1}s, {} bytes from {} bytes",
+      started.elapsed().as_secs_f64(),
+      std::fs::metadata(&packed).unwrap().len(),
+      std::fs::metadata(&original).unwrap().len()
+    );
     assert_eq!(
       open(&packed).ok().unwrap().list_entries().len(),
       entries.len()
     );
+  }
+
+  #[test]
+  #[ignore = "reads the installed game"]
+  fn real_start_vpk_round_trips_byte_identical() {
+    round_trip("start.vpk");
+  }
+
+  /// About 1 GB of memory at its peak: run it alone.
+  #[test]
+  #[ignore = "reads the installed game"]
+  fn real_dl_hideout_vpk_round_trips_byte_identical() {
+    round_trip("dl_hideout.vpk");
   }
 }

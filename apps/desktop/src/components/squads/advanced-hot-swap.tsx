@@ -30,6 +30,9 @@ const statusKey = (
   if (status.kind === "refused") {
     return `squadStatus.events.hotSwapRefused.${status.reason}`;
   }
+  if (status.kind === "applied" && status.hideoutPending) {
+    return "squads.advanced.hotSwapStatus.appliedHideoutLater";
+  }
   return `squads.advanced.hotSwapStatus.${status.kind}`;
 };
 

@@ -17,6 +17,7 @@ const ICONS = {
   gameStarted: <AlertTriangle className='h-3.5 w-3.5' />,
   preparing: <Loader2 className='h-3.5 w-3.5 animate-spin' />,
   ready: <CheckCircle2 className='h-3.5 w-3.5' />,
+  readyHideoutLater: <CheckCircle2 className='h-3.5 w-3.5' />,
   inMatch: <Clock className='h-3.5 w-3.5' />,
   waitsForClose: <Clock className='h-3.5 w-3.5' />,
   refused: <AlertTriangle className='h-3.5 w-3.5' />,
@@ -46,7 +47,9 @@ export const WardrobePickStatus = ({ status }: { status: PickStatus }) => {
       <p
         className={cn(
           "flex items-center gap-1.5 font-medium",
-          (status.kind === "ready" || status.kind === "applied") &&
+          (status.kind === "ready" ||
+            status.kind === "readyHideoutLater" ||
+            status.kind === "applied") &&
             "text-primary",
           (status.kind === "refused" || status.kind === "gameStarted") &&
             "text-amber-600 dark:text-amber-400",

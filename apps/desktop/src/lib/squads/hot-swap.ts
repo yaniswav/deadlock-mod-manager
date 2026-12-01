@@ -16,6 +16,7 @@ import {
   nextMatchHeroes,
 } from "./hot-swap-skins";
 import {
+  applyHideoutOverlay,
   applySquadsOverlay,
   getSquadsSwappableSkins,
   removalCount,
@@ -28,7 +29,13 @@ import { useSquadActivity } from "./squad-activity";
 const logger = createLogger("squad-hot-swap");
 
 export type HotSwapStatus =
-  | { kind: "applied"; heroes: string[]; at: number }
+  | {
+      kind: "applied";
+      heroes: string[];
+      at: number;
+      /** The hideout's copy waits for the game to let go of it, during the next match. */
+      hideoutPending?: boolean;
+    }
   | { kind: "inUse" }
   | { kind: "refused"; reason: SquadsOverlayRefusal["kind"] }
   | { kind: "nothing" }
@@ -239,6 +246,38 @@ const showNoSkins = async (next: NextMatchSkins | null) => {
 type ResolvedHero = { hero: NextMatchHero; skin: SquadsOverlaySkin | null };
 
 /**
+ * Puts the same skins in the hideout's map. Only the next match depends on
+ * it, so a problem here is logged and leaves the status alone.
+ */
+const updateHideout = async (
+  skins: SquadsOverlaySkin[],
+  hidden: string[],
+  wanted: () => boolean,
+) => {
+  let outcome: SquadsOverlayOutcome;
+  try {
+    outcome = await applyHideoutOverlay(skins, hidden);
+  } catch (error) {
+    logger.withError(error).warn("Could not prepare skins for the hideout");
+    return;
+  }
+  if (!wanted()) {
+    await removeNextMatchSkins();
+    return;
+  }
+  if (outcome.status === "refused") {
+    logger
+      .withMetadata({ reason: outcome.reason })
+      .info("Skins cannot show in the hideout");
+  }
+  const hideoutPending = outcome.status === "deferred";
+  const { status } = useHotSwapStatus.getState();
+  if (status?.kind === "applied" && status.hideoutPending !== hideoutPending) {
+    setStatus({ ...status, hideoutPending });
+  }
+};
+
+/**
  * Puts the friend skins this session waits for and the user's own picks into
  * the next match while the game runs, or takes them out. A file the game
  * holds is retried next cycle. `next` is null when the cycle could not tell
@@ -318,12 +357,11 @@ export const updateNextMatch = async (
     }
     resolved.push({ hero, skin });
   }
+  const skins = () => resolved.flatMap(({ skin }) => (skin ? [skin] : []));
+  const hidden = () => [...new Set(resolved.flatMap(({ hero }) => hero.hide))];
   const applyIfWanted = () =>
     resolved.length > 0 && wanted()
-      ? applySquadsOverlay(
-          resolved.flatMap(({ skin }) => (skin ? [skin] : [])),
-          [...new Set(resolved.flatMap(({ hero }) => hero.hide))],
-        )
+      ? applySquadsOverlay(skins(), hidden())
       : null;
   try {
     let outcome = await applyIfWanted();
@@ -355,6 +393,9 @@ export const updateNextMatch = async (
       resolved.map(({ hero }) => hero),
       memberName,
     );
+    if (outcome.status !== "refused") {
+      await updateHideout(skins(), hidden(), wanted);
+    }
   } catch (error) {
     setStatus({ kind: "failed" });
     logger.withError(error).warn("Could not prepare skins for the next match");

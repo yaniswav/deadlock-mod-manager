@@ -109,6 +109,7 @@ export type PickStatus =
   | { kind: "gameStarted" }
   | { kind: "preparing" }
   | { kind: "ready" }
+  | { kind: "readyHideoutLater" }
   | { kind: "inMatch" }
   | { kind: "waitsForClose" }
   | { kind: "refused"; reason: string }
@@ -179,9 +180,8 @@ export const pickStatus = (
   if (applying || status === null) return { kind: "preparing" };
   switch (status.kind) {
     case "applied":
-      return status.heroes.includes(heroKey)
-        ? { kind: "ready" }
-        : { kind: "waitsForClose" };
+      if (!status.heroes.includes(heroKey)) return { kind: "waitsForClose" };
+      return { kind: status.hideoutPending ? "readyHideoutLater" : "ready" };
     case "inUse":
       return { kind: "inMatch" };
     case "refused":

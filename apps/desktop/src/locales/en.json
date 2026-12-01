@@ -4820,11 +4820,12 @@
         "gameClosed": "Works while the game is running.",
         "waiting": "Waiting for a new skin.",
         "applied": "{{heroes}}: from your next match (ready at {{time}})",
+        "appliedHideoutLater": "{{heroes}}: from your next match (ready at {{time}}), and back in the hideout after your next match",
         "inUse": "Waiting for you to be back in the hideout to get your next match ready.",
         "nothing": "No new skin for your next match.",
         "needsDownload": "A friend's new skin needs a download, so it waits until the game closes.",
         "failed": "Couldn't get your next match ready. Try again in a moment.",
-        "removing": "New skins come off once you're back in the hideout or close the game."
+        "removing": "New skins come off once the game lets go of them, in a match or in the hideout, or when you close the game."
       },
       "launchMissingSkins": "When friends' skins are missing at launch",
       "launchMissingOptions": {
@@ -4876,6 +4877,7 @@
       "gameStarted": "The game just started, so nothing changed.",
       "preparing": "Getting your next match ready...",
       "ready": "Ready: shows from your next match.",
+      "readyHideoutLater": "Ready: shows from your next match, and back in the hideout after your next match.",
       "inMatch": "Waiting: you're in a match. It applies once you're back in the hideout.",
       "waitsForClose": "This one can't show mid-game. It goes on when you close the game.",
       "failed": "Couldn't get your next match ready. Try again in a moment.",
