@@ -13,6 +13,7 @@ import { useCompatibilityReview } from "@/components/providers/compatibility-rev
 import { stopHeroDetection } from "@/hooks/use-hero-detection";
 import { useLaunchFixes } from "@/hooks/use-launch-fixes";
 import { useLaunchMissingSkins } from "@/hooks/use-launch-missing-skins";
+import { useSquadsHudLaunch } from "@/hooks/use-squads-hud";
 import {
   launchRandomizerStep,
   useLaunchRandomizer,
@@ -61,6 +62,7 @@ export const useLaunch = () => {
   const reviewCompatibility = useCompatibilityReview();
   const prepareModFixes = useLaunchFixes();
   const offerMissingSkins = useLaunchMissingSkins();
+  const prepareSquadsHud = useSquadsHudLaunch();
   const {
     begin: beginLaunch,
     finish: finishLaunch,
@@ -229,6 +231,9 @@ export const useLaunch = () => {
       const profileFolder = vanilla
         ? null
         : (activeProfile?.folderName ?? null);
+
+      // After squad skins, which may add mods the HUD must load after.
+      if (!vanilla) await prepareSquadsHud(profileFolder);
 
       // Dialogs replace the checklist; starting the game brings it back.
       if (!vanilla && !(await prepareModFixes(profileFolder, clearProgress))) {

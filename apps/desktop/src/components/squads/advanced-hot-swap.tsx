@@ -10,6 +10,7 @@ import {
   useHotSwapStatus,
 } from "@/lib/squads/hot-swap";
 import { HOT_SWAP_TOGGLE_ID } from "@/lib/squads/hot-swap-toggle";
+import { removeSquadsHud } from "@/lib/squads/remove-squads-hud";
 import { requestReception } from "@/lib/squads/reception";
 import { usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
@@ -53,7 +54,12 @@ export const AdvancedHotSwap = () => {
     staleTime: STALE_TIME_POLL,
     enabled: !!gamePath,
   });
-  const remove = useMutation({ mutationFn: removeNextMatchSkins });
+  const remove = useMutation({
+    mutationFn: async () => {
+      await removeNextMatchSkins();
+      await removeSquadsHud();
+    },
+  });
   const applyNow = useMutation({
     mutationFn: () => requestReception("change"),
   });
@@ -107,6 +113,11 @@ export const AdvancedHotSwap = () => {
           checked={guard}
           description={t("squads.advanced.hotSwapMatchmakingGuardDescription")}
           id='toggle-squads-hot-swap-matchmaking-guard'
+          notes={
+            <p className='text-muted-foreground text-xs'>
+              {t("squads.advanced.iconHudNote")}
+            </p>
+          }
           onCheckedChange={setGuard}
           title={t("squads.advanced.hotSwapMatchmakingGuard")}
         />
