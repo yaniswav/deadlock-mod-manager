@@ -1360,6 +1360,7 @@ fn the_size_cap_counts_only_what_skins_add_to_the_map() {
       Path::new(""),
       &temp.path().join(name),
       cap,
+      0,
     )
   };
 
@@ -1639,4 +1640,229 @@ fn a_destination_read_with_full_sharing_is_held() {
     vec![SquadsOverlayMap::Start]
   );
   drop(held);
+}
+
+const PORTRAIT: &str = "panorama/images/heroes/";
+const SQUADS: &str = "panorama/images/squads/";
+
+fn portrait(image: &str, kind: &str) -> String {
+  format!("{PORTRAIT}{image}_{kind}_psd.vtex_c")
+}
+
+/// The overlay's entries under `panorama/images/squads/`.
+fn squads_entries(overlay: &Path) -> Vec<String> {
+  let mut entries: Vec<String> = VpkArchive::open(overlay)
+    .unwrap()
+    .list_entries()
+    .into_iter()
+    .filter(|entry| entry.starts_with(SQUADS))
+    .collect();
+  entries.sort();
+  entries
+}
+
+fn squads(generation: u8, names: &[&str]) -> Vec<String> {
+  let mut paths: Vec<String> = names
+    .iter()
+    .map(|name| format!("{SQUADS}g{generation}/{name}_psd.vtex_c"))
+    .collect();
+  paths.sort();
+  paths
+}
+
+#[test]
+fn portraits_are_copied_under_each_hero_id() {
+  let fixture = fixture();
+  let (bull, gloat, kali, critical) = (
+    portrait("bull", "vertical"),
+    portrait("bull", "card_gloat"),
+    portrait("kali", "vertical"),
+    portrait("kali", "card_critical"),
+  );
+  // Not a game image: atlas's is bull's, so this must not replace it.
+  let stray = portrait("atlas", "vertical");
+  let skin = fixture.skin(
+    None,
+    "100",
+    &[
+      (&bull, b"bull"),
+      (&gloat, b"bull gloat"),
+      (&kali, b"kali"),
+      (&critical, b"kali critical"),
+      (&stray, b"stray"),
+    ],
+  );
+  assert_eq!(fixture.apply(None, &[skin]), SquadsOverlayOutcome::Applied);
+
+  let overlay = fixture.overlay(None);
+  assert_eq!(
+    squads_entries(&overlay),
+    squads(
+      1,
+      &[
+        "atlas_vertical",
+        "atlas_card_gloat",
+        "kali_vertical",
+        "kali_card_critical",
+        "viper_vertical",
+        "viper_card_critical",
+        "marker",
+      ]
+    )
+  );
+  let read = |name: &str| fixture.entry(None, &format!("{SQUADS}g1/{name}_psd.vtex_c"));
+  assert_eq!(read("atlas_vertical"), b"bull");
+  assert_eq!(read("atlas_card_gloat"), b"bull gloat");
+  assert_eq!(read("viper_vertical"), b"kali");
+  assert_eq!(read("viper_card_critical"), b"kali critical");
+  assert!([&b"bull"[..], b"bull gloat", b"kali", b"kali critical"].contains(&&read("marker")[..]));
+}
+
+/// A pick's vertical alone: the HUD falls back to it, so no other portrait of
+/// that hero is taken from the base game even when a hidden pak backfills it.
+#[test]
+fn a_hero_takes_every_portrait_from_one_source() {
+  let fixture = fixture();
+  let gloat = portrait("haze", "card_gloat");
+  let mut vanilla = VANILLA.to_vec();
+  vanilla.push((&gloat, b"vanilla gloat"));
+  pack(&vanilla_pak(&fixture.game), &vanilla);
+  fixture.mount(None, "500", &[(&gloat, b"launch gloat")]);
+  let vertical = portrait("haze", "vertical");
+  let skin = fixture.skin(None, "100", &[(&vertical, b"haze")]);
+
+  assert_eq!(
+    fixture.apply_hiding(None, &[skin], &["500"]),
+    SquadsOverlayOutcome::Applied
+  );
+  let overlay = fixture.overlay(None);
+  assert_eq!(
+    squads_entries(&overlay),
+    squads(1, &["haze_vertical", "marker"])
+  );
+  assert_eq!(fixture.entry(None, &gloat), b"vanilla gloat");
+  assert_eq!(
+    fixture.entry(None, &format!("{SQUADS}g1/marker_psd.vtex_c")),
+    b"haze"
+  );
+}
+
+#[test]
+fn a_hidden_skin_gets_the_base_game_portraits() {
+  let fixture = fixture();
+  let (vertical, gloat) = (
+    portrait("yamato", "vertical"),
+    portrait("yamato", "card_gloat"),
+  );
+  let mut vanilla = VANILLA.to_vec();
+  vanilla.push((&vertical, b"vanilla yamato"));
+  vanilla.push((&gloat, b"vanilla gloat"));
+  pack(&vanilla_pak(&fixture.game), &vanilla);
+  fixture.mount(
+    None,
+    "500",
+    &[(&vertical, b"launch yamato"), (&gloat, b"launch gloat")],
+  );
+
+  assert_eq!(
+    fixture.apply_hiding(None, &[], &["500"]),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(
+    squads_entries(&fixture.overlay(None)),
+    squads(1, &["yamato_vertical", "yamato_card_gloat", "marker"])
+  );
+  let read = |name: &str| fixture.entry(None, &format!("{SQUADS}g1/{name}_psd.vtex_c"));
+  assert_eq!(read("yamato_vertical"), b"vanilla yamato");
+  assert_eq!(read("yamato_card_gloat"), b"vanilla gloat");
+}
+
+#[test]
+fn no_portrait_writes_no_squads_folder() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  assert_eq!(fixture.apply(None, &[skin]), SquadsOverlayOutcome::Applied);
+  assert!(squads_entries(&fixture.overlay(None)).is_empty());
+}
+
+/// Both maps use one generation, kept across rebuilds of the same picks and
+/// moved on by a new pick.
+#[test]
+fn the_portrait_generation_changes_only_with_the_picks() {
+  let fixture = fixture();
+  let vertical = portrait("haze", "vertical");
+  let first = fixture.skin(None, "100", &[(&vertical, b"first")]);
+  let generation = || Record::load(&fixture.record).unwrap().generation;
+
+  assert_eq!(
+    fixture.apply(None, std::slice::from_ref(&first)),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(generation(), 1);
+  assert_eq!(
+    fixture.apply(None, std::slice::from_ref(&first)),
+    SquadsOverlayOutcome::Unchanged
+  );
+  fs::remove_file(fixture.overlay(None)).unwrap();
+  assert_eq!(
+    fixture.apply(None, std::slice::from_ref(&first)),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(
+    squads_entries(&fixture.overlay(None)),
+    squads(1, &["haze_vertical", "marker"])
+  );
+
+  let second = fixture.skin(None, "200", &[(&vertical, b"second")]);
+  assert_eq!(
+    fixture.apply(None, std::slice::from_ref(&second)),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(
+    fixture.apply_hideout(None, std::slice::from_ref(&second)),
+    SquadsOverlayOutcome::Applied
+  );
+  assert_eq!(
+    fixture.apply(None, std::slice::from_ref(&second)),
+    SquadsOverlayOutcome::Unchanged
+  );
+  assert_eq!(generation(), 2);
+  let expected = squads(2, &["haze_vertical", "marker"]);
+  assert_eq!(squads_entries(&fixture.overlay(None)), expected);
+  assert_eq!(squads_entries(&fixture.hideout(None)), expected);
+  assert_eq!(
+    fixture.entry(None, &format!("{SQUADS}g2/haze_vertical_psd.vtex_c")),
+    b"second"
+  );
+}
+
+#[test]
+fn the_portrait_generation_wraps_after_63() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", &[(&portrait("haze", "vertical")[..], b"haze")]);
+  let mut record = Record {
+    generation: 63,
+    ..Record::default()
+  };
+  record.save(&fixture.record).unwrap();
+  assert_eq!(fixture.apply(None, &[skin]), SquadsOverlayOutcome::Applied);
+  record = Record::load(&fixture.record).unwrap();
+  assert_eq!(record.generation, 0);
+  assert_eq!(
+    squads_entries(&fixture.overlay(None)),
+    squads(0, &["haze_vertical", "marker"])
+  );
+}
+
+/// A record written before generations existed still loads.
+#[test]
+fn a_record_without_a_generation_loads() {
+  let fixture = fixture();
+  fs::create_dir_all(fixture.record.parent().unwrap()).unwrap();
+  fs::write(&fixture.record, br#"{"overlays":{},"skinHashes":{}}"#).unwrap();
+  let record = Record::load(&fixture.record).unwrap();
+  assert_eq!(
+    (record.generation, record.generation_content.as_str()),
+    (0, "")
+  );
 }

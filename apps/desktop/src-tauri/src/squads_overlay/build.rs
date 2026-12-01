@@ -2,7 +2,7 @@
 //! plus the cosmetic files of skins and the base game's files that hide the
 //! skins mounted at launch.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use source2_model::vpk_extract::VpkArchive;
@@ -24,6 +24,80 @@ const COSMETIC_PREFIXES: [&str; 6] = [
   "sounds/",
   "soundevents/",
 ];
+
+const HERO_IMAGES: &str = "panorama/images/heroes/";
+const VERTICAL: &str = "_vertical_psd.vtex_c";
+const PORTRAITS: [&str; 3] = [
+  VERTICAL,
+  "_card_gloat_psd.vtex_c",
+  "_card_critical_psd.vtex_c",
+];
+
+/// Image codes that are not their heroes' ids; any other image code is its
+/// hero's id, unless it is one of these ids.
+/// shortcut: follows heroes.vdata's m_strTopBarVertical; update it if Valve adds
+/// a hero with a different image code.
+const IMAGE_HEROES: [(&str, &[&str]); 8] = [
+  ("bull", &["atlas"]),
+  ("sumo", &["dynamo"]),
+  ("engineer", &["forge"]),
+  ("spectre", &["ghost"]),
+  ("digger", &["krill"]),
+  ("archer", &["orion"]),
+  ("generic", &["targetdummy"]),
+  ("kali", &["kali", "viper"]),
+];
+
+fn heroes_of(image: &str) -> Vec<&str> {
+  match IMAGE_HEROES.iter().find(|(code, _)| *code == image) {
+    Some((_, heroes)) => heroes.to_vec(),
+    None
+      if IMAGE_HEROES
+        .iter()
+        .any(|(_, heroes)| heroes.contains(&image)) =>
+    {
+      Vec::new()
+    }
+    None => vec![image],
+  }
+}
+
+/// Copies of hero portraits under `panorama/images/squads/g<generation>/`,
+/// for the HUD script: destination key to source key, plus the marker. Each
+/// hero takes every portrait from the one source shipping its vertical
+/// (`sources` maps a key to its pick, or the base game), or none at all.
+fn plan_portraits(sources: &BTreeMap<String, usize>, generation: u8) -> BTreeMap<String, String> {
+  let dir = format!("panorama/images/squads/g{generation}/");
+  let mut copies = BTreeMap::new();
+  for (key, source) in sources {
+    let Some(image) = key
+      .strip_prefix(HERO_IMAGES)
+      .and_then(|name| name.strip_suffix(VERTICAL))
+      .filter(|image| {
+        image
+          .bytes()
+          .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+      })
+    else {
+      continue;
+    };
+    for hero in heroes_of(image) {
+      if copies.contains_key(&format!("{dir}{hero}{VERTICAL}")) {
+        continue;
+      }
+      for suffix in PORTRAITS {
+        let from = format!("{HERO_IMAGES}{image}{suffix}");
+        if sources.get(&from) == Some(source) {
+          copies.insert(format!("{dir}{hero}{suffix}"), from);
+        }
+      }
+    }
+  }
+  if let Some(first) = copies.values().next().cloned() {
+    copies.insert(format!("{dir}marker_psd.vtex_c"), first);
+  }
+  copies
+}
 
 /// The skin and base-game bytes one overlay may add to its map; the map's own
 /// bytes do not count. `pack_directory` holds the whole archive in memory next
@@ -71,7 +145,7 @@ fn is_cosmetic(key: &str) -> bool {
 /// Every cosmetic path a `hidden` pak ships that no skin and no map file does
 /// gets the base game's file from `vanilla`, which is only opened when there is
 /// one; paths the base game lacks are left out. Together they may add at most
-/// `max_skin_bytes`.
+/// `max_skin_bytes`, with the hero portraits copied under `generation`.
 ///
 /// shortcut: a hidden path that another, still shown mounted pak also ships
 /// gets the base game's file too. Leave such paths out if skins sharing
@@ -82,6 +156,7 @@ pub(super) fn build_overlay(
   vanilla: &Path,
   work: &Path,
   max_skin_bytes: u64,
+  generation: u8,
 ) -> Result<PathBuf, BuildError> {
   let map = open(original)?;
   let map_entries = map.list_entries();
@@ -91,7 +166,11 @@ pub(super) fn build_overlay(
   let mut skin_keys = HashSet::new();
   let mut skin_bytes = 0u64;
   let mut selections = Vec::new();
-  for pick in skins {
+  // Per shown or base-game key: its pick (`skins.len()` for the base game).
+  let mut sources = BTreeMap::new();
+  // Per shown key: its index in `selections`.
+  let mut archive_of = HashMap::new();
+  for (pick_index, pick) in skins.iter().enumerate() {
     let mut pick_keys = HashSet::new();
     for skin in pick {
       let archive = open(skin)?;
@@ -115,6 +194,8 @@ pub(super) fn build_overlay(
           }));
         }
         skin_bytes += archive.entry_size(&entry).unwrap_or(0);
+        sources.insert(key.clone(), pick_index);
+        archive_of.insert(key, selections.len());
         selected.push(entry);
       }
       selections.push((skin, archive, selected));
@@ -141,9 +222,20 @@ pub(super) fn build_overlay(
     for key in backfill {
       if let Some(size) = base_game.entry_size(&key) {
         skin_bytes += size;
+        sources.insert(key.clone(), skins.len());
         vanilla_entries.push(key);
       }
     }
+  }
+  let portraits = plan_portraits(&sources, generation);
+  let source_archive = |from: &str| match archive_of.get(from) {
+    Some(&index) => Some(&selections[index].1),
+    None => base_game.as_ref(),
+  };
+  for from in portraits.values() {
+    skin_bytes += source_archive(from)
+      .and_then(|archive| archive.entry_size(from))
+      .unwrap_or(0);
   }
   if skin_bytes > max_skin_bytes {
     return Err(BuildError::Refused(SquadsOverlayRefusal::TooLarge));
@@ -159,9 +251,9 @@ pub(super) fn build_overlay(
       map_entries.len()
     )));
   }
-  for (skin, archive, selected) in selections {
+  for (skin, archive, selected) in &selections {
     let written = archive
-      .extract_entries_to(&tree, &selected)
+      .extract_entries_to(&tree, selected)
       .map_err(|error| failed(format!("Could not unpack {}: {error}", skin.display())))?;
     if written != selected.len() {
       return Err(failed(format!(
@@ -170,7 +262,7 @@ pub(super) fn build_overlay(
       )));
     }
   }
-  if let Some(base_game) = base_game {
+  if let Some(base_game) = &base_game {
     let written = base_game
       .extract_entries_to(&tree, &vanilla_entries)
       .map_err(|error| failed(format!("Could not read the base game's files: {error}")))?;
@@ -180,9 +272,20 @@ pub(super) fn build_overlay(
       ));
     }
   }
+  for (to, from) in &portraits {
+    let bytes = source_archive(from)
+      .ok_or_else(|| failed(format!("No archive ships {from}")))?
+      .extract_entry(from)
+      .map_err(|error| failed(format!("Could not read {from}: {error}")))?;
+    let file = tree.join(to);
+    if let Some(parent) = file.parent() {
+      std::fs::create_dir_all(parent).map_err(Error::from)?;
+    }
+    std::fs::write(file, bytes).map_err(Error::from)?;
+  }
 
   let output = work.join("overlay.vpk");
-  let expected = map_entries.len() + skin_keys.len() + vanilla_entries.len();
+  let expected = map_entries.len() + skin_keys.len() + vanilla_entries.len() + portraits.len();
   let packed_count = vpkmanager::pack_directory(&tree, &output)
     .map_err(|error| failed(format!("Could not pack the overlay: {error}")))?;
   if packed_count != expected {
@@ -257,6 +360,7 @@ mod tests {
       &vanilla,
       work.path(),
       MAX_SKIN_BYTES,
+      0,
     ) {
       Ok(packed) => packed,
       Err(BuildError::Refused(reason)) => panic!("refused: {reason:?}"),
@@ -299,6 +403,7 @@ mod tests {
       Path::new(""),
       work.path(),
       MAX_SKIN_BYTES,
+      0,
     ) {
       Ok(packed) => packed,
       Err(BuildError::Refused(reason)) => panic!("refused: {reason:?}"),
