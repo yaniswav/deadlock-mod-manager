@@ -8,4 +8,5 @@ export type SquadsOverlayRefusal =
   | { kind: "foreignFile" }
   | { kind: "unsupportedProfile" }
   | { kind: "gameNotRunning" }
-  | { kind: "tooLarge" };
+  | { kind: "tooLarge" }
+  | { kind: "lowDiskSpace"; needed: number; available: number };

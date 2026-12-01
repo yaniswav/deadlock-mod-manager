@@ -326,6 +326,11 @@ const updateHideout = async (
     logger
       .withMetadata({ reason: outcome.reason })
       .info("Skins cannot show in the hideout");
+    // Reasons the user can act on stay visible: free space, or fewer large skins.
+    const { kind } = outcome.reason;
+    if (kind === "lowDiskSpace" || kind === "tooLarge") {
+      setStatus({ kind: "refused", reason: kind });
+    }
   }
   setOverlayPicks("dlHideout", outcome, heroes);
   setHideoutPending(outcome.status === "deferred");

@@ -113,6 +113,7 @@ impl Fixture {
       profile,
       SquadsOverlayMap::Start,
       Wanted { skins, hidden },
+      &space::disk_volume,
     )
   }
 
@@ -128,6 +129,7 @@ impl Fixture {
       profile,
       SquadsOverlayMap::DlHideout,
       Wanted { skins, hidden: &[] },
+      &space::disk_volume,
     )
     .unwrap()
   }
@@ -219,11 +221,12 @@ const LAUNCH_SKIN: &[(&str, &[u8])] = &[
 ];
 
 /// The map files plus the base game's files of `LAUNCH_SKIN`.
-const HIDDEN_LAUNCH_SKIN: [&str; 4] = [
+const HIDDEN_LAUNCH_SKIN: [&str; 5] = [
   "maps/start/world.vwrld_c",
   "materials/heroes/hero/skin.vmat_c",
   "materials/map/floor.vmat_c",
   "models/heroes/hero/hero.vmdl_c",
+  "sounds/hero/voice.vsnd_c",
 ];
 
 #[test]
@@ -247,6 +250,7 @@ fn applies_only_cosmetic_files_with_the_map_intact() {
       "materials/map/floor.vmat_c",
       "models/heroes/hero/hero.vmdl_c",
       "panorama/images/heroes/hero_card.png",
+      "sounds/hero/voice.vsnd_c",
     ]
   );
   for (path, bytes) in MAP_FILES {
@@ -944,6 +948,10 @@ fn hiding_the_launch_skin_backfills_only_the_paths_the_pick_lacks() {
     fixture.entry(None, "materials/heroes/hero/skin.vmat_c"),
     b"vanilla material"
   );
+  assert_eq!(
+    fixture.entry(None, "sounds/hero/voice.vsnd_c"),
+    b"vanilla voice"
+  );
 }
 
 #[test]
@@ -1485,4 +1493,150 @@ fn status_names_the_overlays_the_game_holds() {
     .open(&overlay)
     .unwrap();
   assert!(loaded(&fixture).is_empty());
+}
+
+/// One volume for everything, with `available` bytes free.
+fn one_volume(available: u64) -> impl Fn(&Path) -> Option<space::Volume> {
+  move |_| {
+    Some(space::Volume {
+      mount: PathBuf::from("/"),
+      available,
+    })
+  }
+}
+
+/// A short volume refuses the build before anything is written, and is
+/// checked again on the next attempt rather than remembered.
+#[test]
+fn a_volume_short_of_space_refuses_the_build_until_space_frees() {
+  let fixture = fixture();
+  let skin = fixture.skin(None, "100", HERO);
+  let attempt = |available: u64| {
+    apply(
+      &fixture.game,
+      &fixture.record,
+      &fixture.store(),
+      None,
+      SquadsOverlayMap::DlHideout,
+      Wanted {
+        skins: std::slice::from_ref(&skin),
+        hidden: &[],
+      },
+      &one_volume(available),
+    )
+    .unwrap()
+  };
+  let original = fs::metadata(original_map(&fixture.game, SquadsOverlayMap::DlHideout))
+    .unwrap()
+    .len();
+  let skin_size = fs::metadata(fixture.addons(None).join("100_skin.vpk"))
+    .unwrap()
+    .len();
+  // Unpacked tree and archive in the work folder, plus the install's copy.
+  let needed = 3 * (original + skin_size);
+
+  assert_eq!(
+    attempt(needed - 1),
+    refused(SquadsOverlayRefusal::LowDiskSpace {
+      needed,
+      available: needed - 1
+    })
+  );
+  assert!(!fixture.hideout(None).exists());
+  assert!(!pending_path(&fixture.record, SquadsOverlayMap::DlHideout).exists());
+  assert!(
+    Record::load(&fixture.record)
+      .unwrap()
+      .failed_builds
+      .is_empty()
+  );
+  assert_eq!(attempt(needed), SquadsOverlayOutcome::Applied);
+}
+
+/// A build that went in while its destination was held needs room for the
+/// install's copy once the destination is free.
+#[cfg(windows)]
+#[test]
+fn a_built_overlay_waits_for_space_to_install() {
+  use std::os::windows::fs::OpenOptionsExt;
+
+  let fixture = fixture();
+  let first = fixture.skin(None, "100", HERO);
+  fixture.apply_hideout(None, std::slice::from_ref(&first));
+  let second = fixture.skin(
+    None,
+    "200",
+    &[("models/heroes/other/other.vmdl_c", b"other")],
+  );
+  let skins = [first, second];
+  let held = fs::OpenOptions::new()
+    .read(true)
+    .share_mode(1)
+    .open(fixture.hideout(None))
+    .unwrap();
+  assert_eq!(
+    fixture.apply_hideout(None, &skins),
+    SquadsOverlayOutcome::Deferred
+  );
+  drop(held);
+  let before = fs::read(fixture.hideout(None)).unwrap();
+  let attempt = apply(
+    &fixture.game,
+    &fixture.record,
+    &fixture.store(),
+    None,
+    SquadsOverlayMap::DlHideout,
+    Wanted {
+      skins: &skins,
+      hidden: &[],
+    },
+    &one_volume(1),
+  )
+  .unwrap();
+  assert!(matches!(
+    attempt,
+    SquadsOverlayOutcome::Refused {
+      reason: SquadsOverlayRefusal::LowDiskSpace { available: 1, .. }
+    }
+  ));
+  assert_eq!(fs::read(fixture.hideout(None)).unwrap(), before);
+  assert!(pending_path(&fixture.record, SquadsOverlayMap::DlHideout).is_file());
+  assert_eq!(
+    fixture.apply_hideout(None, &skins),
+    SquadsOverlayOutcome::Applied
+  );
+}
+
+/// Restart Manager sees a reader that shares everything, which an exclusive
+/// open probe would have had to block.
+#[cfg(windows)]
+#[test]
+fn a_destination_read_with_full_sharing_is_held() {
+  use std::os::windows::fs::OpenOptionsExt;
+  const SHARE_ALL: u32 = 1 | 2 | 4;
+
+  let fixture = fixture();
+  let first = fixture.skin(None, "100", HERO);
+  fixture.apply(None, std::slice::from_ref(&first));
+  let second = fixture.skin(
+    None,
+    "200",
+    &[("models/heroes/other/other.vmdl_c", b"other")],
+  );
+  let held = fs::OpenOptions::new()
+    .read(true)
+    .share_mode(SHARE_ALL)
+    .open(fixture.overlay(None))
+    .unwrap();
+  assert_eq!(
+    fixture.apply(None, &[first, second]),
+    SquadsOverlayOutcome::Deferred
+  );
+  assert_eq!(
+    status(&fixture.game, &fixture.record)
+      .unwrap()
+      .loaded_by_game,
+    vec![SquadsOverlayMap::Start]
+  );
+  drop(held);
 }
