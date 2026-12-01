@@ -123,6 +123,7 @@ describe("squad downloads", () => {
       activeProfileId: ACTIVE,
       isSwitching: false,
       bisectSession: null,
+      hotSwapEnabled: false,
       localMods: [{ remoteId: "placeholder" }],
     };
     expect(mayQueueSquadDownload(state, ACTIVE, false)).toBe(true);
@@ -146,5 +147,39 @@ describe("squad downloads", () => {
     expect(mayStartSquadDownload(state, ACTIVE, false, "new", true)).toBe(
       false,
     );
+  });
+
+  it("starts a download while the game runs only with the next-match option on, keeping the other guards", () => {
+    const state = {
+      activeProfileId: ACTIVE,
+      isSwitching: false,
+      bisectSession: null,
+      hotSwapEnabled: true,
+      localMods: [{ remoteId: "placeholder" }],
+    };
+    expect(mayStartSquadDownload(state, ACTIVE, false, "new", true)).toBe(true);
+    expect(
+      mayStartSquadDownload(
+        { ...state, hotSwapEnabled: false },
+        ACTIVE,
+        false,
+        "new",
+        true,
+      ),
+    ).toBe(false);
+    expect(mayStartSquadDownload(state, ACTIVE, true, "new", true)).toBe(false);
+    expect(
+      mayStartSquadDownload(
+        { ...state, isSwitching: true },
+        ACTIVE,
+        false,
+        "new",
+        true,
+      ),
+    ).toBe(false);
+    expect(mayStartSquadDownload(state, OTHER, false, "new", true)).toBe(false);
+    expect(
+      mayStartSquadDownload(state, ACTIVE, false, "placeholder", true),
+    ).toBe(false);
   });
 });

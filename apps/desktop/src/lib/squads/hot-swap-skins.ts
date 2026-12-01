@@ -13,7 +13,7 @@ export type HotSwapSkin = {
 export type HotSwapSkins = {
   /** On this PC, one per hero: these can show from the next match. */
   ready: HotSwapSkin[];
-  /** Not downloaded yet; downloads wait until the game closes. */
+  /** Not downloaded yet; they can show from a later match once on disk. */
   notDownloaded: HotSwapSkin[];
 };
 

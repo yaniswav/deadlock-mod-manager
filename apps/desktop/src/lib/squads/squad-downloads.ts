@@ -118,12 +118,16 @@ export const mayQueueSquadDownload = (
   state.bisectSession === null;
 
 /**
- * A download unpacks into the game's addons folder, so none starts while the
- * game runs. A mod added to the library meanwhile, even as a placeholder, is
- * never marked as a squad download.
+ * A download only adds disabled copies the game never loads, but it stays for
+ * the game's close unless the next-match option can show it before then. A
+ * mod added to the library meanwhile, even as a placeholder, is never marked
+ * as a squad download.
  */
 export const mayStartSquadDownload = (
-  state: Pick<State, "activeProfileId" | "isSwitching" | "bisectSession"> & {
+  state: Pick<
+    State,
+    "activeProfileId" | "isSwitching" | "bisectSession" | "hotSwapEnabled"
+  > & {
     localMods: readonly Pick<LocalMod, "remoteId">[];
   },
   profileId: ProfileId,
@@ -131,6 +135,6 @@ export const mayStartSquadDownload = (
   remoteId: string,
   gameRunning: boolean,
 ): boolean =>
-  !gameRunning &&
+  (!gameRunning || state.hotSwapEnabled) &&
   mayQueueSquadDownload(state, profileId, launchHolds) &&
   !state.localMods.some((mod) => mod.remoteId === remoteId);

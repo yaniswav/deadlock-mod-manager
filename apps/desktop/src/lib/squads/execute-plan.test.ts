@@ -313,6 +313,10 @@ describe("executePlan", () => {
 
     await cycle(w, [carol]);
     expect(w.log).toEqual(["download s1"]);
+    // Landed mid-game: planned again, it still waits for the close.
+    await cycle(w, [carol]);
+    expect(w.log).toEqual(["download s1"]);
+    expect([...here(w)]).toEqual([]);
 
     w.gameRunning = false;
     await cycle(w, [carol]);

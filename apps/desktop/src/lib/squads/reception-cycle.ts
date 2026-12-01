@@ -29,7 +29,12 @@ import { selectAllowNsfwFromSquads } from "@/lib/store/slices/sync-server";
 import { confirmPendingWrites, storageReady } from "@/lib/store/storage";
 import { getSyncLoginStatus, syncLoginStatusKey } from "@/lib/sync/sync-client";
 import { getProfileVpkSnapshot, isGameRunning } from "@/lib/tauri-commands";
-import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
+import {
+  type LocalMod,
+  type ModDownloadItem,
+  type ModFileTree,
+  ModStatus,
+} from "@/types/mods";
 import type { ProfileId, VpkManifest } from "@/types/profiles";
 import {
   type ExecutionResult,
@@ -61,6 +66,7 @@ import {
   type ReceptionTrigger,
   receptionSession,
   reportLaunchMissing,
+  requestReception,
   retrySharedFileChoices,
   type SquadProposal,
   settleKeptHeroProposals,
@@ -205,6 +211,23 @@ type CycleContext = {
   gameRunning: boolean;
 };
 
+/**
+ * How a friend's skin is queued. One that lands while the game runs can still
+ * show from a later match, so reception plans again once it is on disk: the
+ * store's own trigger skips changes made during a cycle.
+ */
+export const squadDownloadOptions = (
+  allFiles: ModDownloadItem[],
+  profileFolder: string | null,
+  gameRunning: boolean,
+): Parameters<typeof queueModDownload>[2] => ({
+  allFiles,
+  profileFolder,
+  analyticsEntryPoint: "other",
+  forSquad: true,
+  ...(gameRunning && { onComplete: () => void requestReception("change") }),
+});
+
 const findMod = (remoteId: string): LocalMod | undefined =>
   usePersistedStore
     .getState()
@@ -334,23 +357,23 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       }
       clearFileChoice(mod.remoteId);
       // A launch may have begun, the game started, the profile changed or the mod been added while the files were listed.
+      const running = await isGameRunning().catch(() => true);
       if (
         !mayStartSquadDownload(
           usePersistedStore.getState(),
           profile.id,
           launchHoldsReception(useLaunchProgress.getState()),
           mod.remoteId,
-          await isGameRunning().catch(() => true),
+          running,
         )
       ) {
         return;
       }
-      queueModDownload(listed, files, {
-        allFiles: downloads,
-        profileFolder: profile.folder,
-        analyticsEntryPoint: "other",
-        forSquad: true,
-      });
+      queueModDownload(
+        listed,
+        files,
+        squadDownloadOptions(downloads, profile.folder, running),
+      );
     } catch (error) {
       logger
         .withMetadata({ remoteId: mod.remoteId })
@@ -477,7 +500,11 @@ const executorDeps = (context: CycleContext): ExecutorDeps => {
       );
     },
     fileUnit: changingFiles,
-    download: trigger === "launch" || gameRunning ? null : download,
+    download:
+      trigger === "launch" ||
+      (gameRunning && !usePersistedStore.getState().hotSwapEnabled)
+        ? null
+        : download,
     downloadAhead: usePersistedStore.getState().downloadInBackground,
     saveRecord: (record) => {
       usePersistedStore.getState().saveFriendSkinRecord(record);
