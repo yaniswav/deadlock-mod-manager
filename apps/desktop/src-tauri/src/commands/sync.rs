@@ -317,6 +317,14 @@ async fn post_json(
   read_json(response).await
 }
 
+/// Only the sync server's own `{ error, code }` answer revokes the token; a 401
+/// from a proxy or a misrouted request may pass, and wiping would sign the user out.
+fn server_rejected_token(status: u16, body: &serde_json::Value) -> bool {
+  status == 401
+    && body.get("error").is_some_and(serde_json::Value::is_string)
+    && body.get("code").is_some_and(serde_json::Value::is_string)
+}
+
 fn token_key(origin: &str) -> String {
   format!("{TOKEN_KEY_PREFIX}{origin}")
 }
@@ -497,7 +505,7 @@ pub async fn sync_request(
       .flatten()
       .is_some_and(|current| current.token == stored.token)
   };
-  if status == 401 && still_current() {
+  if server_rejected_token(status, &body) && still_current() {
     log::info!("Sync server rejected the stored token; signing out of it");
     save_token(&app_handle, &origin, None)?;
   }
@@ -930,6 +938,22 @@ mod tests {
     assert!(shared.contains(&format!(
       "export const SYNC_PROTOCOL_VERSION = {PROTOCOL_VERSION};"
     )));
+  }
+
+  #[test]
+  fn only_the_servers_own_401_revokes_the_token() {
+    let server = serde_json::json!({ "error": "Unauthorized", "code": "UNAUTHORIZED_ERROR" });
+    assert!(server_rejected_token(401, &server));
+    assert!(!server_rejected_token(403, &server));
+    assert!(!server_rejected_token(401, &serde_json::Value::Null));
+    assert!(!server_rejected_token(
+      401,
+      &serde_json::json!({ "message": "Unauthorized" })
+    ));
+    assert!(!server_rejected_token(
+      401,
+      &serde_json::json!({ "error": "Unauthorized" })
+    ));
   }
 
   #[test]

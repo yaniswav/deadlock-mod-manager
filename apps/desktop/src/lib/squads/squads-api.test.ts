@@ -93,6 +93,8 @@ const invite = {
   maxUses: null,
 };
 
+const serverError = (code: string) => ({ error: "No", code });
+
 const lastCall = () => calls[calls.length - 1]?.args;
 
 const friends = Array.from({ length: 230 }, (_, index) =>
@@ -258,23 +260,33 @@ describe("squads api", () => {
   });
 
   test("turns 401 and 403 into typed errors", async () => {
-    answer = { status: 401, body: { error: "Authentication required" } };
+    answer = {
+      status: 401,
+      body: { error: "Authentication required", code: "UNAUTHORIZED_ERROR" },
+    };
     await expect(listSquads(SERVER)).rejects.toMatchObject({ status: 401 });
     answer = {
       status: 403,
-      body: { error: "This server does not accept your account" },
+      body: {
+        error: "This server does not accept your account",
+        code: "FORBIDDEN_ERROR",
+      },
     };
     await expect(listSquads(SERVER)).rejects.toMatchObject({ status: 403 });
   });
 
   test("classifies failures for the screen", async () => {
-    answer = { status: 401, body: {} };
+    answer = { status: 401, body: serverError("UNAUTHORIZED_ERROR") };
     expect(classifySquadError(await listSquads(SERVER).catch((e) => e))).toBe(
       "unauthorized",
     );
-    answer = { status: 403, body: {} };
+    answer = { status: 403, body: serverError("FORBIDDEN_ERROR") };
     expect(classifySquadError(await listSquads(SERVER).catch((e) => e))).toBe(
       "forbidden",
+    );
+    answer = { status: 403, body: {} };
+    expect(classifySquadError(await listSquads(SERVER).catch((e) => e))).toBe(
+      "unavailable",
     );
     answer = { status: 404, body: {} };
     expect(classifySquadError(await listSquads(SERVER).catch((e) => e))).toBe(

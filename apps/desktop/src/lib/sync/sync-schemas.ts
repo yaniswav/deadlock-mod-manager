@@ -19,7 +19,10 @@ export const syncResponseSchema = z.object({
   body: jsonSchema,
 });
 
-export const syncErrorBodySchema = z.object({ error: z.string() });
+export const syncErrorBodySchema = z.object({
+  error: z.string(),
+  code: z.string().optional(),
+});
 
 export const syncServerCheckSchema = z.discriminatedUnion("status", [
   syncServerInfoSchema
