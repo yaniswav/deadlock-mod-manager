@@ -182,7 +182,6 @@ describe("mod fields", () => {
       "blue/../../pak01_dir.vpk",
       "/pak01_dir.vpk",
       "blue\\pak01_dir.vpk",
-      "./pak01_dir.vpk",
       "blue/pak01\u0000.vpk",
     ]) {
       expect(accepts({ selectedVpks: [{ archive: "skin.zip", path }] })).toBe(

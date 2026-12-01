@@ -37,7 +37,7 @@ const pathInArchiveSchema = z
       !CONTROL_CHARACTER.test(path) &&
       !path.includes("\\") &&
       !path.startsWith("/") &&
-      path.split("/").every((segment) => segment !== "." && segment !== ".."),
+      path.split("/").every((segment) => segment !== ".."),
     { message: "Must be a relative path inside the archive" },
   );
 
