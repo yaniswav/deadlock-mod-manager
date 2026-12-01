@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { useCompatibilityReview } from "@/components/providers/compatibility-review";
 import { useLaunchFixes } from "@/hooks/use-launch-fixes";
+import { useSquadsHudLaunch } from "@/hooks/use-squads-hud";
 import { launchWithCompatibilityReview } from "@/lib/launch-with-compatibility-review";
 import { getLaunchErrorMessage } from "@/lib/launch-error";
 import logger from "@/lib/logger";
@@ -18,6 +19,7 @@ export const useLaunchMap = (onSuccess?: () => void) => {
   const queryClient = useQueryClient();
   const reviewCompatibility = useCompatibilityReview();
   const prepareModFixes = useLaunchFixes();
+  const prepareSquadsHud = useSquadsHudLaunch();
 
   const launchMapMutation = useMutation({
     mutationFn: async (mapName: string) => {
@@ -28,6 +30,7 @@ export const useLaunchMap = (onSuccess?: () => void) => {
 
       const additionalArgs = await getAdditionalArgs();
 
+      await prepareSquadsHud(profileFolder);
       if (!(await prepareModFixes(profileFolder, () => {}))) return false;
       const launched = await launchWithCompatibilityReview(
         () =>

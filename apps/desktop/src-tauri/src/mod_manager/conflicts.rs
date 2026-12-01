@@ -473,6 +473,37 @@ pub(crate) fn activation_model_conflicts(
   Ok(conflicts)
 }
 
+/// Enabled mods of the profile, other than `except`, whose VPKs ship `entry`.
+/// Ignored conflicts still count: this asks what loads, not what to review.
+pub(crate) fn enabled_mods_shipping(
+  base: &ProfileBase,
+  entry: &str,
+  except: Option<&str>,
+) -> Result<Vec<String>, Error> {
+  let entry = normalize_entry_path(entry);
+  let manifest = ProfileVpkManifest::load(base)?;
+  let mut found = Vec::new();
+  for (id, mod_entry) in &manifest.mods {
+    if !mod_entry.enabled || except == Some(id.as_str()) {
+      continue;
+    }
+    for vpk in mod_entry.file_paths(base) {
+      let tree = match read_tree(&vpk) {
+        Ok(tree) => tree,
+        // Missing archives cannot load; launch validation reports them separately.
+        Err(Error::Io(error)) if error.kind() == ErrorKind::NotFound => continue,
+        Err(error) => return Err(error),
+      };
+      if tree.iter().any(|(path, _)| *path == entry) {
+        found.push(id.clone());
+        break;
+      }
+    }
+  }
+  found.sort();
+  Ok(found)
+}
+
 /// Read the enabled mods of a profile and find their conflicts.
 pub fn detect_profile_conflicts(base: &ProfileBase) -> Result<ProfileConflicts, Error> {
   let manifest = ProfileVpkManifest::load(base)?;

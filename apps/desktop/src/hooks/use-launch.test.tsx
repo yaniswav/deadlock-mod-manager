@@ -42,6 +42,7 @@ mock.module("@tanstack/react-query", () => ({
 
 const startGame = mock(async () => true);
 const prepareModFixes = mock(async () => true);
+const prepareSquadsHud = mock(async () => undefined);
 const restoreProfileGameinfo = mock(async () => false);
 const stopHeroDetection = mock(() => undefined);
 mock.module("@/components/providers/launch-repair", () => ({
@@ -59,6 +60,9 @@ mock.module("@/hooks/use-game-config-alert", () => ({
 mock.module("@/hooks/use-hero-detection", () => ({ stopHeroDetection }));
 mock.module("@/hooks/use-launch-fixes", () => ({
   useLaunchFixes: () => prepareModFixes,
+}));
+mock.module("@/hooks/use-squads-hud", () => ({
+  useSquadsHudLaunch: () => prepareSquadsHud,
 }));
 mock.module("@/hooks/use-launch-randomizer", () => ({
   useLaunchRandomizer: () => ({ randomize: async () => undefined }),
@@ -160,6 +164,7 @@ const heldReceive = () => {
 
 const expectNothingChangedAfterCancel = () => {
   expect(prepareModFixes).not.toHaveBeenCalled();
+  expect(prepareSquadsHud).not.toHaveBeenCalled();
   expect(restoreProfileGameinfo).not.toHaveBeenCalled();
   expect(stopHeroDetection).not.toHaveBeenCalled();
   expect(startGame).not.toHaveBeenCalled();
@@ -170,6 +175,7 @@ describe("useLaunch cancel", () => {
   beforeEach(() => {
     for (const fn of [
       prepareModFixes,
+      prepareSquadsHud,
       restoreProfileGameinfo,
       stopHeroDetection,
       startGame,
