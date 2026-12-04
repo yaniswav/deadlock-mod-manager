@@ -64,10 +64,10 @@
   <section id="host" class="block">
     <h2>Host your own server</h2>
     <p>A squad server is small: one process, one SQLite file. It only stores Steam IDs, squads and the list of skins each member runs. Mod files never go through it. Any cheap Linux machine with Docker and a domain name will do.</p>
-    <pre><code>git clone https://github.com/yaniswav/deadlock-squads-server
-cd deadlock-squads-server
-cp examples/.env.example .env   # set your domain and the Steam IDs allowed in
-docker compose up -d --build</code></pre>
+    <pre><code>curl -fsSLO https://raw.githubusercontent.com/yaniswav/deadlock-squads-server/main/install.sh
+sh install.sh
+nano deadlock-squads/.env      # your domain and the SteamID64s allowed in
+cd deadlock-squads &amp;&amp; docker compose up -d</code></pre>
     <p>HTTPS is set up automatically. Then paste your server address in the Squads page and invite your friends. <a href="https://github.com/yaniswav/deadlock-squads-server#deploy-in-5-minutes">Full guide</a></p>
   </section>
 
