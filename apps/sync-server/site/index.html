@@ -20,7 +20,7 @@
 <body>
 <header class="bar">
   <a class="brand" href="/"><img src="/_site/icon.png" alt="" width="32" height="32"><span>Deadlock Squads</span></a>
-  <nav><a href="#how">How it works</a><a href="#host">Host a server</a><a href="#links">Links</a><a href="/fr" hreflang="fr" lang="fr">FR</a></nav>
+  <nav><a href="#how">How it works</a><a href="#public">Public server</a><a href="#host">Host a server</a><a href="#links">Links</a><a href="/fr" hreflang="fr" lang="fr">FR</a></nav>
 </header>
 
 <main>
@@ -61,6 +61,11 @@
     </figure>
   </section>
 
+  <section id="public" class="block">
+    <h2>No server? Use ours</h2>
+    <p>In the Squads page, paste <code>__PUBLIC_SERVER_URL__</code>, sign in with Steam and create your squad. Anyone can join this test server, and each squad stays private to the friends you invite.</p>
+    <p class="muted">It stores your Steam ID, the name you pick, your squads and the list of skins you share. Never mod files or passwords. It is a test server and may be reset. To have your data removed, <a href="https://github.com/yaniswav/deadlock-squads-server/issues">open an issue</a>.</p>
+  </section>
   <section id="host" class="block">
     <h2>Host your own server</h2>
     <p>A squad server is small: one process, one SQLite file. It only stores Steam IDs, squads and the list of skins each member runs. Mod files never go through it. Any cheap Linux machine with Docker and a domain name will do.</p>
