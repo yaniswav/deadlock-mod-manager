@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deadlock Squads - porte les skins de tes potes</title>
+<meta name="description" content="Squads pour Deadlock Mod Manager : les skins de tes potes s'affichent dans ta partie, et les tiens dans la leur.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Deadlock Squads - ils changent, tu as le nouveau">
+<meta property="og:description" content="Porte automatiquement les skins Deadlock de tes potes. Téléchargement gratuit pour Windows.">
+<meta property="og:url" content="__SITE_URL__/fr">
+<meta property="og:image" content="__SITE_URL__/_site/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="/">
+<link rel="icon" href="/_site/icon.png">
+<link rel="stylesheet" href="/_site/site.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="/fr"><img src="/_site/icon.png" alt="" width="32" height="32"><span>Deadlock Squads</span></a>
+  <nav><a href="#how">Comment ça marche</a><a href="#host">Héberger un serveur</a><a href="#links">Liens</a><a href="/" hreflang="en" lang="en">EN</a></nav>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="kicker">Squads</p>
+    <h1>Ils changent.<br><span>Tu as le nouveau.</span></h1>
+    <p class="lead">Les skins Deadlock de tes potes s'affichent dans ta partie, et les tiens dans la leur. Quand un pote change de skin, le nouveau se télécharge en arrière-plan.</p>
+    <div class="actions">
+      <a class="btn primary" href="/download">Télécharger pour Windows</a>
+      <a class="btn" href="#host">Héberger ton serveur</a>
+    </div>
+    <p class="note">Une version de Deadlock Mod Manager avec Squads. Bientôt dans la nightly officielle.</p>
+  </section>
+
+  <figure class="shot">
+    <img src="/_site/squads.png" alt="La page Squads : ton squad, les héros de chaque membre et les skins qu'il partage" width="1800" height="1125" loading="eager">
+  </figure>
+
+  <section id="how" class="block">
+    <h2>Comment ça marche</h2>
+    <ol class="steps">
+      <li><strong>Installe</strong> la version Squads de Deadlock Mod Manager.</li>
+      <li><strong>Connecte-toi</strong> : ouvre Squads et colle l'adresse du serveur de ton squad ou un lien d'invitation.</li>
+      <li><strong>Connecte-toi avec Steam</strong> dans ton navigateur, puis reviens dans l'app.</li>
+      <li><strong>Rejoins ou crée un squad</strong> et envoie le lien d'invitation à tes potes.</li>
+      <li><strong>Joue</strong> : lance depuis l'app. Les skins de tes potes s'installent, et tu choisis pour chaque pote de les porter automatiquement ou d'être prévenu avant.</li>
+    </ol>
+  </section>
+
+  <section class="block split">
+    <div>
+      <h2>Ton look, entre deux parties</h2>
+      <p>La garde-robe montre tous les skins que tu as pour chaque héros. Choisis-en un et, avec l'option « prochaine partie » activée, il s'affiche dès ta prochaine partie sans relancer le jeu.</p>
+      <p class="muted">Le modèle, la voix et la plupart des portraits suivent ton choix. Certains écrans gardent ton skin de lancement jusqu'au redémarrage.</p>
+    </div>
+    <figure class="shot small">
+      <img src="/_site/wardrobe.png" alt="La garde-robe : les héros en haut, les skins du héros choisi en dessous" width="1800" height="1125" loading="lazy">
+    </figure>
+  </section>
+
+  <section id="host" class="block">
+    <h2>Héberger ton serveur</h2>
+    <p>Un serveur de squad, c'est léger : un seul processus, un seul fichier SQLite. Il ne stocke que des Steam IDs, les squads et la liste des skins de chaque membre. Les fichiers de mods n'y passent jamais. N'importe quelle petite machine Linux avec Docker et un nom de domaine suffit.</p>
+    <pre><code>git clone https://github.com/yaniswav/deadlock-squads-server
+cd deadlock-squads-server
+cp examples/.env.example .env   # ton domaine et les Steam IDs autorisés
+docker compose up -d --build</code></pre>
+    <p>Le HTTPS se configure tout seul. Colle ensuite l'adresse de ton serveur dans la page Squads et invite tes potes. <a href="https://github.com/yaniswav/deadlock-squads-server#deploy-in-5-minutes">Guide complet (en anglais)</a></p>
+  </section>
+
+  <section id="links" class="block">
+    <h2>Liens</h2>
+    <ul class="links">
+      <li><a href="https://deadlockmods.app">Deadlock Mod Manager</a><span>Le gestionnaire de mods officiel sur lequel Squads est construit</span></li>
+      <li><a href="https://github.com/yaniswav/deadlock-mod-manager">Code source de Squads</a><span>Fork open source de Deadlock Mod Manager</span></li>
+      <li><a href="https://github.com/yaniswav/deadlock-squads-server">Serveur Squads</a><span>Serveur de synchro auto-hébergeable</span></li>
+      <li><a href="https://gamebanana.com/games/20948">GameBanana</a><span>Là où la communauté Deadlock publie ses skins</span></li>
+    </ul>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Projet communautaire. Non affilié à Valve ni à l'équipe de Deadlock Mod Manager. Deadlock est une marque de Valve Corporation.</p>
+</footer>
+</body>
+</html>
