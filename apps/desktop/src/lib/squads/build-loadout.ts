@@ -106,7 +106,7 @@ const chosenFileNames = (mod: LoadoutSourceMod): string[] => {
       files.filter((file) => file.is_selected).map((file) => file.archive_name),
     ),
   ];
-  const tagged = files.every((file) => file.archive_name.length > 0);
+  const tagged = files.every((file) => file.archive_name);
   if (
     tagged &&
     installed.length > 0 &&

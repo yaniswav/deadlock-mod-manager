@@ -189,6 +189,7 @@ describe("squadMembers", () => {
         [],
         [],
         new Map([listed(`${BOB}-skin`)]),
+        true,
       ),
       allowNsfw: false,
       gameRunning: false,
@@ -354,6 +355,7 @@ describe("receiverVerdicts", () => {
         listed("nsfw", { isNSFW: true }),
         listed("disabled", { downloadable: false }),
       ]),
+      true,
     );
 
     expect(Object.fromEntries(verdicts)).toEqual({
@@ -445,6 +447,7 @@ describe("NSFW friend skins", () => {
       [],
       [library("unlisted")],
       new Map([listed("nsfw", { isNSFW: true })]),
+      true,
     );
     return planReconciliation({
       profileId: createProfileId("p"),

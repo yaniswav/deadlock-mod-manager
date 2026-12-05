@@ -208,7 +208,7 @@ export const receiverVerdicts = (
   ownSkinIds: Iterable<string>,
   localMods: readonly HeroSelectableMod[],
   catalog: ReadonlyMap<string, CatalogEntry>,
-  catalogComplete = true,
+  catalogComplete: boolean,
 ): Map<string, ModVerdict> => {
   const library = new Map(localMods.map((mod) => [mod.remoteId, mod]));
   const verdicts = new Map<string, ModVerdict>();
