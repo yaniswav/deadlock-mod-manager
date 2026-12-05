@@ -9,3 +9,7 @@ interface EyeDropperConstructor {
 interface Window {
   EyeDropper?: EyeDropperConstructor;
 }
+
+interface ImportMetaEnv {
+  readonly VITE_ISSUES_REPO?: string;
+}

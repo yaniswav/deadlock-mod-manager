@@ -18,7 +18,7 @@ import { useAppCommands } from "@/hooks/use-app-commands";
 import { useKeybinds, useResolvedKeybinds } from "@/hooks/use-keybinds";
 import useUpdateManager from "@/hooks/use-update-manager";
 import { showAppUpdateError } from "@/lib/app-update-notifications";
-import { GITHUB_REPO } from "@/lib/constants";
+import { ISSUES_REPO } from "@/lib/constants";
 import type { KeybindAction } from "@/lib/keybinds";
 import { AboutDialog } from "./about-dialog";
 import { Toolbar } from "./toolbar";
@@ -170,7 +170,7 @@ export const Titlebar = () => {
         },
         {
           label: t("menuBar.reportIssue"),
-          action: () => openUrl(`${GITHUB_REPO}/issues/new/choose`),
+          action: () => openUrl(`${ISSUES_REPO}/issues/new/choose`),
         },
         { separator: true, id: "help-about" },
         {
