@@ -140,7 +140,7 @@ All of these live under **Advanced** on the Squads page.
 | Allow NSFW skins from squads | Off |
 | Heroes where you keep your own skin | None. Add a hero with **Always keep mine** on a proposal, remove it with **Allow friends' skins** |
 | Show friends' new skins without restarting the game (experimental) | Off. Asks you to confirm a risk warning when you turn it on |
-| Download friends' skins in the background | On. Skins your friends share are downloaded as soon as they appear, except while the game is running, so Install is instant. Nothing is put on until you say so, or automatically if you chose that. Turn it off on a metered connection |
+| Download friends' skins in the background | On. Skins your friends share are downloaded as soon as they appear, except while the game is running (a download already under way pauses until the game closes, unless the experimental next-match option is on), so Install is instant. Nothing is put on until you say so, or automatically if you chose that. Turn it off on a metered connection |
 | When friends' skins are missing at launch | Download them (with a progress bar and a Launch without them button). Existing installs keep the choice they already made |
 | Show friends when I'm playing | On |
 | Let my Steam friends see that I use Squads | On |
@@ -164,6 +164,8 @@ The Account and server section lists it in the app. The server stores:
 
 To show the Squads badge, your app sends your Steam friends' IDs to the server, which answers with those who are registered and left **Let my Steam friends see that I use Squads** on. So while that option is on, any signed-in user who knows your SteamID can learn that you use this server. Turn it off and you are not listed.
 
+**Report a bug** (Squads tab, only on servers that turn it on) sends what you type plus a short Squads status and the app's Squads log lines, with Steam IDs, tokens, invite codes, server addresses and your user name in file paths removed. You see the exact text before sending. The server forwards it to its operator and does not store it.
+
 It never receives mod files. The server for this group is hosted by the fork's author for friends. You enter the server address your squad uses. Self-hosting is possible: the server is a separate open source project, [deadlock-squads-server](https://github.com/yaniswav/deadlock-squads-server), with a deploy guide.
 
 ## Self-hosting
@@ -173,7 +175,7 @@ You can run your own server for your group: [deadlock-squads-server](https://git
 ## FAQ
 
 **Is this official?**
-No. It is a fork maintained for a small group of friends. It is not endorsed by the Deadlock Mod Manager project or by Valve. Please do not report Squads problems to the official project.
+No. It is a fork maintained for a small group of friends. It is not endorsed by the Deadlock Mod Manager project or by Valve. Please do not report Squads problems to the official project: use **Report a bug** in the Squads tab, or Help → Report issue, which opens this fork's issues.
 
 **Is it safe?**
 Skins come from the same mod catalog the app always uses, not from the server or from your friends' PCs. NSFW skins are blocked by default, and nothing is changed while the game runs. The installer is not code-signed, which is why SmartScreen warns you.
@@ -201,7 +203,7 @@ Leave a squad from its card, or turn off sharing for one squad or for all of the
 
 ## Status and roadmap
 
-**Done:** squads with invite links, sharing and receiving skins (Ask or Auto, per friend), the main heroes roster with priorities, online, hideout and in-match status, background download of friends' skins with a progress bar, the launch step for missing skins, file-choice notices, and automatic updates from this fork. New in sync.11: keeping your own skin per hero, the warning for skins outside your roster, squad picks with notes and Used by, Steam friend invitations, the exact file choice inside multi-file archives, Steam avatars and the Squads badge. New in sync.12: the Builds page, the Live tab that opens when a match starts with the advised build, Advised vs bought in match details, the experimental option to change skins while the game runs (wardrobe, matchmaking pause, icon HUD), and the latest official updates (keyboard shortcuts, stats by season or date range).
+**Done:** squads with invite links, sharing and receiving skins (Ask or Auto, per friend), the main heroes roster with priorities, online, hideout and in-match status, background download of friends' skins with a progress bar, the launch step for missing skins, file-choice notices, and automatic updates from this fork. New in sync.11: keeping your own skin per hero, the warning for skins outside your roster, squad picks with notes and Used by, Steam friend invitations, the exact file choice inside multi-file archives, Steam avatars and the Squads badge. New in sync.12: the Builds page, the Live tab that opens when a match starts with the advised build, Advised vs bought in match details, the experimental option to change skins while the game runs (wardrobe, matchmaking pause, icon HUD), and the latest official updates (keyboard shortcuts, stats by season or date range). New in sync.13: **Report a bug** in the Squads tab, a clearer wardrobe label while a pick waits for the hideout or game close, and friends' skin downloads that pause while the game runs.
 
 **Next:**
 

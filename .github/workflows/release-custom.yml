@@ -78,6 +78,7 @@ jobs:
           VITE_API_URL: https://api.deadlockmods.app
           VITE_WEB_URL: https://deadlockmods.app
           VITE_AUTH_URL: https://auth.deadlockmods.app
+          VITE_ISSUES_REPO: https://github.com/yaniswav/deadlock-mod-manager
         with:
           projectPath: ./apps/desktop
           args: "--bundles nsis,updater"
@@ -91,7 +92,7 @@ jobs:
             Windows SmartScreen: the installer is not code-signed, so Windows may warn on first run. Click "More info", then "Run anyway".
 
             Updates: installed custom builds update automatically from this fork's releases.
-          releaseDraft: false
+          releaseDraft: true
           prerelease: false
           uploadUpdaterJson: true
           uploadUpdaterSignatures: true
