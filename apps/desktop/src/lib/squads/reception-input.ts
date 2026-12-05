@@ -208,6 +208,7 @@ export const receiverVerdicts = (
   ownSkinIds: Iterable<string>,
   localMods: readonly HeroSelectableMod[],
   catalog: ReadonlyMap<string, CatalogEntry>,
+  catalogComplete = true,
 ): Map<string, ModVerdict> => {
   const library = new Map(localMods.map((mod) => [mod.remoteId, mod]));
   const verdicts = new Map<string, ModVerdict>();
@@ -225,6 +226,7 @@ export const receiverVerdicts = (
       policyBlocked: listed !== undefined && !listed.downloadable,
       installed: local?.status === ModStatus.Installed,
       downloaded: local !== undefined && DOWNLOADED_STATUSES.has(local.status),
+      ...(!catalogComplete && listed === undefined && { pending: true }),
     });
   };
   for (const remoteId of ownSkinIds) judge(remoteId, null);

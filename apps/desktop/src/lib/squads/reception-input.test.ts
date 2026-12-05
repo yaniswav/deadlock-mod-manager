@@ -11,6 +11,7 @@ import { ModStatus } from "@/types/mods";
 import { createProfileId } from "@/types/profiles";
 import type { ProvenanceRecord } from "./provenance";
 import {
+  activeSkinsByHero,
   type CatalogEntry,
   downloadAheadMembers,
   filesToDownload,
@@ -658,4 +659,119 @@ describe("isSettling", () => {
       expect(isSettling({ status, installedVpks })).toBe(settling);
     },
   );
+});
+
+describe("a catalog before its first full sync", () => {
+  const PROFILE = createProfileId("p");
+  const aliceOffers = (remoteId: string) =>
+    squadMembers(
+      [
+        squad("one", [
+          squadMember(ALICE, "2026-10-05T00:00:00.000Z", {
+            loadout: loadout("Haze", remoteId),
+          }),
+        ]),
+      ],
+      SELF,
+      reception({ [memberReceptionKey("one", ALICE)]: "auto" }),
+      NOW,
+    );
+  const placed: ProvenanceRecord = {
+    profileId: PROFILE,
+    heroKey: "Haze",
+    memberId: ALICE,
+    placedRemoteId: "placed",
+    displacedRemoteIds: ["mine"],
+    swapPending: false,
+  };
+  const plan = (
+    members: SquadMemberState[],
+    records: ProvenanceRecord[],
+    localMods: HeroSelectableMod[],
+    catalog: [string, CatalogEntry][],
+    catalogComplete: boolean,
+  ) =>
+    planReconciliation({
+      profileId: PROFILE,
+      members,
+      activeSkins: activeSkinsByHero(localMods),
+      records,
+      verdicts: receiverVerdicts(
+        friendSkinHeroes(members, records),
+        records.flatMap((record) => record.displacedRemoteIds),
+        localMods,
+        new Map(catalog),
+        catalogComplete,
+      ),
+      allowNsfw: false,
+      gameRunning: false,
+      launching: false,
+      keepOwnSkinHeroes: new Set(),
+      reportedKeys: new Set(),
+      dismissed: new Set(),
+    });
+  const placedOnHaze = [
+    library("placed", { status: ModStatus.Installed }),
+    library("mine"),
+  ];
+
+  it("downloads and installs a friend skin the catalog already lists", () => {
+    const actions = plan(
+      aliceOffers("listed"),
+      [],
+      [],
+      [listed("listed")],
+      false,
+    );
+
+    expect(actions.map((action) => action.kind)).toEqual([
+      "download",
+      "install",
+    ]);
+  });
+
+  it("keeps an installed friend skin the catalog does not list yet, and skips nothing", () => {
+    expect(
+      plan(aliceOffers("placed"), [placed], placedOnHaze, [], false),
+    ).toEqual([]);
+  });
+
+  it("neither places nor skips a friend skin the catalog does not list yet", () => {
+    expect(plan(aliceOffers("absent"), [], [], [], false)).toEqual([]);
+  });
+
+  it("still restores a friend skin the friend no longer offers", () => {
+    expect(
+      plan(aliceOffers("other"), [placed], placedOnHaze, [], false).map(
+        (action) => action.kind,
+      ),
+    ).toEqual(["restore"]);
+  });
+
+  it("takes an unlisted friend skin back off once a full sync proves it gone", () => {
+    const actions = plan(
+      aliceOffers("placed"),
+      [placed],
+      placedOnHaze,
+      [],
+      true,
+    );
+
+    expect(actions).toEqual([
+      {
+        kind: "restore",
+        record: placed,
+        uninstall: ["placed"],
+        reinstall: ["mine"],
+      },
+      {
+        kind: "skip",
+        key: `skip-not-in-catalog:${ALICE}:Haze:placed`,
+        heroKey: "Haze",
+        memberId: ALICE,
+        remoteId: "placed",
+        reason: "not-in-catalog",
+      },
+    ]);
+  });
 });
