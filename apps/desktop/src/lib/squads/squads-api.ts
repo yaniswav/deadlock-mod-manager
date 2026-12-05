@@ -5,6 +5,9 @@ import {
 } from "@deadlock-mods/common/client-errors";
 import {
   type AddSquadPickInput,
+  type CreateBugReportInput,
+  type CreateBugReportResponse,
+  createBugReportResponseSchema,
   type CreateFriendInvitationsInput,
   type CreateInviteInput,
   type CreateSquadInput,
@@ -263,6 +266,18 @@ export const createSquadsApi = ({
   ): Promise<null> =>
     request(serverOrigin, "PUT", SYNC_ROUTES.myStatus, noContent, input);
 
+  const sendBugReport = (
+    serverOrigin: string,
+    input: CreateBugReportInput,
+  ): Promise<CreateBugReportResponse> =>
+    request(
+      serverOrigin,
+      "POST",
+      SYNC_ROUTES.bugReports,
+      createBugReportResponseSchema,
+      input,
+    );
+
   const putLoadout = (
     serverOrigin: string,
     loadout: Loadout,
@@ -294,6 +309,7 @@ export const createSquadsApi = ({
     lookupSquadUsers,
     updateGameStatus,
     putLoadout,
+    sendBugReport,
   };
 };
 
@@ -320,6 +336,7 @@ export const {
   lookupSquadUsers,
   updateGameStatus,
   putLoadout,
+  sendBugReport,
 } = createSquadsApi(selfHostedSquadsBackend);
 
 export type SquadErrorKind =

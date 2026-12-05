@@ -4760,6 +4760,20 @@
       "skip": "Launch without them",
       "cancel": "Cancel launch"
     },
+    "bugReport": {
+      "open": "Report a bug",
+      "title": "Report a Squads bug",
+      "description": "Your report goes to the operator of {{host}}. Steam IDs, tokens, invite codes, server addresses and your user name in file paths are removed. Check the preview: it is exactly what will be sent.",
+      "descriptionLabel": "What happened?",
+      "descriptionPlaceholder": "What you did, what you expected, and what happened instead.",
+      "previewLabel": "What will be sent",
+      "loadingLogs": "Collecting recent Squads log lines...",
+      "send": "Send",
+      "sending": "Sending...",
+      "cancel": "Cancel",
+      "sent": "Bug report sent. Thank you.",
+      "failed": "The bug report could not be sent. Try again later."
+    },
     "confirm": {
       "cancel": "Cancel",
       "leaveTitle": "Leave {{name}}?",

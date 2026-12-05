@@ -19,6 +19,7 @@ import { JoinSquadDialog } from "./join-squad-dialog";
 import { OffRosterSkinsNotice } from "./off-roster-skins-notice";
 import { countOnlineFriends } from "./online-friends";
 import { RecheckServerButton } from "./recheck-server-button";
+import { ReportBugButton } from "./report-bug-button";
 import { SquadCard } from "./squad-card";
 import { SquadListError } from "./squad-list-error";
 import { type SquadsConnection, SquadsHeader } from "./squads-header";
@@ -97,6 +98,14 @@ export const SquadList = ({
             : null
         }>
         <RecheckServerButton serverOrigin={serverOrigin} />
+        <ReportBugButton
+          diagnostics={[
+            `connection=${connection}`,
+            `squads=${squads.data?.length ?? "unknown"}`,
+            `squadsError=${squads.isError ? classifySquadError(squads.error) : "none"}`,
+          ].join("\n")}
+          serverOrigin={serverOrigin}
+        />
         {hasSquads && squadActions("sm")}
       </SquadsHeader>
 
