@@ -6,8 +6,15 @@ import { useHeroArt } from "@/hooks/use-hero-art";
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { getModCoverImage } from "@/lib/mods/mod-images";
-import type { WardrobeSkin } from "@/lib/squads/wardrobe";
+import type { PickTiming, WardrobeSkin } from "@/lib/squads/wardrobe";
 import { cn } from "@/lib/utils";
+
+const NEXT_KEYS = {
+  nextMatch: "wardrobe.fromNextMatch",
+  hideout: "wardrobe.fromHideout",
+  close: "wardrobe.fromClose",
+  later: "wardrobe.fromLater",
+} satisfies Record<PickTiming, string>;
 
 /** A hero's look: one of their skins, or null for the default look. */
 type Look = { key: string; mod: WardrobeSkin | null };
@@ -101,6 +108,8 @@ interface WardrobeStageProps {
   selected: WardrobeSkin | null;
   /** The name of what the game started with, when the pick differs from it. */
   wearingNow: string | null;
+  /** When the pick shows, while it differs from what the hero wears. */
+  timing: PickTiming;
   status: ReactNode;
 }
 
@@ -108,6 +117,7 @@ export const WardrobeStage = ({
   hero,
   selected,
   wearingNow,
+  timing,
   status,
 }: WardrobeStageProps) => {
   const { t } = useTranslation();
@@ -146,9 +156,7 @@ export const WardrobeStage = ({
         </h3>
         <p className='flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm'>
           <span className='text-muted-foreground'>
-            {wearingNow === null
-              ? t("wardrobe.wearing")
-              : t("wardrobe.fromNextMatch")}
+            {wearingNow === null ? t("wardrobe.wearing") : t(NEXT_KEYS[timing])}
           </span>
           <span
             className='truncate font-semibold text-foreground motion-safe:fade-in motion-safe:animate-in motion-safe:duration-300'
