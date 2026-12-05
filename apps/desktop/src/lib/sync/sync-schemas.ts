@@ -26,7 +26,7 @@ export const syncErrorBodySchema = z.object({
 
 export const syncServerCheckSchema = z.discriminatedUnion("status", [
   syncServerInfoSchema
-    .pick({ protocol: true })
+    .pick({ protocol: true, bugReports: true })
     .extend({ status: z.literal("ok") }),
   z.object({
     status: z.enum(["unreachable", "notASyncServer", "incompatibleProtocol"]),

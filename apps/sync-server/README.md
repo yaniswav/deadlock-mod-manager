@@ -18,7 +18,7 @@ From the repository root, with a domain that already points to the machine and p
 ```sh
 cd apps/sync-server/examples
 cp .env.example .env
-# Edit .env: SYNC_DOMAIN, PUBLIC_URL, ACCESS_MODE, ALLOWED_STEAM_IDS, TRUSTED_PROXY
+# Edit .env: SYNC_DOMAIN, PUBLIC_URL, ACCESS_MODE, ALLOWED_STEAM_IDS, TRUSTED_PROXY, optionally BUG_REPORT_WEBHOOK_URL
 docker compose up -d --build
 ```
 
@@ -49,6 +49,7 @@ Settings are environment variables. The server refuses to start when one is inva
 | `ACCESS_MODE`       | `closed`         | `strict`, `closed` or `open`. See [Access modes](#access-modes).                                                                                                                              |
 | `ALLOWED_STEAM_IDS` | empty            | Comma-separated SteamID64 values (17 digits each). Required in practice for `strict`; gives full access in `closed`; ignored in `open`. Any value that is not 17 digits stops the server start. |
 | `TRUSTED_PROXY`     | `false`          | `true` or `false`. See [HTTPS and reverse proxy](#https-and-reverse-proxy).                                                                                                                   |
+| `BUG_REPORT_WEBHOOK_URL` | empty       | Optional Discord webhook URL (`https` only). When set, signed-in players can send bug reports from the Squads tab and the server forwards each one to this webhook. Empty turns bug reports off. |
 
 ## Access modes
 
@@ -104,7 +105,7 @@ location / {
 Public:
 
 - `GET /health`: returns `{"status":"ok"}`, or `{"status":"degraded"}` with status 503 when the database stops taking writes, for example on a full or read-only disk. The write check runs at most every 30 seconds. While degraded, reads keep working.
-- `GET /info`: returns `{"app":"deadlock-mod-manager-sync","protocol":1,"auth":"steam-openid"}`. The app uses it to check an address. A server without `auth` counts as Steam sign-in.
+- `GET /info`: returns `{"app":"deadlock-mod-manager-sync","protocol":1,"auth":"steam-openid","bugReports":false}`. The app uses it to check an address. A server without `auth` counts as Steam sign-in, and one without `bugReports` has bug reports off.
 - `GET /join/<code>`: invite landing page that opens the app. It does not reveal whether an invite exists.
 - `/auth/*`: Steam sign-in (`POST /auth/login/start`, `GET /auth/steam/begin`, `GET /auth/steam/callback`, `POST /auth/login/exchange`, `POST /auth/logout`).
 
@@ -115,6 +116,7 @@ Authenticated with `Authorization: Bearer <token>`:
 - `/v1/invitations`: list, accept and decline the invitations sent to you. In `closed` mode an unlisted account may use these before it belongs to a squad. Every answer is the same whether or not the invited account exists, and the owner cannot tell a declined invitation from one not answered yet.
 - `/v1/loadout`: read and publish your own active skins.
 - `POST /v1/users/lookup`: which of up to 100 given Steam IDs use the server and are discoverable. Only accounts fully admitted by the access mode may call it, and it is rate limited per account and per client address.
+- `POST /v1/bug-reports`: forwards a bug report (description, recent Squads log lines, app version, OS) to `BUG_REPORT_WEBHOOK_URL` as a Discord message with a `report.txt` attachment, and answers `202` with a report id. The server stores nothing and does not log the report text; the Steam ID is not forwarded. Limited to 3 reports per account, 5 per client address and 30 in total per hour. Answers `404` when `BUG_REPORT_WEBHOOK_URL` is unset and `502` when Discord does not accept the message.
 
 The paths and the `/info` schema are shared with the app in `packages/shared` (`SYNC_ROUTES`, `syncServerInfoSchema`). The app reaches a server only through the `SquadsBackend` interface in `apps/desktop/src/lib/sync/squads-backend.ts`. This server is its only implementation. Another backend, such as the Deadlock Mod Manager API, would implement that interface and serve the same routes.
 

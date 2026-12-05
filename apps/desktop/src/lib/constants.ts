@@ -1,6 +1,8 @@
 export const APP_NAME = "Deadlock Mod Manager";
 export const GITHUB_REPO =
   "https://github.com/deadlock-mod-manager/deadlock-mod-manager";
+/** A fork's build sets VITE_ISSUES_REPO so Report issue reaches its own tracker. */
+export const ISSUES_REPO = import.meta.env.VITE_ISSUES_REPO || GITHUB_REPO;
 export const REDDIT_URL = "https://www.reddit.com/r/DeadlockModManager/";
 export const X_URL = "https://x.com/DLModManager";
 export const DISCORD_URL = "https://deadlockmods.app/discord";

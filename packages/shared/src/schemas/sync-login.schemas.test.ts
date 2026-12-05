@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  createBugReportInputSchema,
   exchangeLoginInputSchema,
   exchangeLoginResponseSchema,
   startLoginInputSchema,
@@ -17,6 +18,29 @@ describe("sync login schemas", () => {
     expect(syncServerInfoSchema.parse({ ...info, auth: "dmm" }).auth).toBe(
       "dmm",
     );
+  });
+
+  it("reads a server that predates `bugReports` as having them off", () => {
+    const info = { app: "deadlock-mod-manager-sync", protocol: 1 };
+    expect(syncServerInfoSchema.parse(info).bugReports).toBe(false);
+    expect(
+      syncServerInfoSchema.parse({ ...info, bugReports: true }).bugReports,
+    ).toBe(true);
+  });
+
+  it("bounds a bug report and refuses unknown keys", () => {
+    const report = { description: " x ", logs: "", appVersion: "1", os: "w" };
+    expect(createBugReportInputSchema.parse(report).description).toBe("x");
+    for (const invalid of [
+      { ...report, description: "   " },
+      { ...report, description: "d".repeat(2001) },
+      { ...report, logs: "l".repeat(20_001) },
+      { ...report, appVersion: "v".repeat(65) },
+      { ...report, os: "o".repeat(65) },
+      { ...report, steamId: "76561198000000000" },
+    ]) {
+      expect(createBugReportInputSchema.safeParse(invalid).success).toBe(false);
+    }
   });
 
   it("accepts only a lowercase hex SHA-256 challenge", () => {

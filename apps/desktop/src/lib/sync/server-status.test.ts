@@ -6,11 +6,11 @@ describe("syncServerStatus", () => {
   test.each<[SyncServerCheck | undefined, boolean, SyncServerStatus]>([
     [undefined, false, "checking"],
     [undefined, true, "unreachable"],
-    [{ status: "ok", protocol: 1 }, false, "connected"],
+    [{ status: "ok", protocol: 1, bugReports: false }, false, "connected"],
     [{ status: "unreachable" }, false, "unreachable"],
     [{ status: "notASyncServer" }, false, "notASyncServer"],
     [{ status: "incompatibleProtocol" }, false, "incompatibleProtocol"],
-    [{ status: "ok", protocol: 1 }, true, "connected"],
+    [{ status: "ok", protocol: 1, bugReports: false }, true, "connected"],
   ])("%j with isError=%p is %s", (data, isError, expected) => {
     expect(syncServerStatus({ data, isError })).toBe(expected);
   });

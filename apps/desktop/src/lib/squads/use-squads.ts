@@ -1,5 +1,8 @@
 import { NotFoundError } from "@deadlock-mods/common/client-errors";
-import { USER_LOOKUP_WINDOW_MS } from "@deadlock-mods/shared";
+import {
+  type CreateBugReportInput,
+  USER_LOOKUP_WINDOW_MS,
+} from "@deadlock-mods/shared";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   type QueryKey,
@@ -31,6 +34,7 @@ import {
   lookupSquadUsers,
   removeSquadPick,
   revokeFriendInvitation,
+  sendBugReport,
   setSquadSharesSkins,
   updateProfile,
   updateSquadPickNote,
@@ -234,3 +238,15 @@ export const useSquadsSignOut = () => {
     }
   };
 };
+
+export const useSendBugReport = (serverOrigin: string) =>
+  useMutation({
+    mutationFn: (input: CreateBugReportInput) =>
+      sendBugReport(serverOrigin, input),
+    meta: { skipGlobalErrorHandler: true },
+    onSuccess: () => toast.success(i18n.t("squads.bugReport.sent")),
+    onError: (error) => {
+      logger.withError(error).warn("Bug report failed");
+      toast.error(i18n.t("squads.bugReport.failed"));
+    },
+  });

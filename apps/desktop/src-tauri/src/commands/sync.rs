@@ -145,7 +145,11 @@ pub struct SyncLoginFailed {
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(tag = "status", rename_all = "camelCase")]
 pub enum SyncServerInfo {
-  Ok { protocol: u64 },
+  Ok {
+    protocol: u64,
+    #[serde(rename = "bugReports")]
+    bug_reports: bool,
+  },
   Unreachable,
   NotASyncServer,
   IncompatibleProtocol,
@@ -156,6 +160,8 @@ struct InfoBody {
   app: String,
   #[serde(default)]
   protocol: serde_json::Value,
+  #[serde(default, rename = "bugReports")]
+  bug_reports: serde_json::Value,
 }
 
 #[derive(Deserialize)]
@@ -375,6 +381,7 @@ fn classify_info(status: u16, body: Option<&[u8]>) -> SyncServerInfo {
       if info.protocol.as_u64() == Some(PROTOCOL_VERSION) {
         SyncServerInfo::Ok {
           protocol: PROTOCOL_VERSION,
+          bug_reports: info.bug_reports.as_bool() == Some(true),
         }
       } else {
         SyncServerInfo::IncompatibleProtocol
@@ -873,8 +880,11 @@ mod tests {
     );
     for (info, expected) in [
       (
-        SyncServerInfo::Ok { protocol: 1 },
-        serde_json::json!({ "status": "ok", "protocol": 1 }),
+        SyncServerInfo::Ok {
+          protocol: 1,
+          bug_reports: true,
+        },
+        serde_json::json!({ "status": "ok", "protocol": 1, "bugReports": true }),
       ),
       (
         SyncServerInfo::Unreachable,
@@ -966,8 +976,25 @@ mod tests {
         200,
         r#"{"app":"deadlock-mod-manager-sync","protocol":1,"extra":true}"#
       ),
-      SyncServerInfo::Ok { protocol: 1 }
+      SyncServerInfo::Ok {
+        protocol: 1,
+        bug_reports: false
+      }
     );
+    for (bug_reports, expected) in [("true", true), ("false", false), ("\"yes\"", false)] {
+      assert_eq!(
+        info(
+          200,
+          &format!(
+            r#"{{"app":"deadlock-mod-manager-sync","protocol":1,"bugReports":{bug_reports}}}"#
+          )
+        ),
+        SyncServerInfo::Ok {
+          protocol: 1,
+          bug_reports: expected
+        }
+      );
+    }
     for body in [
       r#"{"app":"deadlock-mod-manager-sync","protocol":2,"newField":[]}"#,
       r#"{"app":"deadlock-mod-manager-sync","protocol":0}"#,

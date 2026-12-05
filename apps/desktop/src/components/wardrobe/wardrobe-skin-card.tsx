@@ -11,6 +11,7 @@ import {
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
 import { getModCoverImage } from "@/lib/mods/mod-images";
 import type {
+  PickTiming,
   WardrobeCard,
   WardrobeMode,
   WardrobeSkin,
@@ -19,14 +20,21 @@ import { cn } from "@/lib/utils";
 
 const MEDIA = "h-40";
 
+const BADGE_KEYS = {
+  nextMatch: "wardrobe.next",
+  hideout: "wardrobe.inHideout",
+  close: "wardrobe.atClose",
+  later: "wardrobe.nextLater",
+} satisfies Record<PickTiming, string>;
+
 const CardBadge = ({
   card,
   mode,
-  waitsForClose,
+  timing,
 }: {
   card: WardrobeCard;
   mode: WardrobeMode;
-  waitsForClose: boolean;
+  timing: PickTiming;
 }) => {
   const { t } = useTranslation();
   // With the game closed a pick goes on right away, so nothing waits.
@@ -35,12 +43,12 @@ const CardBadge = ({
       <span
         className={cn(
           "absolute top-2 left-2 z-10 flex h-[22px] items-center gap-1 rounded-md px-2 font-semibold text-[11px] motion-safe:fade-in motion-safe:zoom-in-90 motion-safe:animate-in",
-          waitsForClose
+          timing === "close"
             ? "bg-amber-600 text-white dark:bg-amber-500 dark:text-black"
             : "bg-primary text-primary-foreground",
         )}>
         <Clock className='h-3 w-3' strokeWidth={3} />
-        {t(waitsForClose ? "wardrobe.atClose" : "wardrobe.next")}
+        {t(BADGE_KEYS[timing])}
       </span>
     );
   }
@@ -77,8 +85,8 @@ interface WardrobeSkinCardProps {
   onPick: () => void;
   /** A version was chosen for a skin that needed one, so its files are checked again. */
   onVersionChosen: () => void;
-  /** The pick will not show from the next match, only once the game closes. */
-  waitsForClose: boolean;
+  /** When the pending pick will show. */
+  timing: PickTiming;
 }
 
 type CardProps = SkinCardState & SkinCardLook & { onWear: () => void };
@@ -91,7 +99,7 @@ export const WardrobeSkinCard = ({
   busy,
   onPick,
   onVersionChosen,
-  waitsForClose,
+  timing,
 }: WardrobeSkinCardProps) => {
   const state: CardProps = {
     mode: "wear",
@@ -101,7 +109,7 @@ export const WardrobeSkinCard = ({
     disabled: mode === "view" || busy || card.availability !== "ready",
     // Picking the worn skin again still counts: it keeps a friend's skin off.
     onWear: onPick,
-    badge: <CardBadge card={card} mode={mode} waitsForClose={waitsForClose} />,
+    badge: <CardBadge card={card} mode={mode} timing={timing} />,
     mediaClassName: MEDIA,
   };
   return mod ? (

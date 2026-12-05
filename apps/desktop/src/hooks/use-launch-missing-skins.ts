@@ -12,6 +12,7 @@ import {
   resolveMissingSkins,
 } from "@/lib/squads/launch-missing-skins";
 import { askMissingSkins } from "@/lib/squads/missing-skins-prompt";
+import { leaveRunningForGame } from "@/lib/squads/squad-downloads";
 import {
   clearFileChoice,
   LAUNCH_RECEPTION_TIMEOUT_MS,
@@ -115,6 +116,7 @@ export const useLaunchMissingSkins = () => {
       deadline: waitEnds.signal,
     }).finally(() => clearTimeout(budget));
     if (outcome.cancelled) return false;
+    leaveRunningForGame(skins.map((skin) => skin.mod.remoteId));
     logger
       .withMetadata(outcome)
       .info("Downloaded squad skins before the launch");
