@@ -110,13 +110,27 @@ describe("buildBugReport", () => {
     expect(createBugReportInputSchema.safeParse(report).success).toBe(true);
   });
 
-  test("keeps the newest log lines within the cap after redaction", () => {
+  test("keeps the header and the newest whole log lines within the cap", () => {
     const lines = Array.from(
       { length: 2000 },
-      (_, i) => `[sync] line ${i} C:\\Users\\Bob\\x`,
+      (_, i) =>
+        `[x][app_lib::commands::sync][INFO] line ${i} C:\\Users\\Bob\\x`,
     ).join("\n");
     const report = buildBugReport({ ...source, log: lines });
+    const [header, first] = report.logs.split("\n");
     expect(report.logs.length).toBeLessThanOrEqual(20_000);
+    expect(header).toBe("connection=connected");
+    expect(first?.startsWith("[x][app_lib::commands::sync]")).toBe(true);
     expect(report.logs.endsWith("line 1999 C:\\Users\\<user>\\x")).toBe(true);
+  });
+
+  test("leaves out match-sync and catalog lines, which name Steam accounts", () => {
+    const report = buildBugReport({
+      ...source,
+      log: "[x][desktop_lib::match_sync][INFO] pass finished for someaccount\n[x][deadlock_match_sync::auth][WARN] skipping account someaccount\n[x][desktop_lib::providers::gamebanana::catalog::sync][WARN] catalog\n[x][webview][INFO] Left a squad skin off",
+    });
+    expect(report.logs).toBe(
+      "connection=connected\n[x][webview][INFO] Left a squad skin off",
+    );
   });
 });

@@ -4,7 +4,8 @@ import {
   MAX_BUG_REPORT_LOGS_LENGTH,
 } from "@deadlock-mods/shared";
 
-const SQUADS_LOG_LINE = /squad|sync/i;
+// Squads lines and the sync-server client only: match-sync and catalog sync log Steam account names.
+const SQUADS_LOG_LINE = /squad|\]\[\w+::commands::sync\]/i;
 
 const escapeRegExp = (text: string) =>
   text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -58,7 +59,17 @@ type BugReportSource = {
   serverOrigin: string;
 };
 
-/** Redacts before cutting to the server's caps, since a replacement can lengthen the text. */
+/** Keeps the newest whole lines that fit in `budget` characters. */
+const newestLines = (text: string, budget: number) => {
+  if (text.length <= budget) return text;
+  const tail = text.slice(-budget);
+  return tail.slice(tail.indexOf("\n") + 1);
+};
+
+/**
+ * Redacts before cutting to the server's caps, since a replacement can lengthen the text.
+ * The diagnostics header always survives; log lines are dropped oldest first.
+ */
 export const buildBugReport = ({
   description,
   diagnostics,
@@ -66,14 +77,16 @@ export const buildBugReport = ({
   appVersion,
   os,
   serverOrigin,
-}: BugReportSource): CreateBugReportInput => ({
-  description: redactBugReportText(description, serverOrigin)
-    .slice(0, MAX_BUG_REPORT_DESCRIPTION_LENGTH)
-    .trim(),
-  logs: redactBugReportText(
-    `${diagnostics}\n${squadsLogLines(log)}`.trim(),
-    serverOrigin,
-  ).slice(-MAX_BUG_REPORT_LOGS_LENGTH),
-  appVersion,
-  os,
-});
+}: BugReportSource): CreateBugReportInput => {
+  const header = redactBugReportText(diagnostics.trim(), serverOrigin);
+  const lines = redactBugReportText(squadsLogLines(log), serverOrigin);
+  const budget = MAX_BUG_REPORT_LOGS_LENGTH - header.length - 1;
+  return {
+    description: redactBugReportText(description, serverOrigin)
+      .slice(0, MAX_BUG_REPORT_DESCRIPTION_LENGTH)
+      .trim(),
+    logs: `${header}\n${newestLines(lines, Math.max(budget, 0))}`.trim(),
+    appVersion,
+    os,
+  };
+};
