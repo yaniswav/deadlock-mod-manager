@@ -6024,7 +6024,7 @@
     "releaseNotes": "Release Notes",
     "downloading": "Downloading update",
     "downloadAndInstall": "Download and install",
-    "quit": "Quit",
+    "later": "Later",
     "installing": "Installing...",
     "failedWithMessage": "Update failed: {{message}}. You may need to manually update the app."
   },
@@ -9733,7 +9733,7 @@
     "thanks": "Thanks for testing Squads. This app is a test build made by one contributor, not the official Deadlock Mod Manager.",
     "move": "Please install the official Deadlock Mod Manager from deadlockmods.app. Installing it over this build keeps your mods and profiles.",
     "squads": "This build no longer works. Squads is being brought into the official app; until it ships there, friends' skins and next-match skins won't be available.",
-    "later": "Later",
+    "quit": "Quit",
     "getOfficial": "Get the official app"
   }
 }
