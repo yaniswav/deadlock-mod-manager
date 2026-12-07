@@ -59,6 +59,7 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
   );
   const mainHeroes = usePersistedStore((state) => state.mainHeroes);
   const mainPriorities = usePersistedStore((state) => state.mainPriorities);
+  const setMainHeroes = usePersistedStore((state) => state.setMainHeroes);
   const shareSkins = usePersistedStore((state) => state.shareSkins);
   const { squads, selfSteamId } = useWardrobeSquads();
   // The launch takes the HUD out of the profile while it does not match the game's layout.
@@ -158,9 +159,10 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
   const visibleSkinCount = skins.filter((mod) =>
     visible.has(mod.remoteId),
   ).length;
+  const roster = { heroes: mainHeroes, priorities: mainPriorities };
   const audience = wardrobeAudience({
     hero,
-    roster: { heroes: mainHeroes, priorities: mainPriorities },
+    roster,
     shareSkins,
     wearsSkin: selected !== null,
     squads,
@@ -172,8 +174,10 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
       <WardrobeHeroRail
         heroes={heroes}
         mains={mains}
+        onRosterChange={(next) => setMainHeroes(next.heroes, next.priorities)}
         onSelect={setChosenHero}
         picked={pickedHeroes}
+        roster={roster}
         selected={hero}
       />
       <div className='flex flex-col gap-5 px-6 pt-5 pb-[23px]'>

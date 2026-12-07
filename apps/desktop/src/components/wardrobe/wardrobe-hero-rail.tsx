@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { RailScrollArea } from "@/components/dashboard/rail-scroll-area";
 import { HeroIcon } from "@/components/heroes/hero-icon";
 import { MainHeroTierBadge } from "@/components/squads/main-hero-tier-badge";
-import type { MainHeroTier } from "@/lib/squads/main-priorities";
+import { MainHeroTierMenu } from "@/components/squads/main-hero-tier-menu";
+import type { MainHeroTier, MainRoster } from "@/lib/squads/main-priorities";
 import type { MemberMain } from "@/lib/squads/member-mains";
 import type { WardrobeHero } from "@/lib/squads/wardrobe";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,9 @@ interface WardrobeHeroRailProps {
   /** Heroes with a new look waiting for the next match. */
   picked: ReadonlySet<string>;
   onSelect: (hero: string) => void;
+  /** A right click on a hero sets its tier in this roster. */
+  roster: MainRoster;
+  onRosterChange: (roster: MainRoster) => void;
 }
 
 type RailHeroProps = WardrobeHero & {
@@ -92,6 +96,8 @@ export const WardrobeHeroRail = ({
   selected,
   picked,
   onSelect,
+  roster,
+  onRosterChange,
 }: WardrobeHeroRailProps) => {
   const { t } = useTranslation();
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -100,14 +106,22 @@ export const WardrobeHeroRail = ({
   const leading = mains.flatMap(({ hero }) => byHero.get(hero) ?? []);
   const others = heroes.filter(({ hero }) => !tiers.has(hero));
   const item = (entry: WardrobeHero) => (
-    <RailHero
-      {...entry}
-      isPicked={picked.has(entry.hero)}
-      isSelected={entry.hero === selected}
+    <MainHeroTierMenu
+      hero={entry.hero}
       key={entry.hero}
-      onSelect={onSelect}
-      tier={tiers.get(entry.hero) ?? null}
-    />
+      onChange={onRosterChange}
+      openOn='contextmenu'
+      roster={roster}>
+      <div className='shrink-0'>
+        <RailHero
+          {...entry}
+          isPicked={picked.has(entry.hero)}
+          isSelected={entry.hero === selected}
+          onSelect={onSelect}
+          tier={tiers.get(entry.hero) ?? null}
+        />
+      </div>
+    </MainHeroTierMenu>
   );
 
   return (
