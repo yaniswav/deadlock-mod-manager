@@ -3,7 +3,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "@deadlock-mods/ui/components/hover-card";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, type SyntheticEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PreviewSurface } from "@/components/skins/skin-preview-panel";
 import { WardrobeLookImage } from "@/components/wardrobe/wardrobe-look-image";
@@ -11,6 +11,9 @@ import { useSkinModelPreview } from "@/hooks/use-skin-model-preview";
 import type { WardrobeSkin } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
+
+// The card renders inside the hero's tier menu trigger, so React would hand its presses and keys to that menu too.
+const keepInside = (event: SyntheticEvent) => event.stopPropagation();
 
 type MainHeroLookPreviewProps = {
   hero: string;
@@ -48,15 +51,23 @@ export const MainHeroLookPreview = ({
   const { t } = useTranslation();
   const show3d = usePersistedStore((state) => state.foundry3dPreviewEnabled);
   const [open, setOpen] = useState(false);
+  // A press inside pins the preview: its menus open outside the card, where hover would close it.
+  const [pinned, setPinned] = useState(false);
+  const close = () => {
+    setPinned(false);
+    setOpen(false);
+  };
 
   return (
     <HoverCard
       closeDelay={100}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        if (next || !pinned) setOpen(next);
+      }}
       open={open}
       openDelay={600}>
       {/* A press means the user wants the menu, not the preview. */}
-      <HoverCardTrigger asChild onPointerDown={() => setOpen(false)}>
+      <HoverCardTrigger asChild onPointerDown={close}>
         {children}
       </HoverCardTrigger>
       <HoverCardContent
@@ -65,6 +76,14 @@ export const MainHeroLookPreview = ({
           show3d ? "w-[440px]" : "w-72",
         )}
         collisionPadding={16}
+        onEscapeKeyDown={close}
+        onClick={keepInside}
+        onKeyDown={keepInside}
+        onPointerDown={(event) => {
+          keepInside(event);
+          setPinned(true);
+        }}
+        onPointerDownOutside={close}
         side='right'>
         <div
           className={cn(
