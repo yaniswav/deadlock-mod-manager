@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { useGameRunning } from "@/hooks/use-mod-health";
+import { useQuery } from "@tanstack/react-query";
+import { isGameRunning } from "@/lib/tauri-commands";
 import { HUB_PATH } from "@/lib/hub/hub-view";
 import { hasUnappliedDrafts } from "@/lib/performance/editor/unapplied-drafts";
 import { usePersistedStore } from "@/lib/store";
@@ -11,8 +12,16 @@ import { usePersistedStore } from "@/lib/store";
  */
 export const HubAutoOpen = () => {
   const autoOpen = usePersistedStore((state) => state.autoOpenLive);
-  const gameRunning = useGameRunning();
-  const wasRunning = useRef(gameRunning);
+  const gamePath = usePersistedStore((state) => state.gamePath);
+  // useGameRunning's key and cadence, but undefined until the first check, so
+  // a game already running when the app opens is not a start.
+  const { data: gameRunning } = useQuery({
+    queryKey: ["is-game-running"],
+    queryFn: isGameRunning,
+    enabled: !!gamePath,
+    staleTime: 5000,
+  });
+  const wasRunning = useRef<boolean | undefined>(undefined);
   // These change identity on every route; refs keep the effect on the game.
   const navigate = useNavigate();
   const navigateRef = useRef(navigate);
@@ -22,7 +31,8 @@ export const HubAutoOpen = () => {
   pathRef.current = location.pathname;
 
   useEffect(() => {
-    const started = gameRunning && !wasRunning.current;
+    if (gameRunning === undefined) return;
+    const started = gameRunning && wasRunning.current === false;
     wasRunning.current = gameRunning;
     if (!started || !autoOpen || hasUnappliedDrafts()) return;
     if (pathRef.current !== HUB_PATH) navigateRef.current(HUB_PATH);

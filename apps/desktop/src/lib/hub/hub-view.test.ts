@@ -34,6 +34,13 @@ describe("hubView", () => {
     });
   });
 
+  it("shows a bot match from the bridge's board, which no lobby line announces", () => {
+    expect(hubView(true, "match", NO_MATCH, BOARD)).toEqual({
+      kind: "match",
+      board: BOARD,
+    });
+  });
+
   it("goes back between matches once the match ended", () => {
     expect(
       hubView(true, "match", { phase: "ended", board: BOARD, matchId: "1" }),

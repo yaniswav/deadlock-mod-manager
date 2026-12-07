@@ -19,13 +19,15 @@ export const hubView = (
   gameRunning: boolean,
   phase: GameActivityPhase | undefined,
   live: LiveBoard,
+  /** The bridge's latest board while it still reports; bot matches log no lobby. */
+  bridgeBoard: LiveScoreboard | null = null,
 ): HubView => {
   if (!gameRunning) return { kind: "ready" };
   if (live.phase === "pregame" || live.phase === "inProgress") {
     return { kind: "match", board: live.board };
   }
   if (phase === "match" && live.phase !== "ended") {
-    return { kind: "match", board: null };
+    return { kind: "match", board: bridgeBoard };
   }
   if (phase === "menu" || phase === "hideout" || phase === "queue") {
     return { kind: "between", phase };

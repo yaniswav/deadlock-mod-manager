@@ -20,7 +20,7 @@ const SquadFriends = ({ serverOrigin }: { serverOrigin: string }) => {
       ? countOnlineFriends(squads.data, steamId, Date.now())
       : null;
 
-  return (
+  const panel = (
     <LivePanel
       action={
         <Button asChild size='sm' variant='outline'>
@@ -46,16 +46,18 @@ const SquadFriends = ({ serverOrigin }: { serverOrigin: string }) => {
       )}
     </LivePanel>
   );
+  if (steamId === null) return panel;
+  return (
+    <div className='grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]'>
+      {panel}
+      <SquadsReadyCard />
+    </div>
+  );
 };
 
 /** Squad friends online and whether their skins are ready; nothing without Squads. */
 export const HubFriends = () => {
   const serverOrigin = usePersistedStore(activeSyncServerUrl);
   if (serverOrigin === null) return null;
-  return (
-    <div className='grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]'>
-      <SquadFriends serverOrigin={serverOrigin} />
-      <SquadsReadyCard />
-    </div>
-  );
+  return <SquadFriends serverOrigin={serverOrigin} />;
 };

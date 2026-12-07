@@ -6,10 +6,12 @@ import { HubMatch } from "@/components/hub/hub-match";
 import { HubRecap } from "@/components/hub/hub-recap";
 import PageTitle from "@/components/shared/page-title";
 import { WardrobeEntry } from "@/components/wardrobe/wardrobe-entry";
-import { useLiveBoard } from "@/hooks/use-live-match";
+import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
+import { useLiveMatchDetection } from "@/hooks/use-live-match";
 import { useGameRunning } from "@/hooks/use-mod-health";
 import { hubView } from "@/lib/hub/hub-view";
 import { STALE_TIME_POLL } from "@/lib/query-constants";
+import { BRIDGE_STALE_MS, liveBoard } from "@/lib/stats/live-view";
 import { getGameActivity } from "@/lib/tauri-commands";
 
 /** One page that follows the game: ready to play, between matches, in a match. */
@@ -23,8 +25,20 @@ const Hub = () => {
     refetchInterval: STALE_TIME_POLL,
     enabled: gameRunning,
   });
-  const live = useLiveBoard();
-  const view = hubView(gameRunning, activity.data?.phase, live);
+  const statsEnabled = useFeatureEnabled("stats");
+  const status = useLiveMatchDetection(statsEnabled).data;
+  const now = Date.now();
+  const scoreboard = status?.scoreboard ?? null;
+  const bridgeBoard =
+    scoreboard?.reportedAt && now - scoreboard.reportedAt < BRIDGE_STALE_MS
+      ? scoreboard
+      : null;
+  const view = hubView(
+    gameRunning,
+    activity.data?.phase,
+    liveBoard(status, gameRunning, now),
+    bridgeBoard,
+  );
   const key = view.kind === "between" ? `between.${view.phase}` : view.kind;
 
   return (
