@@ -5,6 +5,7 @@ import { HubFriends } from "@/components/hub/hub-friends";
 import { HubLaunch } from "@/components/hub/hub-launch";
 import { HubMatch } from "@/components/hub/hub-match";
 import { HubRecap } from "@/components/hub/hub-recap";
+import { HubRitual } from "@/components/hub/hub-ritual";
 import PageTitle from "@/components/shared/page-title";
 import { WardrobeEntry } from "@/components/wardrobe/wardrobe-entry";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
@@ -58,6 +59,7 @@ const Hub = () => {
             <HubLaunch />
             <HubFriends />
             <HubRecap />
+            {statsEnabled && <HubRitual />}
           </>
         )}
         {view.kind === "between" && (

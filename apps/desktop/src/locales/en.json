@@ -1270,6 +1270,68 @@
       "listSubtitle": "Random skin on launch"
     }
   },
+  "ritual": {
+    "title": "Deadlock: The Ritual",
+    "period": "{{from}} – {{to}} {{year}}",
+    "intro": "Your year pushed down one lane, objective by objective, up to the Patron.",
+    "loading": "Gathering your matches…",
+    "noAccount": "Pick your Steam account on the Stats page first.",
+    "empty": "No match this year yet.",
+    "open": "Open The Ritual",
+    "objectives": {
+      "guardian": "Guardian",
+      "walker": "Walker",
+      "baseGuardian": "Base Guardian",
+      "shrines": "Shrines",
+      "patron": "Patron"
+    },
+    "arsenal": {
+      "title": "Your arsenal",
+      "subtitle": "What your library holds today.",
+      "installed": "mods enabled",
+      "skins": "skins",
+      "heroes": "heroes with a skin",
+      "skinCount_one": "{{count}} skin",
+      "skinCount_other": "{{count}} skins"
+    },
+    "souls": {
+      "title": "Your souls",
+      "subtitle": "Every soul you gathered, and who gathered them.",
+      "total": "souls",
+      "matches": "matches",
+      "hours": "hours in matches",
+      "heroLine_one": "{{souls}} · {{count}} match · {{wins}} won",
+      "heroLine_other": "{{souls}} · {{count}} matches · {{wins}} won"
+    },
+    "push": {
+      "title": "Your biggest push",
+      "subtitle": "The match where souls came fastest.",
+      "won": "{{hero}}, {{date}}, won in {{duration}}",
+      "lost": "{{hero}}, {{date}}, lost after {{duration}}",
+      "perMinute": "souls a minute",
+      "souls": "souls",
+      "kda": "K / D / A",
+      "open": "Open the match"
+    },
+    "showcase": {
+      "title": "The showcase",
+      "subtitle": "Your heroes, dressed as they are now."
+    },
+    "tally": {
+      "title": "The tally",
+      "subtitle": "Your year on one card. Only your own numbers are on it.",
+      "matches": "Matches",
+      "souls": "Souls gathered",
+      "mostSouls": "Most souls, {{hero}}",
+      "bestPace": "Best pace, souls a minute",
+      "arsenal": "Arsenal",
+      "arsenalValue": "{{installed}} mods · {{skins}} skins",
+      "footer": "Deadlock Mod Manager",
+      "copy": "Copy the card",
+      "copied": "Card copied. Paste it anywhere.",
+      "copyFailed": "Could not copy the card."
+    }
+  },
   "hub": {
     "views": {
       "ready": {

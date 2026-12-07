@@ -11,6 +11,7 @@ import type { OptionalFeature } from "./lib/features";
 import Author from "./pages/author";
 import Builds from "./pages/builds";
 import Hub from "./pages/hub";
+import Ritual from "./pages/ritual";
 import Collection from "./pages/collection";
 import Crosshairs from "./pages/crosshairs";
 import Dashboard from "./pages/dashboard";
@@ -160,6 +161,14 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
                 path='/skins'
               />
               <Route element={<Hub />} path='/hub' />
+              <Route
+                element={
+                  <FeatureRouteGate feature='stats'>
+                    <Ritual />
+                  </FeatureRouteGate>
+                }
+                path='/ritual'
+              />
               <Route
                 element={
                   <FeatureRouteGate feature='stats'>
