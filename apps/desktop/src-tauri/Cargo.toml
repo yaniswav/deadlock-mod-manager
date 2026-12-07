@@ -1,6 +1,6 @@
 [package]
 name = "deadlock-mod-manager"
-version = "2.4.1-sync.17"
+version = "2.4.1-sync.18"
 description = "A mod manager for the Valve game Deadlock, built with Tauri, React, and TypeScript."
 authors = ["stormix <hello@stormix.co>"]
 license = "GPL-3.0"

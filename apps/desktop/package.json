@@ -1,6 +1,6 @@
 {
   "name": "@deadlock-mods/desktop",
-  "version": "2.4.1-sync.17",
+  "version": "2.4.1-sync.18",
   "private": true,
   "type": "module",
   "scripts": {
