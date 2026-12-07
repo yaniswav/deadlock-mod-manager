@@ -3,6 +3,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@deadlock-mods/ui/components/tooltip";
+import { MAX_MAIN_HEROES } from "@deadlock-mods/shared";
 import { useTranslation } from "react-i18next";
 import { heroTier, type MainRoster } from "@/lib/squads/main-priorities";
 import { cn } from "@/lib/utils";
@@ -21,19 +22,13 @@ type MainHeroCardProps = {
   hero: string;
   roster: MainRoster;
   onChange: (roster: MainRoster) => void;
-  /** True when the roster is full and this hero is not in it. */
-  full: boolean;
 };
 
 /** One hero of the select screen: greyed until picked, then lit in its tier's colour. */
-export const MainHeroCard = ({
-  hero,
-  roster,
-  onChange,
-  full,
-}: MainHeroCardProps) => {
+export const MainHeroCard = ({ hero, roster, onChange }: MainHeroCardProps) => {
   const { t } = useTranslation();
   const picked = roster.heroes.includes(hero);
+  const full = !picked && roster.heroes.length >= MAX_MAIN_HEROES;
   const tier = heroTier(roster.priorities, hero);
   const label = full
     ? t("squads.advanced.rosterFull", { hero })

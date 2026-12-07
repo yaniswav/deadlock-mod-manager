@@ -5336,13 +5336,8 @@
           "nextMatch": "Your skins from My Mods, one per hero. A pick shows from your next match, no restart needed.",
           "view": "Your skins from My Mods, one per hero. While the game runs you can only look until changing skins between matches is on."
         },
-        "mainHeroes": "Main heroes",
-        "otherHeroes": "Other heroes",
-        "allHeroes": "All heroes",
         "skinCount_one": "{{count}} skin in your library, plus Default",
         "skinCount_other": "{{count}} skins in your library, plus Default",
-        "wear": "Wear",
-        "wearing": "Wearing",
         "done": "Done",
         "audience": {
           "seen_one": "{{names}} sees this on your {{hero}}",

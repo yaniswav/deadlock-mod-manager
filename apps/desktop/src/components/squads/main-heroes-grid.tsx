@@ -1,4 +1,4 @@
-import { DeadlockHeroes, MAX_MAIN_HEROES } from "@deadlock-mods/shared";
+import { DeadlockHeroes } from "@deadlock-mods/shared";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useIsHeroAvailable } from "@/hooks/use-player-stats";
@@ -14,7 +14,6 @@ type MainHeroesGridProps = {
 export const MainHeroesGrid = ({ roster, onChange }: MainHeroesGridProps) => {
   const { t } = useTranslation();
   const isHeroAvailable = useIsHeroAvailable();
-  const full = roster.heroes.length >= MAX_MAIN_HEROES;
   // A picked hero stays listed even when the catalog hides it, so it can be unpicked.
   const heroes = useMemo(
     () =>
@@ -34,7 +33,6 @@ export const MainHeroesGrid = ({ roster, onChange }: MainHeroesGridProps) => {
       role='group'>
       {heroes.map((hero) => (
         <MainHeroCard
-          full={full && !roster.heroes.includes(hero)}
           hero={hero}
           key={hero}
           onChange={onChange}

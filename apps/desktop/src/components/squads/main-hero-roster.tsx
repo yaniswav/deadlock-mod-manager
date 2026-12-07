@@ -51,7 +51,7 @@ export const MainHeroRoster = ({
             key={hero}>
             <MainHeroTierMenu hero={hero} onChange={onChange} roster={roster}>
               <button
-                aria-label={t(`squads.advanced.heroState.${tier}`, { hero })}
+                aria-label={`${t(`squads.advanced.heroState.${tier}`, { hero })}, ${skin?.name ?? t("squads.heroes.mains.defaultLook")}`}
                 className='flex items-center gap-2 rounded-l-md py-1 pr-2 pl-1.5 text-left transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-primary/10'
                 type='button'>
                 <span className='relative shrink-0'>

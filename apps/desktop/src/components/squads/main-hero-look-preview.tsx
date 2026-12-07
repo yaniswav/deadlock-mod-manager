@@ -18,7 +18,6 @@ const keepInside = (event: SyntheticEvent) => event.stopPropagation();
 type MainHeroLookPreviewProps = {
   hero: string;
   skin: WardrobeSkin | null;
-  /** The thumbnail that opens the preview after a pause. */
   children: ReactNode;
 };
 

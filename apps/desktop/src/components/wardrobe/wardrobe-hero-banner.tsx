@@ -51,7 +51,7 @@ export const WardrobeHeroBanner = ({
           style={{ backgroundImage: `url(${backdrop})` }}
         />
       )}
-      <div className='relative w-[130px] shrink-0 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_75%,transparent)] @lg:block'>
+      <div className='relative w-[130px] shrink-0 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_75%,transparent)]'>
         {portrait ? (
           <img
             alt=''
