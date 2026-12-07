@@ -69,6 +69,7 @@ static PRESENCE_DESIRED: AtomicBool = AtomicBool::new(false);
 static MONITORING_DESIRED: AtomicBool = AtomicBool::new(false);
 #[cfg(feature = "plugins")]
 static PLUGIN_MONITORING_DESIRED: AtomicBool = AtomicBool::new(false);
+static HUB_MONITORING_DESIRED: AtomicBool = AtomicBool::new(false);
 // true = the running watcher has Discord Rich Presence active.
 static CURRENT_PRESENCE_MODE: AtomicBool = AtomicBool::new(false);
 // Serializes ensure_watcher so overlapping start/stop/restart requests (dev
@@ -311,7 +312,8 @@ pub(crate) fn ensure_watcher(app_handle: &AppHandle) -> Result<(), Error> {
     .lock()
     .unwrap_or_else(std::sync::PoisonError::into_inner);
   let presence = PRESENCE_DESIRED.load(Ordering::Relaxed);
-  let monitoring = MONITORING_DESIRED.load(Ordering::Relaxed);
+  let monitoring =
+    MONITORING_DESIRED.load(Ordering::Relaxed) || HUB_MONITORING_DESIRED.load(Ordering::Relaxed);
   #[cfg(feature = "plugins")]
   let monitoring = monitoring || PLUGIN_MONITORING_DESIRED.load(Ordering::Relaxed);
 
@@ -376,6 +378,17 @@ pub async fn get_game_activity() -> Result<GameActivityDto, Error> {
         observed.snapshot(crate::game_session::current_run_log)
       }),
   )
+}
+
+/// The hub reads the phase while it is open, so it keeps the watcher on in
+/// detect-only mode when nothing else does. Sync so calls apply in IPC order.
+#[tauri::command]
+pub fn set_hub_monitoring(app_handle: AppHandle, desired: bool) -> Result<(), Error> {
+  let previous = HUB_MONITORING_DESIRED.swap(desired, Ordering::Relaxed);
+  if previous != desired || (desired && !is_running()) {
+    ensure_watcher(&app_handle)?;
+  }
+  Ok(())
 }
 
 #[tauri::command]

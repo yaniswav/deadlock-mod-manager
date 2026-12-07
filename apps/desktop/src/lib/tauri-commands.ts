@@ -33,6 +33,10 @@ export type GameActivitySnapshot = GameActivityDto;
 export const getGameActivity = () =>
   invoke<GameActivitySnapshot>("get_game_activity");
 
+/** Keeps the game watcher on while the hub is open, so it can tell the hideout from the menu. */
+export const setHubMonitoring = (desired: boolean) =>
+  invoke<void>("set_hub_monitoring", { desired });
+
 export const backupGameInfo = async () => {
   return await invoke("backup_gameinfo");
 };

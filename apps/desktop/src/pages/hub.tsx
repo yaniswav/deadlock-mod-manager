@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { HubFriends } from "@/components/hub/hub-friends";
 import { HubLaunch } from "@/components/hub/hub-launch";
@@ -12,12 +13,22 @@ import { useGameRunning } from "@/hooks/use-mod-health";
 import { hubView } from "@/lib/hub/hub-view";
 import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { BRIDGE_STALE_MS, liveBoard } from "@/lib/stats/live-view";
-import { getGameActivity } from "@/lib/tauri-commands";
+import logger from "@/lib/logger";
+import { getGameActivity, setHubMonitoring } from "@/lib/tauri-commands";
 
 /** One page that follows the game: ready to play, between matches, in a match. */
 const Hub = () => {
   const { t } = useTranslation();
   const gameRunning = useGameRunning();
+  useEffect(() => {
+    if (!gameRunning) return;
+    const monitor = (desired: boolean) =>
+      setHubMonitoring(desired).catch((error) => {
+        logger.withError(error).warn("Could not watch the game for the hub");
+      });
+    void monitor(true);
+    return () => void monitor(false);
+  }, [gameRunning]);
   // Same key as the Squads status publisher, so both read one poll.
   const activity = useQuery({
     queryKey: ["game-activity"],
