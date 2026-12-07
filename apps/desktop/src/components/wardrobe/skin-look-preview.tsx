@@ -55,7 +55,8 @@ export const SkinLookPreview = ({
   children,
 }: SkinLookPreviewProps) => {
   const { t } = useTranslation();
-  const { shouldBlur } = useNSFWBlur(skin);
+  const { shouldBlur: blurred, nsfwSettings } = useNSFWBlur(skin);
+  const shouldBlur = blurred && !nsfwSettings.disableBlur;
   // A blurred skin stays behind its blur: the model would show it uncovered.
   const show3d =
     usePersistedStore((state) => state.foundry3dPreviewEnabled) && !shouldBlur;

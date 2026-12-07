@@ -30,7 +30,10 @@ export const WardrobeStage = ({
   previewed,
 }: WardrobeStageProps) => {
   const { t } = useTranslation();
-  const { shouldBlur } = useNSFWBlur(previewed?.skin ?? null);
+  const { shouldBlur: blurred, nsfwSettings } = useNSFWBlur(
+    previewed?.skin ?? null,
+  );
+  const shouldBlur = blurred && !nsfwSettings.disableBlur;
   // A blurred skin stays behind its blur: the model would show it uncovered.
   const show3d =
     usePersistedStore((state) => state.foundry3dPreviewEnabled) &&
