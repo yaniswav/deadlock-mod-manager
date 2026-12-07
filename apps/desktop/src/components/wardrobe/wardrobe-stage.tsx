@@ -24,7 +24,7 @@ export const WardrobeStage = ({
 }: WardrobeStageProps) => (
   <section
     aria-label={hero}
-    className='relative h-[400px] w-full shrink-0 overflow-hidden rounded-[14px] bg-muted shadow-[0_18px_40px_-20px_rgb(0_0_0/0.8)] md:w-[min(520px,48%)]'>
+    className='relative h-[400px] w-full shrink-0 md:sticky md:top-0 overflow-hidden rounded-[14px] bg-muted shadow-[0_18px_40px_-20px_rgb(0_0_0/0.8)] md:w-[min(520px,48%)]'>
     <WardrobeStageLook hero={hero} key={hero} look={lookOf(selected)} />
     <div className='absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,rgb(11_10_9/0)_0%,rgb(11_10_9/0.95)_60%)] px-[18px] pt-10 pb-4'>
       {caption}

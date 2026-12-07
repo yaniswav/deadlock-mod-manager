@@ -5464,7 +5464,11 @@
       "closed": "Pick your own skins. With the game closed, they go on right away.",
       "off": "Turn on \"Change skins between matches\" in Squad settings to change your own skins while you play.",
       "open": "Open wardrobe"
-    }
+    },
+    "fromNextMatch": "From your next match",
+    "fromHideout": "Back in the hideout",
+    "fromClose": "After you close the game",
+    "fromLater": "Next"
   },
   "settings": {
     "searchPlaceholder": "Search settings",
