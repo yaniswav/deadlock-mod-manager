@@ -1,4 +1,7 @@
-import { setRecentCrashReport } from "@/lib/launch-health/crash-suspect";
+import {
+  setRecentCrashReport,
+  useLastSession,
+} from "@/lib/launch-health/crash-suspect";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -183,9 +186,10 @@ export const useCrashCheck = () => {
     // that ends in between isn't missed until the next start.
     void Promise.all([
       listen(ADDONS_CHANGED_EVENT, () => setRecentCrashReport(null)).then(keep),
-      listen<SessionReport>(SESSION_ENDED_EVENT, (event) =>
-        handleReports([event.payload]),
-      ).then(keep),
+      listen<SessionReport>(SESSION_ENDED_EVENT, (event) => {
+        useLastSession.setState({ report: event.payload });
+        handleReports([event.payload]);
+      }).then(keep),
       listen<SessionStartedEvent>(SESSION_STARTED_EVENT, (event) => {
         setRecentCrashReport(null);
         attachClientFingerprint(event.payload.sessionId);

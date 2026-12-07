@@ -125,6 +125,17 @@ describe("createLiveAutoOpen", () => {
     expect(autoOpen("B", tabs, home, false)).toBe(LIVE);
   });
 
+  it("stays on the hub, which shows the match itself", () => {
+    expect(
+      createLiveAutoOpen()(
+        "38201445",
+        tabs,
+        { pathname: "/hub", search: "" },
+        false,
+      ),
+    ).toBeNull();
+  });
+
   it("stays put on the Live tab or without one", () => {
     expect(
       createLiveAutoOpen()(

@@ -1,0 +1,32 @@
+import { useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router";
+import { useGameRunning } from "@/hooks/use-mod-health";
+import { HUB_PATH } from "@/lib/hub/hub-view";
+import { hasUnappliedDrafts } from "@/lib/performance/editor/unapplied-drafts";
+import { usePersistedStore } from "@/lib/store";
+
+/**
+ * Takes the app to the hub when the game starts, under the Live tab's
+ * auto-open switch. Router navigation only: the window is never raised.
+ */
+export const HubAutoOpen = () => {
+  const autoOpen = usePersistedStore((state) => state.autoOpenLive);
+  const gameRunning = useGameRunning();
+  const wasRunning = useRef(gameRunning);
+  // These change identity on every route; refs keep the effect on the game.
+  const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  const location = useLocation();
+  const pathRef = useRef(location.pathname);
+  pathRef.current = location.pathname;
+
+  useEffect(() => {
+    const started = gameRunning && !wasRunning.current;
+    wasRunning.current = gameRunning;
+    if (!started || !autoOpen || hasUnappliedDrafts()) return;
+    if (pathRef.current !== HUB_PATH) navigateRef.current(HUB_PATH);
+  }, [gameRunning, autoOpen]);
+
+  return null;
+};

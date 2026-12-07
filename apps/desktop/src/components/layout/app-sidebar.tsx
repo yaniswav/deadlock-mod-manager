@@ -20,6 +20,7 @@ import {
   CrosshairIcon,
   DownloadIcon,
   FlagIcon,
+  GameControllerIcon,
   GaugeIcon,
   GearIcon,
   GlobeHemisphereWestIcon,
@@ -117,6 +118,15 @@ const getSidebarItems = (
       url: "/",
       icon: HouseIcon,
       group: "general",
+    },
+    {
+      id: "hub",
+      title: () => <span>{t("navigation.hub")}</span>,
+      tooltipLabel: t("navigation.hub"),
+      url: "/hub",
+      icon: GameControllerIcon,
+      group: "general",
+      isNew: true,
     },
     {
       id: "downloads",

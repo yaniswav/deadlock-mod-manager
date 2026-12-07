@@ -41,6 +41,7 @@ import { useIngestToolInit } from "./hooks/use-ingest-tool-init";
 import { useLanguageListener } from "./hooks/use-language-listener";
 import { useMissingVpkDetection } from "./hooks/use-missing-vpk-detection";
 import { LibraryMaintenanceRenderer } from "./components/library-maintenance-renderer";
+import { HubAutoOpen } from "./components/hub/hub-auto-open";
 import { LiveAutoOpenRenderer } from "./components/live-auto-open-renderer";
 import { LiveBridgeRenderer } from "./components/live-bridge-renderer";
 import { useGameBananaCatalogSync } from "./hooks/use-gamebanana-catalog-sync";
@@ -240,6 +241,7 @@ const App = ({ runtime, storage }: AppProps) => {
                           <ForgeInstallRenderer />
                           <LiveBridgeRenderer />
                           <LiveAutoOpenRenderer />
+                          <HubAutoOpen />
                           <GameGuardRenderer />
                           <DeepLinkListener />
                           {squadsRuntimeActive && <SquadsRuntime />}

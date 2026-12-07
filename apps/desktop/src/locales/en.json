@@ -253,6 +253,7 @@
   },
   "navigation": {
     "dashboard": "Dashboard",
+    "hub": "Hub",
     "plugins": "Plugins",
     "myMods": "Mods Library",
     "getMods": "Mods Store",
@@ -1267,6 +1268,62 @@
       "cannotRandomize": "Can’t be randomized yet",
       "unavailable": "Can’t be randomized: install it once to pick its files, or it needs a confirmation",
       "listSubtitle": "Random skin on launch"
+    }
+  },
+  "hub": {
+    "views": {
+      "ready": {
+        "title": "Ready to play",
+        "subtitle": "The game is closed. Launch it when your squad is ready."
+      },
+      "between": {
+        "menu": {
+          "title": "In the main menu",
+          "subtitle": "Pick a look before you queue."
+        },
+        "hideout": {
+          "title": "In the hideout",
+          "subtitle": "Between matches: pick a look for the next one."
+        },
+        "queue": {
+          "title": "Looking for a match",
+          "subtitle": "The match shows here once it starts."
+        },
+        "unknown": {
+          "title": "In game",
+          "subtitle": "The game is running. The match shows here once it starts."
+        }
+      },
+      "match": {
+        "title": "In a match",
+        "subtitle": "The top bar and item advice, as the Live tab shows them."
+      }
+    },
+    "ready": {
+      "title": "Launch",
+      "description": "Starts Deadlock with the mods enabled in your profile.",
+      "noGame": "Set the game folder in Settings first.",
+      "updates_one": "{{count}} mod has an update.",
+      "updates_other": "{{count}} mods have an update.",
+      "review": "Review"
+    },
+    "friends": {
+      "title": "Friends",
+      "open": "Open Squads",
+      "signedOut": "Sign in on the Squads page to see who is online.",
+      "noPresence": "Your server doesn't report who is online.",
+      "online": "{{online}} of {{total}} online, {{playing}} playing"
+    },
+    "recap": {
+      "ended": "Last session lasted {{duration}}.",
+      "crashed": "Last session crashed after {{duration}}."
+    },
+    "match": {
+      "advice": "Item advice",
+      "adviceDescription": "For your hero against the enemies on the board.",
+      "waiting": "Waiting for the scoreboard",
+      "noBoard": "The Live tab's HUD mod reports the scoreboard. Set it up there to see it here.",
+      "openLive": "Open Live"
     }
   },
   "stats": {

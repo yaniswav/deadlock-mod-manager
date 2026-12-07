@@ -3,6 +3,7 @@ import {
   type DashboardLayout,
   tabPanelId,
 } from "@/lib/stats/dashboard/layout";
+import { HUB_PATH } from "@/lib/hub/hub-view";
 import type { LiveBoard } from "@/lib/stats/live-view";
 
 /** The match to open the Live tab for: a lobby in hero select or in progress, with a board to show. */
@@ -26,7 +27,7 @@ export const liveTabId = (layout: DashboardLayout): string | null =>
  * Where to take the app as the live match changes, or `null` to stay put. Each
  * match is handled once, so leaving the Live tab during that match is never
  * undone. Leaving the page would drop unapplied editor drafts, so they keep the
- * app where it is for that match.
+ * app where it is for that match. The hub shows the match itself.
  */
 export const createLiveAutoOpen = () => {
   let handled: string | null = null;
@@ -40,7 +41,7 @@ export const createLiveAutoOpen = () => {
     handled = match;
     if (unappliedDrafts) return null;
     const tab = liveTabId(layout);
-    if (tab === null) return null;
+    if (tab === null || location.pathname === HUB_PATH) return null;
     if (
       location.pathname === "/stats" &&
       new URLSearchParams(location.search).get("tab") === tab
