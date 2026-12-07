@@ -1298,7 +1298,10 @@
       "more_other": "+{{count}} more"
     },
     "look": {
-      "title": "Dressed for the city"
+      "title": "Dressed for the city",
+      "base": "Base look",
+      "skins_one": "{{count}} skin in the wardrobe",
+      "skins_other": "{{count}} skins in the wardrobe"
     },
     "souls": {
       "title": "Souls gathered",

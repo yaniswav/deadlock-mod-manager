@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { WardrobeLookImage } from "@/components/wardrobe/wardrobe-look-image";
 import type { RitualStory } from "@/lib/ritual/story";
+import { cn } from "@/lib/utils";
 import { RitualHeading } from "../ritual-figure";
 import { Beat, type RitualVars, stagger } from "../ritual-motion";
 
@@ -12,53 +13,96 @@ const PLATE_AT = CURTAIN_MS * 0.7;
 
 const CURTAIN =
   "ritual-look-curtain absolute inset-y-0 w-1/2 bg-[repeating-linear-gradient(90deg,oklch(0.2_0.06_255)_0_6px,oklch(0.28_0.08_255)_6px_14px,oklch(0.22_0.06_255)_14px_18px)]";
+const ARCH = "rounded-t-[999px]";
 
-/** Guardian: the heroes with the most skins, in the one they wear now. Exports never show an NSFW skin. */
+/**
+ * Guardian: the heroes with the most skins, each in a dressing-room mirror
+ * wearing the skin they have on now; the most dressed one stands tallest.
+ * Exports never show an NSFW skin.
+ */
 export const PageLook = ({ story }: { story: RitualStory }) => {
   const { t } = useTranslation();
   const looks = story.arsenal.looks.slice(0, SHOWN);
   return (
-    <div className='flex flex-1 flex-col gap-5'>
+    <div className='flex flex-1 flex-col gap-4'>
       <RitualHeading>{t("ritual.look.title")}</RitualHeading>
-      <ol className='grid min-h-0 flex-1 grid-cols-4 gap-2.5'>
+      <ol className='flex min-h-0 flex-1 items-end gap-4'>
         {looks.map((look, index) => {
           const worn = look.worn?.isNSFW ? null : look.worn;
           const opens = stagger(index, CURTAINS_FROM_MS);
           const opening: RitualVars = { "--d": `${opens}ms` };
+          const lead = index === 0;
           return (
             <li
-              className='relative min-h-0 overflow-hidden rounded-[3px] border border-[oklch(0.85_0.09_85/0.3)]'
+              className={cn(
+                "flex min-h-0 flex-col items-center gap-2",
+                lead ? "h-full flex-[1.35]" : "h-[88%] flex-1",
+              )}
               key={look.hero}>
-              <div className='ritual-look-unveil h-full w-full' style={opening}>
-                <WardrobeLookImage
-                  className='h-full w-full object-cover object-top'
-                  defaultArt='card'
-                  hero={look.hero}
-                  mod={worn}
-                />
+              <div
+                className={cn(
+                  "relative min-h-0 w-full flex-1 border-2 border-[oklch(0.78_0.1_82/0.8)] p-1.5",
+                  ARCH,
+                )}>
+                <div
+                  className={cn(
+                    "relative h-full w-full overflow-hidden border border-[oklch(0.78_0.1_82/0.35)]",
+                    ARCH,
+                  )}>
+                  <div
+                    className='ritual-look-unveil h-full w-full'
+                    style={opening}>
+                    <WardrobeLookImage
+                      className={cn(
+                        "h-full w-full object-cover",
+                        worn ? "object-center" : "object-top",
+                      )}
+                      defaultArt='card'
+                      hero={look.hero}
+                      mod={worn}
+                    />
+                  </div>
+                  <span
+                    aria-hidden
+                    className='absolute inset-0 bg-[oklch(0.3_0.08_250)] opacity-25 mix-blend-color'
+                  />
+                  <span
+                    aria-hidden
+                    className='absolute inset-0 shadow-[inset_0_0_40px_12px_oklch(0.12_0.03_250/0.85)]'
+                  />
+                  <span
+                    aria-hidden
+                    className={`${CURTAIN} left-0 -translate-x-full border-r-2 border-r-[oklch(0.78_0.1_82)]`}
+                    style={opening}
+                  />
+                  <span
+                    aria-hidden
+                    className={`${CURTAIN} right-0 translate-x-full border-l-2 border-l-[oklch(0.78_0.1_82)]`}
+                    style={opening}
+                  />
+                </div>
               </div>
-              <span
-                aria-hidden
-                className='absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[oklch(0.12_0.01_70)] to-transparent'
-              />
-              <span
-                aria-hidden
-                className={`${CURTAIN} left-0 -translate-x-full border-r-2 border-r-[oklch(0.78_0.1_82)]`}
-                style={opening}
-              />
-              <span
-                aria-hidden
-                className={`${CURTAIN} right-0 translate-x-full border-l-2 border-l-[oklch(0.78_0.1_82)]`}
-                style={opening}
-              />
               <Beat
                 as='span'
-                className='absolute inset-x-2 bottom-2 flex flex-col items-center rounded-[2px] border border-[oklch(0.78_0.1_82/0.6)] bg-[oklch(0.13_0.02_250/0.9)] px-2 py-1.5'
+                className='flex w-full flex-col items-center text-center'
                 delay={opens + PLATE_AT}
                 role='pop'>
-                <span className='font-semibold text-[13px]'>{look.hero}</span>
-                <span className='max-w-full truncate text-[10px] text-primary'>
-                  {worn?.name ?? t("skins.default")}
+                <span
+                  className={cn(
+                    "font-bold font-primary leading-none",
+                    lead ? "text-[24px]" : "text-[18px]",
+                  )}>
+                  {look.hero}
+                </span>
+                <span
+                  className={cn(
+                    "mt-1 max-w-full truncate text-[11px]",
+                    worn ? "text-primary" : "text-[oklch(0.85_0.03_85/0.55)]",
+                  )}>
+                  {worn?.name ?? t("ritual.look.base")}
+                </span>
+                <span className='mt-0.5 font-mono text-[9px] text-[oklch(0.85_0.03_85/0.5)] uppercase tracking-[0.2em]'>
+                  {t("ritual.look.skins", { count: look.skins })}
                 </span>
               </Beat>
             </li>
