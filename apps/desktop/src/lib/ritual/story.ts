@@ -16,8 +16,12 @@ export interface RitualStory {
 /** How long a page stays before the story turns it on its own. */
 export const PAGE_MS = 6500;
 
-/** The hero's portrait, behind the pages about them. */
+/** The hero's hero-select art: large, so it stays sharp at any size. */
 export const heroBackdrop = (hero: DeadlockHero | undefined) =>
+  hero?.images.background_image_webp ?? hero?.images.background_image;
+
+/** The hero's card portrait. It is 280x380, so it is never drawn larger. */
+export const heroPortrait = (hero: DeadlockHero | undefined) =>
   hero?.images.icon_hero_card_webp ?? hero?.images.icon_hero_card;
 
 /** The page a step lands on; the story never wraps around. */

@@ -1,4 +1,6 @@
 import type { ReactNode, Ref } from "react";
+import type { DeadlockHero } from "@/lib/deadlock-api";
+import { heroBackdrop } from "@/lib/ritual/story";
 import { PAGE_HEIGHT, PAGE_WIDTH } from "@/lib/ritual/story-export";
 import { cn } from "@/lib/utils";
 import { type RitualVars, Souls } from "./ritual-motion";
@@ -7,7 +9,7 @@ import { type RitualVars, Souls } from "./ritual-motion";
  * Each stretch of the lane has its own ground: warm ink, the Hidden King's
  * amber, the Archmother's sapphire, and oxblood for the fights.
  */
-export const RITUAL_TONES = {
+const RITUAL_TONES = {
   opening: "oklch(0.16 0.014 60)",
   guardian: "oklch(0.22 0.05 250)",
   walker: "oklch(0.2 0.07 25)",
@@ -29,9 +31,9 @@ interface RitualPageProps {
   tone: RitualTone;
   /** The lane objective this page stands for; the opening page has none. */
   objective: string | null;
-  /** A hero portrait for the right of the page; the text keeps the left. */
-  backdrop?: string;
-  /** Something to stand in the art's place, such as a 3D model. */
+  /** The hero whose hero-select art fills the right of the page; the text keeps the left. */
+  hero?: DeadlockHero;
+  /** Drawn over that art, such as the hero in 3D. */
   art?: ReactNode;
   children: ReactNode;
   ref?: Ref<HTMLDivElement>;
@@ -110,11 +112,12 @@ export const RitualPage = ({
   count,
   tone,
   objective,
-  backdrop,
+  hero,
   art,
   children,
   ref,
 }: RitualPageProps) => {
+  const backdrop = heroBackdrop(hero);
   const split = Boolean(backdrop || art);
   return (
     <div
@@ -132,20 +135,13 @@ export const RitualPage = ({
             className='ritual-wipe absolute inset-0 bg-[repeating-linear-gradient(115deg,oklch(0.85_0.09_85/0.14)_0_1px,transparent_1px_7px)]'
             style={{ backgroundColor: "oklch(0.88 0.05 80 / 0.07)" }}
           />
-          {art ?? (
-            <>
-              <div
-                className='ritual-drift absolute inset-0 bg-cover bg-top'
-                style={{ backgroundImage: `url(${backdrop})` }}
-              />
-              <div
-                className='pointer-events-none absolute inset-0'
-                style={{
-                  background: `linear-gradient(to right, ${RITUAL_TONES[tone]} 0%, transparent 35%), linear-gradient(to top, ${RITUAL_TONES[tone]} 0%, transparent 30%)`,
-                }}
-              />
-            </>
+          {backdrop && (
+            <div
+              className='ritual-drift absolute inset-0 bg-cover bg-right opacity-90 mix-blend-lighten'
+              style={{ backgroundImage: `url(${backdrop})` }}
+            />
           )}
+          {art}
         </div>
       )}
       <div

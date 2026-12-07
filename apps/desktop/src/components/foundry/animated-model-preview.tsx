@@ -28,7 +28,6 @@ import {
   FoundryModelViewer,
   type FoundryPreviewTint,
   type FoundryTextureRefresh,
-  type ViewerStage,
 } from "./foundry-model-viewer";
 import { ViewerAnimationPicker } from "./viewer-animation-picker";
 import { ViewerParticlePicker } from "./viewer-particle-picker";
@@ -62,7 +61,7 @@ interface Props {
   onReadyChange?: (ready: boolean) => void;
   onHeroCapture?: (capture: (() => Promise<Blob | null>) | null) => void;
   /** Only the turning model: no transport, ability bar or diagnostics. */
-  stage?: ViewerStage;
+  stage?: boolean;
 }
 
 const REST_POSE = "rest";

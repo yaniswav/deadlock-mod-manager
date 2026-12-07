@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
-import { heroBackdrop, type RitualStory } from "@/lib/ritual/story";
+import type { DeadlockHero } from "@/lib/deadlock-api";
+import type { RitualStory } from "@/lib/ritual/story";
+import { HeroStage } from "./hero-stage";
 import { PageArsenal } from "./pages/page-arsenal";
 import { PageDay } from "./pages/page-day";
 import { PageHero } from "./pages/page-hero";
@@ -13,7 +15,7 @@ import { PageSouls } from "./pages/page-souls";
 import { PageStreak } from "./pages/page-streak";
 import { PageTally } from "./pages/page-tally";
 import { PageWeek } from "./pages/page-week";
-import { RITUAL_TONES, type RitualTone } from "./ritual-page";
+import type { RitualTone } from "./ritual-page";
 import { SoulUrn } from "./soul-urn";
 
 export interface StoryPage {
@@ -21,8 +23,9 @@ export interface StoryPage {
   tone: RitualTone;
   /** The i18n key of the lane objective, or null for the opening. */
   objective: string | null;
-  backdrop?: string;
-  /** Drawn in the art's place, mounted only while the page shows unless exported. */
+  /** The hero whose art fills the right of the page. */
+  hero?: DeadlockHero;
+  /** Drawn over the art, mounted only while the page shows unless exported. */
   art?: (active: boolean) => ReactNode;
   /** Pages the player works with stop the story from turning on its own. */
   interactive?: boolean;
@@ -32,25 +35,32 @@ export interface StoryPage {
 /** The story's pages in lane order; a page without enough data is left out. */
 export const storyPages = (story: RitualStory): StoryPage[] => {
   const { ritual, moments, heroesById } = story;
-  const main = [...ritual.heroes].sort((a, b) => b.matches - a.matches)[0];
-  const mainArt = heroBackdrop(heroesById.get(main?.heroId ?? -1));
-  const deepestWardrobe = story.arsenal.looks[0]?.hero;
-  const wardrobeArt = heroBackdrop(
-    [...heroesById.values()].find((hero) => hero.name === deepestWardrobe),
+  const main = heroesById.get(
+    [...ritual.heroes].sort((a, b) => b.matches - a.matches)[0]?.heroId ?? -1,
   );
+  const deepestWardrobe = [...heroesById.values()].find(
+    (hero) => hero.name === story.arsenal.looks[0]?.hero,
+  );
+  const stage = (hero: DeadlockHero | undefined) =>
+    hero && {
+      hero,
+      art: (active: boolean) => (
+        <HeroStage active={active} hero={hero} story={story} />
+      ),
+    };
   const pages: (StoryPage | false | null)[] = [
     {
       id: "intro",
       tone: "opening",
       objective: null,
-      backdrop: mainArt,
+      ...stage(main),
       render: () => <PageIntro story={story} />,
     },
     story.arsenal.looks.length > 0 && {
       id: "arsenal",
       tone: "guardian",
       objective: "ritual.objectives.guardian",
-      backdrop: wardrobeArt,
+      ...stage(deepestWardrobe),
       render: () => <PageArsenal story={story} />,
     },
     story.arsenal.looks.length > 0 && {
@@ -70,7 +80,7 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
       id: "hero",
       tone: "walker",
       objective: "ritual.objectives.walker",
-      backdrop: mainArt,
+      ...stage(main),
       render: () => <PageHero story={story} />,
     },
     ritual.heroes.length > 1 && {
@@ -98,7 +108,7 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
       id: "push",
       tone: "baseGuardian",
       objective: "ritual.objectives.baseGuardian",
-      backdrop: heroBackdrop(heroesById.get(ritual.biggestPush.match.hero_id)),
+      ...stage(heroesById.get(ritual.biggestPush.match.hero_id)),
       render: () =>
         ritual.biggestPush && (
           <PagePush push={ritual.biggestPush} story={story} />
@@ -108,7 +118,7 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
       id: "kills",
       tone: "baseGuardian",
       objective: "ritual.objectives.baseGuardian",
-      backdrop: heroBackdrop(heroesById.get(moments.mostKills.hero_id)),
+      ...stage(heroesById.get(moments.mostKills.hero_id)),
       render: () =>
         moments.mostKills && (
           <PageKills match={moments.mostKills} story={story} />
@@ -124,13 +134,8 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
       id: "reveal",
       tone: "shrines",
       objective: "ritual.objectives.shrines",
-      art: (active) => (
-        <RevealStage
-          active={active}
-          backdrop={RITUAL_TONES.shrines}
-          story={story}
-        />
-      ),
+      hero: heroesById.get(revealHero(story)?.heroId ?? -1),
+      art: (active) => <RevealStage active={active} story={story} />,
       render: () => <PageReveal story={story} />,
     },
     moments.rank && {

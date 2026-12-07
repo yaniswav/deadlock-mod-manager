@@ -1,10 +1,10 @@
 import { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SkinModelPreview } from "@/components/wardrobe/skin-look-preview";
-import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
-import { heroBackdrop, type RitualStory } from "@/lib/ritual/story";
-import { usePersistedStore } from "@/lib/store";
+import type { DeadlockHero } from "@/lib/deadlock-api";
+import type { RitualStory } from "@/lib/ritual/story";
 import { cn } from "@/lib/utils";
+import { HeroPortrait, ModelLayer, useHeroModel } from "../hero-stage";
 import { Reveal, RitualStatic, type RitualVars } from "../ritual-motion";
 
 /** When the smoke parts and the hero shows; the name lands with it. */
@@ -27,11 +27,16 @@ const SMOKE = [
   { at: "50% 20%", o: 0.5, d: 300 },
 ];
 
-/** The hero who won the player the most, when it is not the one they played most. */
+/** The hero who won the player the most, preferring one other than the main the story already showed. */
 export const revealHero = (story: RitualStory) => {
-  const byWins = [...story.ritual.heroes].sort((a, b) => b.wins - a.wins)[0];
-  if (!byWins || byWins.wins === 0) return null;
-  return byWins;
+  const heroes = story.ritual.heroes.filter((hero) => hero.wins > 0);
+  const main = [...story.ritual.heroes].sort(
+    (a, b) => b.matches - a.matches,
+  )[0];
+  const byWins = [...heroes].sort((a, b) => b.wins - a.wins);
+  return (
+    byWins.find((hero) => hero.heroId !== main?.heroId) ?? byWins[0] ?? null
+  );
 };
 
 const useRevealed = (frozen: boolean) => {
@@ -52,29 +57,46 @@ const useRevealed = (frozen: boolean) => {
 export const RevealStage = ({
   story,
   active,
-  backdrop,
 }: {
   story: RitualStory;
   active: boolean;
-  backdrop: string;
 }) => {
   const frozen = useContext(RitualStatic);
   const revealed = useRevealed(frozen);
   const [modelReady, setModelReady] = useState(false);
-  const enabled3d = usePersistedStore((state) => state.foundry3dPreviewEnabled);
   const winner = revealHero(story);
-  const hero = winner && story.heroesById.get(winner.heroId);
-  const worn =
-    story.arsenal.looks.find((look) => look.hero === hero?.name)?.worn ?? null;
-  const { shouldBlur, nsfwSettings } = useNSFWBlur(worn);
+  const hero = story.heroesById.get(winner?.heroId ?? -1);
   if (!hero) return null;
-  const portrait = heroBackdrop(hero);
-  const show3d =
-    active &&
-    !frozen &&
-    enabled3d &&
-    !(shouldBlur && !nsfwSettings.disableBlur);
+  return (
+    <RevealScene
+      active={active}
+      hero={hero}
+      modelReady={modelReady}
+      revealed={revealed}
+      setModelReady={setModelReady}
+      story={story}
+    />
+  );
+};
 
+const RevealScene = ({
+  story,
+  hero,
+  active,
+  revealed,
+  modelReady,
+  setModelReady,
+}: {
+  story: RitualStory;
+  hero: DeadlockHero;
+  active: boolean;
+  revealed: boolean;
+  modelReady: boolean;
+  setModelReady: (ready: boolean) => void;
+}) => {
+  const frozen = useContext(RitualStatic);
+  const { worn, show3d } = useHeroModel(story, hero, active);
+  const showModel = revealed && modelReady;
   return (
     <div className='absolute inset-0'>
       {SMOKE.map((puff) => {
@@ -94,30 +116,23 @@ export const RevealStage = ({
           />
         );
       })}
-      {portrait && (
-        <img
-          alt=''
-          className={cn(
-            "absolute inset-x-[12%] top-[6%] h-[94%] w-[76%] object-contain object-bottom transition-[filter,opacity] duration-700",
-            revealed ? "brightness-100" : "brightness-0",
-            modelReady && "opacity-0",
-          )}
-          src={portrait}
-        />
-      )}
+      <HeroPortrait
+        className={cn(
+          "transition-[filter,opacity] duration-700",
+          revealed ? "brightness-100" : "brightness-0",
+          showModel && "opacity-0",
+        )}
+        hero={hero}
+      />
       {show3d && (
-        <div
-          className={cn(
-            "absolute inset-0 transition-opacity duration-700",
-            revealed && modelReady ? "opacity-100" : "opacity-0",
-          )}>
+        <ModelLayer visible={showModel}>
           <SkinModelPreview
             hero={hero.name}
             onReadyChange={setModelReady}
             skin={worn}
-            stage={{ backdrop }}
+            stage
           />
-        </div>
+        </ModelLayer>
       )}
       <div className='pointer-events-none absolute top-1/2 left-[58%]'>
         {GATHERING.map((orb) => {

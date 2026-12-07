@@ -1,4 +1,3 @@
-import type { ViewerStage } from "@/components/foundry/foundry-model-viewer";
 import {
   HoverCard,
   HoverCardContent,
@@ -33,7 +32,7 @@ export const SkinModelPreview = ({
 }: {
   hero: string;
   skin: WardrobeSkin | null;
-  stage?: ViewerStage;
+  stage?: boolean;
   onReadyChange?: (ready: boolean) => void;
 }) => {
   const { t } = useTranslation();

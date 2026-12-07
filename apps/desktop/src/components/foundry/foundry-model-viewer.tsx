@@ -138,26 +138,9 @@ interface FoundryModelViewerProps {
   onReadyChange?: (ready: boolean) => void;
   /** Receives a still of the hero cropped to its outline, or null once gone. */
   onHeroCapture?: (capture: (() => Promise<Blob | null>) | null) => void;
-  /** Shows only the turning model on this colour: no tools, menus or loading scan. */
-  stage?: ViewerStage;
+  /** Shows only the turning model on a transparent background: no tools, menus or loading scan. */
+  stage?: boolean;
 }
-
-export interface ViewerStage {
-  /** A CSS colour the scene's background is painted with, to sit in a page. */
-  backdrop: string;
-}
-
-const stageBackground = (stage: ViewerStage | undefined) => {
-  if (!stage) return null;
-  const image = document.createElement("canvas");
-  image.width = 4;
-  image.height = 4;
-  const context = image.getContext("2d");
-  if (!context) return null;
-  context.fillStyle = stage.backdrop;
-  context.fillRect(0, 0, image.width, image.height);
-  return { name: "stage", image };
-};
 
 interface MaterialSnapshot {
   /** The paint shader's uniforms for this material. */
@@ -410,14 +393,14 @@ export const FoundryModelViewer = ({
   const [failed, setFailed] = useState(false);
   const [materialDiagnostics, setMaterialDiagnostics] = useState<string[]>([]);
   const [autoRotate, setAutoRotate] = useState(Boolean(stage));
-  const [background, setBackground] = useState<ViewerBackground | null>(() =>
-    stageBackground(stage),
-  );
+  const [background, setBackground] = useState<ViewerBackground | null>(null);
   const [look, setLook] = useState<ViewerLook>(DEFAULT_LOOK);
   const [showGizmo, setShowGizmo] = useState(true);
   const [meshGroups, setMeshGroups] = useState<MeshGroupTable | null>(null);
   const [bodyChoice, setBodyChoice] = useState<Record<string, number>>({});
   const lookRef = useRef({ background, ...look });
+  // Read once when the scene is built; a page never switches a viewer in or out of stage mode.
+  const transparentRef = useRef(Boolean(stage));
   const captureRef = useRef<(() => Promise<Blob | null>) | null>(null);
   const recorderRef = useRef<ReturnType<typeof createViewerRecorder> | null>(
     null,
@@ -606,7 +589,7 @@ export const FoundryModelViewer = ({
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
-      alpha: false,
+      alpha: transparentRef.current,
       powerPreference: "high-performance",
     });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -649,10 +632,13 @@ export const FoundryModelViewer = ({
     );
 
     const stage = createViewerScene(scene);
+    const transparent = transparentRef.current;
+    if (transparent) renderer.setClearColor(0x000000, 0);
     const postFx = createViewerPostFx(renderer, scene, camera);
     let outlines: ReturnType<typeof attachNprOutlines> | null = null;
     const applyLook = () => {
-      stage.setBackground(lookRef.current.background?.image ?? null);
+      if (transparent) scene.background = null;
+      else stage.setBackground(lookRef.current.background?.image ?? null);
       postFx.setBloom(lookRef.current.bloom);
       postFx.setBloomStrength(lookRef.current.bloomStrength);
       stage.setLighting(

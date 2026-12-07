@@ -11,7 +11,6 @@ import { ArrowClockwiseIcon, WarningIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatedModelPreview } from "@/components/foundry/animated-model-preview";
-import type { ViewerStage } from "@/components/foundry/foundry-model-viewer";
 import { ModelLoadingStage } from "@/components/foundry/model-loading-stage";
 import { CopyPreviewDetails } from "@/components/foundry/copy-preview-details";
 import {
@@ -107,7 +106,7 @@ interface PreviewSurfaceProps {
   preview: ReturnType<typeof useSkinModelPreview>;
   label: string;
   /** Only the turning model; loading and failure draw nothing, the caller shows its own. */
-  stage?: ViewerStage;
+  stage?: boolean;
   onReadyChange?: (ready: boolean) => void;
 }
 
