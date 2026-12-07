@@ -13,7 +13,7 @@ export const HubRitual = () => {
           <Link to='/ritual'>{t("ritual.open")}</Link>
         </Button>
       }
-      description={t("ritual.intro")}
+      description={t("ritual.hubLine")}
       title={t("ritual.title")}>
       {null}
     </LivePanel>

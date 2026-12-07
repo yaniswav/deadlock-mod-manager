@@ -17,6 +17,7 @@ import { PAGE_MS, type RitualStory, turnPage } from "@/lib/ritual/story";
 import {
   canvasToPng,
   PAGE_HEIGHT,
+  PAGE_WIDTH,
   recordStory,
   renderPage,
   videoExtension,
@@ -35,16 +36,18 @@ const saveBlob = async (blob: Blob, name: string, extension: string) => {
   return true;
 };
 
-// The controls and the page's padding take this much of the height.
-const CHROME_HEIGHT = 300;
+// Room the sidebar, the controls and the page's padding take from the window.
+const CHROME_WIDTH = 340;
+const CHROME_HEIGHT = 260;
 const MAX_ZOOM = 1.6;
 
-/** How much the 360x640 page is enlarged to fill the window's height. */
+/** How much the 960x540 page is enlarged to fill the window. */
 const useFitZoom = () => {
   const fit = () =>
     Math.min(
       MAX_ZOOM,
-      Math.max(1, (window.innerHeight - CHROME_HEIGHT) / PAGE_HEIGHT),
+      (window.innerWidth - CHROME_WIDTH) / PAGE_WIDTH,
+      (window.innerHeight - CHROME_HEIGHT) / PAGE_HEIGHT,
     );
   const [zoom, setZoom] = useState(fit);
   useEffect(() => {

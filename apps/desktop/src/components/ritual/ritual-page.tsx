@@ -3,17 +3,25 @@ import { PAGE_HEIGHT, PAGE_WIDTH } from "@/lib/ritual/story-export";
 import { cn } from "@/lib/utils";
 import { type RitualVars, Souls } from "./ritual-motion";
 
-/** Each stretch of the lane has its own colour; none of them is the reference's purple. */
+/**
+ * Each stretch of the lane has its own ground: warm ink, the Hidden King's
+ * amber, the Archmother's sapphire, and oxblood for the fights.
+ */
 const RITUAL_TONES = {
-  opening: "oklch(0.17 0.014 70)",
-  guardian: "oklch(0.27 0.055 195)",
-  walker: "oklch(0.25 0.08 25)",
-  baseGuardian: "oklch(0.29 0.085 52)",
-  shrines: "oklch(0.21 0.035 235)",
-  patron: "oklch(0.2 0.032 85)",
+  opening: "oklch(0.16 0.014 60)",
+  guardian: "oklch(0.22 0.05 250)",
+  walker: "oklch(0.2 0.07 25)",
+  baseGuardian: "oklch(0.24 0.07 60)",
+  shrines: "oklch(0.19 0.045 245)",
+  patron: "oklch(0.17 0.025 75)",
 } as const satisfies Record<string, string>;
 
 export type RitualTone = keyof typeof RITUAL_TONES;
+
+// Paper grain, drawn by the browser so exports keep it.
+const GRAIN = `url("data:image/svg+xml,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.95 0 0 0 0 0.88 0 0 0 0 0.75 0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(#g)'/></svg>",
+)}")`;
 
 interface RitualPageProps {
   index: number;
@@ -21,7 +29,10 @@ interface RitualPageProps {
   tone: RitualTone;
   /** The lane objective this page stands for; the opening page has none. */
   objective: string | null;
+  /** A hero portrait for the right of the page; the text keeps the left. */
   backdrop?: string;
+  /** Something to stand in the art's place, such as a 3D model. */
+  art?: ReactNode;
   children: ReactNode;
   ref?: Ref<HTMLDivElement>;
 }
@@ -32,8 +43,8 @@ const LaneProgress = ({ index, count }: { index: number; count: number }) => {
   return (
     <div
       aria-hidden
-      className='relative mx-5 mt-5 flex h-3 items-center justify-between'>
-      <span className='absolute inset-x-0 top-1/2 h-px bg-[oklch(0.92_0.03_85/0.18)]' />
+      className='relative flex h-3 flex-1 items-center justify-between'>
+      <span className='absolute inset-x-0 top-1/2 h-px bg-[oklch(0.92_0.03_85/0.2)]' />
       <span
         className='ritual-draw absolute top-1/2 left-0 h-px bg-primary'
         style={{ width: `${reached * 100}%` }}
@@ -57,47 +68,110 @@ const LaneProgress = ({ index, count }: { index: number; count: number }) => {
   );
 };
 
-/** A 360x640 story page: its colour, the hero art drifting in, souls rising, the lane on top. */
+const CORNERS = [
+  "top-3 left-3",
+  "top-3 right-3 rotate-90",
+  "bottom-3 right-3 rotate-180",
+  "bottom-3 left-3 -rotate-90",
+];
+
+/** Deco brackets on the four corners of the frame. */
+const Corners = () => (
+  <>
+    {CORNERS.map((place) => (
+      <svg
+        aria-hidden
+        className={cn("absolute z-20 size-7 text-primary/70", place)}
+        key={place}
+        viewBox='0 0 28 28'>
+        <path d='M1 27V1h26' fill='none' stroke='currentColor' />
+        <path
+          d='M5 23V5h18'
+          fill='none'
+          stroke='currentColor'
+          strokeOpacity='0.45'
+        />
+        <rect
+          fill='currentColor'
+          height='4'
+          transform='rotate(45 5 5)'
+          width='4'
+          x='3'
+          y='3'
+        />
+      </svg>
+    ))}
+  </>
+);
+
+/** A 1920x1080 story page at half size: the text on the left, the hero cut in on the right. */
 export const RitualPage = ({
   index,
   count,
   tone,
   objective,
   backdrop,
+  art,
   children,
   ref,
-}: RitualPageProps) => (
-  <div
-    className='relative isolate flex shrink-0 flex-col overflow-hidden text-[oklch(0.95_0.02_85)]'
-    ref={ref}
-    style={{
-      width: PAGE_WIDTH,
-      height: PAGE_HEIGHT,
-      backgroundColor: RITUAL_TONES[tone],
-    }}>
-    {backdrop && (
+}: RitualPageProps) => {
+  const split = Boolean(backdrop || art);
+  return (
+    <div
+      className='relative isolate flex shrink-0 flex-col overflow-hidden text-[oklch(0.95_0.02_85)]'
+      ref={ref}
+      style={{
+        width: PAGE_WIDTH,
+        height: PAGE_HEIGHT,
+        backgroundColor: RITUAL_TONES[tone],
+      }}>
+      {split && (
+        <div className='absolute inset-y-0 right-0 z-0 w-[56%] overflow-hidden [clip-path:polygon(22%_0,100%_0,100%_100%,0_100%)]'>
+          <div
+            aria-hidden
+            className='ritual-wipe absolute inset-0 bg-[repeating-linear-gradient(115deg,oklch(0.85_0.09_85/0.14)_0_1px,transparent_1px_7px)]'
+            style={{ backgroundColor: "oklch(0.88 0.05 80 / 0.07)" }}
+          />
+          {art ?? (
+            <>
+              <div
+                className='ritual-drift absolute inset-0 bg-cover bg-top'
+                style={{ backgroundImage: `url(${backdrop})` }}
+              />
+              <div
+                className='pointer-events-none absolute inset-0'
+                style={{
+                  background: `linear-gradient(to right, ${RITUAL_TONES[tone]} 0%, transparent 35%), linear-gradient(to top, ${RITUAL_TONES[tone]} 0%, transparent 30%)`,
+                }}
+              />
+            </>
+          )}
+        </div>
+      )}
       <div
         aria-hidden
-        className='ritual-drift absolute inset-0 -z-10 bg-cover bg-top opacity-60 [mask-image:linear-gradient(to_bottom,#000_35%,transparent_80%)]'
-        style={{ backgroundImage: `url(${backdrop})` }}
+        className='pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(90%_80%_at_15%_115%,oklch(0.85_0.13_80/0.2),transparent_60%)]'
       />
-    )}
-    <div
-      aria-hidden
-      className='absolute inset-0 -z-10 bg-[radial-gradient(120%_70%_at_50%_110%,oklch(0.85_0.13_80/0.22),transparent_60%)]'
-    />
-    <Souls />
-    <div className='absolute inset-2.5 rounded-[3px] border border-[oklch(0.85_0.09_85/0.28)]' />
-    <div className='relative'>
-      <LaneProgress count={count} index={index} />
-      {objective && (
-        <p className='ritual-rise mt-3.5 px-7 font-semibold text-[10px] text-primary uppercase tracking-[0.4em]'>
+      <div
+        aria-hidden
+        className='pointer-events-none absolute inset-0 z-10 opacity-[0.12] mix-blend-overlay'
+        style={{ backgroundImage: GRAIN }}
+      />
+      <Souls />
+      <Corners />
+      <div className='relative z-20 flex items-center gap-6 px-12 pt-7'>
+        <p className='ritual-rise w-40 shrink-0 font-semibold text-[10px] text-primary uppercase tracking-[0.4em]'>
           {objective}
         </p>
-      )}
+        <LaneProgress count={count} index={index} />
+      </div>
+      <div
+        className={cn(
+          "relative z-20 flex min-h-0 flex-1 flex-col px-12 pt-5 pb-12",
+          split && "w-[52%]",
+        )}>
+        {children}
+      </div>
     </div>
-    <div className='relative flex min-h-0 flex-1 flex-col px-7 pt-3 pb-9'>
-      {children}
-    </div>
-  </div>
-);
+  );
+};

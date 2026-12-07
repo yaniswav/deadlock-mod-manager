@@ -2,10 +2,10 @@ import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { toCanvas } from "html-to-image";
 import { createViewerRecorder } from "@/components/foundry/viewer-capture";
 
-/** Pages are laid out at this size and exported three times larger: 1080x1920. */
-export const PAGE_WIDTH = 360;
-export const PAGE_HEIGHT = 640;
-const EXPORT_RATIO = 3;
+/** Pages are laid out at this size and exported twice as large: 1920x1080. */
+export const PAGE_WIDTH = 960;
+export const PAGE_HEIGHT = 540;
+const EXPORT_RATIO = 2;
 
 const VIDEO_PAGE_MS = 3200;
 const VIDEO_FADE_MS = 450;
