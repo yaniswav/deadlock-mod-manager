@@ -8,20 +8,21 @@ import {
 } from "@deadlock-mods/ui/components/alert-dialog";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { useState } from "react";
+import { exit } from "@tauri-apps/plugin-process";
 import { useTranslation } from "react-i18next";
 
 const OFFICIAL_SITE = "https://deadlockmods.app";
 // Only the Squads test build sets its own issue tracker.
 const isTestBuild = Boolean(import.meta.env.VITE_ISSUES_REPO);
 
-/** Tells every start of the Squads test build to move back to the official app. */
+/** Blocks every start of the Squads test build until the user moves back to the official app. */
 export const TestBuildEndedDialog = () => {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(isTestBuild);
   return (
-    <AlertDialog onOpenChange={setOpen} open={open}>
-      <AlertDialogContent className='sm:max-w-xl'>
+    <AlertDialog open={isTestBuild}>
+      <AlertDialogContent
+        className='sm:max-w-xl'
+        onEscapeKeyDown={(event) => event.preventDefault()}>
         <AlertDialogHeader>
           <AlertDialogTitle className='text-2xl'>
             {t("testBuildEnded.title")}
@@ -33,8 +34,8 @@ export const TestBuildEndedDialog = () => {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <Button onClick={() => setOpen(false)} variant='outline'>
-            {t("testBuildEnded.later")}
+          <Button onClick={() => void exit(0)} variant='outline'>
+            {t("testBuildEnded.quit")}
           </Button>
           <Button onClick={() => void openUrl(OFFICIAL_SITE)}>
             {t("testBuildEnded.getOfficial")}
