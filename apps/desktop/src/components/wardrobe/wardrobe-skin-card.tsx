@@ -17,6 +17,7 @@ import type {
   WardrobeSkin,
 } from "@/lib/squads/wardrobe";
 import { cn } from "@/lib/utils";
+import { SkinLookPreview } from "./skin-look-preview";
 
 const MEDIA = "h-40";
 
@@ -112,17 +113,23 @@ export const WardrobeSkinCard = ({
     badge: <CardBadge card={card} mode={mode} timing={timing} />,
     mediaClassName: MEDIA,
   };
-  return mod ? (
-    <OwnSkinCard
-      {...state}
-      availability={card.availability}
-      gameClosed={mode === "now"}
-      mod={mod}
-      onVersionChosen={onVersionChosen}
-      unavailable={card.unavailable}
-    />
-  ) : (
-    <DefaultSkinCard {...state} hero={hero} />
+  return (
+    <SkinLookPreview hero={hero} side='left' skin={mod}>
+      <div>
+        {mod ? (
+          <OwnSkinCard
+            {...state}
+            availability={card.availability}
+            gameClosed={mode === "now"}
+            mod={mod}
+            onVersionChosen={onVersionChosen}
+            unavailable={card.unavailable}
+          />
+        ) : (
+          <DefaultSkinCard {...state} hero={hero} />
+        )}
+      </div>
+    </SkinLookPreview>
   );
 };
 

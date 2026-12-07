@@ -6,7 +6,8 @@ import {
 import { type ReactNode, type SyntheticEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PreviewSurface } from "@/components/skins/skin-preview-panel";
-import { WardrobeLookImage } from "@/components/wardrobe/wardrobe-look-image";
+import { WardrobeLookImage } from "./wardrobe-look-image";
+import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
 import { useSkinModelPreview } from "@/hooks/use-skin-model-preview";
 import type { WardrobeSkin } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
@@ -15,16 +16,17 @@ import { cn } from "@/lib/utils";
 // The card renders inside the hero's tier menu trigger, so React would hand its presses and keys to that menu too.
 const keepInside = (event: SyntheticEvent) => event.stopPropagation();
 
-type MainHeroLookPreviewProps = {
+type SkinLookPreviewProps = {
   hero: string;
   skin: WardrobeSkin | null;
+  side?: "left" | "right";
   children: ReactNode;
 };
 
 const ModelPreview = ({
   hero,
   skin,
-}: Omit<MainHeroLookPreviewProps, "children">) => {
+}: Omit<SkinLookPreviewProps, "children">) => {
   const { t } = useTranslation();
   const mod = usePersistedStore(
     (state) =>
@@ -42,13 +44,17 @@ const ModelPreview = ({
 };
 
 /** A larger look at the shared skin: the 3D model when the Foundry preview is on, else its picture. */
-export const MainHeroLookPreview = ({
+export const SkinLookPreview = ({
   hero,
   skin,
+  side = "right",
   children,
-}: MainHeroLookPreviewProps) => {
+}: SkinLookPreviewProps) => {
   const { t } = useTranslation();
-  const show3d = usePersistedStore((state) => state.foundry3dPreviewEnabled);
+  const { shouldBlur } = useNSFWBlur(skin);
+  // A blurred skin stays behind its blur: the model would show it uncovered.
+  const show3d =
+    usePersistedStore((state) => state.foundry3dPreviewEnabled) && !shouldBlur;
   const [open, setOpen] = useState(false);
   // A press inside pins the preview: its menus open outside the card, where hover would close it.
   const [pinned, setPinned] = useState(false);
@@ -83,7 +89,7 @@ export const MainHeroLookPreview = ({
           setPinned(true);
         }}
         onPointerDownOutside={close}
-        side='right'>
+        side={side}>
         <div
           className={cn(
             "relative flex items-center justify-center overflow-hidden bg-gradient-to-b from-muted/40 to-background",
