@@ -1,4 +1,5 @@
 import { Check, Clock } from "@deadlock-mods/ui/icons";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { NSFWBlur } from "@/components/mod-browsing/nsfw-blur";
 import { DefaultSkinCard } from "@/components/skins/default-skin-card";
@@ -17,7 +18,6 @@ import type {
   WardrobeSkin,
 } from "@/lib/squads/wardrobe";
 import { cn } from "@/lib/utils";
-import { SkinLookPreview } from "./skin-look-preview";
 
 const MEDIA = "h-40";
 
@@ -88,6 +88,8 @@ interface WardrobeSkinCardProps {
   onVersionChosen: () => void;
   /** When the pending pick will show. */
   timing: PickTiming;
+  /** The pointer rested on the card: the stage shows its look. */
+  onPreview: () => void;
 }
 
 type CardProps = SkinCardState & SkinCardLook & { onWear: () => void };
@@ -101,7 +103,11 @@ export const WardrobeSkinCard = ({
   onPick,
   onVersionChosen,
   timing,
+  onPreview,
 }: WardrobeSkinCardProps) => {
+  // Passing over a card on the way to the stage should not swap what it shows.
+  const dwell = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(dwell.current), []);
   const state: CardProps = {
     mode: "wear",
     isEquipped: card.selected,
@@ -114,22 +120,24 @@ export const WardrobeSkinCard = ({
     mediaClassName: MEDIA,
   };
   return (
-    <SkinLookPreview hero={hero} side='left' skin={mod}>
-      <div>
-        {mod ? (
-          <OwnSkinCard
-            {...state}
-            availability={card.availability}
-            gameClosed={mode === "now"}
-            mod={mod}
-            onVersionChosen={onVersionChosen}
-            unavailable={card.unavailable}
-          />
-        ) : (
-          <DefaultSkinCard {...state} hero={hero} />
-        )}
-      </div>
-    </SkinLookPreview>
+    <div
+      onPointerEnter={() => {
+        dwell.current = window.setTimeout(onPreview, 350);
+      }}
+      onPointerLeave={() => window.clearTimeout(dwell.current)}>
+      {mod ? (
+        <OwnSkinCard
+          {...state}
+          availability={card.availability}
+          gameClosed={mode === "now"}
+          mod={mod}
+          onVersionChosen={onVersionChosen}
+          unavailable={card.unavailable}
+        />
+      ) : (
+        <DefaultSkinCard {...state} hero={hero} />
+      )}
+    </div>
   );
 };
 

@@ -23,10 +23,14 @@ type SkinLookPreviewProps = {
   children: ReactNode;
 };
 
-const ModelPreview = ({
+/** The skin's 3D model, or the hero's default model when `skin` is null. */
+export const SkinModelPreview = ({
   hero,
   skin,
-}: Omit<SkinLookPreviewProps, "children">) => {
+}: {
+  hero: string;
+  skin: WardrobeSkin | null;
+}) => {
   const { t } = useTranslation();
   const mod = usePersistedStore(
     (state) =>
@@ -96,7 +100,7 @@ export const SkinLookPreview = ({
             show3d ? "h-[560px]" : "h-96",
           )}>
           {show3d ? (
-            <ModelPreview hero={hero} skin={skin} />
+            <SkinModelPreview hero={hero} skin={skin} />
           ) : (
             <WardrobeLookImage defaultArt='card' hero={hero} mod={skin} />
           )}

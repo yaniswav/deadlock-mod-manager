@@ -21,6 +21,7 @@ import {
   pendingPickTiming,
   pickWaitsForClose,
   type WardrobeMode,
+  type WardrobeSkin,
   wardrobeHeroState,
 } from "@/lib/squads/wardrobe";
 import { wardrobeAudience } from "@/lib/squads/wardrobe-audience";
@@ -43,6 +44,10 @@ import { WardrobeStage } from "./wardrobe-stage";
 export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [previewed, setPreviewed] = useState<{
+    hero: string;
+    skin: WardrobeSkin | null;
+  } | null>(null);
   const {
     profileId,
     groups,
@@ -197,12 +202,15 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
           timing={timing}
           wearingNow={wearingNow}
         />
-        <div className='flex flex-col gap-6 md:flex-row md:items-start'>
+        <div
+          className='flex flex-col gap-6 md:flex-row md:items-start'
+          onPointerLeave={() => setPreviewed(null)}>
           <WardrobeStage
             caption={
               <WardrobeAudienceCaption audience={audience} hero={hero} />
             }
             hero={hero}
+            previewed={previewed?.hero === hero ? previewed : null}
             selected={selected}
           />
           <div className='grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3'>
@@ -240,25 +248,28 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
                         Number(a.remoteId === null) -
                         Number(b.remoteId === null),
                     )
-                    .map((card) => (
-                      <WardrobeSkinCard
-                        busy={mode === "now" && pick.isPending}
-                        card={card}
-                        hero={hero}
-                        key={card.remoteId ?? "default"}
-                        mode={mode}
-                        mod={
-                          card.remoteId === null
-                            ? null
-                            : (modById.get(card.remoteId) ?? null)
-                        }
-                        onPick={() =>
-                          pick.mutate({ hero, remoteId: card.remoteId, mode })
-                        }
-                        onVersionChosen={() => sources.refetch()}
-                        timing={timing}
-                      />
-                    ))}
+                    .map((card) => {
+                      const mod =
+                        card.remoteId === null
+                          ? null
+                          : (modById.get(card.remoteId) ?? null);
+                      return (
+                        <WardrobeSkinCard
+                          busy={mode === "now" && pick.isPending}
+                          card={card}
+                          hero={hero}
+                          key={card.remoteId ?? "default"}
+                          mode={mode}
+                          mod={mod}
+                          onPick={() =>
+                            pick.mutate({ hero, remoteId: card.remoteId, mode })
+                          }
+                          onPreview={() => setPreviewed({ hero, skin: mod })}
+                          onVersionChosen={() => sources.refetch()}
+                          timing={timing}
+                        />
+                      );
+                    })}
                 {!hasVisibleSkin && (
                   <WardrobeNotice
                     action={

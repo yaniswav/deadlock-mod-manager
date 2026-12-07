@@ -5464,7 +5464,8 @@
     "fromHideout": "Back in the hideout",
     "fromClose": "After you close the game",
     "fromLater": "Next",
-    "tierHint": "Right-click a hero to add it to your main heroes or set its priority"
+    "tierHint": "Right-click a hero to add it to your main heroes or set its priority",
+    "previewing": "Previewing"
   },
   "settings": {
     "searchPlaceholder": "Search settings",
