@@ -1,3 +1,4 @@
+import type { ViewerStage } from "@/components/foundry/foundry-model-viewer";
 import {
   HoverCard,
   HoverCardContent,
@@ -27,9 +28,13 @@ type SkinLookPreviewProps = {
 export const SkinModelPreview = ({
   hero,
   skin,
+  stage,
+  onReadyChange,
 }: {
   hero: string;
   skin: WardrobeSkin | null;
+  stage?: ViewerStage;
+  onReadyChange?: (ready: boolean) => void;
 }) => {
   const { t } = useTranslation();
   const mod = usePersistedStore(
@@ -42,7 +47,9 @@ export const SkinModelPreview = ({
     <PreviewSurface
       hero={hero}
       label={skin?.name ?? t("skins.preview.defaultLabel", { hero })}
+      onReadyChange={onReadyChange}
       preview={preview}
+      stage={stage}
     />
   );
 };

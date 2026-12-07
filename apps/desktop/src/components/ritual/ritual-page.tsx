@@ -7,7 +7,7 @@ import { type RitualVars, Souls } from "./ritual-motion";
  * Each stretch of the lane has its own ground: warm ink, the Hidden King's
  * amber, the Archmother's sapphire, and oxblood for the fights.
  */
-const RITUAL_TONES = {
+export const RITUAL_TONES = {
   opening: "oklch(0.16 0.014 60)",
   guardian: "oklch(0.22 0.05 250)",
   walker: "oklch(0.2 0.07 25)",

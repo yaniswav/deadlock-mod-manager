@@ -2203,13 +2203,111 @@
     both;
 }
 
+@keyframes ritual-converge {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--from-x), var(--from-y), 0) scale(1.2);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.3);
+  }
+}
+
+@keyframes ritual-smoke {
+  0% {
+    opacity: 0;
+    transform: translate3d(-4%, 3%, 0) scale(1.1);
+  }
+  30% {
+    opacity: var(--o, 0.7);
+  }
+  100% {
+    opacity: var(--o, 0.7);
+    transform: translate3d(4%, -3%, 0) scale(1);
+  }
+}
+
+@keyframes ritual-flash {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ritual-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.35) rotate(-2deg);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes ritual-orb {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+.ritual-converge {
+  animation: ritual-converge 1300ms cubic-bezier(0.55, 0, 0.45, 1) var(--d, 0ms)
+    both;
+}
+
+.ritual-smoke {
+  animation: ritual-smoke 7s cubic-bezier(0.25, 1, 0.5, 1) var(--d, 0ms) both;
+}
+
+.ritual-flash {
+  animation: ritual-flash 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ritual-stamp {
+  animation: ritual-stamp 550ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms)
+    both;
+}
+
+.ritual-orb {
+  offset-rotate: 0deg;
+  animation: ritual-orb var(--flight, 900ms) cubic-bezier(0.45, 0, 0.2, 1)
+    var(--d, 0ms) both;
+}
+
 /* Exported pages are pictures of the finished page. */
 .ritual-static *,
 .ritual-static *::before {
   animation: none !important;
 }
 
-.ritual-static .ritual-soul {
+.ritual-static .ritual-soul,
+.ritual-static .ritual-converge,
+.ritual-static .ritual-orb,
+.ritual-static .ritual-flash,
+.ritual-static .ritual-smoke {
   display: none;
 }
 
@@ -2223,7 +2321,14 @@
   .ritual-rise {
     animation: ritual-rise 200ms linear var(--d, 0ms) both;
   }
-  .ritual-soul {
+  .ritual-soul,
+  .ritual-converge,
+  .ritual-orb,
+  .ritual-flash {
     display: none;
+  }
+  .ritual-smoke,
+  .ritual-stamp {
+    animation: none;
   }
 }

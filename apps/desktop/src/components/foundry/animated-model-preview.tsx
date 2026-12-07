@@ -1,3 +1,4 @@
+import { cn } from "@deadlock-mods/ui/lib/utils";
 import { Button } from "@deadlock-mods/ui/components/button";
 import {
   ArrowUUpLeftIcon,
@@ -27,6 +28,7 @@ import {
   FoundryModelViewer,
   type FoundryPreviewTint,
   type FoundryTextureRefresh,
+  type ViewerStage,
 } from "./foundry-model-viewer";
 import { ViewerAnimationPicker } from "./viewer-animation-picker";
 import { ViewerParticlePicker } from "./viewer-particle-picker";
@@ -59,6 +61,8 @@ interface Props {
   readTexture?: (path: string, opaque: boolean) => Promise<string>;
   onReadyChange?: (ready: boolean) => void;
   onHeroCapture?: (capture: (() => Promise<Blob | null>) | null) => void;
+  /** Only the turning model: no transport, ability bar or diagnostics. */
+  stage?: ViewerStage;
 }
 
 const REST_POSE = "rest";
@@ -84,6 +88,7 @@ export const AnimatedModelPreview = ({
   readTexture,
   onReadyChange,
   onHeroCapture,
+  stage,
 }: Props) => {
   const { t } = useTranslation();
   const fullscreenRef = useRef<HTMLDivElement>(null);
@@ -225,7 +230,10 @@ export const AnimatedModelPreview = ({
   return (
     <div
       ref={fullscreenRef}
-      className='flex h-full min-h-0 w-full flex-col overflow-hidden rounded-lg border bg-background'>
+      className={cn(
+        "flex h-full min-h-0 w-full flex-col overflow-hidden",
+        !stage && "rounded-lg border bg-background",
+      )}>
       <div className='relative min-h-0 flex-1'>
         <FoundryModelViewer
           fullscreenTarget={fullscreenRef}
@@ -255,6 +263,7 @@ export const AnimatedModelPreview = ({
           readTexture={readTexture}
           onReadyChange={onReadyChange}
           onHeroCapture={onHeroCapture}
+          stage={stage}
           effects={effects}
           timeRef={timeRef}
           playback={{
@@ -277,18 +286,22 @@ export const AnimatedModelPreview = ({
                 ]
               : []
           }>
-          <PreviewDiagnostics
-            model={stockVisible && stock.model.data ? stock.model.data : model}
-            animationFailed={animation.isError || choices.isError}
-            effectsLimited={
-              !!effectsNote ||
-              cloth.isError ||
-              (stockVisible &&
-                (stock.cloth.isError || particleEffects.length > 0))
-            }
-            effectDiagnostics={pickerProps.diagnostics}
-          />
-          {hasAbilityBar && (
+          {!stage && (
+            <PreviewDiagnostics
+              model={
+                stockVisible && stock.model.data ? stock.model.data : model
+              }
+              animationFailed={animation.isError || choices.isError}
+              effectsLimited={
+                !!effectsNote ||
+                cloth.isError ||
+                (stockVisible &&
+                  (stock.cloth.isError || particleEffects.length > 0))
+              }
+              effectDiagnostics={pickerProps.diagnostics}
+            />
+          )}
+          {hasAbilityBar && !stage && (
             <AbilityBar
               slots={slots}
               activeId={action?.id}
@@ -301,122 +314,130 @@ export const AnimatedModelPreview = ({
           )}
         </FoundryModelViewer>
       </div>
-      <div className='@container/transport shrink-0 space-y-2 border-t bg-muted/30 px-3 py-2'>
-        <div className='flex flex-wrap items-center gap-2'>
-          {comparisonAvailable !== undefined && (
+      {!stage && (
+        <div className='@container/transport shrink-0 space-y-2 border-t bg-muted/30 px-3 py-2'>
+          <div className='flex flex-wrap items-center gap-2'>
+            {comparisonAvailable !== undefined && (
+              <Button
+                size='sm'
+                variant={stockVisible ? "secondary" : "outline"}
+                className='h-8 shrink-0 text-xs'
+                aria-pressed={stockVisible}
+                disabled={!comparisonAvailable}
+                title={t(
+                  comparisonAvailable
+                    ? "modPreview.compareHint"
+                    : "modPreview.noStock",
+                )}
+                onClick={() => {
+                  setComparisonRequested(true);
+                  setShowStock(!showStock);
+                }}>
+                {t(
+                  comparisonBusy && showStock
+                    ? "modPreview.loadingStock"
+                    : stockVisible
+                      ? "modPreview.showMod"
+                      : "modPreview.showStock",
+                )}
+              </Button>
+            )}
             <Button
-              size='sm'
-              variant={stockVisible ? "secondary" : "outline"}
-              className='h-8 shrink-0 text-xs'
-              aria-pressed={stockVisible}
-              disabled={!comparisonAvailable}
-              title={t(
-                comparisonAvailable
-                  ? "modPreview.compareHint"
-                  : "modPreview.noStock",
+              size='icon'
+              variant={playing ? "default" : "secondary"}
+              className='size-8 shrink-0'
+              disabled={!modelAssetQuery.enabled}
+              aria-label={t(
+                playing ? "modelPreview.pause" : "modelPreview.play",
               )}
-              onClick={() => {
-                setComparisonRequested(true);
-                setShowStock(!showStock);
-              }}>
-              {t(
-                comparisonBusy && showStock
-                  ? "modPreview.loadingStock"
-                  : stockVisible
-                    ? "modPreview.showMod"
-                    : "modPreview.showStock",
+              onClick={() => setPlaying(!playing)}>
+              {playing ? (
+                <PauseIcon weight='fill' />
+              ) : (
+                <PlayIcon weight='fill' />
               )}
             </Button>
-          )}
-          <Button
-            size='icon'
-            variant={playing ? "default" : "secondary"}
-            className='size-8 shrink-0'
-            disabled={!modelAssetQuery.enabled}
-            aria-label={t(playing ? "modelPreview.pause" : "modelPreview.play")}
-            onClick={() => setPlaying(!playing)}>
-            {playing ? <PauseIcon weight='fill' /> : <PlayIcon weight='fill' />}
-          </Button>
-          <Button
-            size='icon'
-            variant='ghost'
-            className='hidden size-8 shrink-0 @[44rem]/transport:inline-flex'
-            disabled={!modelAssetQuery.enabled}
-            aria-label={t("modelPreview.restart")}
-            title={t("modelPreview.restart")}
-            onClick={restart}>
-            <SkipBackIcon />
-          </Button>
-          <ViewerAnimationPicker
-            actions={actions}
-            selected={action}
-            onSelect={select}
-          />
-          <Button
-            size='sm'
-            variant='ghost'
-            className='hidden h-8 shrink-0 gap-1.5 px-2 text-muted-foreground text-xs hover:text-foreground @[44rem]/transport:inline-flex'
-            disabled={
-              action?.id === "idle" ||
-              !actions.some((candidate) => candidate.id === "idle")
-            }
-            aria-label={t("modelPreview.returnToIdle")}
-            title={t("modelPreview.returnToIdle")}
-            onClick={() => select("idle")}>
-            <ArrowUUpLeftIcon />
-            {t("modelPreview.actions.idle")}
-          </Button>
-          <Timeline
-            animation={current}
-            timeRef={timeRef}
-            onSeek={seekTo}
-            className='min-w-40 flex-1 basis-40 px-1'
-          />
-          {cloth.data && (
-            <EffectToggle
-              icon={WindIcon}
-              label={t("modelPreview.cloth")}
-              on={clothOn}
-              onChange={setClothOn}
+            <Button
+              size='icon'
+              variant='ghost'
+              className='hidden size-8 shrink-0 @[44rem]/transport:inline-flex'
+              disabled={!modelAssetQuery.enabled}
+              aria-label={t("modelPreview.restart")}
+              title={t("modelPreview.restart")}
+              onClick={restart}>
+              <SkipBackIcon />
+            </Button>
+            <ViewerAnimationPicker
+              actions={actions}
+              selected={action}
+              onSelect={select}
             />
-          )}
-          <ViewerParticlePicker {...pickerProps} />
-          <div className='hidden @[40rem]/transport:block'>
-            <SpeedPicker speed={speed} onChange={setSpeed} />
+            <Button
+              size='sm'
+              variant='ghost'
+              className='hidden h-8 shrink-0 gap-1.5 px-2 text-muted-foreground text-xs hover:text-foreground @[44rem]/transport:inline-flex'
+              disabled={
+                action?.id === "idle" ||
+                !actions.some((candidate) => candidate.id === "idle")
+              }
+              aria-label={t("modelPreview.returnToIdle")}
+              title={t("modelPreview.returnToIdle")}
+              onClick={() => select("idle")}>
+              <ArrowUUpLeftIcon />
+              {t("modelPreview.actions.idle")}
+            </Button>
+            <Timeline
+              animation={current}
+              timeRef={timeRef}
+              onSeek={seekTo}
+              className='min-w-40 flex-1 basis-40 px-1'
+            />
+            {cloth.data && (
+              <EffectToggle
+                icon={WindIcon}
+                label={t("modelPreview.cloth")}
+                on={clothOn}
+                onChange={setClothOn}
+              />
+            )}
+            <ViewerParticlePicker {...pickerProps} />
+            <div className='hidden @[40rem]/transport:block'>
+              <SpeedPicker speed={speed} onChange={setSpeed} />
+            </div>
           </div>
-        </div>
-        {comparisonFailed && (
-          <p role='status' className='text-muted-foreground text-xs'>
-            {t("modPreview.comparisonFailed")}{" "}
-            <button
-              type='button'
-              className='underline'
-              onClick={() => {
-                void stock.model.refetch();
-                if (action) void stock.animation.refetch();
-              }}>
-              {t("skins.preview.retry")}
-            </button>
-          </p>
-        )}
-        {status && (
-          <p className='text-muted-foreground text-xs' role='status'>
-            {status}
-            {(animation.isError || choices.isError) && (
+          {comparisonFailed && (
+            <p role='status' className='text-muted-foreground text-xs'>
+              {t("modPreview.comparisonFailed")}{" "}
               <button
                 type='button'
-                className='ml-2 underline'
-                onClick={() =>
-                  void (animation.isError
-                    ? animation.refetch()
-                    : choices.refetch())
-                }>
+                className='underline'
+                onClick={() => {
+                  void stock.model.refetch();
+                  if (action) void stock.animation.refetch();
+                }}>
                 {t("skins.preview.retry")}
               </button>
-            )}
-          </p>
-        )}
-      </div>
+            </p>
+          )}
+          {status && (
+            <p className='text-muted-foreground text-xs' role='status'>
+              {status}
+              {(animation.isError || choices.isError) && (
+                <button
+                  type='button'
+                  className='ml-2 underline'
+                  onClick={() =>
+                    void (animation.isError
+                      ? animation.refetch()
+                      : choices.refetch())
+                  }>
+                  {t("skins.preview.retry")}
+                </button>
+              )}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 };

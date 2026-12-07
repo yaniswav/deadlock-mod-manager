@@ -142,6 +142,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
 
   const renderStoryPage = (entry: StoryPage, at: number, active: boolean) => (
     <RitualPage
+      art={entry.art?.(active)}
       backdrop={entry.backdrop}
       count={pages.length}
       index={at}

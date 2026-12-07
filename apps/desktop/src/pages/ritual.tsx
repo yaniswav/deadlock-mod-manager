@@ -17,8 +17,6 @@ import {
 import type { RitualStory } from "@/lib/ritual/story";
 import { usePersistedStore } from "@/lib/store";
 
-const SHOWCASE_HEROES = 6;
-
 const yearStart = () =>
   new Date(new Date().getFullYear(), 0, 1).getTime() / 1000;
 
@@ -31,7 +29,6 @@ const Ritual = () => {
   const localMods = usePersistedStore((state) => state.localMods);
   const hideNSFW = usePersistedStore((state) => state.nsfwSettings.hideNSFW);
   const hiddenHeroMods = usePersistedStore((state) => state.hiddenHeroMods);
-  const mainHeroes = usePersistedStore((state) => state.mainHeroes);
   const rankAssets = useRankAssets().data?.data;
   const ritual = useMemo(
     () => ritualMatches(stats.allMatches, yearStart()),
@@ -78,12 +75,6 @@ const Ritual = () => {
     to: day(ritual.to),
     year: new Date(ritual.to * 1000).getFullYear(),
   });
-  const showcaseHeroes =
-    mainHeroes.length > 0
-      ? mainHeroes
-      : ritual.heroes.flatMap(
-          ({ heroId }) => heroesById.get(heroId)?.name ?? [],
-        );
   const story: RitualStory = {
     ritual,
     moments,
@@ -91,10 +82,6 @@ const Ritual = () => {
     period,
     heroesById,
     rankAssets: rankAssets ?? [],
-    showcase: showcaseHeroes.slice(0, SHOWCASE_HEROES).map((hero) => ({
-      hero,
-      worn: arsenal.looks.find((look) => look.hero === hero)?.worn ?? null,
-    })),
   };
 
   return (

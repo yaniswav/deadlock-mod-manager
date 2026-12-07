@@ -11,6 +11,7 @@ import { ArrowClockwiseIcon, WarningIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatedModelPreview } from "@/components/foundry/animated-model-preview";
+import type { ViewerStage } from "@/components/foundry/foundry-model-viewer";
 import { ModelLoadingStage } from "@/components/foundry/model-loading-stage";
 import { CopyPreviewDetails } from "@/components/foundry/copy-preview-details";
 import {
@@ -105,14 +106,24 @@ interface PreviewSurfaceProps {
   hero: string | null;
   preview: ReturnType<typeof useSkinModelPreview>;
   label: string;
+  /** Only the turning model; loading and failure draw nothing, the caller shows its own. */
+  stage?: ViewerStage;
+  onReadyChange?: (ready: boolean) => void;
 }
 
 export const PreviewSurface = ({
   hero,
   preview,
   label,
+  stage,
+  onReadyChange,
 }: PreviewSurfaceProps) => {
   const { t } = useTranslation();
+  if (
+    stage &&
+    (preview.isPending || preview.isError || preview.data?.kind !== "model")
+  )
+    return null;
 
   // The empty stage stands in for the model so the panel never sits empty.
   if (preview.isPending) {
@@ -178,6 +189,8 @@ export const PreviewSurface = ({
       }
       comparisonRevision={preview.data.revision}
       comparisonAvailable={!!preview.data.stockFilePath}
+      stage={stage}
+      onReadyChange={onReadyChange}
     />
   );
 };

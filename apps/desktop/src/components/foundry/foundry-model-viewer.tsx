@@ -138,7 +138,26 @@ interface FoundryModelViewerProps {
   onReadyChange?: (ready: boolean) => void;
   /** Receives a still of the hero cropped to its outline, or null once gone. */
   onHeroCapture?: (capture: (() => Promise<Blob | null>) | null) => void;
+  /** Shows only the turning model on this colour: no tools, menus or loading scan. */
+  stage?: ViewerStage;
 }
+
+export interface ViewerStage {
+  /** A CSS colour the scene's background is painted with, to sit in a page. */
+  backdrop: string;
+}
+
+const stageBackground = (stage: ViewerStage | undefined) => {
+  if (!stage) return null;
+  const image = document.createElement("canvas");
+  image.width = 4;
+  image.height = 4;
+  const context = image.getContext("2d");
+  if (!context) return null;
+  context.fillStyle = stage.backdrop;
+  context.fillRect(0, 0, image.width, image.height);
+  return { name: "stage", image };
+};
 
 interface MaterialSnapshot {
   /** The paint shader's uniforms for this material. */
@@ -367,6 +386,7 @@ export const FoundryModelViewer = ({
   readTexture,
   onReadyChange,
   onHeroCapture,
+  stage,
 }: FoundryModelViewerProps) => {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -389,8 +409,10 @@ export const FoundryModelViewer = ({
   const [scanGone, setScanGone] = useState(false);
   const [failed, setFailed] = useState(false);
   const [materialDiagnostics, setMaterialDiagnostics] = useState<string[]>([]);
-  const [autoRotate, setAutoRotate] = useState(false);
-  const [background, setBackground] = useState<ViewerBackground | null>(null);
+  const [autoRotate, setAutoRotate] = useState(Boolean(stage));
+  const [background, setBackground] = useState<ViewerBackground | null>(() =>
+    stageBackground(stage),
+  );
   const [look, setLook] = useState<ViewerLook>(DEFAULT_LOOK);
   const [showGizmo, setShowGizmo] = useState(true);
   const [meshGroups, setMeshGroups] = useState<MeshGroupTable | null>(null);
@@ -1196,7 +1218,11 @@ export const FoundryModelViewer = ({
     pickable && hovered ? (partLabel?.(hovered) ?? null) : null;
 
   return (
-    <div className='@container relative h-full w-full overflow-hidden bg-background'>
+    <div
+      className={cn(
+        "@container relative h-full w-full overflow-hidden",
+        !stage && "bg-background",
+      )}>
       <div
         ref={containerRef}
         className={cn(
@@ -1211,47 +1237,53 @@ export const FoundryModelViewer = ({
         className={cn(
           overlaySurface,
           "absolute top-3 right-3 overflow-hidden rounded-full bg-background/40",
-          !showGizmo && "hidden",
+          (!showGizmo || stage) && "hidden",
         )}
         style={{ width: 84, height: 84 }}
       />
-      <div className='absolute top-3 left-3 flex items-start gap-1.5'>
-        <ViewerViewMenu
-          look={look}
-          onChange={setLook}
-          bodyGroups={
-            meshGroups && {
-              table: meshGroups,
-              chosen: bodyChoice,
-              onChange: (chosen) => {
-                setBodyChoice(chosen);
-                if (modelRef.current && meshGroups)
-                  applyMeshGroups(modelRef.current, meshGroups, chosen);
-                fitRef.current?.();
-              },
+      {!stage && (
+        <div className='absolute top-3 left-3 flex items-start gap-1.5'>
+          <ViewerViewMenu
+            look={look}
+            onChange={setLook}
+            bodyGroups={
+              meshGroups && {
+                table: meshGroups,
+                chosen: bodyChoice,
+                onChange: (chosen) => {
+                  setBodyChoice(chosen);
+                  if (modelRef.current && meshGroups)
+                    applyMeshGroups(modelRef.current, meshGroups, chosen);
+                  fitRef.current?.();
+                },
+              }
             }
-          }
-          overlays={[
-            ...overlays,
-            {
-              id: "gizmo",
-              label: t("modelPreview.axisGizmo"),
-              icon: CompassIcon,
-              checked: showGizmo,
-              onCheckedChange: setShowGizmo,
-            },
-          ]}
-        />
-        <ViewerBackgroundButton
-          background={background}
-          onBackgroundChange={setBackground}
-        />
-        <ViewerActivePasses look={look} />
-      </div>
-      <div className='absolute bottom-3 left-3 flex items-end gap-2'>
-        <ViewerWipBadge />
-        {!loading && <ViewerMaterialStatus diagnostics={materialDiagnostics} />}
-      </div>
+            overlays={[
+              ...overlays,
+              {
+                id: "gizmo",
+                label: t("modelPreview.axisGizmo"),
+                icon: CompassIcon,
+                checked: showGizmo,
+                onCheckedChange: setShowGizmo,
+              },
+            ]}
+          />
+          <ViewerBackgroundButton
+            background={background}
+            onBackgroundChange={setBackground}
+          />
+          <ViewerActivePasses look={look} />
+        </div>
+      )}
+      {!stage && (
+        <div className='absolute bottom-3 left-3 flex items-end gap-2'>
+          <ViewerWipBadge />
+          {!loading && (
+            <ViewerMaterialStatus diagnostics={materialDiagnostics} />
+          )}
+        </div>
+      )}
       {textureRefreshFailed && !loading && !failed && (
         <div
           className={cn(
@@ -1271,22 +1303,24 @@ export const FoundryModelViewer = ({
           </Button>
         </div>
       )}
-      <ViewerToolRail
-        belowGizmo={showGizmo}
-        autoRotate={autoRotate}
-        onAutoRotateChange={setAutoRotate}
-        onFit={() => fitRef.current?.()}
-        capture={() => captureRef.current?.() ?? Promise.resolve(null)}
-        record={() =>
-          recorderRef.current?.record() ??
-          Promise.reject(new RuntimeError("Viewer is loading"))
-        }
-        stopRecording={() => recorderRef.current?.stop()}
-        fullscreen={async () => {
-          if (document.fullscreenElement) await document.exitFullscreen();
-          else await fullscreenTarget.current?.requestFullscreen();
-        }}
-      />
+      {!stage && (
+        <ViewerToolRail
+          belowGizmo={showGizmo}
+          autoRotate={autoRotate}
+          onAutoRotateChange={setAutoRotate}
+          onFit={() => fitRef.current?.()}
+          capture={() => captureRef.current?.() ?? Promise.resolve(null)}
+          record={() =>
+            recorderRef.current?.record() ??
+            Promise.reject(new RuntimeError("Viewer is loading"))
+          }
+          stopRecording={() => recorderRef.current?.stop()}
+          fullscreen={async () => {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else await fullscreenTarget.current?.requestFullscreen();
+          }}
+        />
+      )}
       {!loading && !failed && children}
       {callouts && !loading && (
         <ViewerCallouts
@@ -1309,7 +1343,7 @@ export const FoundryModelViewer = ({
         </p>
       )}
 
-      {!scanGone && !failed && (
+      {!scanGone && !failed && !stage && (
         <div
           className={cn(
             "pointer-events-none absolute inset-0 transition-opacity duration-500 ease-out",

@@ -1,0 +1,172 @@
+import { useContext, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { SkinModelPreview } from "@/components/wardrobe/skin-look-preview";
+import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
+import { heroBackdrop, type RitualStory } from "@/lib/ritual/story";
+import { usePersistedStore } from "@/lib/store";
+import { cn } from "@/lib/utils";
+import { Reveal, RitualStatic, type RitualVars } from "../ritual-motion";
+
+/** When the smoke parts and the hero shows; the name lands with it. */
+const REVEAL_MS = 1800;
+
+// The souls that gather into the silhouette, from all around the stage.
+const GATHERING = Array.from({ length: 22 }, (_, orb) => {
+  const angle = (orb / 22) * Math.PI * 2;
+  const reach = 210 + ((orb * 41) % 90);
+  return {
+    x: Math.round(Math.cos(angle) * reach),
+    y: Math.round(Math.sin(angle) * reach),
+    delay: (orb * 47) % 700,
+  };
+});
+
+const SMOKE = [
+  { at: "35% 40%", o: 0.75, d: 0 },
+  { at: "65% 70%", o: 0.6, d: 150 },
+  { at: "50% 20%", o: 0.5, d: 300 },
+];
+
+/** The hero who won the player the most, when it is not the one they played most. */
+export const revealHero = (story: RitualStory) => {
+  const byWins = [...story.ritual.heroes].sort((a, b) => b.wins - a.wins)[0];
+  if (!byWins || byWins.wins === 0) return null;
+  return byWins;
+};
+
+const useRevealed = (frozen: boolean) => {
+  const [revealed, setRevealed] = useState(frozen);
+  useEffect(() => {
+    if (frozen) return;
+    const timer = window.setTimeout(() => setRevealed(true), REVEAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [frozen]);
+  return revealed;
+};
+
+/**
+ * The stage on the right: smoke, souls gathering into a black silhouette,
+ * a flash, then the hero as they are dressed now, turning in 3D when it can.
+ * Exports show the portrait, never an NSFW skin.
+ */
+export const RevealStage = ({
+  story,
+  active,
+  backdrop,
+}: {
+  story: RitualStory;
+  active: boolean;
+  backdrop: string;
+}) => {
+  const frozen = useContext(RitualStatic);
+  const revealed = useRevealed(frozen);
+  const [modelReady, setModelReady] = useState(false);
+  const enabled3d = usePersistedStore((state) => state.foundry3dPreviewEnabled);
+  const winner = revealHero(story);
+  const hero = winner && story.heroesById.get(winner.heroId);
+  const worn =
+    story.arsenal.looks.find((look) => look.hero === hero?.name)?.worn ?? null;
+  const { shouldBlur, nsfwSettings } = useNSFWBlur(worn);
+  if (!hero) return null;
+  const portrait = heroBackdrop(hero);
+  const show3d =
+    active &&
+    !frozen &&
+    enabled3d &&
+    !(shouldBlur && !nsfwSettings.disableBlur);
+
+  return (
+    <div className='absolute inset-0'>
+      {SMOKE.map((puff) => {
+        const style: RitualVars = {
+          "--o": String(puff.o),
+          "--d": `${puff.d}ms`,
+          background: `radial-gradient(45% 40% at ${puff.at}, oklch(0.75 0.02 240 / 0.45), transparent 70%)`,
+        };
+        return (
+          <div
+            className={cn(
+              "ritual-smoke absolute inset-0 transition-opacity duration-1000",
+              revealed && "!opacity-0",
+            )}
+            key={puff.at}
+            style={style}
+          />
+        );
+      })}
+      {portrait && (
+        <img
+          alt=''
+          className={cn(
+            "absolute inset-x-[12%] top-[6%] h-[94%] w-[76%] object-contain object-bottom transition-[filter,opacity] duration-700",
+            revealed ? "brightness-100" : "brightness-0",
+            modelReady && "opacity-0",
+          )}
+          src={portrait}
+        />
+      )}
+      {show3d && (
+        <div
+          className={cn(
+            "absolute inset-0 transition-opacity duration-700",
+            revealed && modelReady ? "opacity-100" : "opacity-0",
+          )}>
+          <SkinModelPreview
+            hero={hero.name}
+            onReadyChange={setModelReady}
+            skin={worn}
+            stage={{ backdrop }}
+          />
+        </div>
+      )}
+      <div className='pointer-events-none absolute top-1/2 left-[58%]'>
+        {GATHERING.map((orb) => {
+          const style: RitualVars = {
+            "--from-x": `${orb.x}px`,
+            "--from-y": `${orb.y}px`,
+            "--d": `${orb.delay}ms`,
+          };
+          return (
+            <span
+              className='ritual-converge absolute size-2 rounded-full bg-[oklch(0.95_0.08_205)] shadow-[0_0_10px_3px_oklch(0.85_0.12_205/0.7)]'
+              key={`${orb.x}:${orb.y}`}
+              style={style}
+            />
+          );
+        })}
+      </div>
+      {revealed && !frozen && (
+        <div className='ritual-flash pointer-events-none absolute inset-0 bg-[radial-gradient(50%_50%_at_58%_50%,oklch(0.95_0.06_85/0.9),transparent_70%)]' />
+      )}
+    </div>
+  );
+};
+
+/** Shrines: the hero who won the player the most, revealed out of the smoke. */
+export const PageReveal = ({ story }: { story: RitualStory }) => {
+  const { t } = useTranslation();
+  const winner = revealHero(story);
+  const hero = winner && story.heroesById.get(winner.heroId);
+  if (!winner || !hero) return null;
+  const stampStyle: RitualVars = { "--d": `${REVEAL_MS}ms` };
+  return (
+    <div className='flex flex-1 flex-col justify-end gap-5'>
+      <Reveal delay={200}>
+        <p className='text-[17px] leading-snug'>{t("ritual.reveal.kicker")}</p>
+      </Reveal>
+      <h2
+        className='ritual-stamp font-bold font-primary text-[84px] uppercase leading-[0.82]'
+        style={stampStyle}>
+        {hero.name}
+      </h2>
+      <Reveal delay={REVEAL_MS + 350}>
+        <p className='text-[15px] text-[oklch(0.85_0.03_85/0.8)]'>
+          {t("ritual.reveal.line", {
+            count: winner.wins,
+            rate: Math.round((winner.wins / winner.matches) * 100),
+          })}
+        </p>
+      </Reveal>
+    </div>
+  );
+};

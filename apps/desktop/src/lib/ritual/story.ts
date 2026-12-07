@@ -3,11 +3,6 @@ import type { RankAsset } from "@/lib/stats/api";
 import type { LocalMod } from "@/types/mods";
 import type { RitualArsenal, RitualMatches, RitualMoments } from "./ritual";
 
-interface ShowcaseLook {
-  hero: string;
-  worn: LocalMod | null;
-}
-
 /** Everything the story's pages show. */
 export interface RitualStory {
   ritual: RitualMatches;
@@ -16,7 +11,6 @@ export interface RitualStory {
   arsenal: RitualArsenal<LocalMod>;
   period: string;
   heroesById: Map<number, DeadlockHero>;
-  showcase: ShowcaseLook[];
 }
 
 /** How long a page stays before the story turns it on its own. */

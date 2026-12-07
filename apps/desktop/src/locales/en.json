@@ -1301,8 +1301,7 @@
     "souls": {
       "title": "Souls gathered",
       "total": "souls this year",
-      "perMatch": "souls a match, on average",
-      "line": "Every one of them taken from the lanes, the jungle or someone's pockets."
+      "perMatchLine": "About {{souls}} a match, every one taken from the lanes, the jungle or someone's pockets."
     },
     "hero": {
       "kicker": "{{share}}% of your matches went to",
@@ -1343,11 +1342,6 @@
       "label": "wins in a row",
       "line": "Your longest run without a loss."
     },
-    "showcase": {
-      "title": "The showcase",
-      "turn": "Turn it in 3D",
-      "picture": "Back to the picture"
-    },
     "rank": {
       "climbed": "You climbed",
       "held": "You held the line",
@@ -1375,7 +1369,12 @@
       "savedVideo": "Video saved.",
       "saveFailed": "Could not save the file."
     },
-    "hubLine": "Your Deadlock year, told page by page."
+    "hubLine": "Your Deadlock year, told page by page.",
+    "reveal": {
+      "kicker": "The hero who answered you most",
+      "line_one": "{{count}} win together, {{rate}}% of your matches with them",
+      "line_other": "{{count}} wins together, {{rate}}% of your matches with them"
+    }
   },
   "hub": {
     "views": {

@@ -8,12 +8,13 @@ import { PageIntro } from "./pages/page-intro";
 import { PageLook } from "./pages/page-look";
 import { PageKills, PagePush } from "./pages/page-push";
 import { PageRank } from "./pages/page-rank";
-import { PageShowcase } from "./pages/page-showcase";
+import { PageReveal, RevealStage, revealHero } from "./pages/page-reveal";
 import { PageSouls } from "./pages/page-souls";
 import { PageStreak } from "./pages/page-streak";
 import { PageTally } from "./pages/page-tally";
 import { PageWeek } from "./pages/page-week";
-import type { RitualTone } from "./ritual-page";
+import { RITUAL_TONES, type RitualTone } from "./ritual-page";
+import { SoulUrn } from "./soul-urn";
 
 export interface StoryPage {
   id: string;
@@ -21,6 +22,8 @@ export interface StoryPage {
   /** The i18n key of the lane objective, or null for the opening. */
   objective: string | null;
   backdrop?: string;
+  /** Drawn in the art's place, mounted only while the page shows unless exported. */
+  art?: (active: boolean) => ReactNode;
   /** Pages the player works with stop the story from turning on its own. */
   interactive?: boolean;
   render: (active: boolean) => ReactNode;
@@ -60,6 +63,7 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
       id: "souls",
       tone: "walker",
       objective: "ritual.objectives.walker",
+      art: () => <SoulUrn />,
       render: () => <PageSouls story={story} />,
     },
     {
@@ -116,12 +120,18 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
       objective: "ritual.objectives.shrines",
       render: () => <PageStreak story={story} />,
     },
-    story.showcase.length > 0 && {
-      id: "showcase",
+    revealHero(story) && {
+      id: "reveal",
       tone: "shrines",
       objective: "ritual.objectives.shrines",
-      interactive: true,
-      render: (active) => <PageShowcase active={active} story={story} />,
+      art: (active) => (
+        <RevealStage
+          active={active}
+          backdrop={RITUAL_TONES.shrines}
+          story={story}
+        />
+      ),
+      render: () => <PageReveal story={story} />,
     },
     moments.rank && {
       id: "rank",
