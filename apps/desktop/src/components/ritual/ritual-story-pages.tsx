@@ -3,19 +3,20 @@ import type { DeadlockHero } from "@/lib/deadlock-api";
 import type { RitualStory } from "@/lib/ritual/story";
 import { HeroArrival } from "./hero-arrival";
 import { MapArt, RecordArt } from "./match-art";
-import { PageArsenal } from "./pages/page-arsenal";
-import { PageDay } from "./pages/page-day";
+import { ArsenalLedger, PageArsenal } from "./pages/page-arsenal";
+import { DayArt, PageDay } from "./pages/page-day";
 import { PageHero } from "./pages/page-hero";
-import { PageHeroes } from "./pages/page-heroes";
-import { PageIntro } from "./pages/page-intro";
+import { HeroesArt, PageHeroes } from "./pages/page-heroes";
+import { IntroSeal, PageIntro } from "./pages/page-intro";
 import { PageLook } from "./pages/page-look";
 import { PageKills, PagePush } from "./pages/page-push";
-import { PageRank } from "./pages/page-rank";
+import { PageRank, RankArt } from "./pages/page-rank";
 import { PageReveal, RevealStage, revealHero } from "./pages/page-reveal";
 import { PageSouls } from "./pages/page-souls";
-import { PageStreak } from "./pages/page-streak";
+import { PageStreak, StreakArt } from "./pages/page-streak";
+import { PageTicket } from "./pages/page-ticket";
 import { PageToken, TokenArt } from "./pages/page-token";
-import { PageWeek } from "./pages/page-week";
+import { PageWeek, WeekArt } from "./pages/page-week";
 import type { RitualTone } from "./ritual-page";
 import { SoulUrn } from "./soul-urn";
 
@@ -48,12 +49,14 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
       id: "intro",
       tone: "opening",
       objective: null,
+      art: () => <IntroSeal story={story} />,
       render: () => <PageIntro story={story} />,
     },
     story.arsenal.looks.length > 0 && {
       id: "arsenal",
       tone: "guardian",
       objective: "ritual.objectives.guardian",
+      art: () => <ArsenalLedger story={story} />,
       render: () => <PageArsenal story={story} />,
     },
     story.arsenal.looks.length > 0 && {
@@ -76,8 +79,6 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
       ...(main && {
         hero: main,
         fullBleed: true,
-        // The model takes a few seconds to load; the page waits for it to land.
-        durationMs: 11_000,
         art: (active: boolean) => (
           <HeroArrival active={active} hero={main} story={story} />
         ),
@@ -88,18 +89,21 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
       id: "heroes",
       tone: "walker",
       objective: "ritual.objectives.walker",
+      art: () => <HeroesArt story={story} />,
       render: () => <PageHeroes story={story} />,
     },
     {
       id: "week",
       tone: "baseGuardian",
       objective: "ritual.objectives.baseGuardian",
+      art: () => <WeekArt story={story} />,
       render: () => <PageWeek story={story} />,
     },
     moments.busiestDay && {
       id: "day",
       tone: "baseGuardian",
       objective: "ritual.objectives.baseGuardian",
+      art: () => moments.busiestDay && <DayArt busiest={moments.busiestDay} />,
       render: () =>
         moments.busiestDay && (
           <PageDay busiest={moments.busiestDay} story={story} />
@@ -133,6 +137,7 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
       id: "streak",
       tone: "shrines",
       objective: "ritual.objectives.shrines",
+      art: () => <StreakArt story={story} />,
       render: () => <PageStreak story={story} />,
     },
     revealHero(story) && {
@@ -146,6 +151,7 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
       id: "rank",
       tone: "patron",
       objective: "ritual.objectives.patron",
+      art: () => moments.rank && <RankArt rank={moments.rank} story={story} />,
       render: () =>
         moments.rank && <PageRank rank={moments.rank} story={story} />,
     },
@@ -155,6 +161,12 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
       objective: "ritual.objectives.patron",
       art: () => <TokenArt story={story} />,
       render: () => <PageToken story={story} />,
+    },
+    {
+      id: "ticket",
+      tone: "opening",
+      objective: "ritual.objectives.patron",
+      render: () => <PageTicket story={story} />,
     },
   ];
   return pages.filter((page): page is StoryPage => Boolean(page));

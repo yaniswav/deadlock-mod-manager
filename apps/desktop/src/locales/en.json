@@ -1293,7 +1293,9 @@
       "installed": "mods enabled",
       "skinsOn_one": "skins across {{count}} hero",
       "skinsOn_other": "skins across {{count}} heroes",
-      "line": "{{hero}} has the deepest wardrobe."
+      "line": "{{hero}} has the deepest wardrobe.",
+      "more_one": "+{{count}} more",
+      "more_other": "+{{count}} more"
     },
     "look": {
       "title": "Dressed for the city"
@@ -1311,7 +1313,9 @@
     "heroes": {
       "title": "Who carried the souls",
       "line_one": "{{souls}} souls · {{count}} match",
-      "line_other": "{{souls}} souls · {{count}} matches"
+      "line_other": "{{souls}} souls · {{count}} matches",
+      "lead_one": "souls carried over {{count}} match",
+      "lead_other": "souls carried over {{count}} matches"
     },
     "week": {
       "title": "When the city calls",
@@ -1322,7 +1326,8 @@
     "day": {
       "title": "The longest night",
       "matches": "matches in one day",
-      "line": "{{share}}% of your year in a single sitting."
+      "line": "{{share}}% of your year in a single sitting.",
+      "more": "+{{count}}"
     },
     "match": {
       "won": "{{hero}}, {{date}}. Won in {{duration}}.",
@@ -1346,6 +1351,21 @@
       "climbed": "You climbed",
       "held": "You held the line",
       "fell": "A rough year on the ladder"
+    },
+    "ticket": {
+      "admit": "Admit one",
+      "main": "Main hero",
+      "mainLine_one": "{{count}} match",
+      "mainLine_other": "{{count}} matches",
+      "serial": "No.",
+      "matches": "matches this year",
+      "hours": "Hours",
+      "souls": "Souls",
+      "won": "Won",
+      "streak": "Best streak",
+      "mods": "Mods",
+      "stamp": "Admitted",
+      "footer": "Deadlock Mod Manager"
     },
     "token": {
       "title": "Yours to keep",

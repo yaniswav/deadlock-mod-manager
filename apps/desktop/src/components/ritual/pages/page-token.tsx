@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 import type { RitualStory } from "@/lib/ritual/story";
 import { formatCompact } from "@/lib/stats/format";
-import { Reveal, type RitualVars } from "../ritual-motion";
+import { Beat, type RitualVars, stagger } from "../ritual-motion";
+import { HEADING_MS } from "../text-columns-kit";
 
 const SIZE = 440;
 const CENTER = SIZE / 2;
@@ -173,24 +174,32 @@ export const PageToken = ({ story }: { story: RitualStory }) => {
   const { t } = useTranslation();
   return (
     <div className='flex flex-1 flex-col'>
-      <Reveal delay={100} kind='wipe'>
-        <p className='font-semibold text-[11px] text-primary uppercase tracking-[0.4em]'>
-          {story.period}
-        </p>
+      <Beat
+        as='p'
+        className='font-semibold text-[11px] text-primary uppercase tracking-[0.4em]'
+        delay={stagger(0, HEADING_MS)}
+        role='deco'>
+        {story.period}
+      </Beat>
+      <Beat delay={stagger(1, HEADING_MS)} role='lead'>
         <h2 className='mt-2 font-bold font-primary text-[56px] leading-[0.88]'>
           {t("ritual.token.title")}
         </h2>
-      </Reveal>
-      <Reveal className='mt-auto' delay={NOTCHES_FROM_MS + NOTCHES_SPAN_MS}>
-        <p className='max-w-[300px] text-[15px] leading-snug'>
-          {t("ritual.token.legend")}
-        </p>
-      </Reveal>
-      <Reveal delay={NOTCHES_FROM_MS + NOTCHES_SPAN_MS + 300}>
-        <p className='mt-6 text-[10px] text-[oklch(0.85_0.03_85/0.55)]'>
-          {t("ritual.token.footer")}
-        </p>
-      </Reveal>
+      </Beat>
+      <Beat
+        as='p'
+        className='mt-auto max-w-[300px] text-[15px] leading-snug'
+        delay={stagger(0, NOTCHES_FROM_MS)}
+        role='support'>
+        {t("ritual.token.legend")}
+      </Beat>
+      <Beat
+        as='p'
+        className='mt-6 text-[10px] text-[oklch(0.85_0.03_85/0.55)]'
+        delay={stagger(1, NOTCHES_FROM_MS)}
+        role='deco'>
+        {t("ritual.token.footer")}
+      </Beat>
     </div>
   );
 };

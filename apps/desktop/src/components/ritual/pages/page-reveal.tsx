@@ -5,7 +5,8 @@ import type { DeadlockHero } from "@/lib/deadlock-api";
 import type { RitualStory } from "@/lib/ritual/story";
 import { cn } from "@/lib/utils";
 import { HeroPortrait, ModelLayer, useHeroModel } from "../hero-stage";
-import { Reveal, RitualStatic, type RitualVars } from "../ritual-motion";
+import { Beat, RitualStatic, type RitualVars } from "../ritual-motion";
+import { SLAM_IMPACT_MS } from "../text-columns-kit";
 
 /** When the smoke parts and the hero shows; the name lands with it. */
 const REVEAL_MS = 1800;
@@ -163,25 +164,30 @@ export const PageReveal = ({ story }: { story: RitualStory }) => {
   const winner = revealHero(story);
   const hero = winner && story.heroesById.get(winner.heroId);
   if (!winner || !hero) return null;
-  const stampStyle: RitualVars = { "--d": `${REVEAL_MS}ms` };
   return (
     <div className='flex flex-1 flex-col justify-end gap-5'>
-      <Reveal delay={200}>
-        <p className='text-[17px] leading-snug'>{t("ritual.reveal.kicker")}</p>
-      </Reveal>
-      <h2
-        className='ritual-stamp font-bold font-primary text-[84px] uppercase leading-[0.82]'
-        style={stampStyle}>
-        {hero.name}
-      </h2>
-      <Reveal delay={REVEAL_MS + 350}>
-        <p className='text-[15px] text-[oklch(0.85_0.03_85/0.8)]'>
-          {t("ritual.reveal.line", {
-            count: winner.wins,
-            rate: Math.round((winner.wins / winner.matches) * 100),
-          })}
-        </p>
-      </Reveal>
+      <Beat
+        as='p'
+        className='text-[17px] leading-snug'
+        delay={200}
+        role='support'>
+        {t("ritual.reveal.kicker")}
+      </Beat>
+      <Beat className='origin-left' delay={REVEAL_MS} role='slam'>
+        <h2 className='font-bold font-primary text-[84px] uppercase leading-[0.82]'>
+          {hero.name}
+        </h2>
+      </Beat>
+      <Beat
+        as='p'
+        className='text-[15px] text-[oklch(0.85_0.03_85/0.8)]'
+        delay={REVEAL_MS + SLAM_IMPACT_MS}
+        role='support'>
+        {t("ritual.reveal.line", {
+          count: winner.wins,
+          rate: Math.round((winner.wins / winner.matches) * 100),
+        })}
+      </Beat>
     </div>
   );
 };

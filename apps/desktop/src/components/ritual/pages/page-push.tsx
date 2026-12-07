@@ -3,8 +3,16 @@ import type { MatchHistoryEntry } from "@/lib/stats/api";
 import type { RitualStory } from "@/lib/ritual/story";
 import { matchStatus } from "@/lib/stats/derive";
 import { formatClock, formatKda, formatThousands } from "@/lib/stats/format";
-import { RitualFigure, RitualHeading } from "../ritual-figure";
-import { Reveal } from "../ritual-motion";
+import { Beat, stagger } from "../ritual-motion";
+import {
+  ColumnHeading,
+  FIGURE_MS,
+  SLAM_SETTLE_MS,
+  SlamFigure,
+} from "../text-columns-kit";
+
+/** The match lines follow once the number has settled. */
+const LINES_MS = FIGURE_MS + SLAM_SETTLE_MS;
 
 /** One standout match: a headline number, then what happened in it. */
 const StandoutMatch = ({
@@ -30,43 +38,46 @@ const StandoutMatch = ({
   );
   return (
     <div className='flex flex-1 flex-col gap-8'>
-      <RitualHeading>{title}</RitualHeading>
-      <RitualFigure
-        delay={400}
+      <ColumnHeading>{title}</ColumnHeading>
+      <SlamFigure
         format={format}
         label={figureLabel}
         size='giant'
         value={figure}
       />
       <div className='mt-auto flex flex-col gap-4'>
-        <Reveal delay={1000}>
-          <p className='font-primary text-[26px] leading-[1.02]'>
-            {t(
-              matchStatus(match) === "win"
-                ? "ritual.match.won"
-                : "ritual.match.lost",
-              {
-                hero: hero?.name ?? "",
-                date,
-                duration: formatClock(match.match_duration_s),
-              },
-            )}
-          </p>
-        </Reveal>
-        <Reveal delay={1250}>
-          <p className='font-mono text-[13px] text-[oklch(0.85_0.03_85/0.8)] tabular-nums'>
-            {formatKda(
-              match.player_kills,
-              match.player_deaths,
-              match.player_assists,
-              "/",
-            )}
-            {"  ·  "}
-            {t("ritual.match.souls", {
-              souls: formatThousands(match.net_worth),
-            })}
-          </p>
-        </Reveal>
+        <Beat
+          as='p'
+          className='font-primary text-[26px] leading-[1.02]'
+          delay={stagger(0, LINES_MS)}
+          role='support'>
+          {t(
+            matchStatus(match) === "win"
+              ? "ritual.match.won"
+              : "ritual.match.lost",
+            {
+              hero: hero?.name ?? "",
+              date,
+              duration: formatClock(match.match_duration_s),
+            },
+          )}
+        </Beat>
+        <Beat
+          as='p'
+          className='font-mono text-[13px] text-[oklch(0.85_0.03_85/0.8)] tabular-nums'
+          delay={stagger(1, LINES_MS)}
+          role='support'>
+          {formatKda(
+            match.player_kills,
+            match.player_deaths,
+            match.player_assists,
+            "/",
+          )}
+          {"  ·  "}
+          {t("ritual.match.souls", {
+            souls: formatThousands(match.net_worth),
+          })}
+        </Beat>
       </div>
     </div>
   );

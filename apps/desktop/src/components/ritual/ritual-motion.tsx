@@ -37,6 +37,38 @@ export const Reveal = ({
   </Tag>
 );
 
+/**
+ * How much each element of a page travels: the lead furthest, support less,
+ * decoration only fades, `slam` for a headline number and `pop` for marks.
+ */
+export type BeatRole = "lead" | "support" | "deco" | "slam" | "pop";
+
+/** One element's entrance, by its role on the page. */
+export const Beat = ({
+  role,
+  delay = 0,
+  as: Tag = "div",
+  className,
+  children,
+}: {
+  role: BeatRole;
+  delay?: number;
+  as?: "div" | "li" | "span" | "p";
+  className?: string;
+  children: ReactNode;
+}) => (
+  <Tag className={cn(`ritual-${role}`, className)} style={delayStyle(delay)}>
+    {children}
+  </Tag>
+);
+
+/**
+ * The delay of the `index`th item of a group: gaps shrink as the group goes
+ * on, so it reads as one wave instead of a metronome.
+ */
+export const stagger = (index: number, start = 0, gap = 80, decay = 0.82) =>
+  Math.round(start + (gap * (1 - decay ** index)) / (1 - decay));
+
 const easeOutQuart = (t: number) => 1 - (1 - t) ** 4;
 
 /** A number counting up to its value once the page opens. */
@@ -44,7 +76,7 @@ export const CountUp = ({
   value,
   format = (n) => String(Math.round(n)),
   delay = 0,
-  duration = 1400,
+  duration = 850,
 }: {
   value: number;
   format?: (value: number) => string;

@@ -2546,6 +2546,283 @@
   animation: ritual-hit 120ms linear var(--d, 0ms) forwards;
 }
 
+/* The Ritual's choreography kit. One easing family; roles decide the travel:
+   the lead moves furthest, support less, decoration only fades. */
+@keyframes ritual-lead {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+    filter: blur(6px);
+  }
+}
+
+@keyframes ritual-support {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes ritual-deco {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ritual-slam {
+  from {
+    opacity: 0;
+    transform: scale(1.18);
+    filter: blur(8px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.985);
+    filter: blur(0);
+  }
+}
+
+@keyframes ritual-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.ritual-lead {
+  animation: ritual-lead 700ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms) both;
+}
+
+.ritual-support {
+  animation: ritual-support 500ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms)
+    both;
+}
+
+.ritual-deco {
+  animation: ritual-deco 400ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms) both;
+}
+
+.ritual-slam {
+  animation: ritual-slam 560ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms) both;
+}
+
+.ritual-pop {
+  animation: ritual-pop 380ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms) both;
+}
+
+/* The end ticket slides up and settles at a slight tilt, like one laid on a table. */
+@keyframes ritual-ticket {
+  from {
+    opacity: 0;
+    transform: translateY(60px) rotate(-5deg) scale(0.94);
+    filter: blur(6px);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+.ritual-ticket {
+  transform: rotate(-1.2deg);
+  animation: ritual-ticket 700ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@keyframes ritual-heroes-rise {
+  from {
+    opacity: 0.5;
+    transform: scaleY(0);
+  }
+}
+
+.ritual-heroes-pillar {
+  transform-origin: bottom;
+  animation: ritual-heroes-rise var(--rise, 700ms)
+    cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms) both;
+}
+
+@keyframes ritual-heroes-flare {
+  from {
+    opacity: 0;
+    transform: scaleX(0.4);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scaleX(1.5);
+  }
+}
+
+.ritual-heroes-flare {
+  opacity: 0;
+  animation: ritual-heroes-flare 600ms cubic-bezier(0.23, 1, 0.32, 1)
+    var(--d, 0ms) forwards;
+}
+
+/* Intro seal: a stroke inked along its length (pathLength=1, dasharray 1). Base is the finished stroke. */
+.ritual-intro-ink {
+  animation: ritual-groove var(--ink, 600ms) cubic-bezier(0.23, 1, 0.32, 1)
+    var(--d, 0ms) both;
+}
+/* Look: each frame's curtain halves open outward; the base transform (Tailwind -translate-x-full / translate-x-full) is the open, finished state. */
+@keyframes ritual-look-curtain {
+  from {
+    transform: translateX(0);
+  }
+}
+
+@keyframes ritual-look-unveil {
+  from {
+    transform: scale(1.08);
+  }
+}
+
+.ritual-look-curtain {
+  animation: ritual-look-curtain 800ms cubic-bezier(0.23, 1, 0.32, 1)
+    var(--d, 0ms) both;
+}
+
+.ritual-look-unveil {
+  animation: ritual-look-unveil 900ms cubic-bezier(0.23, 1, 0.32, 1)
+    var(--d, 0ms) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ritual-look-curtain,
+  .ritual-look-unveil {
+    animation: none;
+  }
+}
+/* Streak and rank: a lane segment drawn over its own duration, a soul flare when a shrine or badge lands, and the old badge stepping back. */
+@keyframes ritual-streak-flare {
+  from {
+    opacity: 0.9;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes ritual-rank-recede {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(1);
+  }
+  30%,
+  65% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0.45;
+    transform: translateY(0) scale(0.88);
+  }
+}
+
+.ritual-streak-lane {
+  transform-origin: left;
+  animation: ritual-draw var(--dur, 500ms) cubic-bezier(0.23, 1, 0.32, 1)
+    var(--d, 0ms) both;
+}
+
+/* Hidden until it fires (forwards fill), so stills never show it. */
+.ritual-streak-flare {
+  opacity: 0;
+  animation: ritual-streak-flare 700ms cubic-bezier(0.23, 1, 0.32, 1)
+    var(--d, 0ms) forwards;
+}
+
+/* The base is the receded state, so exports and reduced motion show it as it ends. */
+.ritual-rank-recede {
+  opacity: 0.45;
+  transform: scale(0.88);
+  animation: ritual-rank-recede 1150ms cubic-bezier(0.23, 1, 0.32, 1)
+    var(--d, 0ms) both;
+}
+
+.ritual-static .ritual-streak-flare {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ritual-streak-lane,
+  .ritual-rank-recede {
+    animation: none;
+  }
+  .ritual-streak-flare {
+    display: none;
+  }
+}
+/* Week: a window lighting up, flickering past full before settling on its own brightness (the base opacity). */
+@keyframes ritual-week-light {
+  from {
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+}
+
+/* Week: the flare ringing out of the busiest window when it lights. */
+@keyframes ritual-week-flare {
+  from {
+    opacity: 0.9;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+/* Day: the ink ring spreading out where the date was stamped. */
+@keyframes ritual-day-ink {
+  from {
+    opacity: 0.85;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+/* Day: one chalk stroke drawn from its start. --sx/--sy pick the axis (uprights grow down, the slash grows across). */
+@keyframes ritual-day-chalk {
+  from {
+    opacity: 0;
+    transform: scale(var(--sx, 1), var(--sy, 0));
+  }
+}
+
+.ritual-week-light {
+  animation: ritual-week-light 320ms cubic-bezier(0.23, 1, 0.32, 1)
+    var(--d, 0ms) both;
+}
+
+.ritual-week-flare {
+  animation: ritual-week-flare 700ms cubic-bezier(0.23, 1, 0.32, 1)
+    var(--d, 0ms) forwards;
+}
+
+.ritual-day-ink {
+  animation: ritual-day-ink 600ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms)
+    forwards;
+}
+
+.ritual-day-chalk {
+  animation: ritual-day-chalk 200ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms)
+    both;
+}
+
 /* Exported pages are pictures of the finished page. */
 .ritual-static *,
 .ritual-static *::before {
@@ -2557,6 +2834,10 @@
 .ritual-static .ritual-orb,
 .ritual-static .ritual-flash,
 .ritual-static .ritual-ping,
+.ritual-static .ritual-heroes-flare,
+.ritual-static .ritual-streak-flare,
+.ritual-static .ritual-week-flare,
+.ritual-static .ritual-day-ink,
 .ritual-static .ritual-burst,
 .ritual-static .ritual-shock,
 .ritual-static .ritual-hit,
@@ -2571,7 +2852,19 @@
   .ritual-draw,
   .ritual-drift,
   .ritual-ignite,
+  .ritual-heroes-pillar,
+  .ritual-heroes-flare,
+  .ritual-intro-ink,
+  .ritual-look-curtain,
+  .ritual-look-unveil,
+  .ritual-streak-lane,
+  .ritual-rank-recede,
+  .ritual-week-light,
+  .ritual-day-chalk,
   .ritual-spin,
+  .ritual-ticket,
+  .ritual-slam,
+  .ritual-pop,
   .ritual-flip,
   .ritual-beam,
   .ritual-arm,
@@ -2583,8 +2876,11 @@
   .ritual-shake {
     animation: none;
   }
-  .ritual-rise {
-    animation: ritual-rise 200ms linear var(--d, 0ms) both;
+  .ritual-rise,
+  .ritual-lead,
+  .ritual-support,
+  .ritual-deco {
+    animation: ritual-deco 200ms linear both;
   }
   .ritual-soul,
   .ritual-converge,

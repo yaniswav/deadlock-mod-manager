@@ -223,6 +223,36 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
             ? t("ritual.story.recording")
             : t("ritual.story.saveVideo")}
         </Button>
+        {import.meta.env.DEV && (
+          <Button
+            onClick={async () => {
+              // TEMP spike: does this webview allow live capture?
+              try {
+                const stream = await navigator.mediaDevices.getDisplayMedia({
+                  video: true,
+                  audio: false,
+                });
+                const [track] = stream.getVideoTracks();
+                const settings = track?.getSettings();
+                Object.assign(window, {
+                  __capture: { ok: true, settings, label: track?.label },
+                });
+                toast.success(
+                  `capture ok: ${track?.label} ${settings?.width}x${settings?.height}`,
+                );
+                for (const each of stream.getTracks()) each.stop();
+              } catch (error) {
+                Object.assign(window, {
+                  __capture: { ok: false, error: String(error) },
+                });
+                toast.error(`capture failed: ${String(error)}`);
+              }
+            }}
+            size='sm'
+            variant='ghost'>
+            Test capture
+          </Button>
+        )}
       </div>
 
       {exporting && (
