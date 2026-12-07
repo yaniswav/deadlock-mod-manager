@@ -24,6 +24,7 @@ import { PerformanceRenderer } from "./components/performance/performance-render
 import { TelemetryConsentDialog } from "./components/telemetry/telemetry-consent-dialog";
 import { LaunchRepairProvider } from "./components/providers/launch-repair";
 import { FilePermissionsRenderer } from "./components/file-permissions-renderer";
+import { TestBuildEndedDialog } from "./components/test-build-ended-dialog";
 import { AlertDialogProvider } from "./components/providers/alert-dialog";
 import { ModelConflictProvider } from "./components/providers/model-conflict";
 import { invokeGuarded, isGameRunningError } from "@/lib/game-guard";
@@ -251,6 +252,7 @@ const App = ({ runtime, storage }: AppProps) => {
                           <NativeSourceLinkHandler />
                           <RemoteInstallPairDialog />
                           <FilePermissionsRenderer />
+                          <TestBuildEndedDialog />
                           <PerformanceRenderer />
                           <LaunchHealthRenderer />
                           <ModHealthRenderer />

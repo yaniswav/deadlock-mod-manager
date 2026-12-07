@@ -2536,7 +2536,7 @@
       "copyFailed": "Couldn't copy the match ID",
       "previous": "Previous match",
       "next": "Next match",
-    "atClose": "At game close",
+      "atClose": "At game close",
       "victory": "Victory",
       "defeat": "Defeat",
       "abandonedAt": "You were recorded as abandoning at {{time}}.",
@@ -9727,5 +9727,13 @@
     "askForHelp": "Ask for help",
     "reportIssue": "Report issue or bug",
     "about": "About"
+  },
+  "testBuildEnded": {
+    "title": "This test build has ended",
+    "thanks": "Thanks for testing Squads. This app is a test build made by one contributor, not the official Deadlock Mod Manager.",
+    "move": "Please install the official Deadlock Mod Manager from deadlockmods.app. Installing it over this build keeps your mods and profiles.",
+    "squads": "Squads is being brought into the official app. Until it ships there, friends' skins and next-match skins won't be available.",
+    "later": "Later",
+    "getOfficial": "Get the official app"
   }
 }
