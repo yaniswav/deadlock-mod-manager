@@ -5313,7 +5313,6 @@
         "subtitleEmpty": "Pick the heroes your squad gets skins for. Until you do, they get the skin you wear on every hero.",
         "shared": "Shared with your squad",
         "count": "{{picked}} of {{max}}",
-        "hint": "Click a card's tier to change it",
         "legend": {
           "beats": "beats",
           "rest": "beats no tier, when friends share a skin for the same hero."
@@ -5323,20 +5322,13 @@
           "high": "Priority",
           "default": "No tier"
         },
-        "remove": "Remove {{hero}} from your main heroes",
         "defaultLook": "Default look",
         "changeInWardrobe": "Change in Wardrobe",
         "changeInWardrobeLabel": "Change your {{hero}} skin in the Wardrobe",
-        "add": {
-          "title": "Add a main",
-          "hint": "Or click any hero below"
-        },
-        "private": "Private, not shared",
-        "others": "Other heroes",
-        "addHero": "Add {{hero}} as a main",
-        "showAll": "Show all {{count}}",
-        "showFewer": "Show fewer",
-        "footer": "Your tier decides whose skin friends get when several of you share one for the same hero. On a tie, the skin already on stays."
+        "footer": "Your tier decides whose skin friends get when several of you share one for the same hero. On a tie, the skin already on stays.",
+        "allHeroes": "All heroes",
+        "gridHint": "Click a hero to add it or set its tier",
+        "heroOut": "{{hero}}, not in your main heroes"
       },
       "wardrobe": {
         "subtitle": {
