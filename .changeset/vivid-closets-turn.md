@@ -2,4 +2,4 @@
 "@deadlock-mods/desktop": minor
 ---
 
-Browse the Wardrobe by hero portrait and right-click a hero to set its tier
+Browse the Wardrobe by hero portrait, preview skins in 3D and set hero tiers
