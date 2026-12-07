@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { ChooseSharedVariantButton } from "@/components/squads/choose-shared-variant-button";
 import type {
+  PickTiming,
   WardrobeCard,
   WardrobeMode,
   WardrobeSkin,
@@ -21,8 +22,8 @@ interface WardrobeSkinCardProps {
   onPick: () => void;
   /** A version was chosen for a skin that needed one, so its files are checked again. */
   onVersionChosen: () => void;
-  /** The pick will not show from the next match, only once the game closes. */
-  waitsForClose: boolean;
+  /** When the pending pick will show. */
+  timing: PickTiming;
 }
 
 /** One look to wear: a click wears it, even the one already worn, which keeps a friend's skin off. */
@@ -34,7 +35,7 @@ export const WardrobeSkinCard = ({
   busy,
   onPick,
   onVersionChosen,
-  waitsForClose,
+  timing,
 }: WardrobeSkinCardProps) => {
   const { t } = useTranslation();
   const disabled = mode === "view" || busy || card.availability !== "ready";
@@ -115,11 +116,7 @@ export const WardrobeSkinCard = ({
           />
         )}
       </div>
-      <WardrobeOptionState
-        card={card}
-        mode={mode}
-        waitsForClose={waitsForClose}
-      />
+      <WardrobeOptionState card={card} mode={mode} timing={timing} />
     </div>
   );
 };

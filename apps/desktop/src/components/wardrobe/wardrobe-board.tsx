@@ -18,6 +18,7 @@ import {
 import {
   loadedLook,
   type PickStatus,
+  pendingPickTiming,
   pickWaitsForClose,
   type WardrobeMode,
   wardrobeHeroState,
@@ -137,6 +138,7 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
   });
   const waitsForClose =
     status !== null && pickWaitsForClose(status, hotSwapStatus);
+  const timing = pendingPickTiming(status, waitsForClose);
   const hasVisibleSkin = skins.some((mod) => visible.has(mod.remoteId));
   // A hidden skin worn now still gets the grid, so Default can take it off.
   const wearsSkin = state.cards.some(
@@ -254,7 +256,7 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
                         pick.mutate({ hero, remoteId: card.remoteId, mode })
                       }
                       onVersionChosen={() => sources.refetch()}
-                      waitsForClose={waitsForClose}
+                      timing={timing}
                     />
                   ))}
               {!hasVisibleSkin && (

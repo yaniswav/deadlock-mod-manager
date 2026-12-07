@@ -1,17 +1,28 @@
 import { ClockIcon, TShirtIcon, UsersThreeIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
-import type { WardrobeCard, WardrobeMode } from "@/lib/squads/wardrobe";
+import type {
+  PickTiming,
+  WardrobeCard,
+  WardrobeMode,
+} from "@/lib/squads/wardrobe";
 import { cn } from "@/lib/utils";
+
+const BADGE_KEYS = {
+  nextMatch: "wardrobe.next",
+  hideout: "wardrobe.inHideout",
+  close: "wardrobe.atClose",
+  later: "wardrobe.nextLater",
+} satisfies Record<PickTiming, string>;
 
 /** Wearing, waiting for the next match, or the way to wear it. */
 export const WardrobeOptionState = ({
   card,
   mode,
-  waitsForClose,
+  timing,
 }: {
   card: WardrobeCard;
   mode: WardrobeMode;
-  waitsForClose: boolean;
+  timing: PickTiming;
 }) => {
   const { t } = useTranslation();
   // With the game closed a pick goes on right away, so nothing waits.
@@ -20,12 +31,12 @@ export const WardrobeOptionState = ({
       <span
         className={cn(
           "flex shrink-0 items-center gap-[5px] rounded-full px-[9px] py-1 font-bold text-[11px] motion-safe:fade-in motion-safe:zoom-in-90 motion-safe:animate-in",
-          waitsForClose
+          timing === "close"
             ? "bg-amber-500 text-black"
             : "bg-primary text-primary-foreground",
         )}>
         <ClockIcon aria-hidden className='size-3' weight='bold' />
-        {t(waitsForClose ? "wardrobe.atClose" : "wardrobe.next")}
+        {t(BADGE_KEYS[timing])}
       </span>
     );
   }

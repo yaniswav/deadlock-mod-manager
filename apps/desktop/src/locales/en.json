@@ -5416,6 +5416,8 @@
     "now": "Now",
     "next": "Next match",
     "atClose": "At game close",
+    "inHideout": "In the hideout",
+    "nextLater": "Next",
     "installed": "Installed",
     "wearing": "Wearing now",
     "unavailable": {
