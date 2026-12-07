@@ -6086,7 +6086,7 @@
     "featureTips": "Show feature tips",
     "featureTipsDescription": "Point out features you haven't tried yet, at most one tip every few days.",
     "modelPreview": "3D model preview",
-    "modelPreviewDescription": "Render skin models in the Hero Skins panel.",
+    "modelPreviewDescription": "Render skin models in Hero Skins, the Wardrobe and main heroes. Turn it off on a slower PC to see pictures instead.",
     "modelPreviewWarning": "The preview decodes a whole character model and renders it on your GPU. It is the slowest part of opening a skin, and not every skin can be decoded. An unusual or broken model may fail to load or, rarely, upset the graphics driver. Behaviour varies between graphics drivers and platforms; switch this off if previews are slow, blank or crash.",
     "heroSkins": "Hero Skins Page",
     "heroSkinsDescription": "What the Hero Skins page lists, and how picking an entry there behaves.",
