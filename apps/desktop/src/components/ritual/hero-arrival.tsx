@@ -6,8 +6,12 @@ import { cn } from "@/lib/utils";
 import { HeroPortrait, useHeroModel } from "./hero-stage";
 import { RitualStatic, type RitualVars } from "./ritual-motion";
 
-/** The frame of the landing where the feet hit the ground, as a share of the drop. */
-const IMPACT_MS = 600;
+/**
+ * When the feet hit the ground, from the model being ready: the shadow grows
+ * for 120ms, then the drop takes 250ms (see ritual-land). Everything on impact
+ * hangs off this.
+ */
+const IMPACT_MS = 370;
 /** How long the glow waits for the model before the card portrait stands in. */
 const MODEL_PATIENCE_MS = 6000;
 
@@ -20,7 +24,7 @@ const BURST = Array.from({ length: 18 }, (_, orb) => {
   return {
     x: Math.round(Math.cos(angle) * reach * 1.6),
     y: Math.round(Math.sin(angle) * reach * 0.7),
-    delay: IMPACT_MS + ((orb * 23) % 120),
+    delay: IMPACT_MS + ((orb * 7) % 40),
   };
 });
 
@@ -28,7 +32,7 @@ const BURST = Array.from({ length: 18 }, (_, orb) => {
 const Impact = () => (
   <div className='pointer-events-none absolute bottom-[8%] left-[68%]'>
     <span
-      className='ritual-ping absolute h-8 w-28 rounded-[50%] border-2 border-[oklch(0.9_0.1_205)]'
+      className='ritual-shock absolute opacity-0 top-0 left-0 h-14 w-56 rounded-[50%] border-2 border-[oklch(0.92_0.1_205)] shadow-[0_0_18px_oklch(0.85_0.12_205/0.6)]'
       style={IMPACT_STYLE}
     />
     {BURST.map((orb) => {
@@ -39,7 +43,7 @@ const Impact = () => (
       };
       return (
         <span
-          className='ritual-burst absolute size-2 rounded-full bg-[oklch(0.95_0.08_205)] shadow-[0_0_10px_3px_oklch(0.85_0.12_205/0.7)]'
+          className='ritual-burst absolute opacity-0 size-2 rounded-full bg-[oklch(0.95_0.08_205)] shadow-[0_0_10px_3px_oklch(0.85_0.12_205/0.7)]'
           key={`${orb.x}:${orb.y}`}
           style={style}
         />
@@ -108,7 +112,16 @@ export const HeroArrival = ({
           />
         </div>
       )}
-      {landed && <Impact />}
+      {landed && (
+        <>
+          <span className='ritual-anticipate absolute bottom-[6%] left-[68%] h-10 w-64 rounded-[50%] bg-[radial-gradient(closest-side,oklch(0.9_0.1_205/0.55),transparent)]' />
+          <Impact />
+          <div
+            className='ritual-hit pointer-events-none opacity-0 absolute inset-0 bg-[radial-gradient(55%_60%_at_68%_80%,oklch(0.98_0.02_85),transparent_70%)]'
+            style={IMPACT_STYLE}
+          />
+        </>
+      )}
     </div>
   );
 };

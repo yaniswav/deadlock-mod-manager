@@ -24,6 +24,25 @@ type SkinLookPreviewProps = {
 };
 
 /** The skin's 3D model, or the hero's default model when `skin` is null. */
+const useWornMod = (skin: WardrobeSkin | null) =>
+  usePersistedStore(
+    (state) =>
+      state.localMods.find((local) => local.remoteId === skin?.remoteId) ??
+      null,
+  );
+
+/** Decodes a look ahead of time and keeps it decoded while mounted, so a preview of it opens at once. */
+export const SkinModelWarmup = ({
+  hero,
+  skin,
+}: {
+  hero: string;
+  skin: WardrobeSkin | null;
+}) => {
+  useSkinModelPreview(hero, useWornMod(skin));
+  return null;
+};
+
 export const SkinModelPreview = ({
   hero,
   skin,
@@ -36,11 +55,7 @@ export const SkinModelPreview = ({
   onReadyChange?: (ready: boolean) => void;
 }) => {
   const { t } = useTranslation();
-  const mod = usePersistedStore(
-    (state) =>
-      state.localMods.find((local) => local.remoteId === skin?.remoteId) ??
-      null,
-  );
+  const mod = useWornMod(skin);
   const preview = useSkinModelPreview(hero, mod);
   return (
     <PreviewSurface

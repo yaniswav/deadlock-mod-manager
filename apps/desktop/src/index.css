@@ -2357,14 +2357,20 @@
   animation: ritual-beam 600ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both;
 }
 
+/* Hidden until thrown (forwards fill): thrown out fast, then gravity pulls them back down past where they peaked. */
 @keyframes ritual-burst {
   from {
     opacity: 1;
     transform: translate(0, 0) scale(1);
   }
+  45% {
+    opacity: 1;
+    transform: translate(calc(var(--to-x) * 0.75), calc(var(--to-y) - 40px))
+      scale(0.8);
+  }
   to {
     opacity: 0;
-    transform: translate(var(--to-x), var(--to-y)) scale(0.3);
+    transform: translate(var(--to-x), calc(var(--to-y) + 30px)) scale(0.3);
   }
 }
 
@@ -2381,7 +2387,8 @@
 }
 
 .ritual-burst {
-  animation: ritual-burst 900ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both;
+  animation: ritual-burst 900ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms)
+    forwards;
 }
 
 .ritual-await {
@@ -2415,19 +2422,36 @@
   animation: ritual-sheen 1400ms cubic-bezier(0.4, 0, 0.2, 1) var(--d, 0ms) both;
 }
 
+/* The hero's landing, all timed from the impact (T, 370ms after the model is ready):
+   the ground shadow grows for 120ms, the drop takes 250ms and overshoots,
+   the hero holds 70ms on the hit, then settles in 160ms. */
 @keyframes ritual-land {
   from {
     opacity: 0;
-    transform: translateY(-38%) scale(1.25);
-    filter: brightness(3) blur(6px);
+    transform: translateY(-55%) scale(1.08);
+    filter: brightness(2.5) blur(6px);
   }
-  55% {
+  20% {
     opacity: 1;
-    transform: translateY(2%) scale(0.98);
-    filter: brightness(1.4) blur(0);
   }
-  72% {
-    transform: translateY(-0.5%) scale(1.005);
+  52% {
+    transform: translateY(2.5%) scale(1.03, 0.95);
+    filter: brightness(1.6) blur(0);
+  }
+  67% {
+    transform: translateY(2.5%) scale(1.03, 0.95);
+    filter: brightness(1.3);
+  }
+}
+
+@keyframes ritual-anticipate {
+  from {
+    opacity: 0.2;
+    transform: translateX(-50%) scale(0.4);
+  }
+  to {
+    opacity: 0.9;
+    transform: translateX(-50%) scale(1);
   }
 }
 
@@ -2436,17 +2460,43 @@
   100% {
     transform: translate(0, 0);
   }
-  20% {
-    transform: translate(-5px, 3px);
+  12% {
+    transform: translate(-6px, 4px);
   }
-  40% {
-    transform: translate(4px, -3px);
+  25% {
+    transform: translate(5px, -3px);
   }
-  60% {
-    transform: translate(-2px, 2px);
+  37% {
+    transform: translate(-4px, 2px);
   }
-  80% {
+  50% {
+    transform: translate(3px, -2px);
+  }
+  62% {
+    transform: translate(-2px, 1px);
+  }
+  75% {
     transform: translate(1px, -1px);
+  }
+}
+
+@keyframes ritual-shock {
+  from {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.6);
+  }
+}
+
+@keyframes ritual-hit {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 0;
   }
 }
 
@@ -2476,11 +2526,24 @@
 }
 
 .ritual-land {
-  animation: ritual-land 1100ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  animation: ritual-land 480ms cubic-bezier(0.23, 1, 0.32, 1) 120ms both;
+}
+
+.ritual-anticipate {
+  animation: ritual-anticipate 120ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
 .ritual-shake {
-  animation: ritual-shake 380ms linear var(--d, 0ms) both;
+  animation: ritual-shake 280ms linear var(--d, 0ms) both;
+}
+
+.ritual-shock {
+  animation: ritual-shock 400ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms)
+    forwards;
+}
+
+.ritual-hit {
+  animation: ritual-hit 120ms linear var(--d, 0ms) forwards;
 }
 
 /* Exported pages are pictures of the finished page. */
@@ -2495,6 +2558,8 @@
 .ritual-static .ritual-flash,
 .ritual-static .ritual-ping,
 .ritual-static .ritual-burst,
+.ritual-static .ritual-shock,
+.ritual-static .ritual-hit,
 .ritual-static .ritual-sheen,
 .ritual-static .ritual-await,
 .ritual-static .ritual-smoke {
@@ -2514,6 +2579,7 @@
   .ritual-mark,
   .ritual-tilt,
   .ritual-land,
+  .ritual-anticipate,
   .ritual-shake {
     animation: none;
   }
@@ -2525,6 +2591,8 @@
   .ritual-orb,
   .ritual-ping,
   .ritual-burst,
+  .ritual-shock,
+  .ritual-hit,
   .ritual-await,
   .ritual-sheen,
   .ritual-flash {

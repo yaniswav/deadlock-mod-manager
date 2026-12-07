@@ -159,3 +159,15 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
   ];
   return pages.filter((page): page is StoryPage => Boolean(page));
 };
+
+/** The heroes the story shows in 3D: the main on its page, then the one revealed. */
+export const modelHeroes = (story: RitualStory): DeadlockHero[] => {
+  const ids = [
+    [...story.ritual.heroes].sort((a, b) => b.matches - a.matches)[0]?.heroId,
+    revealHero(story)?.heroId,
+  ];
+  return [...new Set(ids)].flatMap((id) => {
+    const hero = id === undefined ? undefined : story.heroesById.get(id);
+    return hero ? [hero] : [];
+  });
+};

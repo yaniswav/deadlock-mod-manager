@@ -2,6 +2,7 @@ import { type ReactNode, useContext } from "react";
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
 import type { DeadlockHero } from "@/lib/deadlock-api";
 import { heroPortrait, type RitualStory } from "@/lib/ritual/story";
+import { SkinModelWarmup } from "@/components/wardrobe/skin-look-preview";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { RitualStatic } from "./ritual-motion";
@@ -65,3 +66,27 @@ export const useHeroModel = (
       !(shouldBlur && !nsfwSettings.disableBlur),
   };
 };
+
+const HeroWarmup = ({
+  story,
+  hero,
+}: {
+  story: RitualStory;
+  hero: DeadlockHero;
+}) => {
+  const { worn, show3d } = useHeroModel(story, hero, true);
+  return show3d ? <SkinModelWarmup hero={hero.name} skin={worn} /> : null;
+};
+
+/**
+ * Decodes the story's 3D heroes from the moment it opens and keeps them for its
+ * whole length: a model takes seconds to decode, longer than a page waits.
+ */
+export const RitualWarmup = ({
+  story,
+  heroes,
+}: {
+  story: RitualStory;
+  heroes: DeadlockHero[];
+}) =>
+  heroes.map((hero) => <HeroWarmup hero={hero} key={hero.id} story={story} />);

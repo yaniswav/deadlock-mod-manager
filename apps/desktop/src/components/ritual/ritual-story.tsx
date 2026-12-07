@@ -24,7 +24,8 @@ import {
 } from "@/lib/ritual/story-export";
 import { RitualStatic } from "./ritual-motion";
 import { RitualPage } from "./ritual-page";
-import { type StoryPage, storyPages } from "./ritual-story-pages";
+import { RitualWarmup } from "./hero-stage";
+import { modelHeroes, type StoryPage, storyPages } from "./ritual-story-pages";
 
 const saveBlob = async (blob: Blob, name: string, extension: string) => {
   const path = await save({
@@ -72,6 +73,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   const reducedMotion = usePrefersReducedMotion();
   const zoom = useFitZoom();
   const pages = useMemo(() => storyPages(story), [story]);
+  const warmHeroes = useMemo(() => modelHeroes(story), [story]);
   const [index, setIndex] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [exporting, setExporting] = useState<number[] | null>(null);
@@ -167,6 +169,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
 
   return (
     <div className='flex flex-col items-center gap-4'>
+      <RitualWarmup heroes={warmHeroes} story={story} />
       <section
         aria-label={t("ritual.title")}
         aria-roledescription={t("ritual.story.roleDescription")}
