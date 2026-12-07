@@ -1380,7 +1380,7 @@
       "deaths": "Your deaths"
     },
     "reveal": {
-      "kicker": "The hero who answered you most",
+      "kicker": "Beyond your main, the hero who answered you most",
       "line_one": "{{count}} win together, {{rate}}% of your matches with them",
       "line_other": "{{count}} wins together, {{rate}}% of your matches with them"
     }

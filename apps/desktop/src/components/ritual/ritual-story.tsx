@@ -6,7 +6,7 @@ import {
   CaretRightIcon,
   VideoCameraIcon,
 } from "@phosphor-icons/react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -40,6 +40,7 @@ const saveBlob = async (blob: Blob, name: string, extension: string) => {
 const CHROME_WIDTH = 340;
 const CHROME_HEIGHT = 260;
 const MAX_ZOOM = 1.6;
+const EXPORT_DATA_WAIT_MS = 10_000;
 
 /** How much the 960x540 page is enlarged to fill the window. */
 const useFitZoom = () => {
@@ -75,6 +76,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   const [hovered, setHovered] = useState(false);
   const [exporting, setExporting] = useState<number[] | null>(null);
   const exportNodes = useRef(new Map<number, HTMLDivElement>());
+  const queryClient = useQueryClient();
   const page = pages[index];
   const last = index === pages.length - 1;
 
@@ -102,6 +104,16 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   const picture = async (indices: number[]) => {
     flushSync(() => setExporting(indices));
     try {
+      // The match pages fetch their details on mount; picture them once those have
+      // landed, or after a while with whatever they have, so a stuck request never hangs the export.
+      const nextFrame = () =>
+        new Promise((resolve) => requestAnimationFrame(resolve));
+      await nextFrame();
+      const deadline = performance.now() + EXPORT_DATA_WAIT_MS;
+      while (queryClient.isFetching() > 0 && performance.now() < deadline) {
+        await new Promise((resolve) => window.setTimeout(resolve, 50));
+      }
+      await nextFrame();
       const canvases: HTMLCanvasElement[] = [];
       for (const pageIndex of indices) {
         const node = exportNodes.current.get(pageIndex);

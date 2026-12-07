@@ -33,6 +33,7 @@ export const matchMarks = (
   me: MatchMetadataPlayer,
 ) => ({
   kills: players
+    .filter((player) => player.team !== me.team)
     .flatMap((player) => player.death_details)
     .filter((death) => death.killer_player_slot === me.player_slot)
     .map((death) => onMap(death.game_time_s, death.death_pos))

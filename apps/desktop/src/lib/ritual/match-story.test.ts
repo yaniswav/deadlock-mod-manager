@@ -34,7 +34,13 @@ describe("matchMarks", () => {
         { game_time_s: 50, killer_player_slot: 7, death_pos: { x: 0, y: 0 } },
       ],
     });
+    const teammate = player(2, {
+      death_details: [
+        { game_time_s: 400, killer_player_slot: 1, death_pos: { x: 0, y: 0 } },
+      ],
+    });
     const enemy = player(7, {
+      team: 1,
       death_details: [
         {
           game_time_s: 300,
@@ -45,7 +51,7 @@ describe("matchMarks", () => {
         { game_time_s: 200, killer_player_slot: 2, death_pos: { x: 0, y: 0 } },
       ],
     });
-    const marks = matchMarks([me, enemy], me);
+    const marks = matchMarks([me, teammate, enemy], me);
     expect(marks.kills).toEqual([{ timeS: 300, left: 1, top: 0 }]);
     expect(marks.deaths).toEqual([{ timeS: 50, left: 0.5, top: 0.5 }]);
   });

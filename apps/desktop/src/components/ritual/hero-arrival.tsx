@@ -1,4 +1,4 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { SkinModelPreview } from "@/components/wardrobe/skin-look-preview";
 import type { DeadlockHero } from "@/lib/deadlock-api";
 import type { RitualStory } from "@/lib/ritual/story";
@@ -8,6 +8,8 @@ import { RitualStatic, type RitualVars } from "./ritual-motion";
 
 /** The frame of the landing where the feet hit the ground, as a share of the drop. */
 const IMPACT_MS = 600;
+/** How long the glow waits for the model before the card portrait stands in. */
+const MODEL_PATIENCE_MS = 6000;
 
 const IMPACT_STYLE: RitualVars = { "--d": `${IMPACT_MS}ms` };
 const NAME_STYLE: RitualVars = { "--d": "300ms" };
@@ -46,6 +48,17 @@ const Impact = () => (
   </div>
 );
 
+/** True once the model has kept the page waiting too long, or will never load. */
+const useLate = (waiting: boolean) => {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setTimeout(() => setLate(true), MODEL_PATIENCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [waiting]);
+  return late;
+};
+
 /**
  * The hero of the year arrives: their name stands huge behind, a glow waits
  * on the ground while the model loads, then they drop in and the page shakes.
@@ -63,6 +76,7 @@ export const HeroArrival = ({
   const frozen = useContext(RitualStatic);
   const { worn, show3d } = useHeroModel(story, hero, active);
   const [ready, setReady] = useState(false);
+  const late = useLate(show3d && !ready);
   const landed = show3d && ready;
   return (
     <div
@@ -74,7 +88,9 @@ export const HeroArrival = ({
         style={NAME_STYLE}>
         {hero.name}
       </p>
-      {!show3d && <HeroPortrait className='ritual-land' hero={hero} />}
+      {(!show3d || (late && !ready)) && (
+        <HeroPortrait className='ritual-land' hero={hero} />
+      )}
       {show3d && !ready && !frozen && (
         <span className='ritual-await absolute bottom-[6%] left-[68%] h-10 w-64 rounded-[50%] bg-[radial-gradient(closest-side,oklch(0.9_0.1_205/0.7),transparent)]' />
       )}

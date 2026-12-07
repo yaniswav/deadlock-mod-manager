@@ -139,7 +139,6 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
       id: "reveal",
       tone: "shrines",
       objective: "ritual.objectives.shrines",
-      hero: heroesById.get(revealHero(story)?.heroId ?? -1),
       art: (active) => <RevealStage active={active} story={story} />,
       render: () => <PageReveal story={story} />,
     },

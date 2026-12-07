@@ -157,7 +157,7 @@ const RevealScene = ({
   );
 };
 
-/** Shrines: the hero who won the player the most, revealed out of the smoke. */
+/** Shrines: the hero who won the player the most besides their main, revealed out of the smoke. */
 export const PageReveal = ({ story }: { story: RitualStory }) => {
   const { t } = useTranslation();
   const winner = revealHero(story);

@@ -980,8 +980,10 @@ export const FoundryModelViewer = ({
       );
 
       // Mirror the main camera's orientation so the gizmo turns with the model.
-      gizmoRoot.quaternion.copy(camera.quaternion).invert();
-      gizmoRenderer.render(gizmoScene, gizmoCamera);
+      if (!transparent) {
+        gizmoRoot.quaternion.copy(camera.quaternion).invert();
+        gizmoRenderer.render(gizmoScene, gizmoCamera);
+      }
     };
     render();
 
