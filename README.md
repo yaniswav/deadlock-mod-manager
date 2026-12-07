@@ -2,6 +2,12 @@
 
 <a id="readme-top"></a>
 
+> [!IMPORTANT]
+> **The Squads test build has ended.** This fork was a short test of Squads before it goes into the official app.
+> Please use the official Deadlock Mod Manager: [deadlockmods.app](https://deadlockmods.app). Installing it over this build keeps your mods and profiles.
+> Squads is being brought into the official app; until it ships there, it is not available.
+
+
 <div align="center">
 <h1> Deadlock Mod Manager</h1>
 </div>
