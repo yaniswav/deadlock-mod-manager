@@ -8,6 +8,7 @@ import {
 } from "@/lib/squads/main-priorities";
 import type { WardrobeSkin } from "@/lib/squads/wardrobe";
 import { cn } from "@/lib/utils";
+import { MainHeroLookPreview } from "./main-hero-look-preview";
 import { MainHeroTierBadge } from "./main-hero-tier-badge";
 import { MAIN_HERO_TIER_CLASS } from "./main-hero-tier-classes";
 import { MainHeroTierMenu } from "./main-hero-tier-menu";
@@ -54,13 +55,15 @@ export const MainHeroRoster = ({
                 className='flex items-center gap-2 rounded-l-md py-1 pr-2 pl-1.5 text-left transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-primary/10'
                 type='button'>
                 <span className='relative shrink-0'>
-                  <span className='block h-10 w-[30px] overflow-hidden rounded-md bg-muted'>
-                    <WardrobeLookImage
-                      defaultArt='card'
-                      hero={hero}
-                      mod={skin}
-                    />
-                  </span>
+                  <MainHeroLookPreview hero={hero} skin={skin}>
+                    <span className='block h-10 w-[30px] overflow-hidden rounded-md bg-muted'>
+                      <WardrobeLookImage
+                        defaultArt='card'
+                        hero={hero}
+                        mod={skin}
+                      />
+                    </span>
+                  </MainHeroLookPreview>
                   {tier !== "default" && (
                     <span className='absolute -bottom-0.5 -left-1.5'>
                       <MainHeroTierBadge tier={tier} />
