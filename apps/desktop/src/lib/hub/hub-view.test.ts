@@ -20,25 +20,15 @@ describe("hubView", () => {
     ).toEqual({ kind: "ready" });
   });
 
-  it("shows the match from hero select, with the board once the bridge reports", () => {
+  it("points to the match from hero select, with or without a lobby line", () => {
     expect(
       hubView(true, "hideout", {
         phase: "pregame",
         board: BOARD,
         matchId: "1",
       }),
-    ).toEqual({ kind: "match", board: BOARD });
-    expect(hubView(true, "match", NO_MATCH)).toEqual({
-      kind: "match",
-      board: null,
-    });
-  });
-
-  it("shows a bot match from the bridge's board, which no lobby line announces", () => {
-    expect(hubView(true, "match", NO_MATCH, BOARD)).toEqual({
-      kind: "match",
-      board: BOARD,
-    });
+    ).toEqual({ kind: "match" });
+    expect(hubView(true, "match", NO_MATCH)).toEqual({ kind: "match" });
   });
 
   it("goes back between matches once the match ended", () => {

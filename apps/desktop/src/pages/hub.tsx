@@ -12,7 +12,7 @@ import { useLiveMatchDetection } from "@/hooks/use-live-match";
 import { useGameRunning } from "@/hooks/use-mod-health";
 import { hubView } from "@/lib/hub/hub-view";
 import { STALE_TIME_POLL } from "@/lib/query-constants";
-import { BRIDGE_STALE_MS, liveBoard } from "@/lib/stats/live-view";
+import { liveBoard } from "@/lib/stats/live-view";
 import logger from "@/lib/logger";
 import { getGameActivity, setHubMonitoring } from "@/lib/tauri-commands";
 
@@ -38,17 +38,10 @@ const Hub = () => {
   });
   const statsEnabled = useFeatureEnabled("stats");
   const status = useLiveMatchDetection(statsEnabled).data;
-  const now = Date.now();
-  const scoreboard = status?.scoreboard ?? null;
-  const bridgeBoard =
-    scoreboard?.reportedAt && now - scoreboard.reportedAt < BRIDGE_STALE_MS
-      ? scoreboard
-      : null;
   const view = hubView(
     gameRunning,
     activity.data?.phase,
-    liveBoard(status, gameRunning, now),
-    bridgeBoard,
+    liveBoard(status, gameRunning, Date.now()),
   );
   const key = view.kind === "between" ? `between.${view.phase}` : view.kind;
 
@@ -74,7 +67,7 @@ const Hub = () => {
             <HubRecap />
           </>
         )}
-        {view.kind === "match" && <HubMatch board={view.board} />}
+        {view.kind === "match" && <HubMatch />}
       </div>
     </div>
   );

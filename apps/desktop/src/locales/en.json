@@ -1296,7 +1296,7 @@
       },
       "match": {
         "title": "In a match",
-        "subtitle": "The top bar and item advice, as the Live tab shows them."
+        "subtitle": "The Live view of your match: the board, your pace and item advice."
       }
     },
     "ready": {
@@ -1317,13 +1317,6 @@
     "recap": {
       "ended": "Last session lasted {{duration}}.",
       "crashed": "Last session crashed after {{duration}}."
-    },
-    "match": {
-      "advice": "Item advice",
-      "adviceDescription": "For your hero against the enemies on the board.",
-      "waiting": "Waiting for the scoreboard",
-      "noBoard": "The Live tab's HUD mod reports the scoreboard. Set it up there to see it here.",
-      "openLive": "Open Live"
     }
   },
   "stats": {
