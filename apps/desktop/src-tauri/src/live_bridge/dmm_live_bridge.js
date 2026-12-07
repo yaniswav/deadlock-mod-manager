@@ -24,6 +24,20 @@
   // from a bridge that stopped.
   var HEARTBEAT_SECONDS = 20;
 
+  // Frame pacing, measured by a callback scheduled every frame. Its own tag
+  // keeps the scoreboard protocol and its version untouched.
+  var PERF_TAG = "[DMM-PERF]";
+  var PERF_WINDOW_MS = 10000;
+  var LONG_FRAME_MS = 50;
+  var perf = {
+    started: false,
+    start: 0,
+    last: 0,
+    frames: 0,
+    worst: 0,
+    long: 0,
+  };
+
   var root = $.GetContextPanel();
   var lastLine = "";
   var lastEmit = 0;
@@ -243,7 +257,47 @@
     }
 
     // Two copies run, one per team panel; one roster is enough.
-    if (side() === "friendly") readRoster();
+    if (side() === "friendly") {
+      readRoster();
+      if (!perf.started) {
+        perf.started = true;
+        $.Schedule(0, frame);
+      }
+    }
+  };
+
+  var frame = function () {
+    if (!root || (root.IsValid && !root.IsValid())) return;
+    try {
+      var now = Date.now();
+      if (perf.start === 0) {
+        perf.start = now;
+      } else {
+        var gap = now - perf.last;
+        perf.frames++;
+        if (gap > perf.worst) perf.worst = gap;
+        if (gap >= LONG_FRAME_MS) perf.long++;
+        if (now - perf.start >= PERF_WINDOW_MS) {
+          $.Msg(
+            PERF_TAG +
+              " " +
+              JSON.stringify({
+                v: 1,
+                frames: perf.frames,
+                ms: now - perf.start,
+                worstMs: perf.worst,
+                longFrames: perf.long,
+              }),
+          );
+          perf.start = now;
+          perf.frames = 0;
+          perf.worst = 0;
+          perf.long = 0;
+        }
+      }
+      perf.last = now;
+    } catch (error) {}
+    $.Schedule(0, frame);
   };
 
   // A panel can disappear between two lookups. That costs one report, never
