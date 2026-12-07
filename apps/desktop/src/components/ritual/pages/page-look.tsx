@@ -13,7 +13,7 @@ export const PageLook = ({ story }: { story: RitualStory }) => {
   return (
     <div className='flex flex-1 flex-col gap-5'>
       <RitualHeading>{t("ritual.look.title")}</RitualHeading>
-      <ol className='grid min-h-0 flex-1 grid-cols-2 grid-rows-2 gap-2.5'>
+      <ol className='grid min-h-0 flex-1 grid-cols-4 gap-2.5'>
         {looks.map((look, index) => {
           const worn = look.worn?.isNSFW ? null : look.worn;
           return (

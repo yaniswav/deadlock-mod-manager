@@ -11,6 +11,8 @@ export interface RitualStory {
   arsenal: RitualArsenal<LocalMod>;
   period: string;
   heroesById: Map<number, DeadlockHero>;
+  /** Whose year this is, to find them in a match's details. */
+  accountId: number | null;
 }
 
 /** How long a page stays before the story turns it on its own. */

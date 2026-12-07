@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { DeadlockHero } from "@/lib/deadlock-api";
 import type { RitualStory } from "@/lib/ritual/story";
 import { HeroStage } from "./hero-stage";
+import { MapArt, RecordArt } from "./match-art";
 import { PageArsenal } from "./pages/page-arsenal";
 import { PageDay } from "./pages/page-day";
 import { PageHero } from "./pages/page-hero";
@@ -38,9 +39,6 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
   const main = heroesById.get(
     [...ritual.heroes].sort((a, b) => b.matches - a.matches)[0]?.heroId ?? -1,
   );
-  const deepestWardrobe = [...heroesById.values()].find(
-    (hero) => hero.name === story.arsenal.looks[0]?.hero,
-  );
   const stage = (hero: DeadlockHero | undefined) =>
     hero && {
       hero,
@@ -53,14 +51,12 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
       id: "intro",
       tone: "opening",
       objective: null,
-      ...stage(main),
       render: () => <PageIntro story={story} />,
     },
     story.arsenal.looks.length > 0 && {
       id: "arsenal",
       tone: "guardian",
       objective: "ritual.objectives.guardian",
-      ...stage(deepestWardrobe),
       render: () => <PageArsenal story={story} />,
     },
     story.arsenal.looks.length > 0 && {
@@ -108,7 +104,10 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
       id: "push",
       tone: "baseGuardian",
       objective: "ritual.objectives.baseGuardian",
-      ...stage(heroesById.get(ritual.biggestPush.match.hero_id)),
+      art: () =>
+        ritual.biggestPush && (
+          <RecordArt match={ritual.biggestPush.match} story={story} />
+        ),
       render: () =>
         ritual.biggestPush && (
           <PagePush push={ritual.biggestPush} story={story} />
@@ -116,9 +115,10 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
     },
     moments.mostKills && {
       id: "kills",
-      tone: "baseGuardian",
-      objective: "ritual.objectives.baseGuardian",
-      ...stage(heroesById.get(moments.mostKills.hero_id)),
+      tone: "walker",
+      objective: "ritual.objectives.walker",
+      art: () =>
+        moments.mostKills && <MapArt match={moments.mostKills} story={story} />,
       render: () =>
         moments.mostKills && (
           <PageKills match={moments.mostKills} story={story} />

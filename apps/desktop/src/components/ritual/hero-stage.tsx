@@ -7,10 +7,7 @@ import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { RitualStatic } from "./ritual-motion";
 
-const stop = (event: { stopPropagation: () => void }) =>
-  event.stopPropagation();
-
-/** Turning the model must not turn the story's page. */
+/** The model only turns on its own, so clicks reach the story and turn the page. */
 export const ModelLayer = ({
   visible,
   children,
@@ -20,13 +17,9 @@ export const ModelLayer = ({
 }) => (
   <div
     className={cn(
-      "absolute inset-0 transition-opacity duration-700",
+      "pointer-events-none absolute inset-0 transition-opacity duration-700",
       visible ? "opacity-100" : "opacity-0",
-    )}
-    onClick={stop}
-    onKeyDown={stop}
-    onPointerDown={stop}
-    role='presentation'>
+    )}>
     {children}
   </div>
 );

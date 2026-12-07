@@ -1370,6 +1370,14 @@
       "saveFailed": "Could not save the file."
     },
     "hubLine": "Your Deadlock year, told page by page.",
+    "record": {
+      "label": "FASTEST PUSH",
+      "caption": "Each turn of the groove is part of the match. It cuts wider where the souls came faster."
+    },
+    "map": {
+      "kills": "Your kills",
+      "deaths": "Your deaths"
+    },
     "reveal": {
       "kicker": "The hero who answered you most",
       "line_one": "{{count}} win together, {{rate}}% of your matches with them",

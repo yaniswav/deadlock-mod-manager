@@ -2297,6 +2297,135 @@
     var(--d, 0ms) both;
 }
 
+@keyframes ritual-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ritual-arm {
+  from {
+    transform: rotate(-28deg);
+  }
+  60% {
+    transform: rotate(1.5deg);
+  }
+}
+
+@keyframes ritual-groove {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes ritual-mark {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.6);
+  }
+}
+
+@keyframes ritual-ping {
+  from {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(3.2);
+  }
+}
+
+/* Transform only: an opacity animation would flatten the 3D marks standing on the map. */
+@keyframes ritual-tilt {
+  from {
+    transform: rotateX(0deg) rotateZ(0deg) scale(0.82);
+  }
+}
+
+@keyframes ritual-beam {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.ritual-beam {
+  animation: ritual-beam 600ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both;
+}
+
+@keyframes ritual-land {
+  from {
+    opacity: 0;
+    transform: translateY(-38%) scale(1.25);
+    filter: brightness(3) blur(6px);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(2%) scale(0.98);
+    filter: brightness(1.4) blur(0);
+  }
+  72% {
+    transform: translateY(-0.5%) scale(1.005);
+  }
+}
+
+@keyframes ritual-shake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-5px, 3px);
+  }
+  40% {
+    transform: translate(4px, -3px);
+  }
+  60% {
+    transform: translate(-2px, 2px);
+  }
+  80% {
+    transform: translate(1px, -1px);
+  }
+}
+
+.ritual-spin {
+  animation: ritual-spin 1.8s linear infinite;
+}
+
+.ritual-arm {
+  animation: ritual-arm 1100ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both;
+}
+
+.ritual-groove {
+  animation: ritual-groove 700ms cubic-bezier(0.25, 1, 0.5, 1) var(--d, 0ms)
+    both;
+}
+
+.ritual-mark {
+  animation: ritual-mark 450ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both;
+}
+
+.ritual-ping {
+  animation: ritual-ping 900ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both;
+}
+
+.ritual-tilt {
+  animation: ritual-tilt 2400ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ritual-land {
+  animation: ritual-land 1100ms cubic-bezier(0.2, 0.9, 0.25, 1) var(--d, 0ms)
+    both;
+}
+
+.ritual-shake {
+  animation: ritual-shake 380ms linear var(--d, 0ms) both;
+}
+
 /* Exported pages are pictures of the finished page. */
 .ritual-static *,
 .ritual-static *::before {
@@ -2307,6 +2436,7 @@
 .ritual-static .ritual-converge,
 .ritual-static .ritual-orb,
 .ritual-static .ritual-flash,
+.ritual-static .ritual-ping,
 .ritual-static .ritual-smoke {
   display: none;
 }
@@ -2315,7 +2445,15 @@
   .ritual-wipe,
   .ritual-draw,
   .ritual-drift,
-  .ritual-ignite {
+  .ritual-ignite,
+  .ritual-spin,
+  .ritual-beam,
+  .ritual-arm,
+  .ritual-groove,
+  .ritual-mark,
+  .ritual-tilt,
+  .ritual-land,
+  .ritual-shake {
     animation: none;
   }
   .ritual-rise {
@@ -2324,6 +2462,7 @@
   .ritual-soul,
   .ritual-converge,
   .ritual-orb,
+  .ritual-ping,
   .ritual-flash {
     display: none;
   }

@@ -82,6 +82,7 @@ const Ritual = () => {
     period,
     heroesById,
     rankAssets: rankAssets ?? [],
+    accountId,
   };
 
   return (
