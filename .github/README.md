@@ -2,6 +2,11 @@
 
 **See your friends' skins in your game, and let them see yours.**
 
+> [!IMPORTANT]
+> **This test build has ended.** Please use the official Deadlock Mod Manager: [deadlockmods.app](https://deadlockmods.app). Installing it over this build keeps your mods and profiles.
+> Squads is being brought into the official app; until it ships there, it is not available. The latest update of this build only shows a notice pointing to the official app.
+
+
 [![Latest release](https://img.shields.io/github/v/release/yaniswav/deadlock-mod-manager?label=latest%20release)](https://github.com/yaniswav/deadlock-mod-manager/releases/latest)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](../LICENSE.md)
 ![Platform: Windows](https://img.shields.io/badge/platform-Windows-lightgrey)
@@ -203,7 +208,7 @@ Leave a squad from its card, or turn off sharing for one squad or for all of the
 
 ## Status and roadmap
 
-**Done:** squads with invite links, sharing and receiving skins (Ask or Auto, per friend), the main heroes roster with priorities, online, hideout and in-match status, background download of friends' skins with a progress bar, the launch step for missing skins, file-choice notices, and automatic updates from this fork. New in sync.11: keeping your own skin per hero, the warning for skins outside your roster, squad picks with notes and Used by, Steam friend invitations, the exact file choice inside multi-file archives, Steam avatars and the Squads badge. New in sync.12: the Builds page, the Live tab that opens when a match starts with the advised build, Advised vs bought in match details, the experimental option to change skins while the game runs (wardrobe, matchmaking pause, icon HUD), and the latest official updates (keyboard shortcuts, stats by season or date range). New in sync.13: **Report a bug** in the Squads tab, a clearer wardrobe label while a pick waits for the hideout or game close, and friends' skin downloads that pause while the game runs. New in sync.14: on a fresh install, friends' skins arrive right away instead of waiting for the mod catalog's first complete sync. New in sync.15: a copy of the game's console log is kept after each session for troubleshooting, and next-match skins no longer swap the game's own hero portraits mid-session (a precaution after a graphics driver crash).
+**Done:** squads with invite links, sharing and receiving skins (Ask or Auto, per friend), the main heroes roster with priorities, online, hideout and in-match status, background download of friends' skins with a progress bar, the launch step for missing skins, file-choice notices, and automatic updates from this fork. New in sync.11: keeping your own skin per hero, the warning for skins outside your roster, squad picks with notes and Used by, Steam friend invitations, the exact file choice inside multi-file archives, Steam avatars and the Squads badge. New in sync.12: the Builds page, the Live tab that opens when a match starts with the advised build, Advised vs bought in match details, the experimental option to change skins while the game runs (wardrobe, matchmaking pause, icon HUD), and the latest official updates (keyboard shortcuts, stats by season or date range). New in sync.13: **Report a bug** in the Squads tab, a clearer wardrobe label while a pick waits for the hideout or game close, and friends' skin downloads that pause while the game runs. New in sync.14: on a fresh install, friends' skins arrive right away instead of waiting for the mod catalog's first complete sync. New in sync.15: a copy of the game's console log is kept after each session for troubleshooting, and next-match skins no longer swap the game's own hero portraits mid-session (a precaution after a graphics driver crash). sync.16: a notice that this test build has ended, pointing to the official app.
 
 **Next:**
 
