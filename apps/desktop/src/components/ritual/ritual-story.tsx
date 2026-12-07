@@ -85,7 +85,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
     hovered || reducedMotion || last || page?.interactive || exporting !== null;
   useEffect(() => {
     if (paused) return;
-    const timer = window.setTimeout(() => turn(1), PAGE_MS);
+    const timer = window.setTimeout(() => turn(1), page?.durationMs ?? PAGE_MS);
     return () => window.clearTimeout(timer);
   });
 
@@ -143,6 +143,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   const renderStoryPage = (entry: StoryPage, at: number, active: boolean) => (
     <RitualPage
       art={entry.art?.(active)}
+      fullBleed={entry.fullBleed}
       hero={entry.hero}
       count={pages.length}
       index={at}

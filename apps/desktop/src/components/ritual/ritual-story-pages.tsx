@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { DeadlockHero } from "@/lib/deadlock-api";
 import type { RitualStory } from "@/lib/ritual/story";
-import { HeroStage } from "./hero-stage";
+import { HeroArrival } from "./hero-arrival";
 import { MapArt, RecordArt } from "./match-art";
 import { PageArsenal } from "./pages/page-arsenal";
 import { PageDay } from "./pages/page-day";
@@ -28,6 +28,10 @@ export interface StoryPage {
   hero?: DeadlockHero;
   /** Drawn over the art, mounted only while the page shows unless exported. */
   art?: (active: boolean) => ReactNode;
+  /** The art fills the page; the text keeps the left over a shade. */
+  fullBleed?: boolean;
+  /** How long the page stays before turning on its own, when not the default. */
+  durationMs?: number;
   /** Pages the player works with stop the story from turning on its own. */
   interactive?: boolean;
   render: (active: boolean) => ReactNode;
@@ -39,13 +43,6 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
   const main = heroesById.get(
     [...ritual.heroes].sort((a, b) => b.matches - a.matches)[0]?.heroId ?? -1,
   );
-  const stage = (hero: DeadlockHero | undefined) =>
-    hero && {
-      hero,
-      art: (active: boolean) => (
-        <HeroStage active={active} hero={hero} story={story} />
-      ),
-    };
   const pages: (StoryPage | false | null)[] = [
     {
       id: "intro",
@@ -76,7 +73,15 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
       id: "hero",
       tone: "walker",
       objective: "ritual.objectives.walker",
-      ...stage(main),
+      ...(main && {
+        hero: main,
+        fullBleed: true,
+        // The model takes a few seconds to load; the page waits for it to land.
+        durationMs: 11_000,
+        art: (active: boolean) => (
+          <HeroArrival active={active} hero={main} story={story} />
+        ),
+      }),
       render: () => <PageHero story={story} />,
     },
     ritual.heroes.length > 1 && {

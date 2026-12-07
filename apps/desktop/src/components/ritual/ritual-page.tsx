@@ -35,6 +35,8 @@ interface RitualPageProps {
   hero?: DeadlockHero;
   /** Drawn over that art, such as the hero in 3D. */
   art?: ReactNode;
+  /** The art fills the whole page instead of a cut on the right. */
+  fullBleed?: boolean;
   children: ReactNode;
   ref?: Ref<HTMLDivElement>;
 }
@@ -114,6 +116,7 @@ export const RitualPage = ({
   objective,
   hero,
   art,
+  fullBleed,
   children,
   ref,
 }: RitualPageProps) => {
@@ -129,16 +132,30 @@ export const RitualPage = ({
         backgroundColor: RITUAL_TONES[tone],
       }}>
       {split && (
-        <div className='absolute inset-y-0 right-0 z-0 w-[56%] overflow-hidden [clip-path:polygon(22%_0,100%_0,100%_100%,0_100%)]'>
-          <div
-            aria-hidden
-            className='ritual-wipe absolute inset-0 bg-[repeating-linear-gradient(115deg,oklch(0.85_0.09_85/0.14)_0_1px,transparent_1px_7px)]'
-            style={{ backgroundColor: "oklch(0.88 0.05 80 / 0.07)" }}
-          />
+        <div
+          className={cn(
+            "absolute inset-y-0 right-0 z-0 overflow-hidden",
+            fullBleed
+              ? "w-full"
+              : "w-[56%] [clip-path:polygon(22%_0,100%_0,100%_100%,0_100%)]",
+          )}>
+          {!fullBleed && (
+            <div
+              aria-hidden
+              className='ritual-wipe absolute inset-0 bg-[repeating-linear-gradient(115deg,oklch(0.85_0.09_85/0.14)_0_1px,transparent_1px_7px)]'
+              style={{ backgroundColor: "oklch(0.88 0.05 80 / 0.07)" }}
+            />
+          )}
           {backdrop && (
             <div
               className='ritual-drift absolute inset-0 bg-cover bg-right opacity-90 mix-blend-lighten'
               style={{ backgroundImage: `url(${backdrop})` }}
+            />
+          )}
+          {fullBleed && (
+            <div
+              aria-hidden
+              className='absolute inset-0 bg-[linear-gradient(90deg,oklch(0.14_0.05_25)_8%,oklch(0.14_0.05_25/0.75)_32%,transparent_58%)]'
             />
           )}
           {art}

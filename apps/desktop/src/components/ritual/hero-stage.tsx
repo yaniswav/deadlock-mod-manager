@@ -1,5 +1,4 @@
-import { type ReactNode, useContext, useState } from "react";
-import { SkinModelPreview } from "@/components/wardrobe/skin-look-preview";
+import { type ReactNode, useContext } from "react";
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
 import type { DeadlockHero } from "@/lib/deadlock-api";
 import { heroPortrait, type RitualStory } from "@/lib/ritual/story";
@@ -65,39 +64,4 @@ export const useHeroModel = (
       enabled3d &&
       !(shouldBlur && !nsfwSettings.disableBlur),
   };
-};
-
-/** The hero as dressed now, turning in 3D once loaded; the portrait stands in until then and in exports. */
-export const HeroStage = ({
-  story,
-  hero,
-  active,
-}: {
-  story: RitualStory;
-  hero: DeadlockHero;
-  active: boolean;
-}) => {
-  const { worn, show3d } = useHeroModel(story, hero, active);
-  const [ready, setReady] = useState(false);
-  return (
-    <>
-      <HeroPortrait
-        className={cn(
-          "transition-opacity duration-700",
-          show3d && ready && "opacity-0",
-        )}
-        hero={hero}
-      />
-      {show3d && (
-        <ModelLayer visible={ready}>
-          <SkinModelPreview
-            hero={hero.name}
-            onReadyChange={setReady}
-            skin={worn}
-            stage
-          />
-        </ModelLayer>
-      )}
-    </>
-  );
 };
