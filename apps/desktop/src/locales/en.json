@@ -1272,8 +1272,7 @@
   },
   "ritual": {
     "title": "Deadlock: The Ritual",
-    "period": "{{from}} – {{to}} {{year}}",
-    "intro": "Your year pushed down one lane, objective by objective, up to the Patron.",
+    "period": "{{from}} to {{to}} {{year}}",
     "loading": "Gathering your matches…",
     "noAccount": "Pick your Steam account on the Stats page first.",
     "empty": "No match this year yet.",
@@ -1285,51 +1284,96 @@
       "shrines": "Shrines",
       "patron": "Patron"
     },
+    "intro": {
+      "matches": "matches, {{hours}} hours in the city",
+      "push": "Push the lane →"
+    },
     "arsenal": {
       "title": "Your arsenal",
-      "subtitle": "What your library holds today.",
       "installed": "mods enabled",
-      "skins": "skins",
-      "heroes": "heroes with a skin",
-      "skinCount_one": "{{count}} skin",
-      "skinCount_other": "{{count}} skins"
+      "skinsOn_one": "skins across {{count}} hero",
+      "skinsOn_other": "skins across {{count}} heroes",
+      "line": "{{hero}} has the deepest wardrobe."
+    },
+    "look": {
+      "title": "Dressed for the city"
     },
     "souls": {
-      "title": "Your souls",
-      "subtitle": "Every soul you gathered, and who gathered them.",
-      "total": "souls",
+      "title": "Souls gathered",
+      "total": "souls this year",
+      "perMatch": "souls a match, on average",
+      "line": "Every one of them taken from the lanes, the jungle or someone's pockets."
+    },
+    "hero": {
+      "kicker": "{{share}}% of your matches went to",
       "matches": "matches",
-      "hours": "hours in matches",
-      "heroLine_one": "{{souls}} · {{count}} match · {{wins}} won",
-      "heroLine_other": "{{souls}} · {{count}} matches · {{wins}} won"
+      "winrate": "won"
+    },
+    "heroes": {
+      "title": "Who carried the souls",
+      "line_one": "{{souls}} souls · {{count}} match",
+      "line_other": "{{souls}} souls · {{count}} matches"
+    },
+    "week": {
+      "title": "When the city calls",
+      "peak": "{{day}}s, around {{hour}}",
+      "count_one": "{{count}} match started in that hour",
+      "count_other": "{{count}} matches started in that hour"
+    },
+    "day": {
+      "title": "The longest night",
+      "matches": "matches in one day",
+      "line": "{{share}}% of your year in a single sitting."
+    },
+    "match": {
+      "won": "{{hero}}, {{date}}. Won in {{duration}}.",
+      "lost": "{{hero}}, {{date}}. Lost after {{duration}}.",
+      "souls": "{{souls}} souls"
     },
     "push": {
-      "title": "Your biggest push",
-      "subtitle": "The match where souls came fastest.",
-      "won": "{{hero}}, {{date}}, won in {{duration}}",
-      "lost": "{{hero}}, {{date}}, lost after {{duration}}",
-      "perMinute": "souls a minute",
-      "souls": "souls",
-      "kda": "K / D / A",
-      "open": "Open the match"
+      "title": "Your fastest push",
+      "perMinute": "souls a minute"
+    },
+    "kills": {
+      "title": "The bloodiest match",
+      "label": "kills"
+    },
+    "streak": {
+      "title": "Shrine after shrine",
+      "label": "wins in a row",
+      "line": "Your longest run without a loss."
     },
     "showcase": {
       "title": "The showcase",
-      "subtitle": "Your heroes, dressed as they are now."
+      "turn": "Turn it in 3D",
+      "picture": "Back to the picture"
+    },
+    "rank": {
+      "climbed": "You climbed",
+      "held": "You held the line",
+      "fell": "A rough year on the ladder"
     },
     "tally": {
-      "title": "The tally",
-      "subtitle": "Your year on one card. Only your own numbers are on it.",
       "matches": "Matches",
-      "souls": "Souls gathered",
-      "mostSouls": "Most souls, {{hero}}",
+      "hours": "Hours",
+      "souls": "Souls",
+      "main": "Main",
+      "streak": "Best streak",
       "bestPace": "Best pace, souls a minute",
       "arsenal": "Arsenal",
       "arsenalValue": "{{installed}} mods · {{skins}} skins",
-      "footer": "Deadlock Mod Manager",
-      "copy": "Copy the card",
-      "copied": "Card copied. Paste it anywhere.",
-      "copyFailed": "Could not copy the card."
+      "footer": "Deadlock Mod Manager"
+    },
+    "story": {
+      "roleDescription": "story",
+      "previous": "Previous page",
+      "next": "Next page",
+      "savePage": "Save this page",
+      "saveVideo": "Save the video",
+      "recording": "Recording…",
+      "savedPage": "Page saved.",
+      "savedVideo": "Video saved.",
+      "saveFailed": "Could not save the file."
     }
   },
   "hub": {

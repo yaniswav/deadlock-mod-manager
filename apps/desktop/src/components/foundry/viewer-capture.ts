@@ -3,7 +3,16 @@ import { RuntimeError } from "@deadlock-mods/common/client-errors";
 export const RECORDING_LIMIT_MS = 10_000;
 
 /** One bounded recording at a time; releasing the viewer also releases its stream. */
-export const createViewerRecorder = (canvas: HTMLCanvasElement) => {
+const WEBM_TYPES = [
+  "video/webm;codecs=vp9",
+  "video/webm;codecs=vp8",
+  "video/webm",
+];
+
+export const createViewerRecorder = (
+  canvas: HTMLCanvasElement,
+  { limitMs = RECORDING_LIMIT_MS, mimeTypes = WEBM_TYPES } = {},
+) => {
   let recorder: MediaRecorder | null = null;
   let cancel: (() => void) | null = null;
   let disposed = false;
@@ -13,14 +22,12 @@ export const createViewerRecorder = (canvas: HTMLCanvasElement) => {
         return Promise.reject(
           new RuntimeError("Viewer recording is unavailable"),
         );
-      const mimeType = [
-        "video/webm;codecs=vp9",
-        "video/webm;codecs=vp8",
-        "video/webm",
-      ].find((type) => MediaRecorder.isTypeSupported(type));
+      const mimeType = mimeTypes.find((type) =>
+        MediaRecorder.isTypeSupported(type),
+      );
       if (!mimeType)
         return Promise.reject(
-          new RuntimeError("WebM recording is unsupported"),
+          new RuntimeError("Video recording is unsupported"),
         );
       const stream = canvas.captureStream(30);
       return new Promise((resolve, reject) => {
@@ -40,7 +47,7 @@ export const createViewerRecorder = (canvas: HTMLCanvasElement) => {
         const events = new AbortController();
         const timer = window.setTimeout(() => {
           if (active.state !== "inactive") active.stop();
-        }, RECORDING_LIMIT_MS);
+        }, limitMs);
         const release = () => {
           window.clearTimeout(timer);
           stream.getTracks().forEach((track) => track.stop());

@@ -1,0 +1,232 @@
+import { Button } from "@deadlock-mods/ui/components/button";
+import { toast } from "@deadlock-mods/ui/components/sonner";
+import {
+  CameraIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  VideoCameraIcon,
+} from "@phosphor-icons/react";
+import { useMutation } from "@tanstack/react-query";
+import { save } from "@tauri-apps/plugin-dialog";
+import { writeFile } from "@tauri-apps/plugin-fs";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { useTranslation } from "react-i18next";
+import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
+import { PAGE_MS, type RitualStory, turnPage } from "@/lib/ritual/story";
+import {
+  canvasToPng,
+  PAGE_HEIGHT,
+  recordStory,
+  renderPage,
+  videoExtension,
+} from "@/lib/ritual/story-export";
+import { RitualStatic } from "./ritual-motion";
+import { RitualPage } from "./ritual-page";
+import { type StoryPage, storyPages } from "./ritual-story-pages";
+
+const saveBlob = async (blob: Blob, name: string, extension: string) => {
+  const path = await save({
+    defaultPath: `${name}.${extension}`,
+    filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
+  });
+  if (!path) return false;
+  await writeFile(path, new Uint8Array(await blob.arrayBuffer()));
+  return true;
+};
+
+// The controls and the page's padding take this much of the height.
+const CHROME_HEIGHT = 300;
+const MAX_ZOOM = 1.6;
+
+/** How much the 360x640 page is enlarged to fill the window's height. */
+const useFitZoom = () => {
+  const fit = () =>
+    Math.min(
+      MAX_ZOOM,
+      Math.max(1, (window.innerHeight - CHROME_HEIGHT) / PAGE_HEIGHT),
+    );
+  const [zoom, setZoom] = useState(fit);
+  useEffect(() => {
+    const onResize = () => setZoom(fit());
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return zoom;
+};
+
+const imagesLoaded = (node: HTMLElement) =>
+  Promise.all(
+    [...node.querySelectorAll("img")].map((image) =>
+      image.decode().catch(() => undefined),
+    ),
+  );
+
+/** The Ritual as a story: one page at a time, turned by click, arrow keys or on its own. */
+export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
+  const { t } = useTranslation();
+  const reducedMotion = usePrefersReducedMotion();
+  const zoom = useFitZoom();
+  const pages = useMemo(() => storyPages(story), [story]);
+  const [index, setIndex] = useState(0);
+  const [hovered, setHovered] = useState(false);
+  const [exporting, setExporting] = useState<number[] | null>(null);
+  const exportNodes = useRef(new Map<number, HTMLDivElement>());
+  const page = pages[index];
+  const last = index === pages.length - 1;
+
+  const turn = (step: number) =>
+    setIndex((current) => turnPage(current, pages.length, step));
+
+  const paused =
+    hovered || reducedMotion || last || page?.interactive || exporting !== null;
+  useEffect(() => {
+    if (paused) return;
+    const timer = window.setTimeout(() => turn(1), PAGE_MS);
+    return () => window.clearTimeout(timer);
+  });
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "ArrowRight") turn(1);
+      if (event.key === "ArrowLeft") turn(-1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  /** Lays the pages out off screen in their finished state and pictures them. */
+  const picture = async (indices: number[]) => {
+    flushSync(() => setExporting(indices));
+    try {
+      const canvases: HTMLCanvasElement[] = [];
+      for (const pageIndex of indices) {
+        const node = exportNodes.current.get(pageIndex);
+        if (!node) continue;
+        await imagesLoaded(node);
+        canvases.push(await renderPage(node));
+      }
+      return canvases;
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const savePage = useMutation({
+    mutationFn: async () => {
+      const [canvas] = await picture([index]);
+      const blob = canvas && (await canvasToPng(canvas));
+      if (!blob) return false;
+      return saveBlob(blob, `the-ritual-${page?.id ?? index}`, "png");
+    },
+    onSuccess: (saved) => saved && toast.success(t("ritual.story.savedPage")),
+    onError: () => toast.error(t("ritual.story.saveFailed")),
+    meta: { skipGlobalErrorHandler: true },
+  });
+  const saveVideo = useMutation({
+    mutationFn: async () => {
+      const canvases = await picture(pages.map((_, pageIndex) => pageIndex));
+      const blob = await recordStory(canvases);
+      return saveBlob(blob, "the-ritual", videoExtension(blob));
+    },
+    onSuccess: (saved) => saved && toast.success(t("ritual.story.savedVideo")),
+    onError: () => toast.error(t("ritual.story.saveFailed")),
+    meta: { skipGlobalErrorHandler: true },
+  });
+  const busy = savePage.isPending || saveVideo.isPending;
+
+  if (!page) return null;
+
+  const renderStoryPage = (entry: StoryPage, at: number, active: boolean) => (
+    <RitualPage
+      backdrop={entry.backdrop}
+      count={pages.length}
+      index={at}
+      objective={entry.objective && t(entry.objective)}
+      tone={entry.tone}>
+      {entry.render(active)}
+    </RitualPage>
+  );
+
+  return (
+    <div className='flex flex-col items-center gap-4'>
+      <section
+        aria-label={t("ritual.title")}
+        aria-roledescription={t("ritual.story.roleDescription")}
+        className='relative cursor-pointer select-none overflow-hidden rounded-md shadow-[0_30px_80px_-20px_oklch(0.1_0.01_70/0.9)]'
+        onClick={(event) => {
+          const box = event.currentTarget.getBoundingClientRect();
+          turn(event.clientX - box.left < box.width / 3 ? -1 : 1);
+        }}
+        onPointerEnter={() => setHovered(true)}
+        onPointerLeave={() => setHovered(false)}
+        style={{ zoom }}>
+        <div key={page.id}>{renderStoryPage(page, index, true)}</div>
+      </section>
+
+      <div className='flex items-center gap-2'>
+        <Button
+          aria-label={t("ritual.story.previous")}
+          disabled={index === 0}
+          onClick={() => turn(-1)}
+          size='icon'
+          variant='ghost'>
+          <CaretLeftIcon />
+        </Button>
+        <span className='w-14 text-center text-muted-foreground text-xs tabular-nums'>
+          {index + 1} / {pages.length}
+        </span>
+        <Button
+          aria-label={t("ritual.story.next")}
+          disabled={last}
+          onClick={() => turn(1)}
+          size='icon'
+          variant='ghost'>
+          <CaretRightIcon />
+        </Button>
+        <span className='mx-2 h-5 w-px bg-border' />
+        <Button
+          disabled={busy}
+          onClick={() => savePage.mutate()}
+          size='sm'
+          variant='outline'>
+          <CameraIcon />
+          {t("ritual.story.savePage")}
+        </Button>
+        <Button
+          disabled={busy}
+          onClick={() => saveVideo.mutate()}
+          size='sm'
+          variant='outline'>
+          <VideoCameraIcon />
+          {saveVideo.isPending
+            ? t("ritual.story.recording")
+            : t("ritual.story.saveVideo")}
+        </Button>
+      </div>
+
+      {exporting && (
+        <RitualStatic.Provider value>
+          <div
+            aria-hidden
+            className='ritual-static pointer-events-none fixed top-0 left-[-20000px] flex'>
+            {exporting.map((at) => {
+              const entry = pages[at];
+              if (!entry) return null;
+              return (
+                <div
+                  key={entry.id}
+                  ref={(node) => {
+                    if (node) exportNodes.current.set(at, node);
+                    else exportNodes.current.delete(at);
+                  }}>
+                  {renderStoryPage(entry, at, false)}
+                </div>
+              );
+            })}
+          </div>
+        </RitualStatic.Provider>
+      )}
+    </div>
+  );
+};

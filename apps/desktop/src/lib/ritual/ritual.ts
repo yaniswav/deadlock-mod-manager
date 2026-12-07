@@ -110,3 +110,69 @@ export const ritualArsenal = <T extends HeroSelectableMod>(
     looks,
   };
 };
+
+export interface RitualMoments {
+  /** Longest run of wins in a row, in play order. */
+  longestWinStreak: number;
+  /** Matches started per weekday (0 is Monday) and hour, in local time. */
+  week: number[][];
+  /** The local day with the most matches. */
+  busiestDay: { day: string; matches: number } | null;
+  /** The match with the most kills. */
+  mostKills: MatchHistoryEntry | null;
+  /** Ranked badge before the first and after the last ranked match. */
+  rank: { first: number; last: number } | null;
+}
+
+const localDay = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+/** The moments of the period: streaks, when the player plays, standout matches. */
+export const ritualMoments = (
+  history: readonly MatchHistoryEntry[],
+  since: number,
+): RitualMoments => {
+  const matches = history
+    .filter(
+      (match) =>
+        match.start_time >= since && matchStatus(match) !== "abandoned",
+    )
+    .sort((a, b) => a.start_time - b.start_time);
+
+  let streak = 0;
+  let longestWinStreak = 0;
+  const week = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
+  const days = new Map<string, number>();
+  let mostKills: MatchHistoryEntry | null = null;
+  for (const match of matches) {
+    streak = matchStatus(match) === "win" ? streak + 1 : 0;
+    longestWinStreak = Math.max(longestWinStreak, streak);
+    const date = new Date(match.start_time * 1000);
+    const weekday = (date.getDay() + 6) % 7;
+    const row = week[weekday];
+    if (row) row[date.getHours()] = (row[date.getHours()] ?? 0) + 1;
+    const day = localDay(date);
+    days.set(day, (days.get(day) ?? 0) + 1);
+    if (mostKills === null || match.player_kills > mostKills.player_kills) {
+      mostKills = match;
+    }
+  }
+
+  const busiest = [...days].reduce<[string, number] | null>(
+    (best, entry) => (best === null || entry[1] > best[1] ? entry : best),
+    null,
+  );
+  const badges = matches.flatMap((match) =>
+    match.ranked_display_badge ? [match.ranked_display_badge] : [],
+  );
+  const [first] = badges;
+  const last = badges.at(-1);
+
+  return {
+    longestWinStreak,
+    week,
+    busiestDay: busiest && { day: busiest[0], matches: busiest[1] },
+    mostKills,
+    rank: first !== undefined && last !== undefined ? { first, last } : null,
+  };
+};

@@ -3,7 +3,7 @@ import { ModCategory } from "@/lib/constants";
 import type { HeroSelectableMod } from "@/lib/mods/hero-mods";
 import type { MatchHistoryEntry } from "@/lib/stats/api";
 import { ModStatus } from "@/types/mods";
-import { ritualArsenal, ritualMatches } from "./ritual";
+import { ritualArsenal, ritualMatches, ritualMoments } from "./ritual";
 
 let nextMatchId = 0;
 const makeMatch = (
@@ -109,5 +109,56 @@ describe("ritualArsenal", () => {
       { hero: "Haze", skins: 2, worn },
       { hero: "Ivy", skins: 1, worn: null },
     ]);
+  });
+});
+
+const at = (iso: string) => new Date(iso).getTime() / 1000;
+
+describe("ritualMoments", () => {
+  it("finds the longest run of wins in play order", () => {
+    const moments = ritualMoments(
+      [
+        makeMatch({ start_time: 5 }),
+        makeMatch({ start_time: 1 }),
+        makeMatch({ start_time: 2, match_result: 1 }),
+        makeMatch({ start_time: 3 }),
+        makeMatch({ start_time: 4 }),
+      ],
+      0,
+    );
+    expect(moments.longestWinStreak).toBe(3);
+  });
+
+  it("places matches on the local week and finds the busiest day", () => {
+    const moments = ritualMoments(
+      [
+        makeMatch({ start_time: at("2026-12-07T22:10:00") }),
+        makeMatch({ start_time: at("2026-12-07T23:00:00") }),
+        makeMatch({ start_time: at("2026-12-09T22:30:00") }),
+      ],
+      0,
+    );
+    expect(moments.week[0]?.[22]).toBe(1);
+    expect(moments.week[0]?.[23]).toBe(1);
+    expect(moments.week[2]?.[22]).toBe(1);
+    expect(moments.busiestDay).toEqual({ day: "2026-12-07", matches: 2 });
+  });
+
+  it("keeps the match with the most kills and the first and last rank", () => {
+    const bloody = makeMatch({ player_kills: 21, start_time: 2 });
+    const moments = ritualMoments(
+      [
+        makeMatch({ start_time: 1, ranked_display_badge: 72 }),
+        bloody,
+        makeMatch({ start_time: 3, ranked_display_badge: 75 }),
+      ],
+      0,
+    );
+    expect(moments.mostKills).toBe(bloody);
+    expect(moments.rank).toEqual({ first: 72, last: 75 });
+  });
+
+  it("has no rank without a ranked match", () => {
+    expect(ritualMoments([makeMatch()], 0).rank).toBeNull();
   });
 });

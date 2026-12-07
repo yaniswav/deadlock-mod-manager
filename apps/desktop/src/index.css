@@ -2110,3 +2110,120 @@
     }
   }
 }
+
+/* The Ritual: story pages. Each reveal waits var(--d) and runs once per page. */
+@keyframes ritual-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes ritual-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes ritual-draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes ritual-drift {
+  from {
+    transform: scale(1.14) translate3d(2%, 1%, 0);
+  }
+  to {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ritual-soul {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.6);
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--sway, 0px), -420px, 0) scale(1);
+  }
+}
+
+@keyframes ritual-ignite {
+  from {
+    opacity: 0.25;
+    transform: rotate(45deg) scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(45deg) scale(1);
+  }
+}
+
+.ritual-wipe {
+  animation: ritual-wipe 900ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both;
+}
+
+.ritual-rise {
+  animation: ritual-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both;
+}
+
+.ritual-draw {
+  transform-origin: left;
+  animation: ritual-draw 1100ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both;
+}
+
+.ritual-drift {
+  animation: ritual-drift 9s cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+.ritual-soul {
+  animation: ritual-soul var(--life, 6s) linear var(--d, 0ms) infinite;
+}
+
+.ritual-ignite {
+  animation: ritual-ignite 500ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms)
+    both;
+}
+
+/* Exported pages are pictures of the finished page. */
+.ritual-static *,
+.ritual-static *::before {
+  animation: none !important;
+}
+
+.ritual-static .ritual-soul {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ritual-wipe,
+  .ritual-draw,
+  .ritual-drift,
+  .ritual-ignite {
+    animation: none;
+  }
+  .ritual-rise {
+    animation: ritual-rise 200ms linear var(--d, 0ms) both;
+  }
+  .ritual-soul {
+    display: none;
+  }
+}
