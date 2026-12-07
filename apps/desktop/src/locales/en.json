@@ -5468,7 +5468,8 @@
     "fromNextMatch": "From your next match",
     "fromHideout": "Back in the hideout",
     "fromClose": "After you close the game",
-    "fromLater": "Next"
+    "fromLater": "Next",
+    "tierHint": "Right-click a hero to add it to your main heroes or set its priority"
   },
   "settings": {
     "searchPlaceholder": "Search settings",

@@ -3,7 +3,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "@deadlock-mods/ui/components/hover-card";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PreviewSurface } from "@/components/skins/skin-preview-panel";
 import { WardrobeLookImage } from "@/components/wardrobe/wardrobe-look-image";
@@ -47,10 +47,18 @@ export const MainHeroLookPreview = ({
 }: MainHeroLookPreviewProps) => {
   const { t } = useTranslation();
   const show3d = usePersistedStore((state) => state.foundry3dPreviewEnabled);
+  const [open, setOpen] = useState(false);
 
   return (
-    <HoverCard closeDelay={100} openDelay={600}>
-      <HoverCardTrigger asChild>{children}</HoverCardTrigger>
+    <HoverCard
+      closeDelay={100}
+      onOpenChange={setOpen}
+      open={open}
+      openDelay={600}>
+      {/* A press means the user wants the menu, not the preview. */}
+      <HoverCardTrigger asChild onPointerDown={() => setOpen(false)}>
+        {children}
+      </HoverCardTrigger>
       <HoverCardContent
         className={cn(
           "flex flex-col overflow-hidden p-0",

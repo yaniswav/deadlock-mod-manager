@@ -138,6 +138,9 @@ export const WardrobeHeroRail = ({
         )}
         {others.map(item)}
       </RailScrollArea>
+      <p className='mt-1.5 text-right text-[11px] text-muted-foreground'>
+        {t("wardrobe.tierHint")}
+      </p>
     </nav>
   );
 };
