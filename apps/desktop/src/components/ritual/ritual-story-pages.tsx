@@ -14,7 +14,7 @@ import { PageRank } from "./pages/page-rank";
 import { PageReveal, RevealStage, revealHero } from "./pages/page-reveal";
 import { PageSouls } from "./pages/page-souls";
 import { PageStreak } from "./pages/page-streak";
-import { PageTally } from "./pages/page-tally";
+import { PageToken, TokenArt } from "./pages/page-token";
 import { PageWeek } from "./pages/page-week";
 import type { RitualTone } from "./ritual-page";
 import { SoulUrn } from "./soul-urn";
@@ -151,10 +151,11 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
         moments.rank && <PageRank rank={moments.rank} story={story} />,
     },
     {
-      id: "tally",
+      id: "token",
       tone: "patron",
       objective: "ritual.objectives.patron",
-      render: () => <PageTally story={story} />,
+      art: () => <TokenArt story={story} />,
+      render: () => <PageToken story={story} />,
     },
   ];
   return pages.filter((page): page is StoryPage => Boolean(page));

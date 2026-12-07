@@ -1347,15 +1347,16 @@
       "held": "You held the line",
       "fell": "A rough year on the ladder"
     },
-    "tally": {
-      "matches": "Matches",
-      "hours": "Hours",
-      "souls": "Souls",
-      "main": "Main",
-      "streak": "Best streak",
-      "bestPace": "Best pace, souls a minute",
-      "arsenal": "Arsenal",
-      "arsenalValue": "{{installed}} mods · {{skins}} skins",
+    "token": {
+      "title": "Yours to keep",
+      "legend": "Every notch on the rim is one of your matches, in the order you played them. Gold ones you won.",
+      "matches_one": "{{count}} match",
+      "matches_other": "{{count}} matches",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours",
+      "souls": "{{souls}} souls",
+      "streak_one": "best streak {{count}}",
+      "streak_other": "best streak {{count}}",
       "footer": "Deadlock Mod Manager"
     },
     "story": {

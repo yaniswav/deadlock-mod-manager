@@ -122,6 +122,8 @@ export interface RitualMoments {
   mostKills: MatchHistoryEntry | null;
   /** Ranked badge before the first and after the last ranked match. */
   rank: { first: number; last: number } | null;
+  /** Whether each match was won, in play order. */
+  results: boolean[];
 }
 
 const localDay = (date: Date) =>
@@ -174,5 +176,6 @@ export const ritualMoments = (
     busiestDay: busiest && { day: busiest[0], matches: busiest[1] },
     mostKills,
     rank: first !== undefined && last !== undefined ? { first, last } : null,
+    results: matches.map((match) => matchStatus(match) === "win"),
   };
 };

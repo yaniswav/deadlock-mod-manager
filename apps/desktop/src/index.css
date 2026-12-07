@@ -2388,6 +2388,33 @@
   animation: ritual-await 1600ms ease-in-out infinite;
 }
 
+@keyframes ritual-flip {
+  from {
+    transform: rotateY(-540deg) scale(0.6);
+  }
+  70% {
+    transform: rotateY(12deg) scale(1.03);
+  }
+}
+
+@keyframes ritual-sheen {
+  from {
+    transform: translateX(-120%) rotate(20deg);
+  }
+  to {
+    transform: translateX(220%) rotate(20deg);
+  }
+}
+
+.ritual-flip {
+  animation: ritual-flip 1600ms cubic-bezier(0.2, 0.8, 0.25, 1) var(--d, 0ms)
+    both;
+}
+
+.ritual-sheen {
+  animation: ritual-sheen 1400ms cubic-bezier(0.4, 0, 0.2, 1) var(--d, 0ms) both;
+}
+
 @keyframes ritual-land {
   from {
     opacity: 0;
@@ -2469,6 +2496,7 @@
 .ritual-static .ritual-flash,
 .ritual-static .ritual-ping,
 .ritual-static .ritual-burst,
+.ritual-static .ritual-sheen,
 .ritual-static .ritual-await,
 .ritual-static .ritual-smoke {
   display: none;
@@ -2480,6 +2508,7 @@
   .ritual-drift,
   .ritual-ignite,
   .ritual-spin,
+  .ritual-flip,
   .ritual-beam,
   .ritual-arm,
   .ritual-groove,
@@ -2498,6 +2527,7 @@
   .ritual-ping,
   .ritual-burst,
   .ritual-await,
+  .ritual-sheen,
   .ritual-flash {
     display: none;
   }
