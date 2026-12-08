@@ -95,7 +95,7 @@ export const ritualMatches = (
   };
 };
 
-interface HeroLook<T> {
+export interface HeroLook<T> {
   hero: string;
   /** Skins in the library for this hero. */
   skins: number;

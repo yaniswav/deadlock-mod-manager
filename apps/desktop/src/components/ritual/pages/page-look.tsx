@@ -1,11 +1,11 @@
 import { useTranslation } from "react-i18next";
 import { WardrobeLookImage } from "@/components/wardrobe/wardrobe-look-image";
-import type { RitualStory } from "@/lib/ritual/story";
+import { type RitualStory, shownLooks } from "@/lib/ritual/story";
 import { cn } from "@/lib/utils";
+import { LookRender } from "../look-render";
 import { RitualHeading } from "../ritual-figure";
 import { Beat, type RitualVars, stagger } from "../ritual-motion";
 
-const SHOWN = 4;
 const CURTAINS_FROM_MS = 300;
 const CURTAIN_MS = 800;
 // The plate lands as the curtain settles, not as it starts.
@@ -22,7 +22,7 @@ const ARCH = "rounded-t-[999px]";
  */
 export const PageLook = ({ story }: { story: RitualStory }) => {
   const { t } = useTranslation();
-  const looks = story.arsenal.looks.slice(0, SHOWN);
+  const looks = shownLooks(story);
   return (
     <div className='flex flex-1 flex-col gap-4'>
       <RitualHeading>{t("ritual.look.title")}</RitualHeading>
@@ -52,7 +52,7 @@ export const PageLook = ({ story }: { story: RitualStory }) => {
                     ARCH,
                   )}>
                   <div
-                    className='ritual-look-unveil h-full w-full'
+                    className='ritual-look-unveil relative h-full w-full'
                     style={opening}>
                     {/* GameBanana covers are landscape collages; the hero's card frames every mirror. */}
                     <WardrobeLookImage
@@ -61,6 +61,7 @@ export const PageLook = ({ story }: { story: RitualStory }) => {
                       hero={look.hero}
                       mod={null}
                     />
+                    <LookRender look={look} />
                   </div>
                   <span
                     aria-hidden

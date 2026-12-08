@@ -10,6 +10,7 @@ import type { LocalMod } from "@/types/mods";
 const memory = new Map<string, string>();
 const MAX_MEMORY_IMAGES = 64;
 type ThumbnailMod = Pick<LocalMod, "remoteId" | "installedVpks">;
+type SkinRenderMod = ThumbnailMod & Pick<LocalMod, "downloadedAt">;
 
 const remember = (identity: string, image: string) => {
   memory.delete(identity);
@@ -21,15 +22,19 @@ const remember = (identity: string, image: string) => {
   return image;
 };
 
-const localCoverIdentity = async (remoteId: string): Promise<string> => {
+// The disk cache takes a 64-character hex name.
+const cacheIdentity = async (key: string): Promise<string> => {
   const digest = await crypto.subtle.digest(
     "SHA-256",
-    new TextEncoder().encode(`dmm-local-cover-1:${remoteId}`),
+    new TextEncoder().encode(key),
   );
   return Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
 };
+
+const localCoverIdentity = (remoteId: string) =>
+  cacheIdentity(`dmm-local-cover-1:${remoteId}`);
 
 const keepCover = async (identity: string, dataUrl: string) => {
   await invoke("foundry_save_thumbnail", {
@@ -109,6 +114,62 @@ const renderCover = async (
     releaseFoundryModel(model);
   }
 };
+
+/**
+ * Any installed skin's own model, keyed by its VPK content so an update renders
+ * again; apart from the local covers, which are keyed by import.
+ */
+const skinRender = (
+  mod: ThumbnailMod,
+  profileFolder: string | null,
+  signal: AbortSignal,
+) =>
+  previewCaptureQueue.run(async () => {
+    const filePath = await resolveModVpk(
+      mod.remoteId,
+      mod.installedVpks,
+      profileFolder,
+    );
+    signal.throwIfAborted();
+    const info = await invoke<ModPreviewInfo>("foundry_mod_preview_info", {
+      filePath,
+    });
+    signal.throwIfAborted();
+    const identity = await cacheIdentity(`dmm-skin-render-1:${info.identity}`);
+    const existing =
+      memory.get(identity) ??
+      (await invoke<string | null>("foundry_read_thumbnail", { identity }));
+    signal.throwIfAborted();
+    if (existing) return remember(identity, existing);
+    const png = await renderCover(info, signal);
+    if (!png) return null;
+    signal.throwIfAborted();
+    await invoke("foundry_save_thumbnail", { identity, png });
+    return remember(identity, `data:image/png;base64,${png}`);
+  }, signal);
+
+export const skinRenderOptions = (
+  mod: SkinRenderMod,
+  profileFolder: string | null,
+) =>
+  queryOptions({
+    queryKey: [
+      "skin-render",
+      mod.remoteId,
+      mod.installedVpks ?? [],
+      mod.downloadedAt ?? null,
+      profileFolder,
+    ],
+    queryFn: ({ signal }) => skinRender(mod, profileFolder, signal),
+    networkMode: "always",
+    staleTime: Infinity,
+    gcTime: 5 * 60_000,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+    meta: { skipGlobalErrorHandler: true },
+  });
 
 /**
  * A cover for a mod not imported yet, from the first VPK with a hero model.

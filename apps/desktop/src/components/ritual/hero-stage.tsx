@@ -5,6 +5,7 @@ import { heroPortrait, type RitualStory } from "@/lib/ritual/story";
 import { SkinModelWarmup } from "@/components/wardrobe/skin-look-preview";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { LookRenderWarmups } from "./look-render";
 import { RitualStatic } from "./ritual-motion";
 
 /** The model only turns on its own, so clicks reach the story and turn the page. */
@@ -79,8 +80,9 @@ const HeroWarmup = ({
 };
 
 /**
- * Decodes the story's 3D heroes from the moment it opens and keeps them for its
- * whole length: a model takes seconds to decode, longer than a page waits.
+ * Decodes the story's 3D heroes and renders its mirrors from the moment it
+ * opens, and keeps them for its whole length: a model takes seconds to decode,
+ * longer than a page waits.
  */
 export const RitualWarmup = ({
   story,
@@ -88,5 +90,11 @@ export const RitualWarmup = ({
 }: {
   story: RitualStory;
   heroes: DeadlockHero[];
-}) =>
-  heroes.map((hero) => <HeroWarmup hero={hero} key={hero.id} story={story} />);
+}) => (
+  <>
+    {heroes.map((hero) => (
+      <HeroWarmup hero={hero} key={hero.id} story={story} />
+    ))}
+    <LookRenderWarmups story={story} />
+  </>
+);

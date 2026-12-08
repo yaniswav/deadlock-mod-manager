@@ -1,0 +1,62 @@
+import { useQuery } from "@tanstack/react-query";
+import { useContext } from "react";
+import { useActiveProfileFolder } from "@/hooks/use-mod-health";
+import { skinRenderOptions } from "@/lib/mod-thumbnails";
+import type { HeroLook } from "@/lib/ritual/ritual";
+import {
+  lookRenderSkin,
+  type RitualStory,
+  shownLooks,
+} from "@/lib/ritual/story";
+import { usePersistedStore } from "@/lib/store";
+import { cn } from "@/lib/utils";
+import type { LocalMod } from "@/types/mods";
+import { RitualStatic } from "./ritual-motion";
+
+const useLookRender = (look: HeroLook<LocalMod>) => {
+  const enabled3d = usePersistedStore((state) => state.foundry3dPreviewEnabled);
+  const profileFolder = useActiveProfileFolder();
+  const skin = lookRenderSkin(look, enabled3d);
+  return useQuery({
+    ...skinRenderOptions(skin ?? { remoteId: "" }, profileFolder),
+    enabled: skin !== null,
+  });
+};
+
+/**
+ * Our own render of the worn skin, laid over the hero card once it is ready.
+ * It brings its own ground so the card never shows through: one hero per mirror.
+ */
+export const LookRender = ({ look }: { look: HeroLook<LocalMod> }) => {
+  const frozen = useContext(RitualStatic);
+  const { data } = useLookRender(look);
+  if (!data) return null;
+  return (
+    <div
+      className={cn(
+        "absolute inset-0 flex items-end justify-center bg-[radial-gradient(ellipse_at_50%_75%,oklch(0.32_0.05_250),oklch(0.13_0.03_250))] pt-[18%]",
+        !frozen &&
+          "motion-safe:fade-in motion-safe:animate-in motion-safe:duration-700",
+      )}>
+      <img
+        alt=''
+        className='h-full w-full object-contain object-bottom'
+        src={data}
+      />
+    </div>
+  );
+};
+
+const LookRenderWarmup = ({ look }: { look: HeroLook<LocalMod> }) => {
+  useLookRender(look);
+  return null;
+};
+
+/**
+ * Renders the dressing room's skins from the moment the story opens, one at a
+ * time, and keeps them for its whole length and for exports.
+ */
+export const LookRenderWarmups = ({ story }: { story: RitualStory }) =>
+  shownLooks(story).map((look) => (
+    <LookRenderWarmup key={look.hero} look={look} />
+  ));

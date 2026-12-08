@@ -1,7 +1,12 @@
 import type { DeadlockHero } from "@/lib/deadlock-api";
 import type { RankAsset } from "@/lib/stats/api";
 import type { LocalMod } from "@/types/mods";
-import type { RitualArsenal, RitualMatches, RitualMoments } from "./ritual";
+import type {
+  HeroLook,
+  RitualArsenal,
+  RitualMatches,
+  RitualMoments,
+} from "./ritual";
 
 /** Everything the story's pages show. */
 export interface RitualStory {
@@ -18,6 +23,16 @@ export interface RitualStory {
 /** The hero played the most. */
 export const mainHero = (ritual: RitualMatches) =>
   [...ritual.heroes].sort((a, b) => b.matches - a.matches)[0];
+
+/** The looks the dressing-room page has mirrors for. */
+export const shownLooks = (story: RitualStory) =>
+  story.arsenal.looks.slice(0, 4);
+
+/** The skin a mirror may render in 3D: never an NSFW one, never with 3D off. */
+export const lookRenderSkin = <T extends Pick<LocalMod, "isNSFW">>(
+  look: HeroLook<T>,
+  enabled3d: boolean,
+): T | null => (enabled3d && look.worn && !look.worn.isNSFW ? look.worn : null);
 
 /** How long a page stays before the story turns it on its own. */
 export const PAGE_MS = 6500;
