@@ -23,6 +23,7 @@ import { PageRank, RankArt } from "./pages/page-rank";
 import { PageReveal, RevealStage, revealHero } from "./pages/page-reveal";
 import { PageSouls } from "./pages/page-souls";
 import { PageStreak, StreakArt } from "./pages/page-streak";
+import { PageSummon } from "./pages/page-summon";
 import { PageTicket } from "./pages/page-ticket";
 import { PageToken, TokenArt } from "./pages/page-token";
 import { PageWeek, WeekArt } from "./pages/page-week";
@@ -48,6 +49,12 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
   const { ritual, moments, heroesById } = story;
   const main = heroesById.get(mainHero(ritual)?.heroId ?? -1);
   const pages: (StoryPage | false | null)[] = [
+    {
+      id: "summon",
+      tone: "opening",
+      objective: null,
+      render: () => <PageSummon story={story} />,
+    },
     {
       id: "intro",
       tone: "opening",

@@ -2652,6 +2652,73 @@
   animation: ritual-groove var(--ink, 600ms) cubic-bezier(0.23, 1, 0.32, 1)
     var(--d, 0ms) both;
 }
+
+/* Summoning cold open: the pen walks the sigil at constant speed, so each vertex lights at an exact fraction of the trace. */
+.ritual-summon-trace {
+  animation: ritual-groove var(--ink, 1400ms) linear var(--d, 0ms) both;
+}
+
+@keyframes ritual-summon-nib {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  4%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+.ritual-summon-nib {
+  offset-rotate: 0deg;
+  opacity: 0;
+  animation: ritual-summon-nib var(--ink, 1400ms) linear var(--d, 0ms) both;
+}
+
+/* Base is the open eye; until its delay it holds as a gold slit. */
+@keyframes ritual-summon-open {
+  from {
+    transform: scaleY(0.04);
+  }
+}
+
+.ritual-summon-open {
+  animation: ritual-summon-open 520ms cubic-bezier(0.16, 1, 0.3, 1)
+    var(--d, 0ms) both;
+}
+
+@keyframes ritual-summon-kindle {
+  from {
+    opacity: 0;
+    letter-spacing: 0.3em;
+    filter: blur(10px);
+    color: oklch(0.97 0.05 90);
+    text-shadow: 0 0 28px oklch(0.85 0.15 80);
+  }
+  45% {
+    opacity: 1;
+    filter: blur(0);
+    color: oklch(0.97 0.05 90);
+    text-shadow: 0 0 22px oklch(0.85 0.15 80);
+  }
+}
+
+.ritual-summon-kindle {
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 18px oklch(0.8 0.12 80 / 0.35);
+  animation: ritual-summon-kindle 1100ms cubic-bezier(0.16, 1, 0.3, 1)
+    var(--d, 0ms) both;
+}
+
+/* Infinite, so story-film's entrance timer skips it (non-finite endTime). */
+.ritual-summon-orbit {
+  transform-origin: 200px 200px;
+  animation: ritual-spin 120s linear infinite;
+}
 /* Look: each frame's curtain halves open outward; the base transform (Tailwind -translate-x-full / translate-x-full) is the open, finished state. */
 @keyframes ritual-look-curtain {
   from {
@@ -2825,6 +2892,7 @@
 .ritual-static .ritual-hit,
 .ritual-static .ritual-sheen,
 .ritual-static .ritual-await,
+.ritual-static .ritual-summon-nib,
 .ritual-static .ritual-smoke {
   display: none;
 }
@@ -2855,6 +2923,10 @@
   .ritual-tilt,
   .ritual-land,
   .ritual-anticipate,
+  .ritual-summon-trace,
+  .ritual-summon-open,
+  .ritual-summon-kindle,
+  .ritual-summon-orbit,
   .ritual-shake {
     animation: none;
   }
@@ -2873,6 +2945,7 @@
   .ritual-hit,
   .ritual-await,
   .ritual-sheen,
+  .ritual-summon-nib,
   .ritual-flash {
     display: none;
   }

@@ -1272,6 +1272,12 @@
   },
   "ritual": {
     "title": "Deadlock: The Ritual",
+    "summon": {
+      "whisper": "All year, something kept count.",
+      "inscription": "Every soul is counted ◆ The Patron remembers ◆",
+      "title": "The Ritual",
+      "line": "Your year in the city, read back to you."
+    },
     "period": "{{from}} to {{to}} {{year}}",
     "loading": "Gathering your matches…",
     "noAccount": "Pick your Steam account on the Stats page first.",
