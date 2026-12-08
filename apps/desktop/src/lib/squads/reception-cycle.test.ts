@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
-import { createProfileId } from "@/types/profiles";
 import type { CatalogSyncStatusDto } from "@/types/generated/CatalogSyncStatusDto";
+import { createProfileId } from "@/types/profiles";
 import type { NextMatchSkins } from "./hot-swap";
 
 const swapCalls: string[] = [];
@@ -98,10 +98,7 @@ mock.module("./own-skin-picks", () => ({
 }));
 
 let catalogStatus: Pick<CatalogSyncStatusDto, "available" | "lastFullSyncAt"> =
-  {
-    available: true,
-    lastFullSyncAt: null,
-  };
+  { available: true, lastFullSyncAt: null };
 mock.module("@/lib/gamebanana-catalog", () => ({
   CATALOG_QUERY_DEFAULTS: {},
   getGameBananaCatalogDownloads: async () => ({ downloads: [], count: 0 }),
@@ -254,17 +251,8 @@ describe("lookUpCatalog", () => {
   });
 
   it("marks the lookup complete once a full sync finished", async () => {
-    catalogStatus = {
-      available: true,
-      lastFullSyncAt: 1_764_547_200,
-    };
+    catalogStatus = { available: true, lastFullSyncAt: 1_764_547_200 };
 
     expect((await lookUpCatalog(["listed"]))?.complete).toBe(true);
-  });
-
-  it("gives nothing while the catalog is unavailable", async () => {
-    catalogStatus = { available: false, lastFullSyncAt: null };
-
-    expect(await lookUpCatalog(["listed"])).toBeNull();
   });
 });

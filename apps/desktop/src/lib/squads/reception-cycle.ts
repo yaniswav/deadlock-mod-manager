@@ -184,16 +184,13 @@ export const lookUpCatalog = async (
   return { mods, complete: status.lastFullSyncAt !== null };
 };
 
-let loggedPendingSkins = false;
-
 const logPendingSkins = (
   friendSkinIds: Iterable<string>,
   { mods, complete }: CatalogLookup,
 ) => {
-  if (complete || loggedPendingSkins) return;
+  if (complete) return;
   const pending = [...friendSkinIds].filter((id) => !mods.has(id)).length;
-  if (pending === 0) return;
-  loggedPendingSkins = true;
+  if (pending === 0 || !noticeOnce("catalog-pending-skins")) return;
   logger
     .withMetadata({ pending })
     .info("Friend skins missing from the catalog wait for its first full sync");
@@ -671,6 +668,7 @@ const planAndApply = async (
         signedIn.steamId,
         usePersistedStore.getState(),
         Date.now(),
+        policy.gameRunning,
       )
     : [];
   const offers = squadOffers(members);

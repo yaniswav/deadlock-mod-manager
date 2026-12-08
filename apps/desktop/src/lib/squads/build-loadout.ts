@@ -107,6 +107,7 @@ const chosenFileNames = (mod: LoadoutSourceMod): string[] => {
       files.filter((file) => file.is_selected).map((file) => file.archive_name),
     ),
   ];
+  // Trees from before archives were tagged have no archive name at all.
   const tagged = files.every((file) => file.archive_name);
   if (
     tagged &&
