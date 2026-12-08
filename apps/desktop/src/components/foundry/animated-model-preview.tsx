@@ -8,19 +8,12 @@ import {
   SquaresFourIcon,
   WindIcon,
 } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createClothEffect } from "@/lib/cloth-sim";
-import { getHeroAbilities } from "@/lib/deadlock-api";
 import { assignAbilitySlots } from "@/lib/preview-actions";
-import {
-  decodePreviewAnimation,
-  decodePreviewCloth,
-  listPreviewAnimations,
-  type PreviewSource,
-} from "@/lib/preview-animation";
-import { cachedFetch, STATS_TTL } from "@/lib/stats/cache";
+import type { PreviewSource } from "@/lib/preview-animation";
+import { usePreviewAssets } from "./use-preview-assets";
 import { useStockPreview } from "./use-stock-preview";
 import { PreviewDiagnostics } from "./preview-diagnostics";
 import type { FoundryModel } from "@/types/foundry";
@@ -64,10 +57,6 @@ interface Props {
   stage?: boolean;
 }
 
-const REST_POSE = "rest";
-
-const HERO_ABILITIES_KEY = "assets:hero-abilities";
-
 export const AnimatedModelPreview = ({
   model,
   label,
@@ -102,70 +91,27 @@ export const AnimatedModelPreview = ({
   const [showStock, setShowStock] = useState(false);
   const [comparisonReady, setComparisonReady] = useState(false);
   const [comparisonLoadFailed, setComparisonLoadFailed] = useState(false);
-  const modelAssetQuery = {
-    enabled: source.entryPath.endsWith(".vmdl_c"),
-    staleTime: 60_000,
-    gcTime: 0,
-    retry: false,
-    meta: { skipGlobalErrorHandler: true },
-  };
-  const cloth = useQuery({
-    ...modelAssetQuery,
-    queryKey: ["preview-cloth", source.filePath, source.entryPath],
-    queryFn: () => decodePreviewCloth(source),
-  });
-  const heroAbilities = useQuery({
-    queryKey: ["stats", HERO_ABILITIES_KEY],
-    queryFn: () =>
-      cachedFetch(HERO_ABILITIES_KEY, STATS_TTL.assets, getHeroAbilities),
-    staleTime: STATS_TTL.assets,
-    retry: 1,
-    meta: { skipGlobalErrorHandler: true },
-  });
-  // The hero whose model folder holds this model; the longest folder wins so
-  // `nano/nano_v2/` beats `nano/`.
-  const hero = (heroAbilities.data?.data ?? [])
-    .filter((set) => source.entryPath.startsWith(set.modelDirectory))
-    .sort((a, b) => b.modelDirectory.length - a.modelDirectory.length)[0];
-  const abilityNames = hero?.abilities.map((ability) => ability.name) ?? [];
+  const {
+    animatable,
+    cloth,
+    heroAbilities,
+    hero,
+    choices,
+    actions,
+    action,
+    animation,
+    animationSettled,
+  } = usePreviewAssets(source, selectedId);
   const abilityClasses =
     hero?.abilities.map((ability) => ability.className) ?? [];
-  const choices = useQuery({
-    ...modelAssetQuery,
-    queryKey: [
-      "preview-clips",
-      source.filePath,
-      source.entryPath,
-      ...abilityNames,
-    ],
-    queryFn: () => listPreviewAnimations(source, abilityNames),
-    // The names find clips not prefixed `ability_`; wait for them.
-    enabled: modelAssetQuery.enabled && !heroAbilities.isPending,
-  });
-  const actions = choices.data ?? [];
-  // Until something is picked, play the first action (an idle) on its own.
-  const action =
-    selectedId === REST_POSE
-      ? null
-      : (actions.find((candidate) => candidate.id === selectedId) ??
-        actions[0] ??
-        null);
-  const animation = useQuery({
-    queryKey: [
-      "preview-animation",
-      source.filePath,
-      source.entryPath,
-      ...(action?.clips ?? []),
-    ],
-    queryFn: () => decodePreviewAnimation(source, action?.clips ?? []),
-    enabled: action !== null,
-    // Keep the previous move on screen while the next one decodes.
-    placeholderData: (previous) => previous,
-    staleTime: 60_000,
-    gcTime: 30_000,
-    retry: false,
-    meta: { skipGlobalErrorHandler: true },
-  });
+  const [viewerReady, setViewerReady] = useState(false);
+  // A stage lands its hero once it moves, not in rest pose first.
+  const stageReady = viewerReady && animationSettled;
+  useEffect(() => {
+    if (!stage) return;
+    onReadyChange?.(stageReady);
+    return () => onReadyChange?.(false);
+  }, [stage, stageReady, onReadyChange]);
   const current = action ? (animation.data ?? null) : null;
   const stock = useStockPreview(
     comparisonSource,
@@ -260,7 +206,7 @@ export const AnimatedModelPreview = ({
           partLabel={partLabel}
           textureRefresh={textureRefresh}
           readTexture={readTexture}
-          onReadyChange={onReadyChange}
+          onReadyChange={stage ? setViewerReady : onReadyChange}
           onHeroCapture={onHeroCapture}
           stage={stage}
           effects={effects}
@@ -345,7 +291,7 @@ export const AnimatedModelPreview = ({
               size='icon'
               variant={playing ? "default" : "secondary"}
               className='size-8 shrink-0'
-              disabled={!modelAssetQuery.enabled}
+              disabled={!animatable}
               aria-label={t(
                 playing ? "modelPreview.pause" : "modelPreview.play",
               )}
@@ -360,7 +306,7 @@ export const AnimatedModelPreview = ({
               size='icon'
               variant='ghost'
               className='hidden size-8 shrink-0 @[44rem]/transport:inline-flex'
-              disabled={!modelAssetQuery.enabled}
+              disabled={!animatable}
               aria-label={t("modelPreview.restart")}
               title={t("modelPreview.restart")}
               onClick={restart}>

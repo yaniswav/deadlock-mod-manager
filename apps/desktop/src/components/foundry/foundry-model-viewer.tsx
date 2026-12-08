@@ -664,14 +664,16 @@ export const FoundryModelViewer = ({
     // --- Orientation gizmo (isolated renderer so it can never affect the
     // model view): click an axis handle to snap the camera to that side. ---
     const gizmoSize = 84;
-    const gizmoRenderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: true,
-    });
-    gizmoRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    gizmoRenderer.setSize(gizmoSize, gizmoSize);
-    gizmoRenderer.outputColorSpace = THREE.SRGBColorSpace;
-    gizmoContainer.appendChild(gizmoRenderer.domElement);
+    // A stage hides the gizmo; a WebGL context is too scarce to spend on it.
+    const gizmoRenderer = transparent
+      ? null
+      : new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    if (gizmoRenderer) {
+      gizmoRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      gizmoRenderer.setSize(gizmoSize, gizmoSize);
+      gizmoRenderer.outputColorSpace = THREE.SRGBColorSpace;
+      gizmoContainer.appendChild(gizmoRenderer.domElement);
+    }
 
     const gizmoScene = new THREE.Scene();
     const gizmoCamera = new THREE.OrthographicCamera(
@@ -718,6 +720,7 @@ export const FoundryModelViewer = ({
     }
 
     let disposed = false;
+    let compiling: Promise<unknown> | null = null;
     let loadedRoot: THREE.Object3D | null = null;
     let animatedMaterials: AnimatedMaterials | null = null;
     let picks: PickTarget[] = [];
@@ -878,6 +881,14 @@ export const FoundryModelViewer = ({
         outlines = attachNprOutlines(gltf.scene);
         outlines.setViewportHeight(Math.max(container.clientHeight, 1));
         applyLook();
+        if (transparent) {
+          // A stage reveals its hero once; compile before it joins the scene so
+          // the first frame does not stall on shaders.
+          compiling = postFx.compileAsync(gltf.scene);
+          await compiling;
+          compiling = null;
+          if (disposed) return;
+        }
         scene.add(gltf.scene);
         frameModel(gltf.scene);
         setLoading(false);
@@ -902,6 +913,7 @@ export const FoundryModelViewer = ({
       controls.update();
     };
     const onGizmoClick = (event: PointerEvent) => {
+      if (!gizmoRenderer) return;
       const rect = gizmoRenderer.domElement.getBoundingClientRect();
       pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
@@ -911,8 +923,8 @@ export const FoundryModelViewer = ({
         snapToDir(hit.object.position.clone());
       }
     };
-    gizmoRenderer.domElement.addEventListener("pointerdown", onGizmoClick);
-    gizmoRenderer.domElement.style.cursor = "pointer";
+    gizmoRenderer?.domElement.addEventListener("pointerdown", onGizmoClick);
+    if (gizmoRenderer) gizmoRenderer.domElement.style.cursor = "pointer";
 
     const clock = new PreviewClock(
       () => {
@@ -980,7 +992,7 @@ export const FoundryModelViewer = ({
       );
 
       // Mirror the main camera's orientation so the gizmo turns with the model.
-      if (!transparent) {
+      if (gizmoRenderer) {
         gizmoRoot.quaternion.copy(camera.quaternion).invert();
         gizmoRenderer.render(gizmoScene, gizmoCamera);
       }
@@ -991,7 +1003,10 @@ export const FoundryModelViewer = ({
       disposed = true;
       loadController.abort();
       window.cancelAnimationFrame(frame);
-      gizmoRenderer.domElement.removeEventListener("pointerdown", onGizmoClick);
+      gizmoRenderer?.domElement.removeEventListener(
+        "pointerdown",
+        onGizmoClick,
+      );
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
@@ -1014,15 +1029,9 @@ export const FoundryModelViewer = ({
       recorder.dispose();
       performanceStats?.dispose();
       recorderRef.current = null;
-      outlines?.dispose();
-      animatedMaterials?.dispose();
       sceneColor.dispose();
       postFx.dispose();
       stage.dispose();
-      if (loadedRoot) {
-        scene.remove(loadedRoot);
-        disposeObject(loadedRoot);
-      }
       for (const handle of handles) {
         handle.material.map?.dispose();
         handle.material.dispose();
@@ -1030,15 +1039,26 @@ export const FoundryModelViewer = ({
       environmentMap.dispose();
       pmremGenerator.dispose();
       environment.dispose();
-      // `dispose()` frees three.js resources but leaves the WebGL context
-      // alive; browsers cap how many a page may hold, and this canvas is
-      // mounted and unmounted on every repaint, so release it explicitly.
-      renderer.dispose();
-      renderer.forceContextLoss();
-      renderer.domElement.remove();
-      gizmoRenderer.dispose();
-      gizmoRenderer.forceContextLoss();
-      gizmoRenderer.domElement.remove();
+      const releaseModel = () => {
+        outlines?.dispose();
+        animatedMaterials?.dispose();
+        if (loadedRoot) {
+          scene.remove(loadedRoot);
+          disposeObject(loadedRoot);
+        }
+        // `dispose()` frees three.js resources but leaves the WebGL context
+        // alive; browsers cap how many a page may hold, and this canvas is
+        // mounted and unmounted on every repaint, so release it explicitly.
+        renderer.dispose();
+        renderer.forceContextLoss();
+        renderer.domElement.remove();
+      };
+      // three's compile poll reads the model's programs and throws once they are freed.
+      if (compiling) void compiling.then(releaseModel);
+      else releaseModel();
+      gizmoRenderer?.dispose();
+      gizmoRenderer?.forceContextLoss();
+      gizmoRenderer?.domElement.remove();
     };
   }, [model]);
 

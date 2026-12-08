@@ -5,10 +5,12 @@ import {
 } from "@deadlock-mods/ui/components/hover-card";
 import { type ReactNode, type SyntheticEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { usePreviewAssets } from "@/components/foundry/use-preview-assets";
 import { PreviewSurface } from "@/components/skins/skin-preview-panel";
 import { WardrobeLookImage } from "./wardrobe-look-image";
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
 import { useSkinModelPreview } from "@/hooks/use-skin-model-preview";
+import type { PreviewSource } from "@/lib/preview-animation";
 import type { WardrobeSkin } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -31,7 +33,12 @@ const useWornMod = (skin: WardrobeSkin | null) =>
       null,
   );
 
-/** Decodes a look ahead of time and keeps it decoded while mounted, so a preview of it opens at once. */
+const PreviewAssetsWarmup = ({ source }: { source: PreviewSource }) => {
+  usePreviewAssets(source, null);
+  return null;
+};
+
+/** Decodes a look and its first animation ahead of time and keeps them while mounted, so a preview of it opens at once. */
 export const SkinModelWarmup = ({
   hero,
   skin,
@@ -39,8 +46,10 @@ export const SkinModelWarmup = ({
   hero: string;
   skin: WardrobeSkin | null;
 }) => {
-  useSkinModelPreview(hero, useWornMod(skin));
-  return null;
+  const preview = useSkinModelPreview(hero, useWornMod(skin));
+  return preview.data?.kind === "model" ? (
+    <PreviewAssetsWarmup source={preview.data} />
+  ) : null;
 };
 
 export const SkinModelPreview = ({
