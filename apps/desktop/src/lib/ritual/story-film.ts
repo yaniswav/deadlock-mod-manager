@@ -2,7 +2,7 @@ import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { invoke } from "@tauri-apps/api/core";
 import { flushSync } from "react-dom";
 import { createViewerRecorder } from "@/components/foundry/viewer-capture";
-import { canEncodeFilm, createFilmEncoder } from "./film-encoder";
+import { createFilmEncoder, filmEncoderConfig } from "./film-encoder";
 import type { FilmClock } from "./ritual-clock";
 import {
   EXPORT_RATIO,
@@ -62,7 +62,11 @@ const captureNatively = async (node: HTMLElement, format: RitualFormat) => {
 /** Pictures each frame natively while that works, and with html-to-image from the first time it doesn't. */
 export const createFramePicturer = () => {
   let native = true;
-  return async (node: HTMLElement, format: RitualFormat, first: boolean) => {
+  const picture = async (
+    node: HTMLElement,
+    format: RitualFormat,
+    first: boolean,
+  ) => {
     if (native) {
       const frame = await captureNatively(node, format);
       if (frame) return frame;
@@ -70,6 +74,7 @@ export const createFramePicturer = () => {
     }
     return toJpeg(await renderPage(node, format, first));
   };
+  return Object.assign(picture, { isNative: () => native });
 };
 
 /**
@@ -129,6 +134,7 @@ export const filmPage = async ({
   await settle();
   let holdEnd = Number.POSITIVE_INFINITY;
   let progress = 0;
+  let last: Blob | null = null;
   for (let time = 0; ; time += FRAME_MS) {
     signal.throwIfAborted();
     flushSync(() => clock.advance(time));
@@ -139,8 +145,15 @@ export const filmPage = async ({
       Math.max(MIN_ENTRANCE_MS, ends, clock.pending() ? time + FRAME_MS : 0),
     );
     if (time >= until) holdEnd = Math.min(holdEnd, time + HOLD_MS);
-    const frame = await picture(node, format, time === 0);
-    if (frame) await reel.keep(frame);
+    // html-to-image is too slow to film the hold: there it repeats the entrance's last frame.
+    const frame: Blob | null =
+      holdEnd < Number.POSITIVE_INFINITY && last && !picture.isNative()
+        ? last
+        : await picture(node, format, time === 0);
+    if (frame) {
+      last = frame;
+      await reel.keep(frame);
+    }
     progress = Math.max(
       progress,
       Math.min(1, time / Math.min(holdEnd, until + HOLD_MS)),
@@ -272,8 +285,8 @@ export type FilmReel = {
 };
 
 /** Encodes frames as they are filmed, straight into an MP4. */
-const encodedReel = (format: RitualFormat): FilmReel => {
-  const encoder = createFilmEncoder(format, FILM_FPS);
+const encodedReel = (config: VideoEncoderConfig): FilmReel => {
+  const encoder = createFilmEncoder(config, FILM_FPS);
   let last: ImageBitmap | null = null;
   let fading = false;
   // Encoding runs behind filming; at most one frame waits, so memory stays flat.
@@ -303,9 +316,14 @@ const encodedReel = (format: RitualFormat): FilmReel => {
       await encoding;
       return encoder.finish();
     },
+    // A cancelled film still has one frame encoding: close behind it, not under it.
     close: () => {
-      last?.close();
-      encoder.close();
+      void encoding
+        .catch(() => {})
+        .finally(() => {
+          last?.close();
+          encoder.close();
+        });
     },
   };
 };
@@ -329,9 +347,9 @@ const recordedReel = (): FilmReel => {
 
 /** The file extension the film will have, and where its frames should go. */
 export const prepareFilm = async (format: RitualFormat) => {
-  const encoded = await canEncodeFilm(format, FILM_FPS);
+  const encoded = await filmEncoderConfig(format, FILM_FPS);
   return {
     extension: encoded ? "mp4" : videoExtension(),
-    createReel: () => (encoded ? encodedReel(format) : recordedReel()),
+    createReel: () => (encoded ? encodedReel(encoded) : recordedReel()),
   };
 };

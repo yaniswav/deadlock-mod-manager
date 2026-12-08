@@ -1293,6 +1293,7 @@
       "patron": "Patron"
     },
     "intro": {
+      "title": "The count",
       "matches_one": "match",
       "matches_other": "matches",
       "hours_one": "{{count}} hour in the city",

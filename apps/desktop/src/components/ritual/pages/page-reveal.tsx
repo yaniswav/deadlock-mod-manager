@@ -193,7 +193,7 @@ export const PageReveal = ({ story }: { story: RitualStory }) => {
     <div className='flex flex-1 flex-col justify-end gap-5'>
       <Beat
         as='p'
-        className='text-[17px] leading-snug'
+        className='text-balance text-[17px] leading-snug'
         delay={200}
         role='support'>
         {t("ritual.reveal.kicker")}

@@ -188,7 +188,7 @@ export const PageIntro = ({ story }: { story: RitualStory }) => {
     <div className='flex flex-1 flex-col justify-between'>
       <Beat delay={TITLE_MS} role='lead'>
         <h1 className='font-bold font-primary text-[58px] leading-[0.86]'>
-          {t("ritual.title")}
+          {t("ritual.intro.title")}
         </h1>
       </Beat>
       <div className='flex flex-col gap-1.5'>

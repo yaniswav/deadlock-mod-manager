@@ -7,34 +7,45 @@ const CODEC = "avc1.640028";
 const BITRATE = 16_000_000;
 /** Encoded frames waiting at most, so filming never runs far ahead of the encoder. */
 const MAX_QUEUE = 8;
+const ACCELERATIONS: HardwareAcceleration[] = [
+  "prefer-hardware",
+  "no-preference",
+];
 
 const encoderConfig = (
   format: RitualFormat,
   fps: number,
+  hardwareAcceleration: HardwareAcceleration,
 ): VideoEncoderConfig => ({
   codec: CODEC,
   width: PAGE_SIZE[format].width * EXPORT_RATIO,
   height: PAGE_SIZE[format].height * EXPORT_RATIO,
   bitrate: BITRATE,
   framerate: fps,
-  hardwareAcceleration: "prefer-hardware",
+  hardwareAcceleration,
 });
 
-/** Whether this webview can encode the film itself; where it can't, the film is recorded in real time instead. */
-export const canEncodeFilm = async (format: RitualFormat, fps: number) => {
-  if (!("VideoEncoder" in window)) return false;
-  const { supported } = await VideoEncoder.isConfigSupported(
-    encoderConfig(format, fps),
-  ).catch(() => ({ supported: false }));
-  return supported === true;
+/**
+ * How this webview can encode the film itself, on the GPU first, then the CPU;
+ * null where it can't, and the film is recorded in real time instead.
+ */
+export const filmEncoderConfig = async (format: RitualFormat, fps: number) => {
+  if (!("VideoEncoder" in window)) return null;
+  for (const acceleration of ACCELERATIONS) {
+    const config = encoderConfig(format, fps, acceleration);
+    const { supported } = await VideoEncoder.isConfigSupported(config).catch(
+      () => ({ supported: false }),
+    );
+    if (supported) return config;
+  }
+  return null;
 };
 
 /**
  * An MP4 written frame by frame as the pages are filmed: each frame lasts
  * exactly 1/`fps` s, with a keyframe every second so players can seek cleanly.
  */
-export const createFilmEncoder = (format: RitualFormat, fps: number) => {
-  const config = encoderConfig(format, fps);
+export const createFilmEncoder = (config: VideoEncoderConfig, fps: number) => {
   const muxer = new Muxer({
     target: new ArrayBufferTarget(),
     video: {

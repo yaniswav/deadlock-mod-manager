@@ -163,7 +163,7 @@ export const PageWeek = ({ story }: { story: RitualStory }) => {
       <div className='mt-auto'>
         <Beat
           as='p'
-          className='font-primary text-[30px] leading-[0.95]'
+          className='text-balance font-primary text-[30px] leading-[0.95]'
           delay={PEAK_IMPACT}
           role='support'>
           {t("ritual.week.peak", {
