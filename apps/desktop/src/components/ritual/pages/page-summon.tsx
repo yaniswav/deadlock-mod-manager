@@ -149,7 +149,7 @@ export const PageSummon = ({ story }: { story: RitualStory }) => {
                   href='#ritual-summon-ring'
                   lengthAdjust='spacing'
                   textLength={Math.floor(2 * Math.PI * INSCRIPTION_R)}>
-                  {`${inscription}00a0${inscription}00a0`}
+                  {`${inscription} ${inscription} `}
                 </textPath>
               </text>
             </g>
