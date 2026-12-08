@@ -1,16 +1,29 @@
 import { useTranslation } from "react-i18next";
 import type { RitualStory } from "@/lib/ritual/story";
 import { formatCompact } from "@/lib/stats/format";
-import { Beat } from "../ritual-motion";
+import { Beat, type RitualVars } from "../ritual-motion";
 import { URN_FILLED_MS, useSoulsLanded } from "../soul-urn";
 import { ColumnHeading, FIGURE_MS, SLAM_IMPACT_MS } from "../text-columns-kit";
 
-/** Walker: every soul of the period, counted only as each one lands in the urn. */
+// Not the slam's delay: the cyan ignite lands with the glow.
+const IGNITE_STYLE: RitualVars = { "--d": "0ms" };
+
+/** Walker: every soul of the period, counted up as the urn fills. */
 export const PageSouls = ({ story }: { story: RitualStory }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { ritual } = story;
   const { share, full } = useSoulsLanded();
-  const count = formatCompact(ritual.souls * share, 1);
+  const souls = ritual.souls * share;
+  // Three pinned digits while counting, so the width holds; the final value keeps the usual format.
+  const count = full
+    ? formatCompact(ritual.souls, 1)
+    : souls < 10_000
+      ? Math.round(souls).toLocaleString(i18n.language)
+      : new Intl.NumberFormat(i18n.language, {
+          notation: "compact",
+          minimumSignificantDigits: 3,
+          maximumSignificantDigits: 3,
+        }).format(souls);
   return (
     <div className='flex flex-1 flex-col gap-6'>
       <ColumnHeading>{t("ritual.souls.title")}</ColumnHeading>
@@ -24,7 +37,8 @@ export const PageSouls = ({ story }: { story: RitualStory }) => {
           {full && (
             <span
               aria-hidden
-              className='ritual-deco absolute inset-0 text-[oklch(0.93_0.08_205)]'>
+              className='ritual-deco absolute inset-0 text-[oklch(0.93_0.08_205)]'
+              style={IGNITE_STYLE}>
               {count}
             </span>
           )}

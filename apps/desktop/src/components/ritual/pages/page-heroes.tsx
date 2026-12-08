@@ -12,19 +12,23 @@ import {
   type RitualVars,
   stagger,
 } from "../ritual-motion";
+import { SLAM_IMPACT_MS } from "../text-columns-kit";
 
 const SHOWN = 5;
 
 const LEAD_START = 300;
 const LEAD_RISE = 900;
-const LEAD_SETTLE = LEAD_START + LEAD_RISE;
+/** The ease-out rise reads as landed at ~55% of its run. */
+const LANDED = 0.55;
+const LEAD_SETTLE = LEAD_START + Math.round(LEAD_RISE * LANDED);
 const RISE = 700;
 
 /** The lead rises alone first; the rest follow once it is well under way. */
 const riseDelay = (rank: number) =>
   rank === 0 ? LEAD_START : stagger(rank - 1, LEAD_START + 220, 80);
 const riseDuration = (rank: number) => (rank === 0 ? LEAD_RISE : RISE);
-const settleAt = (rank: number) => riseDelay(rank) + riseDuration(rank);
+const settleAt = (rank: number) =>
+  riseDelay(rank) + Math.round(riseDuration(rank) * LANDED);
 
 const GROUND = 72;
 /** The lead pillar's height; the phone shape's art is shorter, so its pillars are too. */
@@ -50,10 +54,10 @@ export const PageHeroes = ({ story }: { story: RitualStory }) => {
           </Beat>
           <Beat
             className='font-bold font-primary text-[104px] tabular-nums leading-[0.85] text-[oklch(0.93_0.08_205)]'
-            delay={LEAD_SETTLE - 120}
+            delay={LEAD_SETTLE - SLAM_IMPACT_MS}
             role='slam'>
             <CountUp
-              delay={LEAD_SETTLE - 120}
+              delay={LEAD_SETTLE - SLAM_IMPACT_MS}
               duration={700}
               format={(souls) => formatCompact(souls, 1)}
               value={lead.souls}

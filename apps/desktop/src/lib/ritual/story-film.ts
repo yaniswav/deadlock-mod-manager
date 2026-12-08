@@ -20,8 +20,8 @@ const MIN_ENTRANCE_MS = 1200;
 const MAX_ENTRANCE_MS = 6000;
 /** Background loops that outlast any entrance: they keep moving but don't hold the page. */
 const AMBIENT = new Set(["ritual-drift", "ritual-smoke"]);
-/** Once its entrance has played, a page stays still this long, then fades into the next. */
-const HOLD_MS = 1600;
+/** Once its entrance has played, a page is filmed this much longer, then fades into the next. */
+const HOLD_MS = 1200;
 const FADE_MS = 400;
 const FRAME_QUALITY = 0.9;
 /** Frames decoded ahead of the one on screen, so playback never waits on a decode. */
@@ -101,8 +101,9 @@ const seekAnimations = (
 
 /**
  * Films a page that has just mounted on `clock`, one frame at a time, until
- * its entrance has played. The page is held at its first frame while `settle`
- * waits for its data. `onFrame` gets how far it is out of how long.
+ * its entrance and the hold after it have played. The page is held at its
+ * first frame while `settle` waits for its data. `onFrame` gets the page's
+ * progress, from 0 to 1, never going back.
  */
 export const filmPage = async ({
   node,
@@ -121,11 +122,13 @@ export const filmPage = async ({
   format: RitualFormat;
   signal: AbortSignal;
   settle: () => Promise<void>;
-  onFrame: (time: number, until: number) => void;
+  onFrame: (progress: number) => void;
 }) => {
   const born = new Map<Animation, number>();
   seekAnimations(node, born, 0);
   await settle();
+  let holdEnd = Number.POSITIVE_INFINITY;
+  let progress = 0;
   for (let time = 0; ; time += FRAME_MS) {
     signal.throwIfAborted();
     flushSync(() => clock.advance(time));
@@ -135,26 +138,28 @@ export const filmPage = async ({
       MAX_ENTRANCE_MS,
       Math.max(MIN_ENTRANCE_MS, ends, clock.pending() ? time + FRAME_MS : 0),
     );
+    if (time >= until) holdEnd = Math.min(holdEnd, time + HOLD_MS);
     const frame = await picture(node, format, time === 0);
     if (frame) await reel.keep(frame);
-    onFrame(time, until);
-    if (time >= until) return reel.endPage();
+    progress = Math.max(
+      progress,
+      Math.min(1, time / Math.min(holdEnd, until + HOLD_MS)),
+    );
+    onFrame(progress);
+    if (time >= holdEnd) return reel.endPage();
   }
 };
 
 type Shot = { from: Blob; to?: Blob; mix: number };
 
-/** Every frame of the video: each page's entrance, a hold on its last frame, a fade into the next. */
+/** Every frame of the video: each page as filmed, then a fade from its last frame into the next. */
 const filmShots = (pages: Blob[][]) => {
   const shots: Shot[] = [];
-  const holdFrames = Math.round(HOLD_MS / FRAME_MS);
   const fadeFrames = Math.round(FADE_MS / FRAME_MS);
   pages.forEach((frames, index) => {
     const last = frames.at(-1);
     if (!last) return;
     for (const from of frames) shots.push({ from, mix: 0 });
-    for (let held = 0; held < holdFrames; held++)
-      shots.push({ from: last, mix: 0 });
     const next = pages.slice(index + 1).find((page) => page.length > 0)?.[0];
     if (!next) return;
     for (let step = 1; step <= fadeFrames; step++)
@@ -255,13 +260,12 @@ const recordFilm = async (
   }
 };
 
-const HOLD_FRAMES = Math.round(HOLD_MS / FRAME_MS);
 const FADE_FRAMES = Math.round(FADE_MS / FRAME_MS);
 
 /** Where filmed frames go, page by page, until the video is finished. */
 export type FilmReel = {
   keep: (frame: Blob) => Promise<void>;
-  /** The page's entrance is over: hold its last frame, and fade into the next page's first. */
+  /** The page has been filmed: fade its last frame into the next page's first. */
   endPage: () => Promise<void>;
   finish: (signal: AbortSignal) => Promise<Blob>;
   close: () => void;
@@ -293,7 +297,6 @@ const encodedReel = (format: RitualFormat): FilmReel => {
       }),
     endPage: () =>
       queue(async () => {
-        if (last) await encoder.frame(last, HOLD_FRAMES);
         fading = true;
       }),
     finish: async () => {

@@ -18,6 +18,8 @@ const OLD_STYLE: RitualVars = { "--d": `${OLD_IN_MS}ms` };
 const LINE_STYLE: RitualVars = {
   "--d": `${LINE_FROM_MS}ms`,
   "--dur": `${LINE_MS}ms`,
+  // Accelerates into the badge, so it arrives on the impact instead of stalling short of it.
+  animationTimingFunction: "cubic-bezier(0.55, 0, 1, 0.45)",
 };
 const FLARE_STYLE: RitualVars = { "--d": `${IMPACT_MS}ms` };
 

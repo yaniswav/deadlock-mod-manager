@@ -44,6 +44,11 @@ interface RitualPageProps {
 /** The lane across the top: drawn up to the page shown, its markers lit. */
 const LaneProgress = ({ index, count }: { index: number; count: number }) => {
   const reached = index / Math.max(1, count - 1);
+  // Starts at the previous page's length, so each cut extends the line one step.
+  const line: RitualVars = {
+    width: `${reached * 100}%`,
+    "--from": String(index > 0 ? (index - 1) / index : 0),
+  };
   return (
     <div
       aria-hidden
@@ -51,15 +56,16 @@ const LaneProgress = ({ index, count }: { index: number; count: number }) => {
       <span className='absolute inset-x-0 top-1/2 h-px bg-[oklch(0.92_0.03_85/0.2)]' />
       <span
         className='ritual-draw absolute top-1/2 left-0 h-px bg-primary'
-        style={{ width: `${reached * 100}%` }}
+        style={line}
       />
       {Array.from({ length: count }, (_, marker) => {
-        const style: RitualVars = { "--d": `${marker * 40}ms` };
+        const style: RitualVars = { "--d": "300ms" };
         return (
           <span
             className={cn(
               "relative size-1.5 rotate-45 bg-[oklch(0.92_0.03_85/0.3)]",
-              marker <= index && "ritual-ignite bg-primary",
+              marker < index && "bg-primary",
+              marker === index && "ritual-ignite bg-primary",
               marker === index &&
                 "size-2.5 shadow-[0_0_10px_2px_hsl(var(--primary)/0.75)]",
             )}
@@ -204,7 +210,7 @@ export const RitualPage = ({
         className={cn(
           "relative z-20 flex min-h-0 flex-1 flex-col",
           tall ? "px-9 pt-5 pb-20" : "px-12 pt-5 pb-12",
-          split && !tall && "w-[52%]",
+          split && !tall && "w-[48%]",
           // Below the cut, and clear of the captions vertical apps lay over the bottom.
           split && tall && !fullBleed && "mt-[470px]",
           tall && fullBleed && "justify-end",

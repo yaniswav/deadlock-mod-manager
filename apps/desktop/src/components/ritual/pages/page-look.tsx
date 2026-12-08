@@ -107,7 +107,7 @@ const Plate = ({
           : "items-start text-left",
       )}
       delay={delay}
-      role='pop'>
+      role='support'>
       <span
         className={cn(
           "font-bold font-primary leading-none",

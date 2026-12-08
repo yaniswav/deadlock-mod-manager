@@ -24,9 +24,15 @@ const GATHERING = Array.from({ length: 22 }, (_, orb) => {
   return {
     x: Math.round(Math.cos(angle) * reach),
     y: Math.round(Math.sin(angle) * reach),
-    delay: (orb * 47) % 700,
+    delay: (orb * 47) % 500,
   };
 });
+
+// The silhouette forms while the souls gather instead of standing there from the first frame.
+const SILHOUETTE_STYLE: RitualVars = {
+  "--d": "200ms",
+  animationDuration: "1400ms",
+};
 
 const SMOKE = [
   { at: "35% 40%", o: 0.75, d: 0 },
@@ -123,14 +129,16 @@ const RevealScene = ({
           />
         );
       })}
-      <HeroPortrait
-        className={cn(
-          "origin-bottom transition-[filter,opacity,transform] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]",
-          revealed ? "brightness-100 scale-100" : "brightness-0 scale-[0.94]",
-          showModel && "opacity-0",
-        )}
-        hero={hero}
-      />
+      <div className='ritual-deco absolute inset-0' style={SILHOUETTE_STYLE}>
+        <HeroPortrait
+          className={cn(
+            "origin-bottom transition-[filter,opacity,transform] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]",
+            revealed ? "brightness-100 scale-100" : "brightness-0 scale-[0.94]",
+            showModel && "opacity-0",
+          )}
+          hero={hero}
+        />
+      </div>
       {show3d && (
         <ModelLayer visible={showModel}>
           <SkinModelPreview

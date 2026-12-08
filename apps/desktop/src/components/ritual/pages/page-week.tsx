@@ -20,7 +20,7 @@ const PEAK_AT = 300;
 const PEAK_IMPACT = PEAK_AT + 250;
 const WAVE_GAP = 70;
 const WAVE_DECAY = 0.9;
-const LIGHT_MS = 320;
+const LIGHT_MS = 560;
 const WAVE_END = Math.round(
   PEAK_IMPACT + WAVE_GAP / (1 - WAVE_DECAY) + LIGHT_MS,
 );

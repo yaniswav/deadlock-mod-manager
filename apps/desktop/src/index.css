@@ -2112,12 +2112,13 @@
 }
 
 /* The Ritual: story pages. Each reveal waits var(--d) and runs once per page. */
+/* Negative insets keep descenders and overhanging glyphs, which the final inset would otherwise clip. */
 @keyframes ritual-wipe {
   from {
-    clip-path: inset(0 100% 0 0);
+    clip-path: inset(-12px 100% -12px -12px);
   }
   to {
-    clip-path: inset(0 0 0 0);
+    clip-path: inset(-12px -12px -12px -12px);
   }
 }
 
@@ -2136,7 +2137,7 @@
 
 @keyframes ritual-draw {
   from {
-    transform: scaleX(0);
+    transform: scaleX(var(--from, 0));
   }
   to {
     transform: scaleX(1);
@@ -2275,7 +2276,7 @@
 
 .ritual-orb {
   offset-rotate: 0deg;
-  animation: ritual-orb var(--flight, 900ms) cubic-bezier(0.45, 0, 0.2, 1)
+  animation: ritual-orb var(--flight, 900ms) cubic-bezier(0.4, 0, 0.6, 1)
     var(--d, 0ms) both;
 }
 
@@ -2379,10 +2380,7 @@
 
 @keyframes ritual-flip {
   from {
-    transform: rotateY(-540deg) scale(0.6);
-  }
-  70% {
-    transform: rotateY(12deg) scale(1.03);
+    transform: rotateY(-360deg) scale(0.6);
   }
 }
 
@@ -2396,8 +2394,7 @@
 }
 
 .ritual-flip {
-  animation: ritual-flip 1600ms cubic-bezier(0.2, 0.8, 0.25, 1) var(--d, 0ms)
-    both;
+  animation: ritual-flip 1500ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both;
 }
 
 .ritual-sheen {
@@ -2499,8 +2496,11 @@
   animation: ritual-mark 450ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both;
 }
 
+/* Hidden until it fires (forwards fill), so rings never sit visible before their beat. */
 .ritual-ping {
-  animation: ritual-ping 900ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both;
+  opacity: 0;
+  animation: ritual-ping 900ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms)
+    forwards;
 }
 
 .ritual-tilt {
@@ -2559,7 +2559,7 @@
   }
   60% {
     opacity: 1;
-    transform: scale(0.985);
+    transform: scale(1);
     filter: blur(0);
   }
 }
@@ -2571,7 +2571,7 @@
   }
   65% {
     opacity: 1;
-    transform: scale(1.06);
+    transform: scale(1.02);
   }
 }
 
@@ -2748,7 +2748,7 @@
   from {
     opacity: 0;
   }
-  45% {
+  30% {
     opacity: 1;
   }
 }
@@ -2786,7 +2786,7 @@
 }
 
 .ritual-week-light {
-  animation: ritual-week-light 320ms cubic-bezier(0.23, 1, 0.32, 1)
+  animation: ritual-week-light 560ms cubic-bezier(0.22, 1, 0.36, 1)
     var(--d, 0ms) both;
 }
 

@@ -91,12 +91,6 @@ export const RecordArt = ({
                 strokeWidth={0.8}
               />
             ))}
-            <path
-              d={`M${RECORD / 2 - 200},${RECORD / 2 - 150} A250,250 0 0 1 ${RECORD / 2 + 150},${RECORD / 2 - 200}`}
-              fill='none'
-              stroke='oklch(0.95 0.02 85 / 0.08)'
-              strokeWidth={36}
-            />
             {stretches.map((stretch, at) => {
               const share = stretch.souls / richest;
               const style: RitualVars = {
@@ -175,6 +169,19 @@ export const RecordArt = ({
             );
           })}
         </div>
+        {/* Outside the spin: a highlight stays put while the vinyl turns under it. */}
+        <svg
+          className='absolute inset-0'
+          height={RECORD}
+          viewBox={`0 0 ${RECORD} ${RECORD}`}
+          width={RECORD}>
+          <path
+            d={`M${RECORD / 2 - 200},${RECORD / 2 - 150} A250,250 0 0 1 ${RECORD / 2 + 150},${RECORD / 2 - 200}`}
+            fill='none'
+            stroke='oklch(0.95 0.02 85 / 0.08)'
+            strokeWidth={36}
+          />
+        </svg>
         <div
           className='ritual-arm absolute top-[-6px] right-[-38px] h-[300px] w-[40px] origin-[50%_14px]'
           style={ARM_STYLE}>
@@ -244,7 +251,7 @@ export const MapArt = ({
   const data = useMatchPlayer(story, match);
   const marks = data ? matchMarks(data.players, data.me) : null;
   const duration = Math.max(1, match.match_duration_s);
-  const at = (timeS: number) => `${1300 + (timeS / duration) * 3200}ms`;
+  const at = (timeS: number) => `${900 + (timeS / duration) * 2200}ms`;
   return (
     <div
       aria-hidden

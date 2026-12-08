@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import {
+  easeOutQuart,
   RitualClockContext,
   RitualFormatContext,
   RitualStatic,
@@ -12,8 +13,9 @@ const MOUTH = { x: 330, y: 205 };
 
 /** When each soul leaves and how long it flies; fixed, so the page and the urn agree. */
 const SCHEDULE = Array.from({ length: ORBS }, (_, orb) => {
-  const delay = 250 + orb * 55 + ((orb * 37) % 40);
-  const flight = 800 + ((orb * 53) % 300);
+  const flight = 620 + ((orb * 53) % 200);
+  const arrival = 860 + orb * 44 + ((orb * 7) % 11);
+  const delay = arrival - flight;
   const fromLeft = orb % 3 === 0;
   const start = fromLeft
     ? { x: 60 + ((orb * 29) % 80), y: 260 + ((orb * 71) % 260) }
@@ -25,42 +27,54 @@ const SCHEDULE = Array.from({ length: ORBS }, (_, orb) => {
   return {
     delay,
     flight,
-    arrival: delay + flight,
+    arrival,
     path: `M${start.x},${start.y} Q${control.x},${control.y} ${MOUTH.x},${MOUTH.y}`,
   };
 });
 
 const ARRIVALS = SCHEDULE.map((orb) => orb.arrival).sort((a, b) => a - b);
 
-/** The moment the last soul lands, for whatever waits on the payoff. */
-export const URN_FILLED_MS = ARRIVALS.at(-1) ?? 0;
+// Each soul starts filling as it fades into the mouth; summed, the level rises on one continuous curve.
+const LEAD_MS = 60;
+const SETTLE_MS = 480;
+const filledAt = (elapsed: number) =>
+  ARRIVALS.reduce(
+    (sum, arrival) =>
+      sum +
+      easeOutQuart(
+        Math.min(1, Math.max(0, (elapsed - arrival + LEAD_MS) / SETTLE_MS)),
+      ),
+    0,
+  ) / ORBS;
 
-/** How many souls have reached the urn since the page opened: the count only moves when one lands. */
+/** The moment the urn is full, for whatever waits on the payoff. */
+export const URN_FILLED_MS = (ARRIVALS.at(-1) ?? 0) - LEAD_MS + SETTLE_MS;
+
+/** How full the urn is since the page opened, from 0 to exactly 1. */
 export const useSoulsLanded = () => {
   const frozen = useContext(RitualStatic);
   const clock = useContext(RitualClockContext);
-  const [landed, setLanded] = useState(frozen ? ORBS : 0);
+  const [share, setShare] = useState(frozen ? 1 : 0);
   useEffect(() => {
     if (
       frozen ||
       (!clock.filming &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches)
     ) {
-      setLanded(ORBS);
+      setShare(1);
       return;
     }
     const start = clock.now();
     let frame = 0;
     const tick = (now: number) => {
-      const elapsed = now - start;
-      const count = ARRIVALS.filter((arrival) => arrival <= elapsed).length;
-      setLanded(count);
-      if (count < ORBS) frame = clock.frame(tick);
+      const next = filledAt(now - start);
+      setShare(next);
+      if (next < 1) frame = clock.frame(tick);
     };
     frame = clock.frame(tick);
     return () => clock.cancelFrame(frame);
   }, [frozen, clock]);
-  return { landed, share: landed / ORBS, full: landed === ORBS };
+  return { share, full: share === 1 };
 };
 
 const URN =
@@ -97,7 +111,6 @@ export const SoulUrn = () => {
         <path d={URN} fill='oklch(0.14 0.02 240 / 0.85)' />
         <g clipPath='url(#ritual-urn)'>
           <rect
-            className='transition-[y] duration-300 ease-out'
             fill='url(#ritual-urn-souls)'
             height={URN_BOTTOM - level}
             opacity={0.9}
@@ -121,6 +134,15 @@ export const SoulUrn = () => {
           d='M330,280 L345,295 L330,310 L315,295 Z'
           fill='hsl(var(--primary))'
           opacity={0.8}
+        />
+        <ellipse
+          className='blur-md'
+          cx={MOUTH.x}
+          cy={MOUTH.y}
+          fill='oklch(0.93 0.08 205)'
+          opacity={0.8 * Math.sin(Math.PI * share)}
+          rx={52}
+          ry={14}
         />
       </svg>
       {SCHEDULE.map((orb) => {

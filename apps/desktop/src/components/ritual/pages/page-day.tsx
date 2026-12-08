@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { RitualStory } from "@/lib/ritual/story";
 import { RitualHeading } from "../ritual-figure";
-import { Beat, CountUp, type RitualVars, stagger } from "../ritual-motion";
+import { Beat, CountUp, type RitualVars } from "../ritual-motion";
 
 type Busiest = NonNullable<RitualStory["moments"]["busiestDay"]>;
 
@@ -9,19 +9,21 @@ const STAMP_AT = 350;
 // ritual-slam lands at 60% of its 560ms.
 const STAMP_IMPACT = STAMP_AT + 336;
 const TALLY_AT = STAMP_IMPACT + 120;
-const TALLY_GAP = 70;
-const TALLY_DECAY = 0.93;
+const TALLY_MS = 1200;
 const STROKE_MS = 200;
 const MAX_MARKS = 40;
 const GROUPS_PER_ROW = 4;
 const LEAF_W = 262;
 
-const markDelay = (index: number) =>
-  stagger(index, TALLY_AT, TALLY_GAP, TALLY_DECAY);
+/** A stroke lands as CountUp's easeOutQuart crosses its share's midpoint, so chalk and count move together. */
+const markDelay = (index: number, marks: number) =>
+  Math.round(TALLY_AT + TALLY_MS * (1 - (1 - (index + 0.5) / marks) ** 0.25));
 
 /** When the last chalk mark is down, for everything that waits on the tally. */
-const tallyEnd = (matches: number) =>
-  markDelay(Math.min(matches, MAX_MARKS) - 1) + STROKE_MS;
+const tallyEnd = (matches: number) => {
+  const marks = Math.min(matches, MAX_MARKS);
+  return markDelay(marks - 1, marks) + STROKE_MS;
+};
 
 const parseDay = (day: string) => {
   const [year, month, date] = day.split("-").map(Number);
@@ -44,7 +46,7 @@ const TallyMark = ({ index, marks }: { index: number; marks: number }) => {
   const top = 316 + row * 50;
   const jitter = ((index * 7) % 3) - 1;
   const style: RitualVars = {
-    "--d": `${markDelay(index)}ms`,
+    "--d": `${markDelay(index, marks)}ms`,
     opacity: 0.78 + ((index * 13) % 5) * 0.04,
   };
   if (stroke === 4) {
@@ -144,8 +146,7 @@ export const PageDay = ({
 }) => {
   const { t, i18n } = useTranslation();
   const end = tallyEnd(busiest.matches);
-  const countMs = Math.min(900, Math.max(600, end - TALLY_AT));
-  const settled = Math.max(end, TALLY_AT + countMs);
+  const settled = Math.max(end, TALLY_AT + TALLY_MS);
   return (
     <div className='flex flex-1 flex-col gap-8'>
       <RitualHeading>{t("ritual.day.title")}</RitualHeading>
@@ -156,7 +157,7 @@ export const PageDay = ({
         <span className='font-bold font-primary text-[112px] tabular-nums leading-[0.85]'>
           <CountUp
             delay={TALLY_AT}
-            duration={countMs}
+            duration={TALLY_MS}
             value={busiest.matches}
           />
         </span>

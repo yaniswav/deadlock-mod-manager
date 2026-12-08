@@ -12,7 +12,7 @@ const COUNT_END_MS = COUNT_FROM_MS + COUNT_MS;
 const POP_PEAK_MS = 250;
 
 /**
- * When a slot fills: the moment the count passes its share of the library,
+ * When a slot fills: the moment the count passes its share's midpoint,
  * inverting the count's ease-out quart so the two never drift apart.
  */
 const fillAt = (slot: number, filled: number) =>
@@ -20,7 +20,7 @@ const fillAt = (slot: number, filled: number) =>
     0,
     Math.round(
       COUNT_FROM_MS +
-        COUNT_MS * (1 - (1 - (slot + 1) / filled) ** 0.25) -
+        COUNT_MS * (1 - (1 - (slot + 0.5) / filled) ** 0.25) -
         POP_PEAK_MS,
     ),
   );

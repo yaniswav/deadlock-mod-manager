@@ -92,6 +92,7 @@ export const StreakArt = ({ story }: { story: RitualStory }) => {
         const lane: RitualVars = {
           "--d": `${shrine.from}ms`,
           "--dur": `${shrine.lit - shrine.from}ms`,
+          animationTimingFunction: "linear",
         };
         const flareStyle: RitualVars = { ...flare, "--d": `${shrine.lit}ms` };
         return (

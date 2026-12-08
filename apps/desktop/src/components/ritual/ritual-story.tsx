@@ -225,8 +225,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
             await settleMounted();
             await imagesLoaded(node);
           },
-          onFrame: (time, until) =>
-            setFilmed((at + Math.min(1, time / until)) / pages.length),
+          onFrame: (progress) => setFilmed((at + progress) / pages.length),
         });
       }
     } finally {

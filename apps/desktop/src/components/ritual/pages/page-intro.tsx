@@ -42,9 +42,7 @@ const SPIRE_PATHS = Array.from({ length: SPIRES }, (_, index) => {
 });
 
 // Inked clockwise from the top, so neighbours start one after another around the dial.
-const SPIRE_ORDER = SPIRE_PATHS.map((_, index) =>
-  stagger(index, 260, 50, 0.85),
-);
+const SPIRE_ORDER = SPIRE_PATHS.map((_, index) => 260 + index * 20);
 
 const RINGS = [
   { radius: 190, width: 1.5, opacity: 1, delay: 0, duration: 800, rotate: -90 },

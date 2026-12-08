@@ -77,7 +77,7 @@ export const Beat = ({
 export const stagger = (index: number, start = 0, gap = 80, decay = 0.82) =>
   Math.round(start + (gap * (1 - decay ** index)) / (1 - decay));
 
-const easeOutQuart = (t: number) => 1 - (1 - t) ** 4;
+export const easeOutQuart = (t: number) => 1 - (1 - t) ** 4;
 
 /** A number counting up to its value once the page opens. */
 export const CountUp = ({
@@ -129,7 +129,7 @@ const soulStyle = (soul: (typeof SOULS)[number]): RitualVars => ({
   left: `${soul.left}%`,
   width: soul.size,
   height: soul.size,
-  "--d": `${soul.delay}ms`,
+  "--d": `-${soul.delay}ms`,
   "--life": `${soul.life}ms`,
   "--sway": `${soul.sway}px`,
 });
