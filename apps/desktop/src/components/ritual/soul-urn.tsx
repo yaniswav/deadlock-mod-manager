@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import {
   RitualClockContext,
+  RitualFormatContext,
   RitualStatic,
   type RitualVars,
 } from "./ritual-motion";
@@ -70,9 +71,12 @@ const URN_BOTTOM = 472;
 /** A deco urn filling with the souls that fly into it. Drawn at the art panel's own size. */
 export const SoulUrn = () => {
   const { share, full } = useSoulsLanded();
+  const tall = useContext(RitualFormatContext) === "tall";
   const level = URN_BOTTOM - share * (URN_BOTTOM - URN_TOP);
   return (
-    <div aria-hidden className='absolute inset-0'>
+    <div
+      aria-hidden
+      className={cn("absolute inset-0", tall && "origin-top scale-[0.8]")}>
       <svg
         className={cn(
           "absolute top-0 left-0 transition-[filter] duration-700",

@@ -141,7 +141,7 @@ export const RitualPage = ({
             fullBleed && "inset-0",
             !fullBleed &&
               (tall
-                ? "inset-x-0 top-0 h-[56%] [clip-path:polygon(0_0,100%_0,100%_100%,0_88%)]"
+                ? "inset-x-0 top-0 h-[54%] [clip-path:polygon(0_0,100%_0,100%_100%,0_88%)]"
                 : "inset-y-0 right-0 w-[56%] [clip-path:polygon(22%_0,100%_0,100%_100%,0_100%)]"),
           )}>
           {!fullBleed && (
@@ -206,7 +206,7 @@ export const RitualPage = ({
           tall ? "px-9 pt-5 pb-20" : "px-12 pt-5 pb-12",
           split && !tall && "w-[52%]",
           // Below the cut, and clear of the captions vertical apps lay over the bottom.
-          split && tall && !fullBleed && "mt-[430px]",
+          split && tall && !fullBleed && "mt-[470px]",
           tall && fullBleed && "justify-end",
         )}>
         {children}
