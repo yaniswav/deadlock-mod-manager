@@ -2,7 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SkinModelPreview } from "@/components/wardrobe/skin-look-preview";
 import type { DeadlockHero } from "@/lib/deadlock-api";
-import type { RitualStory } from "@/lib/ritual/story";
+import { mainHero, type RitualStory } from "@/lib/ritual/story";
 import { cn } from "@/lib/utils";
 import { HeroPortrait, ModelLayer, useHeroModel } from "../hero-stage";
 import { Beat, RitualStatic, type RitualVars } from "../ritual-motion";
@@ -28,15 +28,13 @@ const SMOKE = [
   { at: "50% 20%", o: 0.5, d: 300 },
 ];
 
-/** The hero who won the player the most, preferring one other than the main the story already showed. */
+/** The hero who won the player the most besides their main, or null when no other hero won. */
 export const revealHero = (story: RitualStory) => {
-  const heroes = story.ritual.heroes.filter((hero) => hero.wins > 0);
-  const main = [...story.ritual.heroes].sort(
-    (a, b) => b.matches - a.matches,
-  )[0];
-  const byWins = [...heroes].sort((a, b) => b.wins - a.wins);
+  const main = mainHero(story.ritual);
   return (
-    byWins.find((hero) => hero.heroId !== main?.heroId) ?? byWins[0] ?? null
+    story.ritual.heroes
+      .filter((hero) => hero.wins > 0 && hero.heroId !== main?.heroId)
+      .sort((a, b) => b.wins - a.wins)[0] ?? null
   );
 };
 

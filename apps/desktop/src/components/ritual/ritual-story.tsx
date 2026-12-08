@@ -6,7 +6,7 @@ import {
   CaretRightIcon,
   VideoCameraIcon,
 } from "@phosphor-icons/react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type Query, useMutation, useQueryClient } from "@tanstack/react-query";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -60,6 +60,9 @@ const useFitZoom = () => {
   return zoom;
 };
 
+const isMatchDetailsQuery = ({ queryKey: [scope, key] }: Query) =>
+  scope === "stats" && String(key).startsWith("match:");
+
 const imagesLoaded = (node: HTMLElement) =>
   Promise.all(
     [...node.querySelectorAll("img")].map((image) =>
@@ -85,13 +88,13 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   const turn = (step: number) =>
     setIndex((current) => turnPage(current, pages.length, step));
 
-  const paused =
-    hovered || reducedMotion || last || page?.interactive || exporting !== null;
+  const paused = hovered || reducedMotion || last || exporting !== null;
+  // `index` re-arms the timer on every page turn.
   useEffect(() => {
     if (paused) return;
-    const timer = window.setTimeout(() => turn(1), page?.durationMs ?? PAGE_MS);
+    const timer = window.setTimeout(() => turn(1), PAGE_MS);
     return () => window.clearTimeout(timer);
-  });
+  }, [paused, index, pages.length]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -112,7 +115,10 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
         new Promise((resolve) => requestAnimationFrame(resolve));
       await nextFrame();
       const deadline = performance.now() + EXPORT_DATA_WAIT_MS;
-      while (queryClient.isFetching() > 0 && performance.now() < deadline) {
+      while (
+        queryClient.isFetching({ predicate: isMatchDetailsQuery }) > 0 &&
+        performance.now() < deadline
+      ) {
         await new Promise((resolve) => window.setTimeout(resolve, 50));
       }
       await nextFrame();
@@ -223,36 +229,6 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
             ? t("ritual.story.recording")
             : t("ritual.story.saveVideo")}
         </Button>
-        {import.meta.env.DEV && (
-          <Button
-            onClick={async () => {
-              // TEMP spike: does this webview allow live capture?
-              try {
-                const stream = await navigator.mediaDevices.getDisplayMedia({
-                  video: true,
-                  audio: false,
-                });
-                const [track] = stream.getVideoTracks();
-                const settings = track?.getSettings();
-                Object.assign(window, {
-                  __capture: { ok: true, settings, label: track?.label },
-                });
-                toast.success(
-                  `capture ok: ${track?.label} ${settings?.width}x${settings?.height}`,
-                );
-                for (const each of stream.getTracks()) each.stop();
-              } catch (error) {
-                Object.assign(window, {
-                  __capture: { ok: false, error: String(error) },
-                });
-                toast.error(`capture failed: ${String(error)}`);
-              }
-            }}
-            size='sm'
-            variant='ghost'>
-            Test capture
-          </Button>
-        )}
       </div>
 
       {exporting && (

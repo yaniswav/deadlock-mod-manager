@@ -1275,7 +1275,9 @@
     "period": "{{from}} to {{to}} {{year}}",
     "loading": "Gathering your matches…",
     "noAccount": "Pick your Steam account on the Stats page first.",
-    "empty": "No match this year yet.",
+    "empty": "No match played in {{year}}.",
+    "error": "Could not load your matches.",
+    "retry": "Try again",
     "open": "Open The Ritual",
     "objectives": {
       "guardian": "Guardian",
@@ -1285,7 +1287,10 @@
       "patron": "Patron"
     },
     "intro": {
-      "matches": "matches, {{hours}} hours in the city",
+      "matches_one": "match",
+      "matches_other": "matches",
+      "hours_one": "{{count}} hour in the city",
+      "hours_other": "{{count}} hours in the city",
       "push": "Push the lane →"
     },
     "arsenal": {
@@ -1315,20 +1320,19 @@
     },
     "heroes": {
       "title": "Who carried the souls",
-      "line_one": "{{souls}} souls · {{count}} match",
-      "line_other": "{{souls}} souls · {{count}} matches",
       "lead_one": "souls carried over {{count}} match",
       "lead_other": "souls carried over {{count}} matches"
     },
     "week": {
       "title": "When the city calls",
-      "peak": "{{day}}s, around {{hour}}",
+      "peak": "Most often on {{day}}, around {{hour}}",
       "count_one": "{{count}} match started in that hour",
       "count_other": "{{count}} matches started in that hour"
     },
     "day": {
       "title": "The longest night",
-      "matches": "matches in one day",
+      "matches_one": "match in one day",
+      "matches_other": "matches in one day",
       "line": "{{share}}% of your year in a single sitting.",
       "more": "+{{count}}"
     },

@@ -27,14 +27,36 @@ export interface RitualMatches {
   biggestPush: { match: MatchHistoryEntry; soulsPerMinute: number } | null;
 }
 
-/** The player's matches from `since` (unix seconds) on, or null without any. */
+/** Unix seconds, `to` excluded. */
+export interface RitualSpan {
+  from: number;
+  to: number;
+}
+
+/** The year the recap tells: through January, the one that just ended. */
+export const recapYear = (now: Date): number =>
+  now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
+
+/** A calendar year in local time. */
+export const yearSpan = (year: number): RitualSpan => ({
+  from: new Date(year, 0, 1).getTime() / 1000,
+  to: new Date(year + 1, 0, 1).getTime() / 1000,
+});
+
+const playedIn = (history: readonly MatchHistoryEntry[], span: RitualSpan) =>
+  history.filter(
+    (match) =>
+      match.start_time >= span.from &&
+      match.start_time < span.to &&
+      matchStatus(match) !== "abandoned",
+  );
+
+/** The player's matches in `span`, or null without any. */
 export const ritualMatches = (
   history: readonly MatchHistoryEntry[],
-  since: number,
+  span: RitualSpan,
 ): RitualMatches | null => {
-  const matches = history.filter(
-    (match) => match.start_time >= since && matchStatus(match) !== "abandoned",
-  );
+  const matches = playedIn(history, span);
   if (matches.length === 0) return null;
 
   const byHero = new Map<number, HeroSouls>();
@@ -118,7 +140,7 @@ export interface RitualMoments {
   week: number[][];
   /** The local day with the most matches. */
   busiestDay: { day: string; matches: number } | null;
-  /** The match with the most kills. */
+  /** The match with the most kills, other than `otherThan`; null when none has a kill. */
   mostKills: MatchHistoryEntry | null;
   /** Ranked badge before the first and after the last ranked match. */
   rank: { first: number; last: number } | null;
@@ -132,14 +154,12 @@ const localDay = (date: Date) =>
 /** The moments of the period: streaks, when the player plays, standout matches. */
 export const ritualMoments = (
   history: readonly MatchHistoryEntry[],
-  since: number,
+  span: RitualSpan,
+  otherThan?: number,
 ): RitualMoments => {
-  const matches = history
-    .filter(
-      (match) =>
-        match.start_time >= since && matchStatus(match) !== "abandoned",
-    )
-    .sort((a, b) => a.start_time - b.start_time);
+  const matches = playedIn(history, span).sort(
+    (a, b) => a.start_time - b.start_time,
+  );
 
   let streak = 0;
   let longestWinStreak = 0;
@@ -155,7 +175,10 @@ export const ritualMoments = (
     if (row) row[date.getHours()] = (row[date.getHours()] ?? 0) + 1;
     const day = localDay(date);
     days.set(day, (days.get(day) ?? 0) + 1);
-    if (mostKills === null || match.player_kills > mostKills.player_kills) {
+    if (
+      match.match_id !== otherThan &&
+      match.player_kills > (mostKills?.player_kills ?? 0)
+    ) {
       mostKills = match;
     }
   }

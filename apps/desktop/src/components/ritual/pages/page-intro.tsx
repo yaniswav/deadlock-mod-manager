@@ -206,8 +206,9 @@ export const PageIntro = ({ story }: { story: RitualStory }) => {
           className='text-[13px] text-[oklch(0.85_0.03_85/0.75)]'
           delay={stagger(0, SUPPORT_MS)}
           role='support'>
-          {t("ritual.intro.matches", {
-            hours: Math.round(ritual.seconds / 3600),
+          {t("ritual.intro.matches", { count: ritual.matches })},{" "}
+          {t("ritual.intro.hours", {
+            count: Math.max(1, Math.round(ritual.seconds / 3600)),
           })}
         </Beat>
       </div>

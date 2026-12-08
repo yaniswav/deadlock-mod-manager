@@ -3,7 +3,15 @@ import { ModCategory } from "@/lib/constants";
 import type { HeroSelectableMod } from "@/lib/mods/hero-mods";
 import type { MatchHistoryEntry } from "@/lib/stats/api";
 import { ModStatus } from "@/types/mods";
-import { ritualArsenal, ritualMatches, ritualMoments } from "./ritual";
+import {
+  recapYear,
+  ritualArsenal,
+  ritualMatches,
+  ritualMoments,
+  yearSpan,
+} from "./ritual";
+
+const ALL = { from: 0, to: Number.POSITIVE_INFINITY };
 
 let nextMatchId = 0;
 const makeMatch = (
@@ -51,7 +59,9 @@ const makeMod = (
 
 describe("ritualMatches", () => {
   it("is null without a match in the period", () => {
-    expect(ritualMatches([makeMatch({ start_time: 10 })], 100)).toBeNull();
+    expect(
+      ritualMatches([makeMatch({ start_time: 10 })], { ...ALL, from: 100 }),
+    ).toBeNull();
   });
 
   it("totals the period and ranks heroes by souls", () => {
@@ -62,7 +72,7 @@ describe("ritualMatches", () => {
         makeMatch({ hero_id: 1, net_worth: 40_000, match_result: 1 }),
         makeMatch({ hero_id: 3, start_time: 50 }),
       ],
-      100,
+      { ...ALL, from: 100 },
     );
     expect(ritual).toMatchObject({
       matches: 3,
@@ -81,7 +91,7 @@ describe("ritualMatches", () => {
   it("leaves abandoned matches out", () => {
     const ritual = ritualMatches(
       [makeMatch(), makeMatch({ abandoned_time_s: 300 })],
-      0,
+      ALL,
     );
     expect(ritual?.matches).toBe(1);
   });
@@ -90,8 +100,32 @@ describe("ritualMatches", () => {
     const short = makeMatch({ net_worth: 20_000, match_duration_s: 600 });
     const fast = makeMatch({ net_worth: 60_000, match_duration_s: 1200 });
     const slow = makeMatch({ net_worth: 60_000, match_duration_s: 2400 });
-    const ritual = ritualMatches([short, fast, slow], 0);
+    const ritual = ritualMatches([short, fast, slow], ALL);
     expect(ritual?.biggestPush).toEqual({ match: fast, soulsPerMinute: 3000 });
+  });
+});
+
+describe("recapYear", () => {
+  it("tells the year that just ended through January", () => {
+    expect(recapYear(new Date(2027, 0, 1))).toBe(2026);
+    expect(recapYear(new Date(2027, 0, 31, 23))).toBe(2026);
+    expect(recapYear(new Date(2027, 1, 1))).toBe(2027);
+    expect(recapYear(new Date(2026, 11, 31, 23))).toBe(2026);
+  });
+
+  it("counts a year from local 1 January up to the next", () => {
+    const span = yearSpan(2026);
+    expect(span).toEqual({
+      from: new Date(2026, 0, 1).getTime() / 1000,
+      to: new Date(2027, 0, 1).getTime() / 1000,
+    });
+    const matches = [
+      makeMatch({ start_time: span.from - 1 }),
+      makeMatch({ start_time: span.from }),
+      makeMatch({ start_time: span.to - 1 }),
+      makeMatch({ start_time: span.to }),
+    ];
+    expect(ritualMatches(matches, span)?.matches).toBe(2);
   });
 });
 
@@ -124,7 +158,7 @@ describe("ritualMoments", () => {
         makeMatch({ start_time: 3 }),
         makeMatch({ start_time: 4 }),
       ],
-      0,
+      ALL,
     );
     expect(moments.longestWinStreak).toBe(3);
   });
@@ -136,7 +170,7 @@ describe("ritualMoments", () => {
         makeMatch({ start_time: at("2026-12-07T23:00:00") }),
         makeMatch({ start_time: at("2026-12-09T22:30:00") }),
       ],
-      0,
+      ALL,
     );
     expect(moments.week[0]?.[22]).toBe(1);
     expect(moments.week[0]?.[23]).toBe(1);
@@ -152,13 +186,24 @@ describe("ritualMoments", () => {
         bloody,
         makeMatch({ start_time: 3, ranked_display_badge: 75 }),
       ],
-      0,
+      ALL,
     );
     expect(moments.mostKills).toBe(bloody);
     expect(moments.rank).toEqual({ first: 72, last: 75 });
   });
 
+  it("passes over the match shown already and matches without a kill", () => {
+    const shown = makeMatch({ player_kills: 21 });
+    const next = makeMatch({ player_kills: 12 });
+    expect(ritualMoments([shown, next], ALL, shown.match_id).mostKills).toBe(
+      next,
+    );
+    expect(
+      ritualMoments([makeMatch({ player_kills: 0 })], ALL).mostKills,
+    ).toBeNull();
+  });
+
   it("has no rank without a ranked match", () => {
-    expect(ritualMoments([makeMatch()], 0).rank).toBeNull();
+    expect(ritualMoments([makeMatch()], ALL).rank).toBeNull();
   });
 });

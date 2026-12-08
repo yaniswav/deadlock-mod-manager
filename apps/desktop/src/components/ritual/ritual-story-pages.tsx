@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { DeadlockHero } from "@/lib/deadlock-api";
-import type { RitualStory } from "@/lib/ritual/story";
+import { mainHero, type RitualStory } from "@/lib/ritual/story";
 import { HeroArrival } from "./hero-arrival";
 import { MapArt, RecordArt } from "./match-art";
 import { ArsenalLedger, PageArsenal } from "./pages/page-arsenal";
@@ -31,19 +31,13 @@ export interface StoryPage {
   art?: (active: boolean) => ReactNode;
   /** The art fills the page; the text keeps the left over a shade. */
   fullBleed?: boolean;
-  /** How long the page stays before turning on its own, when not the default. */
-  durationMs?: number;
-  /** Pages the player works with stop the story from turning on its own. */
-  interactive?: boolean;
   render: (active: boolean) => ReactNode;
 }
 
 /** The story's pages in lane order; a page without enough data is left out. */
 export const storyPages = (story: RitualStory): StoryPage[] => {
   const { ritual, moments, heroesById } = story;
-  const main = heroesById.get(
-    [...ritual.heroes].sort((a, b) => b.matches - a.matches)[0]?.heroId ?? -1,
-  );
+  const main = heroesById.get(mainHero(ritual)?.heroId ?? -1);
   const pages: (StoryPage | false | null)[] = [
     {
       id: "intro",
@@ -174,10 +168,7 @@ export const storyPages = (story: RitualStory): StoryPage[] => {
 
 /** The heroes the story shows in 3D: the main on its page, then the one revealed. */
 export const modelHeroes = (story: RitualStory): DeadlockHero[] => {
-  const ids = [
-    [...story.ritual.heroes].sort((a, b) => b.matches - a.matches)[0]?.heroId,
-    revealHero(story)?.heroId,
-  ];
+  const ids = [mainHero(story.ritual)?.heroId, revealHero(story)?.heroId];
   return [...new Set(ids)].flatMap((id) => {
     const hero = id === undefined ? undefined : story.heroesById.get(id);
     return hero ? [hero] : [];

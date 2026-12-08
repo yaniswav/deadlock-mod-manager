@@ -5,7 +5,7 @@ export const MAP_RADIUS = 10752;
 export const MINIMAP_URL =
   "https://assets-bucket.deadlock-api.com/assets-api-res/images/maps/minimap_midtown_mid.png";
 
-export interface MapMark {
+interface MapMark {
   timeS: number;
   /** 0 to 1 across the minimap image, from its left edge. */
   left: number;
@@ -45,7 +45,7 @@ export const matchMarks = (
     .sort(byTime),
 });
 
-export interface SoulStretch {
+interface SoulStretch {
   fromS: number;
   toS: number;
   souls: number;

@@ -2243,19 +2243,6 @@
   }
 }
 
-@keyframes ritual-stamp {
-  from {
-    opacity: 0;
-    transform: scale(1.35) rotate(-2deg);
-    filter: blur(4px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) rotate(0);
-    filter: blur(0);
-  }
-}
-
 @keyframes ritual-orb {
   0% {
     offset-distance: 0%;
@@ -2284,11 +2271,6 @@
 
 .ritual-flash {
   animation: ritual-flash 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.ritual-stamp {
-  animation: ritual-stamp 550ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms)
-    both;
 }
 
 .ritual-orb {
@@ -2894,8 +2876,7 @@
   .ritual-flash {
     display: none;
   }
-  .ritual-smoke,
-  .ritual-stamp {
+  .ritual-smoke {
     animation: none;
   }
 }

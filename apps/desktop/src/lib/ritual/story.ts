@@ -15,6 +15,10 @@ export interface RitualStory {
   accountId: number | null;
 }
 
+/** The hero played the most. */
+export const mainHero = (ritual: RitualMatches) =>
+  [...ritual.heroes].sort((a, b) => b.matches - a.matches)[0];
+
 /** How long a page stays before the story turns it on its own. */
 export const PAGE_MS = 6500;
 

@@ -161,7 +161,7 @@ export const PageDay = ({
           />
         </span>
         <span className='text-[13px] text-[oklch(0.85_0.03_85/0.75)]'>
-          {t("ritual.day.matches")}
+          {t("ritual.day.matches", { count: busiest.matches })}
         </span>
       </Beat>
       <Beat className='mt-auto' delay={settled} role='support'>

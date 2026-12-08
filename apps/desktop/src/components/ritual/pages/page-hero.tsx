@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { RitualStory } from "@/lib/ritual/story";
+import { mainHero, type RitualStory } from "@/lib/ritual/story";
 import { Beat, stagger } from "../ritual-motion";
 import { SlamFigure } from "../text-columns-kit";
 
@@ -12,7 +12,7 @@ const FIGURES_MS = NAME_MS + 400;
 export const PageHero = ({ story }: { story: RitualStory }) => {
   const { t } = useTranslation();
   const { ritual, heroesById } = story;
-  const main = [...ritual.heroes].sort((a, b) => b.matches - a.matches)[0];
+  const main = mainHero(ritual);
   if (!main) return null;
   const hero = heroesById.get(main.heroId);
   const share = Math.round((main.matches / ritual.matches) * 100);

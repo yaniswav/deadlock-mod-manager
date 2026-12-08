@@ -41,7 +41,7 @@ export const Reveal = ({
  * How much each element of a page travels: the lead furthest, support less,
  * decoration only fades, `slam` for a headline number and `pop` for marks.
  */
-export type BeatRole = "lead" | "support" | "deco" | "slam" | "pop";
+type BeatRole = "lead" | "support" | "deco" | "slam" | "pop";
 
 /** One element's entrance, by its role on the page. */
 export const Beat = ({

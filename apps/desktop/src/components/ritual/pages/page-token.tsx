@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { RitualStory } from "@/lib/ritual/story";
+import { mainHero, type RitualStory } from "@/lib/ritual/story";
 import { formatCompact } from "@/lib/stats/format";
 import { Beat, type RitualVars, stagger } from "../ritual-motion";
 import { HEADING_MS } from "../text-columns-kit";
@@ -29,7 +29,7 @@ const polar = (radius: number, turn: number) => {
 export const TokenArt = ({ story }: { story: RitualStory }) => {
   const { t } = useTranslation();
   const { ritual, moments, heroesById, period } = story;
-  const main = [...ritual.heroes].sort((a, b) => b.matches - a.matches)[0];
+  const main = mainHero(ritual);
   const heroName = heroesById.get(main?.heroId ?? -1)?.name ?? "";
   const results = moments.results;
   const engraving = [
