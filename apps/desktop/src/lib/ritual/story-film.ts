@@ -17,6 +17,7 @@ const FADE_MS = 400;
 const FRAME_QUALITY = 0.9;
 /** Frames decoded ahead of the one on screen, so playback never waits on a decode. */
 const DECODE_AHEAD = 12;
+const MIN_FRAME_GAP_MS = 4;
 
 const nextTask = () =>
   new Promise<void>((resolve) => window.setTimeout(resolve, 0));
@@ -169,6 +170,10 @@ export const recordFilm = async (
   const recorder = createViewerRecorder(canvas, {
     // Stopped below once the last frame is drawn; this only guards a stuck playback.
     limitMs: total * 2 + 10_000,
+    // What vertical video apps take in at 1080x1920; they re-encode it anyway.
+    bitsPerSecond: 16_000_000,
+    frameRate: 0,
+    keyframeEveryMs: 1000,
     mimeTypes: VIDEO_TYPES,
   });
   const recording = recorder.record();
@@ -178,6 +183,7 @@ export const recordFilm = async (
       signal.throwIfAborted();
       decodeAhead(index + 1);
       await draw(shot);
+      recorder.frame();
       release(
         new Set(
           shots
@@ -187,9 +193,11 @@ export const recordFilm = async (
             ),
         ),
       );
+      // Even when catching up, frames stay apart: the recorder stamps them to the millisecond.
       const due = started + (index + 1) * FRAME_MS - performance.now();
-      if (due > 0)
-        await new Promise((resolve) => window.setTimeout(resolve, due));
+      await new Promise((resolve) =>
+        window.setTimeout(resolve, Math.max(MIN_FRAME_GAP_MS, due)),
+      );
     }
     recorder.stop();
     return await recording;

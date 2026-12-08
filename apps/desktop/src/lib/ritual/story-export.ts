@@ -14,6 +14,8 @@ const TRANSPARENT_PIXEL =
   "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
 export const VIDEO_TYPES = [
+  // High profile first: Baseline smears fine detail into blocks at 1080x1920.
+  "video/mp4;codecs=avc1.640028",
   "video/mp4;codecs=avc1.42E01E",
   "video/mp4",
   "video/webm;codecs=vp9",
