@@ -193,13 +193,6 @@ export const PageToken = ({ story }: { story: RitualStory }) => {
         role='support'>
         {t("ritual.token.legend")}
       </Beat>
-      <Beat
-        as='p'
-        className='mt-6 text-[10px] text-[oklch(0.85_0.03_85/0.55)]'
-        delay={stagger(1, NOTCHES_FROM_MS)}
-        role='deco'>
-        {t("ritual.token.footer")}
-      </Beat>
     </div>
   );
 };

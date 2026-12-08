@@ -4,7 +4,11 @@ import type { DeadlockHero } from "@/lib/deadlock-api";
 import type { RitualStory } from "@/lib/ritual/story";
 import { cn } from "@/lib/utils";
 import { HeroPortrait, useHeroModel } from "./hero-stage";
-import { RitualStatic, type RitualVars } from "./ritual-motion";
+import {
+  RitualFormatContext,
+  RitualStatic,
+  type RitualVars,
+} from "./ritual-motion";
 
 /**
  * When the feet hit the ground, from the model being ready: the shadow grows
@@ -28,9 +32,18 @@ const BURST = Array.from({ length: 18 }, (_, orb) => {
   };
 });
 
+/** Where the hero stands: right of the text when wide, above it when tall. */
+const GROUND = {
+  wide: { spot: "bottom-[6%] left-[68%]", impact: "bottom-[8%] left-[68%]" },
+  tall: {
+    spot: "bottom-[36%] left-1/2",
+    impact: "bottom-[38%] left-1/2",
+  },
+};
+
 /** Souls thrown out along the ground the moment the hero lands. */
-const Impact = () => (
-  <div className='pointer-events-none absolute bottom-[8%] left-[68%]'>
+const Impact = ({ at }: { at: string }) => (
+  <div className={cn("pointer-events-none absolute", at)}>
     <span
       className='ritual-shock absolute opacity-0 top-0 left-0 h-14 w-56 rounded-[50%] border-2 border-[oklch(0.92_0.1_205)] shadow-[0_0_18px_oklch(0.85_0.12_205/0.6)]'
       style={IMPACT_STYLE}
@@ -78,6 +91,8 @@ export const HeroArrival = ({
   active: boolean;
 }) => {
   const frozen = useContext(RitualStatic);
+  const tall = useContext(RitualFormatContext) === "tall";
+  const ground = GROUND[tall ? "tall" : "wide"];
   const { worn, show3d } = useHeroModel(story, hero, active);
   const [ready, setReady] = useState(false);
   const late = useLate(show3d && !ready);
@@ -93,15 +108,27 @@ export const HeroArrival = ({
         {hero.name}
       </p>
       {(!show3d || (late && !ready)) && (
-        <HeroPortrait className='ritual-land' hero={hero} />
+        <HeroPortrait
+          className={cn(
+            "ritual-land",
+            tall && "right-auto bottom-[34%] left-[calc(50%-140px)]",
+          )}
+          hero={hero}
+        />
       )}
       {show3d && !ready && !frozen && (
-        <span className='ritual-await absolute bottom-[6%] left-[68%] h-10 w-64 rounded-[50%] bg-[radial-gradient(closest-side,oklch(0.9_0.1_205/0.7),transparent)]' />
+        <span
+          className={cn(
+            "ritual-await absolute h-10 w-64 rounded-[50%] bg-[radial-gradient(closest-side,oklch(0.9_0.1_205/0.7),transparent)]",
+            ground.spot,
+          )}
+        />
       )}
       {show3d && (
         <div
           className={cn(
-            "pointer-events-none absolute inset-y-0 right-0 w-[64%]",
+            "pointer-events-none absolute",
+            tall ? "inset-x-0 top-[4%] h-[62%]" : "inset-y-0 right-0 w-[64%]",
             landed ? "ritual-land" : "opacity-0",
           )}>
           <SkinModelPreview
@@ -114,10 +141,20 @@ export const HeroArrival = ({
       )}
       {landed && (
         <>
-          <span className='ritual-anticipate absolute bottom-[6%] left-[68%] h-10 w-64 rounded-[50%] bg-[radial-gradient(closest-side,oklch(0.9_0.1_205/0.55),transparent)]' />
-          <Impact />
+          <span
+            className={cn(
+              "ritual-anticipate absolute h-10 w-64 rounded-[50%] bg-[radial-gradient(closest-side,oklch(0.9_0.1_205/0.55),transparent)]",
+              ground.spot,
+            )}
+          />
+          <Impact at={ground.impact} />
           <div
-            className='ritual-hit pointer-events-none opacity-0 absolute inset-0 bg-[radial-gradient(55%_60%_at_68%_80%,oklch(0.98_0.02_85),transparent_70%)]'
+            className={cn(
+              "ritual-hit pointer-events-none opacity-0 absolute inset-0",
+              tall
+                ? "bg-[radial-gradient(70%_40%_at_50%_62%,oklch(0.98_0.02_85),transparent_70%)]"
+                : "bg-[radial-gradient(55%_60%_at_68%_80%,oklch(0.98_0.02_85),transparent_70%)]",
+            )}
             style={IMPACT_STYLE}
           />
         </>

@@ -168,7 +168,11 @@ export const RitualPage = ({
               )}
             />
           )}
-          {art}
+          {tall && !fullBleed ? (
+            <div className='absolute inset-x-0 top-10 bottom-[6%]'>{art}</div>
+          ) : (
+            art
+          )}
         </div>
       )}
       <div

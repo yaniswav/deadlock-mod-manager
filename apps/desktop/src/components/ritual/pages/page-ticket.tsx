@@ -164,9 +164,6 @@ export const PageTicket = ({ story }: { story: RitualStory }) => {
               />
             ))}
           </div>
-          <p className='mt-auto font-mono text-[8px] text-[oklch(0.85_0.04_85/0.5)] uppercase tracking-[0.25em]'>
-            {t("ritual.ticket.footer")}
-          </p>
         </div>
 
         <div

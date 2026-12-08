@@ -1373,8 +1373,7 @@
       "won": "Won",
       "streak": "Best streak",
       "mods": "Mods",
-      "stamp": "Admitted",
-      "footer": "Deadlock Mod Manager"
+      "stamp": "Admitted"
     },
     "token": {
       "title": "Yours to keep",
@@ -1385,8 +1384,7 @@
       "hours_other": "{{count}} hours",
       "souls": "{{souls}} souls",
       "streak_one": "best streak {{count}}",
-      "streak_other": "best streak {{count}}",
-      "footer": "Deadlock Mod Manager"
+      "streak_other": "best streak {{count}}"
     },
     "story": {
       "roleDescription": "story",
