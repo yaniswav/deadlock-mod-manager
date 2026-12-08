@@ -1054,7 +1054,7 @@ export const FoundryModelViewer = ({
         renderer.domElement.remove();
       };
       // three's compile poll reads the model's programs and throws once they are freed.
-      if (compiling) void compiling.then(releaseModel);
+      if (compiling) void compiling.then(releaseModel, releaseModel);
       else releaseModel();
       gizmoRenderer?.dispose();
       gizmoRenderer?.forceContextLoss();

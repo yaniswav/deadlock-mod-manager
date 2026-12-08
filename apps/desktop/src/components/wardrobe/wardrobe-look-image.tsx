@@ -40,7 +40,6 @@ export const WardrobeLookImage = ({
     [preferred, card, portrait].find(
       (source) => source && !failed.includes(source),
     );
-  const showsMod = !!mod && image === preferred;
 
   if (!image) {
     return (
@@ -64,7 +63,7 @@ export const WardrobeLookImage = ({
         alt=''
         className={cn(
           "h-full w-full object-cover",
-          !showsMod && defaultArt === "card" && "object-top",
+          (image === card || image === portrait) && "object-top",
         )}
         decoding='async'
         onError={() => setFailed((sources) => [...sources, image])}
