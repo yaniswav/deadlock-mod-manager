@@ -12,10 +12,24 @@ import { type Query, useMutation, useQueryClient } from "@tanstack/react-query";
 import { join } from "@tauri-apps/api/path";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
+import {
+  measureTurnPoint,
+  type PageTurn,
+  resolveTurn,
+  TURN_MS,
+  type TurnPoint,
+} from "@/lib/ritual/page-turn";
 import { PAGE_MS, type RitualStory, turnPage } from "@/lib/ritual/story";
 import {
   canvasToPng,
@@ -31,7 +45,7 @@ import {
   RitualFormatContext,
   RitualStatic,
 } from "./ritual-motion";
-import { RitualPage } from "./ritual-page";
+import { RITUAL_TONES, RitualPage } from "./ritual-page";
 import { RitualPreload } from "./ritual-preload";
 import { RitualWarmup } from "./hero-stage";
 import { modelHeroes, type StoryPage, storyPages } from "./ritual-story-pages";
@@ -78,6 +92,33 @@ const useFitZoom = () => {
 
 const FORMATS: RitualFormat[] = ["wide", "tall"];
 
+type TurnStyle = CSSProperties & Record<"--ox" | "--oy" | "--wash", string>;
+type TurnState = PageTurn["kind"] | "pending";
+
+/** The page turned away from: it sinks back, is parted by curtains, or lifts off like a leaf. */
+const TURN_OUT = {
+  pending: "",
+  iris: "ritual-turn-sink",
+  curtain: "",
+  flip: "ritual-turn-leaf z-30",
+} satisfies Record<TurnState, string>;
+/** The page turned to, held hidden while the turn is measured. */
+const TURN_IN = {
+  pending: "opacity-0",
+  iris: "z-20",
+  curtain: "ritual-turn-reveal z-20",
+  flip: "",
+} satisfies Record<TurnState, string>;
+const TURN_OPENING = {
+  diamond: "ritual-turn-diamond",
+  circle: "ritual-turn-circle",
+} satisfies Record<PageTurn["opening"], string>;
+const TURN_RIM = {
+  diamond: "ritual-turn-diamond-rim",
+  circle: "ritual-turn-circle-rim",
+} satisfies Record<PageTurn["opening"], string>;
+const CURTAINS = ["left-0", "right-0 -scale-x-100"];
+
 const isMatchDetailsQuery = ({ queryKey: [scope, key] }: Query) =>
   scope === "stats" && String(key).startsWith("match:");
 
@@ -97,6 +138,12 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   const pages = useMemo(() => storyPages(story), [story]);
   const warmHeroes = useMemo(() => modelHeroes(story), [story]);
   const [index, setIndex] = useState(0);
+  /** The page being turned away from, and how, once the incoming page is laid out. */
+  const [turning, setTurning] = useState<{
+    from: number;
+    turn: PageTurn | null;
+  } | null>(null);
+  const pageNodes = useRef(new Map<number, HTMLDivElement>());
   const [hovered, setHovered] = useState(false);
   const [exporting, setExporting] = useState<number[] | null>(null);
   const exportNodes = useRef(new Map<number, HTMLDivElement>());
@@ -111,8 +158,38 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   const page = pages[index];
   const last = index === pages.length - 1;
 
-  const turn = (step: number) =>
-    setIndex((current) => turnPage(current, pages.length, step));
+  const turn = (step: number) => {
+    const next = turnPage(index, pages.length, step);
+    if (next === index) return;
+    setTurning(reducedMotion ? null : { from: index, turn: null });
+    setIndex(next);
+  };
+
+  // Measured once both pages are laid out, before the turn is painted.
+  useLayoutEffect(() => {
+    if (!turning || turning.turn) return;
+    const from = pages[turning.from];
+    if (!from || !page) return;
+    setTurning({
+      from: turning.from,
+      turn: resolveTurn({
+        fromId: from.id,
+        toId: page.id,
+        format: "wide",
+        wash: RITUAL_TONES[page.tone],
+        fromAnchor: measureTurnPoint(
+          pageNodes.current.get(turning.from) ?? null,
+          "anchor",
+        ),
+        to: pageNodes.current.get(index) ?? null,
+      }),
+    });
+  }, [turning, index]);
+  useEffect(() => {
+    if (!turning?.turn) return;
+    const timer = window.setTimeout(() => setTurning(null), TURN_MS + 50);
+    return () => window.clearTimeout(timer);
+  }, [turning]);
 
   const paused =
     hovered || reducedMotion || last || exporting !== null || filming !== null;
@@ -202,24 +279,37 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   });
   /** Plays each page off screen on a stepped clock and films its entrance, frame by frame. */
   const film = async (reel: FilmReel, signal: AbortSignal) => {
+    let previous: { id: string; anchor: TurnPoint | null } | null = null;
     try {
-      for (const at of pages.keys()) {
+      for (const [at, entry] of pages.entries()) {
         const clock = createFilmClock();
         flushSync(() => setFilming({ index: at, clock }));
         const node = filmNode.current;
         if (!node) continue;
+        const turn =
+          previous &&
+          resolveTurn({
+            fromId: previous.id,
+            toId: entry.id,
+            format,
+            wash: RITUAL_TONES[entry.tone],
+            fromAnchor: previous.anchor,
+            to: node,
+          });
         await filmPage({
           reel,
           node,
           clock,
           format,
           signal,
+          turn,
           settle: async () => {
             await settleMounted();
             await imagesLoaded(node);
           },
           onFrame: (progress) => setFilmed((at + progress) / pages.length),
         });
+        previous = { id: entry.id, anchor: measureTurnPoint(node, "anchor") };
       }
     } finally {
       setFilming(null);
@@ -255,6 +345,21 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
 
   if (!page) return null;
 
+  const pageRef = (at: number) => (node: HTMLDivElement | null) => {
+    if (node) pageNodes.current.set(at, node);
+  };
+  const leaving =
+    turning && turning.from !== index ? pages[turning.from] : undefined;
+  const turnKind = turning?.turn?.kind ?? "pending";
+  const turnOpening = turning?.turn?.opening ?? "diamond";
+  const turnStyle: TurnStyle | undefined = turning?.turn
+    ? {
+        "--ox": `${turning.turn.origin.x * 100}%`,
+        "--oy": `${turning.turn.origin.y * 100}%`,
+        "--wash": turning.turn.wash,
+      }
+    : undefined;
+
   const renderStoryPage = (entry: StoryPage, at: number, active: boolean) => (
     <RitualPage
       art={entry.art?.(active)}
@@ -283,7 +388,45 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
         onPointerEnter={() => setHovered(true)}
         onPointerLeave={() => setHovered(false)}
         style={{ zoom }}>
-        <div key={page.id}>{renderStoryPage(page, index, true)}</div>
+        <div className='relative' style={turnStyle}>
+          {leaving && (
+            <div
+              className={cn("absolute inset-0", TURN_OUT[turnKind])}
+              key={leaving.id}
+              ref={pageRef(turning?.from ?? -1)}>
+              {renderStoryPage(leaving, turning?.from ?? 0, true)}
+            </div>
+          )}
+          {turnKind === "iris" && (
+            <div
+              className={cn(
+                "absolute inset-0 z-10 bg-[oklch(0.82_0.11_82)]",
+                TURN_RIM[turnOpening],
+              )}
+              key='rim'
+            />
+          )}
+          {turnKind === "curtain" &&
+            CURTAINS.map((side) => (
+              <div
+                className={cn(
+                  "ritual-turn-curtain absolute inset-y-0 z-30 w-1/2",
+                  side,
+                )}
+                key={side}
+              />
+            ))}
+          <div
+            className={cn(
+              "relative",
+              leaving && TURN_IN[turnKind],
+              leaving && turnKind === "iris" && TURN_OPENING[turnOpening],
+            )}
+            key={page.id}
+            ref={pageRef(index)}>
+            {renderStoryPage(page, index, true)}
+          </div>
+        </div>
       </section>
 
       <div className='flex items-center gap-2'>

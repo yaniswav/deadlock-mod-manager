@@ -90,15 +90,16 @@ export const createFilmEncoder = (config: VideoEncoderConfig, fps: number) => {
   };
 
   return {
-    /** Draws `image`, faded over by `over` at `mix`, and encodes it `times` times. */
-    async frame(image: ImageBitmap, times = 1, over?: ImageBitmap, mix = 0) {
-      context.globalAlpha = 1;
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      if (over) {
-        context.globalAlpha = mix;
-        context.drawImage(over, 0, 0, canvas.width, canvas.height);
-      }
-      for (let index = 0; index < times; index++) await encode();
+    /** Lets `paint` draw the next frame, and encodes it. */
+    async frame(
+      paint: (
+        context: CanvasRenderingContext2D,
+        width: number,
+        height: number,
+      ) => void,
+    ) {
+      paint(context, canvas.width, canvas.height);
+      await encode();
     },
     async finish(): Promise<Blob> {
       await encoder.flush();

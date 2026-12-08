@@ -9,7 +9,7 @@ import { RitualFormatContext, type RitualVars, Souls } from "./ritual-motion";
  * Each stretch of the lane has its own ground: warm ink, the Hidden King's
  * amber, the Archmother's sapphire, and oxblood for the fights.
  */
-const RITUAL_TONES = {
+export const RITUAL_TONES = {
   opening: "oklch(0.16 0.014 60)",
   guardian: "oklch(0.22 0.05 250)",
   walker: "oklch(0.2 0.07 25)",
@@ -69,6 +69,7 @@ const LaneProgress = ({ index, count }: { index: number; count: number }) => {
               marker === index &&
                 "size-2.5 shadow-[0_0_10px_2px_hsl(var(--primary)/0.75)]",
             )}
+            data-ritual-turn={marker === index ? "lane" : undefined}
             key={marker}
             style={style}
           />
@@ -149,7 +150,8 @@ export const RitualPage = ({
               (tall
                 ? "inset-x-0 top-0 h-[54%] [clip-path:polygon(0_0,100%_0,100%_100%,0_88%)]"
                 : "inset-y-0 right-0 w-[56%] [clip-path:polygon(22%_0,100%_0,100%_100%,0_100%)]"),
-          )}>
+          )}
+          data-ritual-turn='art'>
           {!fullBleed && (
             <div
               aria-hidden

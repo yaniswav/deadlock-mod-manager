@@ -111,6 +111,7 @@ export const PageSummon = ({ story }: { story: RitualStory }) => {
       <div
         aria-hidden
         className='relative shrink-0'
+        data-ritual-turn='anchor'
         style={{ width: SIZE * scale, height: SIZE * scale }}>
         <div
           className='absolute top-0 left-0 origin-top-left'

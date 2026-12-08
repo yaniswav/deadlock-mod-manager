@@ -2953,3 +2953,191 @@
     animation: none;
   }
 }
+
+/* The Ritual's page turns, in the app; the film paints the same turns in lib/ritual/page-turn.ts. */
+.ritual-turn-diamond {
+  animation: ritual-turn-diamond 625ms cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+.ritual-turn-diamond-rim {
+  animation: ritual-turn-diamond-rim 625ms cubic-bezier(0.7, 0, 0.2, 1) both;
+  filter: drop-shadow(0 0 8px oklch(0.82 0.11 82 / 0.8));
+}
+.ritual-turn-circle {
+  animation: ritual-turn-circle 625ms cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+.ritual-turn-circle-rim {
+  animation: ritual-turn-circle-rim 625ms cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+
+@keyframes ritual-turn-diamond {
+  from {
+    clip-path: polygon(
+      var(--ox) var(--oy),
+      var(--ox) var(--oy),
+      var(--ox) var(--oy),
+      var(--ox) var(--oy)
+    );
+  }
+  to {
+    clip-path: polygon(
+      calc(var(--ox) - 1600px) var(--oy),
+      var(--ox) calc(var(--oy) - 1600px),
+      calc(var(--ox) + 1600px) var(--oy),
+      var(--ox) calc(var(--oy) + 1600px)
+    );
+  }
+}
+
+@keyframes ritual-turn-diamond-rim {
+  from {
+    clip-path: polygon(
+      calc(var(--ox) - 7px) var(--oy),
+      var(--ox) calc(var(--oy) - 7px),
+      calc(var(--ox) + 7px) var(--oy),
+      var(--ox) calc(var(--oy) + 7px)
+    );
+  }
+  to {
+    clip-path: polygon(
+      calc(var(--ox) - 1607px) var(--oy),
+      var(--ox) calc(var(--oy) - 1607px),
+      calc(var(--ox) + 1607px) var(--oy),
+      var(--ox) calc(var(--oy) + 1607px)
+    );
+  }
+}
+
+@keyframes ritual-turn-circle {
+  from {
+    clip-path: circle(0 at var(--ox) var(--oy));
+  }
+  to {
+    clip-path: circle(1200px at var(--ox) var(--oy));
+  }
+}
+
+@keyframes ritual-turn-circle-rim {
+  from {
+    clip-path: circle(6px at var(--ox) var(--oy));
+  }
+  to {
+    clip-path: circle(1206px at var(--ox) var(--oy));
+  }
+}
+
+/* The page left behind sinks under the next page's ground. */
+.ritual-turn-sink {
+  animation: ritual-turn-sink 500ms ease-out both;
+}
+.ritual-turn-sink::before,
+.ritual-turn-sink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+}
+.ritual-turn-sink::before {
+  background: oklch(0.1 0.01 60);
+  animation: ritual-turn-shade 500ms ease-out both;
+}
+.ritual-turn-sink::after {
+  background: var(--wash);
+  animation: ritual-turn-wash 320ms ease-out both;
+}
+
+@keyframes ritual-turn-sink {
+  to {
+    scale: 0.97;
+  }
+}
+
+@keyframes ritual-turn-shade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.6;
+  }
+}
+
+@keyframes ritual-turn-wash {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.5;
+  }
+}
+
+/* Wine velvet in deep folds, a gold fringe on the edge that meets the other curtain. */
+.ritual-turn-curtain {
+  background:
+    linear-gradient(
+      90deg,
+      transparent calc(100% - 4px),
+      oklch(0.82 0.11 82) calc(100% - 4px)
+    ),
+    linear-gradient(
+      180deg,
+      oklch(0.1 0.03 20 / 0.6),
+      transparent 30%,
+      transparent 70%,
+      oklch(0.1 0.03 20 / 0.45)
+    ),
+    repeating-linear-gradient(
+      90deg,
+      oklch(0.2 0.08 20) 0,
+      oklch(0.33 0.11 22) 34px,
+      oklch(0.2 0.08 20) 68px
+    );
+  animation: ritual-turn-curtain 625ms cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+
+@keyframes ritual-turn-curtain {
+  0%,
+  100% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(0);
+  }
+}
+
+/* The next page waits behind the closed curtains. */
+.ritual-turn-reveal {
+  animation: ritual-turn-reveal 625ms step-end both;
+}
+
+@keyframes ritual-turn-reveal {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* The page left behind lifts off its top edge like a calendar leaf. */
+.ritual-turn-leaf {
+  transform-origin: top;
+  backface-visibility: hidden;
+  animation: ritual-turn-leaf 625ms cubic-bezier(0.55, 0, 0.9, 0.4) both;
+}
+.ritual-turn-leaf::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: oklch(0.1 0.01 60);
+  animation: ritual-turn-shade 625ms ease-in both;
+}
+
+@keyframes ritual-turn-leaf {
+  from {
+    transform: perspective(1400px) rotateX(0);
+  }
+  to {
+    transform: perspective(1400px) rotateX(100deg);
+  }
+}

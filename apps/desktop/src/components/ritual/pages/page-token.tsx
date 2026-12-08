@@ -44,6 +44,7 @@ export const TokenArt = ({ story }: { story: RitualStory }) => {
       className='absolute inset-0 flex items-center justify-center pl-[14%] [perspective:900px]'>
       <div
         className='ritual-flip relative'
+        data-ritual-turn='anchor'
         style={{ ...FLIP_STYLE, width: SIZE, height: SIZE }}>
         <svg
           className='absolute inset-0 drop-shadow-[0_20px_40px_oklch(0.1_0.02_70/0.8)]'

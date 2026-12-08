@@ -2,6 +2,7 @@ import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { flushSync } from "react-dom";
 import { createViewerRecorder } from "@/components/foundry/viewer-capture";
 import { createFilmEncoder, filmEncoderConfig } from "./film-encoder";
+import { drawTurn, type PageTurn, TURN_FRAMES } from "./page-turn";
 import type { FilmClock } from "./ritual-clock";
 import {
   type RitualFormat,
@@ -17,9 +18,8 @@ const MIN_ENTRANCE_MS = 1200;
 const MAX_ENTRANCE_MS = 6000;
 /** Background loops that outlast any entrance: they keep moving but don't hold the page. */
 const AMBIENT = new Set(["ritual-drift", "ritual-smoke"]);
-/** Once its entrance has played, a page is filmed this much longer, then fades into the next. */
+/** Once its entrance has played, a page is held this much longer, then turned into the next. */
 const HOLD_MS = 1200;
-const FADE_MS = 400;
 const FRAME_QUALITY = 0.9;
 /** Frames decoded ahead of the one on screen, so playback never waits on a decode. */
 const DECODE_AHEAD = 12;
@@ -63,8 +63,9 @@ const seekAnimations = (
 /**
  * Films a page that has just mounted on `clock`, one frame at a time, until
  * its entrance and the hold after it have played. The page is held at its
- * first frame while `settle` waits for its data. `onFrame` gets the page's
- * progress, from 0 to 1, never going back.
+ * first frame while `settle` waits for its data. Its first frames play
+ * through `turn` from the page before. `onFrame` gets the page's progress,
+ * from 0 to 1, never going back.
  */
 export const filmPage = async ({
   node,
@@ -74,8 +75,10 @@ export const filmPage = async ({
   settle,
   onFrame,
   reel,
+  turn,
 }: {
   reel: FilmReel;
+  turn: PageTurn | null;
   node: HTMLElement;
   clock: FilmClock;
   format: RitualFormat;
@@ -86,6 +89,7 @@ export const filmPage = async ({
   const born = new Map<Animation, number>();
   seekAnimations(node, born, 0);
   await settle();
+  await reel.beginPage(turn);
   let holdEnd = Number.POSITIVE_INFINITY;
   let progress = 0;
   let last: Blob | null = null;
@@ -113,25 +117,28 @@ export const filmPage = async ({
       Math.min(1, time / Math.min(holdEnd, until + HOLD_MS)),
     );
     onFrame(progress);
-    if (time >= holdEnd) return reel.endPage();
+    if (time >= holdEnd) return;
   }
 };
 
-type Shot = { from: Blob; to?: Blob; mix: number };
+type FilmedPage = { frames: Blob[]; turn: PageTurn | null };
+type Shot = { frame: Blob; from?: Blob; turn?: PageTurn; progress: number };
 
-/** Every frame of the video: each page as filmed, then a fade from its last frame into the next. */
-const filmShots = (pages: Blob[][]) => {
+/** Every frame of the video: each page as filmed, its first frames turning from the page before. */
+const filmShots = (pages: FilmedPage[]) => {
   const shots: Shot[] = [];
-  const fadeFrames = Math.round(FADE_MS / FRAME_MS);
-  pages.forEach((frames, index) => {
-    const last = frames.at(-1);
-    if (!last) return;
-    for (const from of frames) shots.push({ from, mix: 0 });
-    const next = pages.slice(index + 1).find((page) => page.length > 0)?.[0];
-    if (!next) return;
-    for (let step = 1; step <= fadeFrames; step++)
-      shots.push({ from: last, to: next, mix: step / (fadeFrames + 1) });
-  });
+  let previous: Blob | undefined;
+  for (const { frames, turn } of pages) {
+    for (const [index, frame] of frames.entries()) {
+      const turning = turn && previous && index < TURN_FRAMES;
+      shots.push(
+        turning
+          ? { frame, from: previous, turn, progress: (index + 1) / TURN_FRAMES }
+          : { frame, progress: 1 },
+      );
+    }
+    previous = frames.at(-1) ?? previous;
+  }
   return shots;
 };
 
@@ -140,7 +147,7 @@ const filmShots = (pages: Blob[][]) => {
  * Recording runs in real time, so it takes as long as the video.
  */
 const recordFilm = async (
-  pages: Blob[][],
+  pages: FilmedPage[],
   signal: AbortSignal,
 ): Promise<Blob> => {
   const shots = filmShots(pages);
@@ -156,8 +163,8 @@ const recordFilm = async (
   };
   const decodeAhead = (from: number) => {
     for (const shot of shots.slice(from, from + DECODE_AHEAD)) {
-      void decode(shot.from);
-      if (shot.to) void decode(shot.to);
+      void decode(shot.frame);
+      if (shot.from) void decode(shot.from);
     }
   };
   const release = (keep: Set<Blob>) => {
@@ -168,20 +175,28 @@ const recordFilm = async (
     }
   };
 
-  const size = await decode(first.from);
+  const size = await decode(first.frame);
   const canvas = document.createElement("canvas");
   canvas.width = size.width;
   canvas.height = size.height;
   const context = canvas.getContext("2d");
   if (!context) throw new RuntimeError("No 2D canvas to record on");
   const draw = async (shot: Shot) => {
+    const frame = await decode(shot.frame);
+    if (!shot.from || !shot.turn) {
+      context.drawImage(frame, 0, 0, canvas.width, canvas.height);
+      return;
+    }
     const from = await decode(shot.from);
-    const to = shot.to && (await decode(shot.to));
-    context.globalAlpha = 1;
-    context.drawImage(from, 0, 0, canvas.width, canvas.height);
-    if (!to) return;
-    context.globalAlpha = shot.mix;
-    context.drawImage(to, 0, 0, canvas.width, canvas.height);
+    drawTurn(
+      context,
+      from,
+      frame,
+      canvas.width,
+      canvas.height,
+      shot.progress,
+      shot.turn,
+    );
   };
 
   decodeAhead(0);
@@ -209,7 +224,7 @@ const recordFilm = async (
           shots
             .slice(index, index + DECODE_AHEAD)
             .flatMap((ahead) =>
-              ahead.to ? [ahead.from, ahead.to] : [ahead.from],
+              ahead.from ? [ahead.frame, ahead.from] : [ahead.frame],
             ),
         ),
       );
@@ -227,13 +242,11 @@ const recordFilm = async (
   }
 };
 
-const FADE_FRAMES = Math.round(FADE_MS / FRAME_MS);
-
 /** Where filmed frames go, page by page, until the video is finished. */
 export type FilmReel = {
+  /** A page starts: its first frames turn from the last one kept, by `turn`. */
+  beginPage: (turn: PageTurn | null) => Promise<void>;
   keep: (frame: Blob) => Promise<void>;
-  /** The page has been filmed: fade its last frame into the next page's first. */
-  endPage: () => Promise<void>;
   finish: (signal: AbortSignal) => Promise<Blob>;
   close: () => void;
 };
@@ -242,29 +255,52 @@ export type FilmReel = {
 const encodedReel = (config: VideoEncoderConfig): FilmReel => {
   const encoder = createFilmEncoder(config, FILM_FPS);
   let last: ImageBitmap | null = null;
-  let fading = false;
+  let turning: { from: ImageBitmap; turn: PageTurn; step: number } | null =
+    null;
   // Encoding runs behind filming; at most one frame waits, so memory stays flat.
   let encoding = Promise.resolve();
   const queue = async (work: () => Promise<void>) => {
     await encoding;
     encoding = work();
   };
+  const endTurn = () => {
+    turning?.from.close();
+    turning = null;
+  };
   return {
+    beginPage: (turn) =>
+      queue(async () => {
+        endTurn();
+        if (!turn || !last) return;
+        turning = { from: last, turn, step: 0 };
+        last = null;
+      }),
     keep: (frame) =>
       queue(async () => {
         const image = await createImageBitmap(frame);
-        if (fading && last) {
-          for (let step = 1; step <= FADE_FRAMES; step++)
-            await encoder.frame(last, 1, image, step / (FADE_FRAMES + 1));
-          fading = false;
+        const current = turning;
+        if (current) {
+          current.step++;
+          const progress = current.step / TURN_FRAMES;
+          await encoder.frame((context, width, height) =>
+            drawTurn(
+              context,
+              current.from,
+              image,
+              width,
+              height,
+              progress,
+              current.turn,
+            ),
+          );
+          if (current.step >= TURN_FRAMES) endTurn();
+        } else {
+          await encoder.frame((context, width, height) =>
+            context.drawImage(image, 0, 0, width, height),
+          );
         }
         last?.close();
         last = image;
-        await encoder.frame(image);
-      }),
-    endPage: () =>
-      queue(async () => {
-        fading = true;
       }),
     finish: async () => {
       await encoding;
@@ -275,6 +311,7 @@ const encodedReel = (config: VideoEncoderConfig): FilmReel => {
       void encoding
         .catch(() => {})
         .finally(() => {
+          endTurn();
           last?.close();
           encoder.close();
         });
@@ -284,15 +321,13 @@ const encodedReel = (config: VideoEncoderConfig): FilmReel => {
 
 /** Keeps every frame, then records the video in real time, where the webview can't encode. */
 const recordedReel = (): FilmReel => {
-  const pages: Blob[][] = [];
-  let page: Blob[] = [];
+  const pages: FilmedPage[] = [];
   return {
-    keep: async (frame) => {
-      page.push(frame);
+    beginPage: async (turn) => {
+      pages.push({ frames: [], turn });
     },
-    endPage: async () => {
-      pages.push(page);
-      page = [];
+    keep: async (frame) => {
+      pages.at(-1)?.frames.push(frame);
     },
     finish: (signal) => recordFilm(pages, signal),
     close: () => {},

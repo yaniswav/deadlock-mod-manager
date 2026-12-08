@@ -43,6 +43,7 @@ export const ArsenalLedger = ({ story }: { story: RitualStory }) => {
             {Array.from({ length: SLOTS }, (_, slot) => (
               <li
                 className='flex size-11 items-center justify-center rounded-[2px] border border-[oklch(0.78_0.1_82/0.22)] bg-[oklch(0.11_0.02_250)] shadow-[inset_0_2px_6px_oklch(0.05_0.01_250/0.9)]'
+                data-ritual-turn={slot === 0 ? "anchor" : undefined}
                 key={slot}>
                 {slot < filled && (
                   <Beat as='span' delay={fillAt(slot, filled)} role='pop'>
