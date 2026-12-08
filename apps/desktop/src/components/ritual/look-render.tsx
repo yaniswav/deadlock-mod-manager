@@ -39,14 +39,15 @@ export const LookRender = ({ look }: { look: HeroLook<LocalMod> }) => {
   return (
     <div
       className={cn(
-        "absolute inset-0 flex items-end justify-center bg-[radial-gradient(ellipse_at_50%_75%,oklch(0.32_0.05_250),oklch(0.13_0.03_250))] pt-[18%]",
+        "absolute inset-0 bg-[radial-gradient(ellipse_at_50%_75%,oklch(0.32_0.05_250),oklch(0.13_0.03_250))] overflow-hidden",
         !frozen &&
           isFetchedAfterMount &&
           "motion-safe:fade-in motion-safe:animate-in motion-safe:duration-700",
       )}>
       <img
         alt=''
-        className='h-full w-full object-contain object-bottom'
+        // Waist up, like the hero cards in the mirrors beside it.
+        className='absolute top-[7%] left-1/2 h-[180%] w-auto max-w-none -translate-x-1/2'
         src={data}
       />
     </div>

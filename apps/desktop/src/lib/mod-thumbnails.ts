@@ -90,9 +90,46 @@ const localModThumbnail = async (
 };
 
 // The hero model a VPK ships, rendered as a base64 PNG, or null without one.
+/** The image cropped to its opaque pixels, or itself when nothing is drawn. */
+const trimToDrawn = async (image: Blob): Promise<Blob> => {
+  const bitmap = await createImageBitmap(image);
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const context = canvas.getContext("2d");
+  if (!context) return image;
+  context.drawImage(bitmap, 0, 0);
+  const { data, width, height } = context.getImageData(
+    0,
+    0,
+    canvas.width,
+    canvas.height,
+  );
+  let [left, top, right, bottom] = [width, height, -1, -1];
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++)
+      if (data[(y * width + x) * 4 + 3] > 16) {
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+  if (right < left) return image;
+  const crop = document.createElement("canvas");
+  crop.width = right - left + 1;
+  crop.height = bottom - top + 1;
+  crop.getContext("2d")?.drawImage(canvas, -left, -top);
+  return (
+    (await new Promise<Blob | null>((resolve) =>
+      crop.toBlob(resolve, "image/png"),
+    )) ?? image
+  );
+};
+
 const renderCover = async (
   info: ModPreviewInfo,
   signal: AbortSignal,
+  size?: number,
 ): Promise<string | null> => {
   if (!info.modelPath || info.ambiguousHero) return null;
   const model = await decodeFoundryModel(
@@ -104,7 +141,9 @@ const renderCover = async (
   try {
     // Partial previews need viewer diagnostics, rather than an accurate-looking cover.
     if (model.report?.issues.length) return null;
-    const image = await renderModelThumbnail(model, signal);
+    const render = await renderModelThumbnail(model, signal, size);
+    // A model's bounds can reach well past the body; framing needs the drawn pixels.
+    const image = render && size ? await trimToDrawn(render) : render;
     if (!image) return null;
     const bytes = new Uint8Array(await image.arrayBuffer());
     let binary = "";
@@ -135,13 +174,14 @@ const skinRender = (
       filePath,
     });
     signal.throwIfAborted();
-    const identity = await cacheIdentity(`dmm-skin-render-1:${info.identity}`);
+    const identity = await cacheIdentity(`dmm-skin-render-3:${info.identity}`);
     const existing =
       memory.get(identity) ??
       (await invoke<string | null>("foundry_read_thumbnail", { identity }));
     signal.throwIfAborted();
     if (existing) return remember(identity, existing);
-    const png = await renderCover(info, signal);
+    // Large enough for a mirror's waist-up crop in a 2x export.
+    const png = await renderCover(info, signal, 1024);
     if (!png) return null;
     signal.throwIfAborted();
     await invoke("foundry_save_thumbnail", { identity, png });
