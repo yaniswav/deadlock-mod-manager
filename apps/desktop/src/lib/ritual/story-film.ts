@@ -1,0 +1,180 @@
+import { RuntimeError } from "@deadlock-mods/common/client-errors";
+import { flushSync } from "react-dom";
+import { createViewerRecorder } from "@/components/foundry/viewer-capture";
+import type { FilmClock } from "./ritual-clock";
+import { type RitualFormat, renderPage, VIDEO_TYPES } from "./story-export";
+
+const FILM_FPS = 24;
+const FRAME_MS = 1000 / FILM_FPS;
+/** Every page plays at least this long, and no entrance is filmed past the cap. */
+const MIN_ENTRANCE_MS = 1200;
+const MAX_ENTRANCE_MS = 4500;
+/** Once its entrance has played, a page stays still this long, then fades into the next. */
+const HOLD_MS = 1600;
+const FADE_MS = 400;
+const FRAME_QUALITY = 0.9;
+/** Frames decoded ahead of the one on screen, so playback never waits on a decode. */
+const DECODE_AHEAD = 12;
+
+const nextTask = () =>
+  new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+
+const toJpeg = (canvas: HTMLCanvasElement) =>
+  new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/jpeg", FRAME_QUALITY),
+  );
+
+/**
+ * Moves every animation on the page to `time`, each counted from the frame it
+ * first appeared on, and returns when the last of them that ends has ended.
+ */
+const seekAnimations = (
+  node: HTMLElement,
+  born: Map<Animation, number>,
+  time: number,
+) => {
+  let end = 0;
+  for (const animation of node.getAnimations({ subtree: true })) {
+    const start = born.get(animation) ?? time;
+    born.set(animation, start);
+    animation.pause();
+    animation.currentTime = time - start;
+    const ends = animation.effect?.getComputedTiming().endTime;
+    if (typeof ends === "number" && Number.isFinite(ends))
+      end = Math.max(end, start + ends);
+  }
+  return end;
+};
+
+/**
+ * Films a page that has just mounted on `clock`, one frame at a time, until
+ * its entrance has played. `onFrame` gets how far it is out of how long.
+ */
+export const filmPage = async (
+  node: HTMLElement,
+  clock: FilmClock,
+  format: RitualFormat,
+  signal: AbortSignal,
+  onFrame: (time: number, until: number) => void,
+): Promise<Blob[]> => {
+  const born = new Map<Animation, number>();
+  const frames: Blob[] = [];
+  for (let time = 0; ; time += FRAME_MS) {
+    signal.throwIfAborted();
+    flushSync(() => clock.advance(time));
+    await nextTask();
+    const until = Math.min(
+      MAX_ENTRANCE_MS,
+      Math.max(MIN_ENTRANCE_MS, seekAnimations(node, born, time)),
+    );
+    const frame = await toJpeg(await renderPage(node, format, time === 0));
+    if (frame) frames.push(frame);
+    onFrame(time, until);
+    if (time >= until) return frames;
+  }
+};
+
+type Shot = { from: Blob; to?: Blob; mix: number };
+
+/** Every frame of the video: each page's entrance, a hold on its last frame, a fade into the next. */
+const filmShots = (pages: Blob[][]) => {
+  const shots: Shot[] = [];
+  const holdFrames = Math.round(HOLD_MS / FRAME_MS);
+  const fadeFrames = Math.round(FADE_MS / FRAME_MS);
+  pages.forEach((frames, index) => {
+    const last = frames.at(-1);
+    if (!last) return;
+    for (const from of frames) shots.push({ from, mix: 0 });
+    for (let held = 0; held < holdFrames; held++)
+      shots.push({ from: last, mix: 0 });
+    const next = pages.slice(index + 1).find((page) => page.length > 0)?.[0];
+    if (!next) return;
+    for (let step = 1; step <= fadeFrames; step++)
+      shots.push({ from: last, to: next, mix: step / (fadeFrames + 1) });
+  });
+  return shots;
+};
+
+/**
+ * Plays the filmed pages back on a canvas at their own pace and records it.
+ * Recording runs in real time, so it takes as long as the video.
+ */
+export const recordFilm = async (
+  pages: Blob[][],
+  signal: AbortSignal,
+): Promise<Blob> => {
+  const shots = filmShots(pages);
+  const first = shots[0];
+  if (!first) throw new RuntimeError("No page to record");
+  const decoded = new Map<Blob, Promise<ImageBitmap>>();
+  const decode = (blob: Blob) => {
+    const known = decoded.get(blob);
+    if (known) return known;
+    const bitmap = createImageBitmap(blob);
+    decoded.set(blob, bitmap);
+    return bitmap;
+  };
+  const decodeAhead = (from: number) => {
+    for (const shot of shots.slice(from, from + DECODE_AHEAD)) {
+      void decode(shot.from);
+      if (shot.to) void decode(shot.to);
+    }
+  };
+  const release = (keep: Set<Blob>) => {
+    for (const [blob, bitmap] of decoded) {
+      if (keep.has(blob)) continue;
+      decoded.delete(blob);
+      void bitmap.then((image) => image.close());
+    }
+  };
+
+  const size = await decode(first.from);
+  const canvas = document.createElement("canvas");
+  canvas.width = size.width;
+  canvas.height = size.height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new RuntimeError("No 2D canvas to record on");
+  const draw = async (shot: Shot) => {
+    const from = await decode(shot.from);
+    const to = shot.to && (await decode(shot.to));
+    context.globalAlpha = 1;
+    context.drawImage(from, 0, 0, canvas.width, canvas.height);
+    if (!to) return;
+    context.globalAlpha = shot.mix;
+    context.drawImage(to, 0, 0, canvas.width, canvas.height);
+  };
+
+  decodeAhead(0);
+  await draw(first);
+  const total = shots.length * FRAME_MS;
+  const recorder = createViewerRecorder(canvas, {
+    limitMs: total + 2000,
+    mimeTypes: VIDEO_TYPES,
+  });
+  const recording = recorder.record();
+  try {
+    const started = performance.now();
+    for (const [index, shot] of shots.entries()) {
+      signal.throwIfAborted();
+      decodeAhead(index + 1);
+      await draw(shot);
+      release(
+        new Set(
+          shots
+            .slice(index, index + DECODE_AHEAD)
+            .flatMap((ahead) =>
+              ahead.to ? [ahead.from, ahead.to] : [ahead.from],
+            ),
+        ),
+      );
+      const due = started + (index + 1) * FRAME_MS - performance.now();
+      if (due > 0)
+        await new Promise((resolve) => window.setTimeout(resolve, due));
+    }
+    recorder.stop();
+    return await recording;
+  } finally {
+    recorder.dispose();
+    release(new Set());
+  }
+};

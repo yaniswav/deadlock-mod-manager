@@ -1399,6 +1399,8 @@
       "wide": "16:9",
       "tall": "9:16 phone",
       "recording": "Recording…",
+      "filming": "Filming {{percent}}%",
+      "cancel": "Cancel",
       "savedPage": "Page saved.",
       "savedVideo": "Video saved.",
       "saveFailed": "Could not save the file."

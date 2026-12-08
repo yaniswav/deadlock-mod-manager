@@ -20,12 +20,17 @@ import {
   canvasToPng,
   PAGE_SIZE,
   type RitualFormat,
-  recordStory,
   renderPage,
   videoExtension,
 } from "@/lib/ritual/story-export";
+import { createFilmClock, type FilmClock } from "@/lib/ritual/ritual-clock";
+import { filmPage, recordFilm } from "@/lib/ritual/story-film";
 import { cn } from "@/lib/utils";
-import { RitualFormatContext, RitualStatic } from "./ritual-motion";
+import {
+  RitualClockContext,
+  RitualFormatContext,
+  RitualStatic,
+} from "./ritual-motion";
 import { RitualPage } from "./ritual-page";
 import { RitualPreload } from "./ritual-preload";
 import { RitualWarmup } from "./hero-stage";
@@ -89,6 +94,13 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   const [hovered, setHovered] = useState(false);
   const [exporting, setExporting] = useState<number[] | null>(null);
   const exportNodes = useRef(new Map<number, HTMLDivElement>());
+  const [filming, setFilming] = useState<{
+    index: number;
+    clock: FilmClock;
+  } | null>(null);
+  const filmNode = useRef<HTMLDivElement>(null);
+  const [filmed, setFilmed] = useState<number | null>(null);
+  const stopFilm = useRef<AbortController | null>(null);
   const queryClient = useQueryClient();
   const page = pages[index];
   const last = index === pages.length - 1;
@@ -96,7 +108,8 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   const turn = (step: number) =>
     setIndex((current) => turnPage(current, pages.length, step));
 
-  const paused = hovered || reducedMotion || last || exporting !== null;
+  const paused =
+    hovered || reducedMotion || last || exporting !== null || filming !== null;
   // `index` re-arms the timer on every page turn.
   useEffect(() => {
     if (paused) return;
@@ -113,23 +126,27 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  // The match pages fetch their details on mount; picture them once those have
+  // landed, or after a while with whatever they have, so a stuck request never hangs the export.
+  const settleMounted = async () => {
+    const nextFrame = () =>
+      new Promise((resolve) => requestAnimationFrame(resolve));
+    await nextFrame();
+    const deadline = performance.now() + EXPORT_DATA_WAIT_MS;
+    while (
+      queryClient.isFetching({ predicate: isMatchDetailsQuery }) > 0 &&
+      performance.now() < deadline
+    ) {
+      await new Promise((resolve) => window.setTimeout(resolve, 50));
+    }
+    await nextFrame();
+  };
+
   /** Lays the pages out off screen in their finished state and pictures them. */
   const picture = async (indices: number[]) => {
     flushSync(() => setExporting(indices));
     try {
-      // The match pages fetch their details on mount; picture them once those have
-      // landed, or after a while with whatever they have, so a stuck request never hangs the export.
-      const nextFrame = () =>
-        new Promise((resolve) => requestAnimationFrame(resolve));
-      await nextFrame();
-      const deadline = performance.now() + EXPORT_DATA_WAIT_MS;
-      while (
-        queryClient.isFetching({ predicate: isMatchDetailsQuery }) > 0 &&
-        performance.now() < deadline
-      ) {
-        await new Promise((resolve) => window.setTimeout(resolve, 50));
-      }
-      await nextFrame();
+      await settleMounted();
       const canvases: HTMLCanvasElement[] = [];
       for (const pageIndex of indices) {
         const node = exportNodes.current.get(pageIndex);
@@ -177,14 +194,45 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
     onError: () => toast.error(t("ritual.story.saveFailed")),
     meta: { skipGlobalErrorHandler: true },
   });
+  /** Plays each page off screen on a stepped clock and films its entrance, frame by frame. */
+  const film = async (signal: AbortSignal) => {
+    const reels: Blob[][] = [];
+    try {
+      for (const at of pages.keys()) {
+        const clock = createFilmClock();
+        flushSync(() => setFilming({ index: at, clock }));
+        await settleMounted();
+        const node = filmNode.current;
+        if (!node) continue;
+        await imagesLoaded(node);
+        reels.push(
+          await filmPage(node, clock, format, signal, (time, until) =>
+            setFilmed((at + Math.min(1, time / until)) / pages.length),
+          ),
+        );
+      }
+      return reels;
+    } finally {
+      setFilming(null);
+    }
+  };
   const saveVideo = useMutation({
     mutationFn: async () => {
-      const canvases = await picture(pages.map((_, pageIndex) => pageIndex));
-      const blob = await recordStory(canvases);
-      return saveBlob(blob, "the-ritual", videoExtension(blob));
+      const controller = new AbortController();
+      stopFilm.current = controller;
+      try {
+        const reels = await film(controller.signal);
+        setFilmed(null);
+        const blob = await recordFilm(reels, controller.signal);
+        return saveBlob(blob, "the-ritual", videoExtension(blob));
+      } finally {
+        stopFilm.current = null;
+        setFilmed(null);
+      }
     },
     onSuccess: (saved) => saved && toast.success(t("ritual.story.savedVideo")),
-    onError: () => toast.error(t("ritual.story.saveFailed")),
+    onError: (error) =>
+      error.name !== "AbortError" && toast.error(t("ritual.story.saveFailed")),
     meta: { skipGlobalErrorHandler: true },
   });
   const busy = savePage.isPending || saveAll.isPending || saveVideo.isPending;
@@ -290,12 +338,38 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
           size='sm'
           variant='outline'>
           <VideoCameraIcon />
-          {saveVideo.isPending
-            ? t("ritual.story.recording")
-            : t("ritual.story.saveVideo")}
+          {!saveVideo.isPending
+            ? t("ritual.story.saveVideo")
+            : filmed === null
+              ? t("ritual.story.recording")
+              : t("ritual.story.filming", {
+                  percent: Math.floor(filmed * 100),
+                })}
         </Button>
+        {saveVideo.isPending && (
+          <Button
+            onClick={() => stopFilm.current?.abort()}
+            size='sm'
+            variant='ghost'>
+            {t("ritual.story.cancel")}
+          </Button>
+        )}
       </div>
 
+      {filming && (
+        <RitualFormatContext.Provider value={format}>
+          <RitualClockContext.Provider value={filming.clock}>
+            <div
+              aria-hidden
+              className='pointer-events-none fixed top-0 left-[-20000px]'>
+              <div key={filming.index} ref={filmNode}>
+                {pages[filming.index] &&
+                  renderStoryPage(pages[filming.index], filming.index, true)}
+              </div>
+            </div>
+          </RitualClockContext.Provider>
+        </RitualFormatContext.Provider>
+      )}
       {exporting && (
         <RitualFormatContext.Provider value={format}>
           <RitualStatic.Provider value>

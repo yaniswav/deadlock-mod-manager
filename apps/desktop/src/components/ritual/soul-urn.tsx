@@ -1,6 +1,10 @@
 import { useContext, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { RitualStatic, type RitualVars } from "./ritual-motion";
+import {
+  RitualClockContext,
+  RitualStatic,
+  type RitualVars,
+} from "./ritual-motion";
 
 const ORBS = 36;
 const MOUTH = { x: 330, y: 205 };
@@ -33,26 +37,28 @@ export const URN_FILLED_MS = ARRIVALS.at(-1) ?? 0;
 /** How many souls have reached the urn since the page opened: the count only moves when one lands. */
 export const useSoulsLanded = () => {
   const frozen = useContext(RitualStatic);
+  const clock = useContext(RitualClockContext);
   const [landed, setLanded] = useState(frozen ? ORBS : 0);
   useEffect(() => {
     if (
       frozen ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      (!clock.filming &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches)
     ) {
       setLanded(ORBS);
       return;
     }
-    const start = performance.now();
+    const start = clock.now();
     let frame = 0;
     const tick = (now: number) => {
       const elapsed = now - start;
       const count = ARRIVALS.filter((arrival) => arrival <= elapsed).length;
       setLanded(count);
-      if (count < ORBS) frame = requestAnimationFrame(tick);
+      if (count < ORBS) frame = clock.frame(tick);
     };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [frozen]);
+    frame = clock.frame(tick);
+    return () => clock.cancelFrame(frame);
+  }, [frozen, clock]);
   return { landed, share: landed / ORBS, full: landed === ORBS };
 };
 

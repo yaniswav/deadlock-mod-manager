@@ -6,7 +6,7 @@ import { SkinModelWarmup } from "@/components/wardrobe/skin-look-preview";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { LookRenderWarmups } from "./look-render";
-import { RitualStatic } from "./ritual-motion";
+import { RitualClockContext, RitualStatic } from "./ritual-motion";
 
 /** The model only turns on its own, so clicks reach the story and turn the page. */
 export const ModelLayer = ({
@@ -54,6 +54,8 @@ export const useHeroModel = (
   active: boolean,
 ) => {
   const frozen = useContext(RitualStatic);
+  // A filmed page is pictured frame by frame, which a live 3D model can't follow.
+  const { filming } = useContext(RitualClockContext);
   const enabled3d = usePersistedStore((state) => state.foundry3dPreviewEnabled);
   const worn =
     story.arsenal.looks.find((look) => look.hero === hero.name)?.worn ?? null;
@@ -63,6 +65,7 @@ export const useHeroModel = (
     show3d:
       active &&
       !frozen &&
+      !filming &&
       enabled3d &&
       !(shouldBlur && !nsfwSettings.disableBlur),
   };

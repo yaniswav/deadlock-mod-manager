@@ -6,6 +6,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import { liveClock, type RitualClock } from "@/lib/ritual/ritual-clock";
 import type { RitualFormat } from "@/lib/ritual/story-export";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +15,9 @@ export const RitualStatic = createContext(false);
 
 /** The shape the pages are laid out in, on screen and in exports. */
 export const RitualFormatContext = createContext<RitualFormat>("wide");
+
+/** The time the scripted animations follow; a filmed page gets a stepped one. */
+export const RitualClockContext = createContext<RitualClock>(liveClock);
 
 /** Inline styles that also set the animation's custom properties. */
 export type RitualVars = CSSProperties & Record<`--${string}`, string>;
@@ -88,25 +92,27 @@ export const CountUp = ({
   duration?: number;
 }) => {
   const frozen = useContext(RitualStatic);
+  const clock = useContext(RitualClockContext);
   const [shown, setShown] = useState(frozen ? value : 0);
   useEffect(() => {
     if (
       frozen ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      (!clock.filming &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches)
     ) {
       setShown(value);
       return;
     }
     let frame = 0;
-    const start = performance.now() + delay;
+    const start = clock.now() + delay;
     const tick = (now: number) => {
       const t = Math.min(1, Math.max(0, (now - start) / duration));
       setShown(value * easeOutQuart(t));
-      if (t < 1) frame = requestAnimationFrame(tick);
+      if (t < 1) frame = clock.frame(tick);
     };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [value, delay, duration, frozen]);
+    frame = clock.frame(tick);
+    return () => clock.cancelFrame(frame);
+  }, [value, delay, duration, frozen, clock]);
   return <>{format(shown)}</>;
 };
 

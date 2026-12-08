@@ -5,7 +5,12 @@ import type { DeadlockHero } from "@/lib/deadlock-api";
 import { mainHero, type RitualStory } from "@/lib/ritual/story";
 import { cn } from "@/lib/utils";
 import { HeroPortrait, ModelLayer, useHeroModel } from "../hero-stage";
-import { Beat, RitualStatic, type RitualVars } from "../ritual-motion";
+import {
+  Beat,
+  RitualClockContext,
+  RitualStatic,
+  type RitualVars,
+} from "../ritual-motion";
 import { SLAM_IMPACT_MS } from "../text-columns-kit";
 
 /** When the smoke parts and the hero shows; the name lands with it. */
@@ -39,12 +44,13 @@ export const revealHero = (story: RitualStory) => {
 };
 
 const useRevealed = (frozen: boolean) => {
+  const clock = useContext(RitualClockContext);
   const [revealed, setRevealed] = useState(frozen);
   useEffect(() => {
     if (frozen) return;
-    const timer = window.setTimeout(() => setRevealed(true), REVEAL_MS);
-    return () => window.clearTimeout(timer);
-  }, [frozen]);
+    const timer = clock.after(REVEAL_MS, () => setRevealed(true));
+    return () => clock.cancelAfter(timer);
+  }, [frozen, clock]);
   return revealed;
 };
 
