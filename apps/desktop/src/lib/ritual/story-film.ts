@@ -45,11 +45,21 @@ const NATIVE_CAPTURE_TIMEOUT_MS = 3000;
  */
 const captureNatively = async (node: HTMLElement, format: RitualFormat) => {
   const { x, y } = node.getBoundingClientRect();
+  const { width, height } = PAGE_SIZE[format];
+  // Only what the window shows, at the film's scale, is captured without the webview resizing itself.
+  if (
+    Math.abs(window.devicePixelRatio - EXPORT_RATIO) > 0.01 ||
+    x < 0 ||
+    y < 0 ||
+    x + width > window.innerWidth ||
+    y + height > window.innerHeight
+  )
+    return null;
   const capture = invoke<ArrayBuffer>("capture_page_region", {
     x,
     y,
-    ...PAGE_SIZE[format],
-    scale: EXPORT_RATIO / window.devicePixelRatio,
+    width,
+    height,
     quality: Math.round(FRAME_QUALITY * 100),
   });
   const stalled = new Promise<null>((resolve) =>
@@ -59,9 +69,34 @@ const captureNatively = async (node: HTMLElement, format: RitualFormat) => {
   return bytes && new Blob([bytes], { type: "image/jpeg" });
 };
 
+/** Room around the page in the film's layout, for the overlay's controls. */
+const FILM_MARGIN = 64;
+
+const endNativeFilm = () => invoke("end_page_film").catch(() => {});
+
+/**
+ * Lays the window out at the export's scale and tall enough for the page, once
+ * for the whole film. Returns how to undo it, or null without native capture.
+ */
+export const beginNativeFilm = async (format: RitualFormat) => {
+  // A film cut short by a reload may have left its layout behind.
+  await endNativeFilm();
+  const started = await invoke("begin_page_film", {
+    width: Math.max(window.innerWidth, PAGE_SIZE[format].width + FILM_MARGIN),
+    height: Math.max(
+      window.innerHeight,
+      PAGE_SIZE[format].height + FILM_MARGIN,
+    ),
+    scale: EXPORT_RATIO,
+  })
+    .then(() => true)
+    .catch(() => false);
+  return started ? endNativeFilm : null;
+};
+
 /** Pictures each frame natively while that works, and with html-to-image from the first time it doesn't. */
-export const createFramePicturer = () => {
-  let native = true;
+export const createFramePicturer = (nativeFilm: boolean) => {
+  let native = nativeFilm;
   const picture = async (
     node: HTMLElement,
     format: RitualFormat,

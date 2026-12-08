@@ -13,7 +13,7 @@ import { join } from "@tauri-apps/api/path";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { PAGE_MS, type RitualStory, turnPage } from "@/lib/ritual/story";
@@ -25,6 +25,7 @@ import {
 } from "@/lib/ritual/story-export";
 import { createFilmClock, type FilmClock } from "@/lib/ritual/ritual-clock";
 import {
+  beginNativeFilm,
   createFramePicturer,
   type FilmReel,
   filmPage,
@@ -207,7 +208,8 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   });
   /** Plays each page off screen on a stepped clock and films its entrance, frame by frame. */
   const film = async (reel: FilmReel, signal: AbortSignal) => {
-    const picture = createFramePicturer();
+    const endNativeFilm = await beginNativeFilm(format);
+    const picture = createFramePicturer(endNativeFilm !== null);
     try {
       for (const at of pages.keys()) {
         const clock = createFilmClock();
@@ -230,6 +232,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
       }
     } finally {
       setFilming(null);
+      await endNativeFilm?.();
     }
   };
   const saveVideo = useMutation({
@@ -379,21 +382,40 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
         )}
       </div>
 
-      {filming && (
-        <RitualFormatContext.Provider value={format}>
-          <RitualClockContext.Provider value={filming.clock}>
-            {/* Just past the window's right edge: out of sight, yet still drawn for the native capture. */}
-            <div
-              aria-hidden
-              className='pointer-events-none fixed top-0 left-[100vw]'>
-              <div key={filming.index} ref={filmNode}>
-                {pages[filming.index] &&
-                  renderStoryPage(pages[filming.index], filming.index, true)}
-              </div>
+      {filming &&
+        createPortal(
+          // The page is filmed in plain sight: capturing it off screen makes the webview resize the whole window each frame.
+          <div className='fixed inset-0 z-[1000] flex items-center justify-center bg-[oklch(0.1_0.01_60/0.92)]'>
+            <RitualFormatContext.Provider value={format}>
+              <RitualClockContext.Provider value={filming.clock}>
+                <div
+                  aria-hidden
+                  className='pointer-events-none shrink-0'
+                  key={filming.index}
+                  ref={filmNode}>
+                  {pages[filming.index] &&
+                    renderStoryPage(pages[filming.index], filming.index, true)}
+                </div>
+              </RitualClockContext.Provider>
+            </RitualFormatContext.Provider>
+            <div className='absolute top-4 right-4 flex items-center gap-3 text-sm'>
+              <span aria-live='polite'>
+                {filmed === null
+                  ? t("ritual.story.recording")
+                  : t("ritual.story.filming", {
+                      percent: Math.floor(filmed * 100),
+                    })}
+              </span>
+              <Button
+                onClick={() => stopFilm.current?.abort()}
+                size='sm'
+                variant='outline'>
+                {t("ritual.story.cancel")}
+              </Button>
             </div>
-          </RitualClockContext.Provider>
-        </RitualFormatContext.Provider>
-      )}
+          </div>,
+          document.body,
+        )}
       {exporting && (
         <RitualFormatContext.Provider value={format}>
           <RitualStatic.Provider value>

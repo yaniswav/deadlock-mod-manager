@@ -319,6 +319,10 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
     .invoke_handler(tauri::generate_handler![
       #[cfg(all(windows, feature = "plugins", not(feature = "cef")))]
       commands::page_capture::capture_page_region,
+      #[cfg(all(windows, feature = "plugins", not(feature = "cef")))]
+      commands::page_capture::begin_page_film,
+      #[cfg(all(windows, feature = "plugins", not(feature = "cef")))]
+      commands::page_capture::end_page_film,
       #[cfg(feature = "plugins")]
       commands::external_plugins::external_plugins_set_enabled,
       #[cfg(feature = "plugins")]
