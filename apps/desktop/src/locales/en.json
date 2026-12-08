@@ -1306,6 +1306,7 @@
     "look": {
       "title": "Dressed for the city",
       "base": "Base look",
+      "private": "A skin kept private",
       "skins_one": "{{count}} skin in the wardrobe",
       "skins_other": "{{count}} skins in the wardrobe"
     },

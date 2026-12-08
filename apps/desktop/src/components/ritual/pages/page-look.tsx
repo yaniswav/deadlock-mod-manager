@@ -100,7 +100,8 @@ export const PageLook = ({ story }: { story: RitualStory }) => {
                     "mt-1 line-clamp-2 min-h-[2lh] max-w-full text-[11px] leading-tight",
                     worn ? "text-primary" : "text-[oklch(0.85_0.03_85/0.55)]",
                   )}>
-                  {worn?.name ?? t("ritual.look.base")}
+                  {worn?.name ??
+                    t(look.worn ? "ritual.look.private" : "ritual.look.base")}
                 </span>
                 <span className='mt-0.5 font-mono text-[9px] text-[oklch(0.85_0.03_85/0.5)] uppercase tracking-[0.2em]'>
                   {t("ritual.look.skins", { count: look.skins })}
