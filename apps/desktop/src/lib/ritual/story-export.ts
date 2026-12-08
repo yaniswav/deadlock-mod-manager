@@ -2,9 +2,14 @@ import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { toCanvas } from "html-to-image";
 import { createViewerRecorder } from "@/components/foundry/viewer-capture";
 
-/** Pages are laid out at this size and exported twice as large: 1920x1080. */
-export const PAGE_WIDTH = 960;
-export const PAGE_HEIGHT = 540;
+/** Wide pages for screens; tall ones for vertical video apps. */
+export type RitualFormat = "wide" | "tall";
+
+/** Pages are laid out at this size and exported twice as large: 1920x1080 or 1080x1920. */
+export const PAGE_SIZE = {
+  wide: { width: 960, height: 540 },
+  tall: { width: 540, height: 960 },
+} as const satisfies Record<RitualFormat, { width: number; height: number }>;
 const EXPORT_RATIO = 2;
 // html-to-image otherwise swaps a failed image for nothing, for the whole session.
 const TRANSPARENT_PIXEL =
@@ -20,13 +25,15 @@ const VIDEO_TYPES = [
   "video/webm",
 ];
 
-export const renderPage = (node: HTMLElement): Promise<HTMLCanvasElement> =>
+export const renderPage = (
+  node: HTMLElement,
+  format: RitualFormat,
+): Promise<HTMLCanvasElement> =>
   toCanvas(node, {
     pixelRatio: EXPORT_RATIO,
     cacheBust: true,
     imagePlaceholder: TRANSPARENT_PIXEL,
-    width: PAGE_WIDTH,
-    height: PAGE_HEIGHT,
+    ...PAGE_SIZE[format],
   });
 
 export const canvasToPng = (canvas: HTMLCanvasElement): Promise<Blob | null> =>

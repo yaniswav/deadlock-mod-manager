@@ -6,10 +6,14 @@ import {
   useEffect,
   useState,
 } from "react";
+import type { RitualFormat } from "@/lib/ritual/story-export";
 import { cn } from "@/lib/utils";
 
 /** True while a page renders for an export: it shows its finished state. */
 export const RitualStatic = createContext(false);
+
+/** The shape the pages are laid out in, on screen and in exports. */
+export const RitualFormatContext = createContext<RitualFormat>("wide");
 
 /** Inline styles that also set the animation's custom properties. */
 export type RitualVars = CSSProperties & Record<`--${string}`, string>;

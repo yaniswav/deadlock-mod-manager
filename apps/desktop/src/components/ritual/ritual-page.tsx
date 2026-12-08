@@ -1,9 +1,9 @@
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useContext } from "react";
 import type { DeadlockHero } from "@/lib/deadlock-api";
 import { heroBackdrop } from "@/lib/ritual/story";
-import { PAGE_HEIGHT, PAGE_WIDTH } from "@/lib/ritual/story-export";
+import { PAGE_SIZE } from "@/lib/ritual/story-export";
 import { cn } from "@/lib/utils";
-import { type RitualVars, Souls } from "./ritual-motion";
+import { RitualFormatContext, type RitualVars, Souls } from "./ritual-motion";
 
 /**
  * Each stretch of the lane has its own ground: warm ink, the Hidden King's
@@ -108,7 +108,10 @@ const Corners = () => (
   </>
 );
 
-/** A 1920x1080 story page at half size: the text on the left, the hero cut in on the right. */
+/**
+ * A story page at half its export size. Wide: the text on the left, the hero
+ * cut in on the right. Tall: the hero cut in on top, the text below.
+ */
 export const RitualPage = ({
   index,
   count,
@@ -120,6 +123,7 @@ export const RitualPage = ({
   children,
   ref,
 }: RitualPageProps) => {
+  const tall = useContext(RitualFormatContext) === "tall";
   const backdrop = heroBackdrop(hero);
   const split = Boolean(backdrop || art);
   return (
@@ -127,17 +131,18 @@ export const RitualPage = ({
       className='relative isolate flex shrink-0 flex-col overflow-hidden text-[oklch(0.95_0.02_85)]'
       ref={ref}
       style={{
-        width: PAGE_WIDTH,
-        height: PAGE_HEIGHT,
+        ...PAGE_SIZE[tall ? "tall" : "wide"],
         backgroundColor: RITUAL_TONES[tone],
       }}>
       {split && (
         <div
           className={cn(
-            "absolute inset-y-0 right-0 z-0 overflow-hidden",
-            fullBleed
-              ? "w-full"
-              : "w-[56%] [clip-path:polygon(22%_0,100%_0,100%_100%,0_100%)]",
+            "absolute z-0 overflow-hidden",
+            fullBleed && "inset-0",
+            !fullBleed &&
+              (tall
+                ? "inset-x-0 top-0 h-[56%] [clip-path:polygon(0_0,100%_0,100%_100%,0_88%)]"
+                : "inset-y-0 right-0 w-[56%] [clip-path:polygon(22%_0,100%_0,100%_100%,0_100%)]"),
           )}>
           {!fullBleed && (
             <div
@@ -155,7 +160,12 @@ export const RitualPage = ({
           {fullBleed && (
             <div
               aria-hidden
-              className='absolute inset-0 bg-[linear-gradient(90deg,oklch(0.14_0.05_25)_8%,oklch(0.14_0.05_25/0.75)_32%,transparent_58%)]'
+              className={cn(
+                "absolute inset-0",
+                tall
+                  ? "bg-[linear-gradient(0deg,oklch(0.14_0.05_25)_10%,oklch(0.14_0.05_25/0.75)_34%,transparent_60%)]"
+                  : "bg-[linear-gradient(90deg,oklch(0.14_0.05_25)_8%,oklch(0.14_0.05_25/0.75)_32%,transparent_58%)]",
+              )}
             />
           )}
           {art}
@@ -172,16 +182,28 @@ export const RitualPage = ({
       />
       <Souls />
       <Corners />
-      <div className='relative z-20 flex items-center gap-6 px-12 pt-7'>
-        <p className='ritual-rise w-40 shrink-0 font-semibold text-[10px] text-primary uppercase tracking-[0.4em]'>
+      <div
+        className={cn(
+          "relative z-20 flex items-center gap-6 pt-7",
+          tall ? "px-9" : "px-12",
+        )}>
+        <p
+          className={cn(
+            "ritual-rise shrink-0 font-semibold text-[10px] text-primary uppercase tracking-[0.4em]",
+            tall ? "w-28" : "w-40",
+          )}>
           {objective}
         </p>
         <LaneProgress count={count} index={index} />
       </div>
       <div
         className={cn(
-          "relative z-20 flex min-h-0 flex-1 flex-col px-12 pt-5 pb-12",
-          split && "w-[52%]",
+          "relative z-20 flex min-h-0 flex-1 flex-col",
+          tall ? "px-9 pt-5 pb-20" : "px-12 pt-5 pb-12",
+          split && !tall && "w-[52%]",
+          // Below the cut, and clear of the captions vertical apps lay over the bottom.
+          split && tall && !fullBleed && "mt-[430px]",
+          tall && fullBleed && "justify-end",
         )}>
         {children}
       </div>
