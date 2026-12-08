@@ -1398,7 +1398,23 @@
       "previous": "Previous page",
       "next": "Next page",
       "savePage": "Save this page",
-      "saveVideo": "Save the video",
+      "video": "Video",
+      "videos": {
+        "quick": "Quick video",
+        "quickHint": "Each page finished, with its turn into the next. Ready in about a minute.",
+        "full": "Full video",
+        "fullHint": "Every animation, filmed frame by frame. Takes several minutes and can slow your PC down.",
+        "record": "Record it yourself",
+        "recordHint": "Plays the story full screen for OBS or any screen recorder."
+      },
+      "record": {
+        "title": "Record The Ritual yourself",
+        "stepRecorder": "Open your screen recorder (OBS or another) and point it at this window.",
+        "stepStart": "Start recording, then press Start here. The story plays from the first page and closes on its own after the last.",
+        "stepStop": "Press Esc to stop early, then stop your recording.",
+        "sharpness": "The video is only as sharp as your screen: in 9:16, a 1080p monitor gives a frame about 1080 pixels tall. For a full 1080x1920 file, use Full video.",
+        "start": "Start"
+      },
       "saveAll": "Save every page",
       "savedAll_one": "{{count}} page saved.",
       "savedAll_other": "{{count}} pages saved.",

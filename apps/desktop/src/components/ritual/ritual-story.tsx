@@ -6,7 +6,6 @@ import {
   CaretLeftIcon,
   CaretRightIcon,
   ImagesIcon,
-  VideoCameraIcon,
 } from "@phosphor-icons/react";
 import { type Query, useMutation, useQueryClient } from "@tanstack/react-query";
 import { join } from "@tauri-apps/api/path";
@@ -38,7 +37,12 @@ import {
   renderPage,
 } from "@/lib/ritual/story-export";
 import { createFilmClock, type FilmClock } from "@/lib/ritual/ritual-clock";
-import { type FilmReel, filmPage, prepareFilm } from "@/lib/ritual/story-film";
+import {
+  type FilmReel,
+  filmPage,
+  filmStill,
+  prepareFilm,
+} from "@/lib/ritual/story-film";
 import { cn } from "@/lib/utils";
 import {
   RitualClockContext,
@@ -47,6 +51,8 @@ import {
 } from "./ritual-motion";
 import { RITUAL_TONES, RitualPage } from "./ritual-page";
 import { RitualPreload } from "./ritual-preload";
+import { RitualRecordIntro } from "./ritual-record-intro";
+import { type RitualVideoKind, RitualVideoMenu } from "./ritual-video-menu";
 import { RitualWarmup } from "./hero-stage";
 import { modelHeroes, type StoryPage, storyPages } from "./ritual-story-pages";
 
@@ -72,23 +78,30 @@ const CHROME_HEIGHT = 260;
 const MAX_ZOOM = 1.6;
 const EXPORT_DATA_WAIT_MS = 10_000;
 
-/** How much the page is enlarged to fill the window. */
-const useFitZoom = () => {
+/** How much the page is enlarged to fill the window, or all of it when `bare`. */
+const useFitZoom = (format: RitualFormat, bare: boolean) => {
   const fit = () =>
-    Math.min(
-      MAX_ZOOM,
-      (window.innerWidth - CHROME_WIDTH) / PAGE_SIZE.wide.width,
-      (window.innerHeight - CHROME_HEIGHT) / PAGE_SIZE.wide.height,
-    );
+    bare
+      ? Math.min(
+          window.innerWidth / PAGE_SIZE[format].width,
+          window.innerHeight / PAGE_SIZE[format].height,
+        )
+      : Math.min(
+          MAX_ZOOM,
+          (window.innerWidth - CHROME_WIDTH) / PAGE_SIZE[format].width,
+          (window.innerHeight - CHROME_HEIGHT) / PAGE_SIZE[format].height,
+        );
   const [zoom, setZoom] = useState(fit);
   useEffect(() => {
     setZoom(fit());
     const onResize = () => setZoom(fit());
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, []);
+  }, [format, bare]);
   return zoom;
 };
+/** Black before the first page, so the user's recorder doesn't catch the click on Start. */
+const RECORD_LEAD_MS = 1000;
 
 const FORMATS: RitualFormat[] = ["wide", "tall"];
 
@@ -134,7 +147,12 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   const { t } = useTranslation();
   const reducedMotion = usePrefersReducedMotion();
   const [format, setFormat] = useState<RitualFormat>("wide");
-  const zoom = useFitZoom();
+  /** Playing full screen for the user's own screen recorder, from its instructions to its end. */
+  const [recording, setRecording] = useState<
+    "intro" | "lead" | "playing" | null
+  >(null);
+  const stageFormat = recording ? format : "wide";
+  const zoom = useFitZoom(stageFormat, recording !== null);
   const pages = useMemo(() => storyPages(story), [story]);
   const warmHeroes = useMemo(() => modelHeroes(story), [story]);
   const [index, setIndex] = useState(0);
@@ -175,7 +193,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
       turn: resolveTurn({
         fromId: from.id,
         toId: page.id,
-        format: "wide",
+        format: stageFormat,
         wash: RITUAL_TONES[page.tone],
         fromAnchor: measureTurnPoint(
           pageNodes.current.get(turning.from) ?? null,
@@ -191,8 +209,13 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
     return () => window.clearTimeout(timer);
   }, [turning]);
 
-  const paused =
-    hovered || reducedMotion || last || exporting !== null || filming !== null;
+  const paused = recording
+    ? recording !== "playing" || last
+    : hovered ||
+      reducedMotion ||
+      last ||
+      exporting !== null ||
+      filming !== null;
   // `index` re-arms the timer on every page turn.
   useEffect(() => {
     if (paused) return;
@@ -201,7 +224,22 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   }, [paused, index, pages.length]);
 
   useEffect(() => {
+    if (recording === "lead") {
+      const timer = window.setTimeout(
+        () => setRecording("playing"),
+        RECORD_LEAD_MS,
+      );
+      return () => window.clearTimeout(timer);
+    }
+    if (recording === "playing" && last) {
+      const timer = window.setTimeout(() => setRecording(null), PAGE_MS);
+      return () => window.clearTimeout(timer);
+    }
+  }, [recording, last]);
+
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && recording) setRecording(null);
       if (event.key === "ArrowRight") turn(1);
       if (event.key === "ArrowLeft") turn(-1);
     };
@@ -225,19 +263,38 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
     await nextFrame();
   };
 
-  /** Lays the pages out off screen in their finished state and pictures them. */
+  /**
+   * Lays the pages out off screen in their finished state and pictures them,
+   * each with the turn into it from the page pictured before.
+   */
   const picture = async (indices: number[]) => {
     flushSync(() => setExporting(indices));
     try {
       await settleMounted();
-      const canvases: HTMLCanvasElement[] = [];
+      const pictured: { canvas: HTMLCanvasElement; turn: PageTurn | null }[] =
+        [];
+      let previous: { id: string; anchor: TurnPoint | null } | null = null;
       for (const pageIndex of indices) {
         const node = exportNodes.current.get(pageIndex);
-        if (!node) continue;
+        const entry = pages[pageIndex];
+        if (!node || !entry) continue;
         await imagesLoaded(node);
-        canvases.push(await renderPage(node, format));
+        pictured.push({
+          canvas: await renderPage(node, format),
+          turn:
+            previous &&
+            resolveTurn({
+              fromId: previous.id,
+              toId: entry.id,
+              format,
+              wash: RITUAL_TONES[entry.tone],
+              fromAnchor: previous.anchor,
+              to: node,
+            }),
+        });
+        previous = { id: entry.id, anchor: measureTurnPoint(node, "anchor") };
       }
-      return canvases;
+      return pictured;
     } finally {
       setExporting(null);
     }
@@ -245,8 +302,8 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
 
   const savePage = useMutation({
     mutationFn: async () => {
-      const [canvas] = await picture([index]);
-      const blob = canvas && (await canvasToPng(canvas));
+      const [pictured] = await picture([index]);
+      const blob = pictured && (await canvasToPng(pictured.canvas));
       if (!blob) return false;
       return saveBlob(blob, `the-ritual-${page?.id ?? index}`, "png");
     },
@@ -258,9 +315,9 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
     mutationFn: async () => {
       const folder = await open({ directory: true });
       if (typeof folder !== "string") return 0;
-      const canvases = await picture(pages.map((_, pageIndex) => pageIndex));
+      const pictured = await picture(pages.map((_, pageIndex) => pageIndex));
       let saved = 0;
-      for (const [at, canvas] of canvases.entries()) {
+      for (const [at, { canvas }] of pictured.entries()) {
         const blob = await canvasToPng(canvas);
         if (!blob) continue;
         const number = String(at + 1).padStart(2, "0");
@@ -315,8 +372,21 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
       setFilming(null);
     }
   };
+  /** Films every page as a finished still, turned into from the one before. */
+  const filmStills = async (reel: FilmReel, signal: AbortSignal) => {
+    const pictured = await picture(pages.map((_, pageIndex) => pageIndex));
+    for (const [at, { canvas, turn }] of pictured.entries()) {
+      await filmStill({
+        reel,
+        page: canvas,
+        turn,
+        signal,
+        onFrame: (progress) => setFilmed((at + progress) / pictured.length),
+      });
+    }
+  };
   const saveVideo = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (kind: RitualVideoKind) => {
       const { extension, createReel } = await prepareFilm(format);
       if (!extension) throw new RuntimeError("Video recording is unsupported");
       // Asked first: filming takes minutes, and nothing should be lost to a dialog at the end.
@@ -326,7 +396,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
       stopFilm.current = controller;
       const reel = createReel();
       try {
-        await film(reel, controller.signal);
+        await (kind === "quick" ? filmStills : film)(reel, controller.signal);
         setFilmed(null);
         await writeBlob(path, await reel.finish(controller.signal));
         return true;
@@ -373,15 +443,19 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
     </RitualPage>
   );
 
-  return (
-    <div className='flex flex-col items-center gap-4'>
-      <RitualWarmup heroes={warmHeroes} story={story} />
-      <RitualPreload story={story} />
+  const stage = (
+    <RitualFormatContext.Provider value={stageFormat}>
       <section
         aria-label={t("ritual.title")}
         aria-roledescription={t("ritual.story.roleDescription")}
-        className='relative cursor-pointer select-none overflow-hidden rounded-md shadow-[0_30px_80px_-20px_oklch(0.1_0.01_70/0.9)]'
+        className={cn(
+          "relative select-none overflow-hidden",
+          recording
+            ? "cursor-none"
+            : "cursor-pointer rounded-md shadow-[0_30px_80px_-20px_oklch(0.1_0.01_70/0.9)]",
+        )}
         onClick={(event) => {
+          if (recording) return;
           const box = event.currentTarget.getBoundingClientRect();
           turn(event.clientX - box.left < box.width / 3 ? -1 : 1);
         }}
@@ -429,6 +503,35 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
           </div>
         </div>
       </section>
+    </RitualFormatContext.Provider>
+  );
+
+  return (
+    <div className='flex flex-col items-center gap-4'>
+      <RitualWarmup heroes={warmHeroes} story={story} />
+      <RitualPreload story={story} />
+      {recording
+        ? createPortal(
+            <div className='fixed inset-0 z-[1000] flex cursor-none items-center justify-center bg-[oklch(0.08_0.01_60)]'>
+              {recording === "intro" ? (
+                <div className='cursor-auto'>
+                  <RitualRecordIntro
+                    onCancel={() => setRecording(null)}
+                    onStart={() => {
+                      setHovered(false);
+                      setTurning(null);
+                      setIndex(0);
+                      setRecording("lead");
+                    }}
+                  />
+                </div>
+              ) : (
+                recording === "playing" && stage
+              )}
+            </div>,
+            document.body,
+          )
+        : stage}
 
       <div className='flex items-center gap-2'>
         <Button
@@ -492,20 +595,20 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
           <ImagesIcon />
           {t("ritual.story.saveAll")}
         </Button>
-        <Button
+        <RitualVideoMenu
           disabled={busy}
-          onClick={() => saveVideo.mutate()}
-          size='sm'
-          variant='outline'>
-          <VideoCameraIcon />
-          {!saveVideo.isPending
-            ? t("ritual.story.saveVideo")
-            : filmed === null
-              ? t("ritual.story.recording")
-              : t("ritual.story.filming", {
-                  percent: Math.floor(filmed * 100),
-                })}
-        </Button>
+          label={
+            !saveVideo.isPending
+              ? undefined
+              : filmed === null
+                ? t("ritual.story.recording")
+                : t("ritual.story.filming", {
+                    percent: Math.floor(filmed * 100),
+                  })
+          }
+          onFilm={(kind) => saveVideo.mutate(kind)}
+          onRecord={() => setRecording("intro")}
+        />
         {saveVideo.isPending && (
           <Button
             onClick={() => stopFilm.current?.abort()}

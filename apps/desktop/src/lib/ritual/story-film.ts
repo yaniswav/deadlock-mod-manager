@@ -21,6 +21,9 @@ const AMBIENT = new Set(["ritual-drift", "ritual-smoke"]);
 /** Once its entrance has played, a page is held this much longer, then turned into the next. */
 const HOLD_MS = 1200;
 const FRAME_QUALITY = 0.9;
+/** A still page's time on screen, and how much the camera closes in on it meanwhile. */
+const STILL_MS = 2800;
+const STILL_PUSH = 0.05;
 /** Frames decoded ahead of the one on screen, so playback never waits on a decode. */
 const DECODE_AHEAD = 12;
 const MIN_FRAME_GAP_MS = 4;
@@ -118,6 +121,49 @@ export const filmPage = async ({
     );
     onFrame(progress);
     if (time >= holdEnd) return;
+  }
+};
+
+/**
+ * Films a finished page as a still that the camera slowly pushes into, its
+ * first frames turning from the page before. Far quicker than `filmPage`:
+ * the page is pictured once.
+ */
+export const filmStill = async ({
+  reel,
+  page,
+  turn,
+  signal,
+  onFrame,
+}: {
+  reel: FilmReel;
+  page: HTMLCanvasElement;
+  turn: PageTurn | null;
+  signal: AbortSignal;
+  onFrame: (progress: number) => void;
+}) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = page.width;
+  canvas.height = page.height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new RuntimeError("No 2D canvas to film on");
+  await reel.beginPage(turn);
+  const frames = Math.round(STILL_MS / FRAME_MS);
+  for (let index = 0; index < frames; index++) {
+    signal.throwIfAborted();
+    const zoom = 1 + (STILL_PUSH * index) / frames;
+    const width = page.width * zoom;
+    const height = page.height * zoom;
+    context.drawImage(
+      page,
+      (page.width - width) / 2,
+      (page.height - height) / 2,
+      width,
+      height,
+    );
+    const frame = await toJpeg(canvas);
+    if (frame) await reel.keep(frame);
+    onFrame((index + 1) / frames);
   }
 };
 
