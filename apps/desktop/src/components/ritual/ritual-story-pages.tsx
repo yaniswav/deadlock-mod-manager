@@ -1,6 +1,15 @@
 import type { ReactNode } from "react";
 import type { DeadlockHero } from "@/lib/deadlock-api";
-import { mainHero, type RitualStory } from "@/lib/ritual/story";
+import { heroCardImage } from "@/lib/foundry-default-skins";
+import { MINIMAP_URL } from "@/lib/ritual/match-story";
+import {
+  heroBackdrop,
+  heroPortrait,
+  mainHero,
+  type RitualStory,
+  shownLooks,
+} from "@/lib/ritual/story";
+import { resolveRank } from "@/lib/stats/api";
 import { HeroArrival } from "./hero-arrival";
 import { MapArt, RecordArt } from "./match-art";
 import { ArsenalLedger, PageArsenal } from "./pages/page-arsenal";
@@ -173,4 +182,21 @@ export const modelHeroes = (story: RitualStory): DeadlockHero[] => {
     const hero = id === undefined ? undefined : story.heroesById.get(id);
     return hero ? [hero] : [];
   });
+};
+
+/** The images the story's pages draw, so they can be fetched before their page turns. */
+export const storyImages = (story: RitualStory): string[] => {
+  const { ritual, moments, heroesById, rankAssets } = story;
+  const main = heroesById.get(mainHero(ritual)?.heroId ?? -1);
+  const revealed = heroesById.get(revealHero(story)?.heroId ?? -1);
+  const urls = [
+    heroBackdrop(main),
+    heroPortrait(main),
+    heroPortrait(revealed),
+    ...shownLooks(story).map((look) => heroCardImage(look.hero)),
+    moments.rank && resolveRank(moments.rank.first, rankAssets).image,
+    moments.rank && resolveRank(moments.rank.last, rankAssets).image,
+    moments.mostKills && MINIMAP_URL,
+  ];
+  return [...new Set(urls.flatMap((url) => (url ? [url] : [])))];
 };
