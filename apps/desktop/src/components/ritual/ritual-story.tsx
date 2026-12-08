@@ -48,12 +48,12 @@ const MAX_ZOOM = 1.6;
 const EXPORT_DATA_WAIT_MS = 10_000;
 
 /** How much the page is enlarged to fill the window. */
-const useFitZoom = (format: RitualFormat) => {
+const useFitZoom = () => {
   const fit = () =>
     Math.min(
       MAX_ZOOM,
-      (window.innerWidth - CHROME_WIDTH) / PAGE_SIZE[format].width,
-      (window.innerHeight - CHROME_HEIGHT) / PAGE_SIZE[format].height,
+      (window.innerWidth - CHROME_WIDTH) / PAGE_SIZE.wide.width,
+      (window.innerHeight - CHROME_HEIGHT) / PAGE_SIZE.wide.height,
     );
   const [zoom, setZoom] = useState(fit);
   useEffect(() => {
@@ -61,7 +61,7 @@ const useFitZoom = (format: RitualFormat) => {
     const onResize = () => setZoom(fit());
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, [format]);
+  }, []);
   return zoom;
 };
 
@@ -82,7 +82,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   const { t } = useTranslation();
   const reducedMotion = usePrefersReducedMotion();
   const [format, setFormat] = useState<RitualFormat>("wide");
-  const zoom = useFitZoom(format);
+  const zoom = useFitZoom();
   const pages = useMemo(() => storyPages(story), [story]);
   const warmHeroes = useMemo(() => modelHeroes(story), [story]);
   const [index, setIndex] = useState(0);
@@ -205,96 +205,99 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   );
 
   return (
-    <RitualFormatContext.Provider value={format}>
-      <div className='flex flex-col items-center gap-4'>
-        <RitualWarmup heroes={warmHeroes} story={story} />
-        <RitualPreload story={story} />
-        <section
-          aria-label={t("ritual.title")}
-          aria-roledescription={t("ritual.story.roleDescription")}
-          className='relative cursor-pointer select-none overflow-hidden rounded-md shadow-[0_30px_80px_-20px_oklch(0.1_0.01_70/0.9)]'
-          onClick={(event) => {
-            const box = event.currentTarget.getBoundingClientRect();
-            turn(event.clientX - box.left < box.width / 3 ? -1 : 1);
-          }}
-          onPointerEnter={() => setHovered(true)}
-          onPointerLeave={() => setHovered(false)}
-          style={{ zoom }}>
-          <div key={page.id}>{renderStoryPage(page, index, true)}</div>
-        </section>
+    <div className='flex flex-col items-center gap-4'>
+      <RitualWarmup heroes={warmHeroes} story={story} />
+      <RitualPreload story={story} />
+      <section
+        aria-label={t("ritual.title")}
+        aria-roledescription={t("ritual.story.roleDescription")}
+        className='relative cursor-pointer select-none overflow-hidden rounded-md shadow-[0_30px_80px_-20px_oklch(0.1_0.01_70/0.9)]'
+        onClick={(event) => {
+          const box = event.currentTarget.getBoundingClientRect();
+          turn(event.clientX - box.left < box.width / 3 ? -1 : 1);
+        }}
+        onPointerEnter={() => setHovered(true)}
+        onPointerLeave={() => setHovered(false)}
+        style={{ zoom }}>
+        <div key={page.id}>{renderStoryPage(page, index, true)}</div>
+      </section>
 
-        <div className='flex items-center gap-2'>
-          <Button
-            aria-label={t("ritual.story.previous")}
-            disabled={index === 0}
-            onClick={() => turn(-1)}
-            size='icon'
-            variant='ghost'>
-            <CaretLeftIcon />
-          </Button>
-          <span className='w-14 text-center text-muted-foreground text-xs tabular-nums'>
-            {index + 1} / {pages.length}
-          </span>
-          <Button
-            aria-label={t("ritual.story.next")}
-            disabled={last}
-            onClick={() => turn(1)}
-            size='icon'
-            variant='ghost'>
-            <CaretRightIcon />
-          </Button>
-          <span className='mx-2 h-5 w-px bg-border' />
-          <div
-            aria-label={t("ritual.story.format")}
-            className='flex rounded-md border p-0.5'
-            role='radiogroup'>
-            {FORMATS.map((option) => (
-              <button
-                aria-checked={format === option}
-                className={cn(
-                  "rounded px-2 py-1 text-xs tabular-nums transition-colors",
-                  format === option
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-                disabled={busy}
-                key={option}
-                onClick={() => setFormat(option)}
-                role='radio'
-                type='button'>
-                {t(`ritual.story.${option}`)}
-              </button>
-            ))}
-          </div>
-          <Button
-            disabled={busy}
-            onClick={() => savePage.mutate()}
-            size='sm'
-            variant='outline'>
-            <CameraIcon />
-            {t("ritual.story.savePage")}
-          </Button>
-          <Button
-            disabled={busy}
-            onClick={() => saveAll.mutate()}
-            size='sm'
-            variant='outline'>
-            <ImagesIcon />
-            {t("ritual.story.saveAll")}
-          </Button>
-          <Button
-            disabled={busy}
-            onClick={() => saveVideo.mutate()}
-            size='sm'
-            variant='outline'>
-            <VideoCameraIcon />
-            {saveVideo.isPending
-              ? t("ritual.story.recording")
-              : t("ritual.story.saveVideo")}
-          </Button>
+      <div className='flex items-center gap-2'>
+        <Button
+          aria-label={t("ritual.story.previous")}
+          disabled={index === 0}
+          onClick={() => turn(-1)}
+          size='icon'
+          variant='ghost'>
+          <CaretLeftIcon />
+        </Button>
+        <span className='w-14 text-center text-muted-foreground text-xs tabular-nums'>
+          {index + 1} / {pages.length}
+        </span>
+        <Button
+          aria-label={t("ritual.story.next")}
+          disabled={last}
+          onClick={() => turn(1)}
+          size='icon'
+          variant='ghost'>
+          <CaretRightIcon />
+        </Button>
+        <span className='mx-2 h-5 w-px bg-border' />
+        <span className='text-muted-foreground text-xs' id='ritual-format'>
+          {t("ritual.story.format")}
+        </span>
+        <div
+          aria-labelledby='ritual-format'
+          className='flex rounded-md border p-0.5'
+          role='radiogroup'>
+          {FORMATS.map((option) => (
+            <button
+              aria-checked={format === option}
+              className={cn(
+                "rounded px-2 py-1 text-xs tabular-nums transition-colors",
+                format === option
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+              disabled={busy}
+              key={option}
+              onClick={() => setFormat(option)}
+              role='radio'
+              type='button'>
+              {t(`ritual.story.${option}`)}
+            </button>
+          ))}
         </div>
+        <Button
+          disabled={busy}
+          onClick={() => savePage.mutate()}
+          size='sm'
+          variant='outline'>
+          <CameraIcon />
+          {t("ritual.story.savePage")}
+        </Button>
+        <Button
+          disabled={busy}
+          onClick={() => saveAll.mutate()}
+          size='sm'
+          variant='outline'>
+          <ImagesIcon />
+          {t("ritual.story.saveAll")}
+        </Button>
+        <Button
+          disabled={busy}
+          onClick={() => saveVideo.mutate()}
+          size='sm'
+          variant='outline'>
+          <VideoCameraIcon />
+          {saveVideo.isPending
+            ? t("ritual.story.recording")
+            : t("ritual.story.saveVideo")}
+        </Button>
+      </div>
 
-        {exporting && (
+      {exporting && (
+        <RitualFormatContext.Provider value={format}>
           <RitualStatic.Provider value>
             <div
               aria-hidden
@@ -315,8 +318,8 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
               })}
             </div>
           </RitualStatic.Provider>
-        )}
-      </div>
-    </RitualFormatContext.Provider>
+        </RitualFormatContext.Provider>
+      )}
+    </div>
   );
 };
