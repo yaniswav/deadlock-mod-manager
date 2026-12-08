@@ -1407,6 +1407,7 @@
       "tall": "9:16 phone",
       "recording": "Recording…",
       "filming": "Filming {{percent}}%",
+      "filmingNote": "This takes a few minutes and can slow your PC down. Keep the app open; you can cancel at any time.",
       "cancel": "Cancel",
       "savedPage": "Page saved.",
       "savedVideo": "Video saved.",

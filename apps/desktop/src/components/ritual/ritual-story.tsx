@@ -388,20 +388,25 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
                 </div>
               </RitualClockContext.Provider>
             </RitualFormatContext.Provider>
-            <div className='absolute top-4 right-4 flex items-center gap-3 text-sm'>
-              <span aria-live='polite'>
-                {filmed === null
-                  ? t("ritual.story.recording")
-                  : t("ritual.story.filming", {
-                      percent: Math.floor(filmed * 100),
-                    })}
-              </span>
-              <Button
-                onClick={() => stopFilm.current?.abort()}
-                size='sm'
-                variant='outline'>
-                {t("ritual.story.cancel")}
-              </Button>
+            <div className='absolute top-4 right-4 flex max-w-xs flex-col items-end gap-2 text-sm'>
+              <div className='flex items-center gap-3'>
+                <span aria-live='polite'>
+                  {filmed === null
+                    ? t("ritual.story.recording")
+                    : t("ritual.story.filming", {
+                        percent: Math.floor(filmed * 100),
+                      })}
+                </span>
+                <Button
+                  onClick={() => stopFilm.current?.abort()}
+                  size='sm'
+                  variant='outline'>
+                  {t("ritual.story.cancel")}
+                </Button>
+              </div>
+              <p className='text-right text-muted-foreground text-xs'>
+                {t("ritual.story.filmingNote")}
+              </p>
             </div>
           </div>,
           document.body,
