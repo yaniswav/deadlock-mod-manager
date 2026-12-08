@@ -95,7 +95,12 @@ export const PageArsenal = ({ story }: { story: RitualStory }) => {
       />
       <Reveal className='mt-auto' delay={COUNT_END_MS + 450}>
         <p className='text-[15px] leading-snug'>
-          {t("ritual.arsenal.line", { hero: arsenal.looks[0]?.hero ?? "" })}
+          {t(
+            arsenal.looks.length === 1
+              ? "ritual.arsenal.lineSingle"
+              : "ritual.arsenal.line",
+            { hero: arsenal.looks[0]?.hero ?? "" },
+          )}
         </p>
       </Reveal>
     </div>

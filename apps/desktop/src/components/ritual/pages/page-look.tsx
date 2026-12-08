@@ -26,7 +26,7 @@ export const PageLook = ({ story }: { story: RitualStory }) => {
   return (
     <div className='flex flex-1 flex-col gap-4'>
       <RitualHeading>{t("ritual.look.title")}</RitualHeading>
-      <ol className='flex min-h-0 flex-1 items-end gap-4'>
+      <ol className='flex min-h-0 flex-1 items-end justify-center gap-4'>
         {looks.map((look, index) => {
           const worn = look.worn?.isNSFW ? null : look.worn;
           const opens = stagger(index, CURTAINS_FROM_MS);
@@ -36,7 +36,9 @@ export const PageLook = ({ story }: { story: RitualStory }) => {
             <li
               className={cn(
                 "flex min-h-0 flex-col items-center gap-2",
-                lead ? "h-full flex-[1.35]" : "h-[88%] flex-1",
+                lead
+                  ? "h-full max-w-[300px] flex-[1.35]"
+                  : "h-[88%] max-w-[220px] flex-1",
               )}
               key={look.hero}>
               <div
@@ -52,14 +54,12 @@ export const PageLook = ({ story }: { story: RitualStory }) => {
                   <div
                     className='ritual-look-unveil h-full w-full'
                     style={opening}>
+                    {/* GameBanana covers are landscape collages; the hero's card frames every mirror. */}
                     <WardrobeLookImage
-                      className={cn(
-                        "h-full w-full object-cover",
-                        worn ? "object-center" : "object-top",
-                      )}
+                      className='h-full w-full'
                       defaultArt='card'
                       hero={look.hero}
-                      mod={worn}
+                      mod={null}
                     />
                   </div>
                   <span
@@ -96,7 +96,7 @@ export const PageLook = ({ story }: { story: RitualStory }) => {
                 </span>
                 <span
                   className={cn(
-                    "mt-1 max-w-full truncate text-[11px]",
+                    "mt-1 line-clamp-2 min-h-[2lh] max-w-full text-[11px] leading-tight",
                     worn ? "text-primary" : "text-[oklch(0.85_0.03_85/0.55)]",
                   )}>
                   {worn?.name ?? t("ritual.look.base")}

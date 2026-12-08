@@ -6,6 +6,9 @@ import { createViewerRecorder } from "@/components/foundry/viewer-capture";
 export const PAGE_WIDTH = 960;
 export const PAGE_HEIGHT = 540;
 const EXPORT_RATIO = 2;
+// html-to-image otherwise swaps a failed image for nothing, for the whole session.
+const TRANSPARENT_PIXEL =
+  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
 const VIDEO_PAGE_MS = 3200;
 const VIDEO_FADE_MS = 450;
@@ -21,6 +24,7 @@ export const renderPage = (node: HTMLElement): Promise<HTMLCanvasElement> =>
   toCanvas(node, {
     pixelRatio: EXPORT_RATIO,
     cacheBust: true,
+    imagePlaceholder: TRANSPARENT_PIXEL,
     width: PAGE_WIDTH,
     height: PAGE_HEIGHT,
   });

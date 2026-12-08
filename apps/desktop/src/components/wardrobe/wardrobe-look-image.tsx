@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NSFWBlur } from "@/components/mod-browsing/nsfw-blur";
 import { useHeroArt } from "@/hooks/use-hero-art";
@@ -26,12 +27,20 @@ export const WardrobeLookImage = ({
   const { t } = useTranslation();
   const { portrait, backdrop } = useHeroArt(hero);
   const { shouldBlur, handleNSFWToggle, nsfwSettings } = useNSFWBlur(mod);
+  const [failed, setFailed] = useState<string[]>([]);
   const card = heroCardImage(hero) ?? portrait;
-  const image = mod
+  const preferred = mod
     ? getModCoverImage(mod)
     : defaultArt === "card"
       ? card
       : (backdrop ?? card);
+  // A dead link falls back to the hero's own art instead of a broken image.
+  const image =
+    preferred &&
+    [preferred, card, portrait].find(
+      (source) => source && !failed.includes(source),
+    );
+  const showsMod = !!mod && image === preferred;
 
   if (!image) {
     return (
@@ -55,9 +64,10 @@ export const WardrobeLookImage = ({
         alt=''
         className={cn(
           "h-full w-full object-cover",
-          !mod && defaultArt === "card" && "object-top",
+          !showsMod && defaultArt === "card" && "object-top",
         )}
         decoding='async'
+        onError={() => setFailed((sources) => [...sources, image])}
         src={image}
       />
     </NSFWBlur>

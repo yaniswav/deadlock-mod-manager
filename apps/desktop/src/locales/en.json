@@ -1299,6 +1299,7 @@
       "skinsOn_one": "skins across {{count}} hero",
       "skinsOn_other": "skins across {{count}} heroes",
       "line": "{{hero}} has the deepest wardrobe.",
+      "lineSingle": "{{hero}} wears every skin you own.",
       "more_one": "+{{count}} more",
       "more_other": "+{{count}} more"
     },
