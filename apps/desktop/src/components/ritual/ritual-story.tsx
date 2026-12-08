@@ -22,13 +22,13 @@ import {
   PAGE_SIZE,
   type RitualFormat,
   renderPage,
-  videoExtension,
 } from "@/lib/ritual/story-export";
 import { createFilmClock, type FilmClock } from "@/lib/ritual/ritual-clock";
 import {
   createFramePicturer,
+  type FilmReel,
   filmPage,
-  recordFilm,
+  prepareFilm,
 } from "@/lib/ritual/story-film";
 import { cn } from "@/lib/utils";
 import {
@@ -206,8 +206,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
     meta: { skipGlobalErrorHandler: true },
   });
   /** Plays each page off screen on a stepped clock and films its entrance, frame by frame. */
-  const film = async (signal: AbortSignal) => {
-    const reels: Blob[][] = [];
+  const film = async (reel: FilmReel, signal: AbortSignal) => {
     const picture = createFramePicturer();
     try {
       for (const at of pages.keys()) {
@@ -215,42 +214,42 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
         flushSync(() => setFilming({ index: at, clock }));
         const node = filmNode.current;
         if (!node) continue;
-        reels.push(
-          await filmPage({
-            picture,
-            node,
-            clock,
-            format,
-            signal,
-            settle: async () => {
-              await settleMounted();
-              await imagesLoaded(node);
-            },
-            onFrame: (time, until) =>
-              setFilmed((at + Math.min(1, time / until)) / pages.length),
-          }),
-        );
+        await filmPage({
+          picture,
+          reel,
+          node,
+          clock,
+          format,
+          signal,
+          settle: async () => {
+            await settleMounted();
+            await imagesLoaded(node);
+          },
+          onFrame: (time, until) =>
+            setFilmed((at + Math.min(1, time / until)) / pages.length),
+        });
       }
-      return reels;
     } finally {
       setFilming(null);
     }
   };
   const saveVideo = useMutation({
     mutationFn: async () => {
-      const extension = videoExtension();
+      const { extension, createReel } = await prepareFilm(format);
       if (!extension) throw new RuntimeError("Video recording is unsupported");
       // Asked first: filming takes minutes, and nothing should be lost to a dialog at the end.
       const path = await pickSavePath("the-ritual", extension);
       if (!path) return false;
       const controller = new AbortController();
       stopFilm.current = controller;
+      const reel = createReel();
       try {
-        const reels = await film(controller.signal);
+        await film(reel, controller.signal);
         setFilmed(null);
-        await writeBlob(path, await recordFilm(reels, controller.signal));
+        await writeBlob(path, await reel.finish(controller.signal));
         return true;
       } finally {
+        reel.close();
         stopFilm.current = null;
         setFilmed(null);
       }

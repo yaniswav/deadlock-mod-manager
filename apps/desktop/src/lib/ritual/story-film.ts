@@ -2,6 +2,7 @@ import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { invoke } from "@tauri-apps/api/core";
 import { flushSync } from "react-dom";
 import { createViewerRecorder } from "@/components/foundry/viewer-capture";
+import { canEncodeFilm, createFilmEncoder } from "./film-encoder";
 import type { FilmClock } from "./ritual-clock";
 import {
   EXPORT_RATIO,
@@ -9,6 +10,7 @@ import {
   type RitualFormat,
   renderPage,
   VIDEO_TYPES,
+  videoExtension,
 } from "./story-export";
 
 const FILM_FPS = 24;
@@ -110,17 +112,18 @@ export const filmPage = async ({
   settle,
   onFrame,
   picture,
+  reel,
 }: {
   picture: ReturnType<typeof createFramePicturer>;
+  reel: FilmReel;
   node: HTMLElement;
   clock: FilmClock;
   format: RitualFormat;
   signal: AbortSignal;
   settle: () => Promise<void>;
   onFrame: (time: number, until: number) => void;
-}): Promise<Blob[]> => {
+}) => {
   const born = new Map<Animation, number>();
-  const frames: Blob[] = [];
   seekAnimations(node, born, 0);
   await settle();
   for (let time = 0; ; time += FRAME_MS) {
@@ -133,9 +136,9 @@ export const filmPage = async ({
       Math.max(MIN_ENTRANCE_MS, ends, clock.pending() ? time + FRAME_MS : 0),
     );
     const frame = await picture(node, format, time === 0);
-    if (frame) frames.push(frame);
+    if (frame) await reel.keep(frame);
     onFrame(time, until);
-    if (time >= until) return frames;
+    if (time >= until) return reel.endPage();
   }
 };
 
@@ -164,7 +167,7 @@ const filmShots = (pages: Blob[][]) => {
  * Plays the filmed pages back on a canvas at their own pace and records it.
  * Recording runs in real time, so it takes as long as the video.
  */
-export const recordFilm = async (
+const recordFilm = async (
   pages: Blob[][],
   signal: AbortSignal,
 ): Promise<Blob> => {
@@ -250,4 +253,82 @@ export const recordFilm = async (
     recorder.dispose();
     release(new Set());
   }
+};
+
+const HOLD_FRAMES = Math.round(HOLD_MS / FRAME_MS);
+const FADE_FRAMES = Math.round(FADE_MS / FRAME_MS);
+
+/** Where filmed frames go, page by page, until the video is finished. */
+export type FilmReel = {
+  keep: (frame: Blob) => Promise<void>;
+  /** The page's entrance is over: hold its last frame, and fade into the next page's first. */
+  endPage: () => Promise<void>;
+  finish: (signal: AbortSignal) => Promise<Blob>;
+  close: () => void;
+};
+
+/** Encodes frames as they are filmed, straight into an MP4. */
+const encodedReel = (format: RitualFormat): FilmReel => {
+  const encoder = createFilmEncoder(format, FILM_FPS);
+  let last: ImageBitmap | null = null;
+  let fading = false;
+  // Encoding runs behind filming; at most one frame waits, so memory stays flat.
+  let encoding = Promise.resolve();
+  const queue = async (work: () => Promise<void>) => {
+    await encoding;
+    encoding = work();
+  };
+  return {
+    keep: (frame) =>
+      queue(async () => {
+        const image = await createImageBitmap(frame);
+        if (fading && last) {
+          for (let step = 1; step <= FADE_FRAMES; step++)
+            await encoder.frame(last, 1, image, step / (FADE_FRAMES + 1));
+          fading = false;
+        }
+        last?.close();
+        last = image;
+        await encoder.frame(image);
+      }),
+    endPage: () =>
+      queue(async () => {
+        if (last) await encoder.frame(last, HOLD_FRAMES);
+        fading = true;
+      }),
+    finish: async () => {
+      await encoding;
+      return encoder.finish();
+    },
+    close: () => {
+      last?.close();
+      encoder.close();
+    },
+  };
+};
+
+/** Keeps every frame, then records the video in real time, where the webview can't encode. */
+const recordedReel = (): FilmReel => {
+  const pages: Blob[][] = [];
+  let page: Blob[] = [];
+  return {
+    keep: async (frame) => {
+      page.push(frame);
+    },
+    endPage: async () => {
+      pages.push(page);
+      page = [];
+    },
+    finish: (signal) => recordFilm(pages, signal),
+    close: () => {},
+  };
+};
+
+/** The file extension the film will have, and where its frames should go. */
+export const prepareFilm = async (format: RitualFormat) => {
+  const encoded = await canEncodeFilm(format, FILM_FPS);
+  return {
+    extension: encoded ? "mp4" : videoExtension(),
+    createReel: () => (encoded ? encodedReel(format) : recordedReel()),
+  };
 };
