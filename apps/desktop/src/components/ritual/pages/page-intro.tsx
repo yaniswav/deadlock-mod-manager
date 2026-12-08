@@ -1,6 +1,14 @@
+import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import type { RitualStory } from "@/lib/ritual/story";
-import { Beat, CountUp, type RitualVars, stagger } from "../ritual-motion";
+import { cn } from "@/lib/utils";
+import {
+  Beat,
+  CountUp,
+  RitualFormatContext,
+  type RitualVars,
+  stagger,
+} from "../ritual-motion";
 
 const CX = 320;
 const CY = 270;
@@ -78,8 +86,15 @@ const PING_STYLE: RitualVars = {
  */
 export const IntroSeal = ({ story }: { story: RitualStory }) => {
   const { t } = useTranslation();
+  const tall = useContext(RitualFormatContext) === "tall";
   return (
-    <div aria-hidden className='absolute inset-0'>
+    <div
+      aria-hidden
+      className={cn(
+        "absolute inset-0",
+        // Centred and smaller in 9:16, so the outer ring stays above the cut.
+        tall && "origin-top -translate-x-10 scale-[0.8]",
+      )}>
       <svg
         className='absolute top-0 left-0'
         height={540}

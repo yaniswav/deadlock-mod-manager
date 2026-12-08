@@ -8,6 +8,7 @@ import {
 } from "@/lib/ritual/match-story";
 import type { RitualStory } from "@/lib/ritual/story";
 import type { MatchHistoryEntry } from "@/lib/stats/api";
+import { cn } from "@/lib/utils";
 import { RitualFormatContext, type RitualVars } from "./ritual-motion";
 
 const useMatchPlayer = (story: RitualStory, match: MatchHistoryEntry) => {
@@ -252,36 +253,46 @@ export const MapArt = ({
   const marks = data ? matchMarks(data.players, data.me) : null;
   const duration = Math.max(1, match.match_duration_s);
   const at = (timeS: number) => `${900 + (timeS / duration) * 2200}ms`;
+  const tall = useContext(RitualFormatContext) === "tall";
   return (
     <div
       aria-hidden
       className='absolute inset-0 [perspective:1000px] [perspective-origin:55%_10%]'>
-      <div className='ritual-tilt absolute top-[30px] left-[70px] size-[480px] [transform:rotateX(55deg)_rotateZ(-30deg)] [transform-style:preserve-3d]'>
-        {/* The minimap's streets are dark on clear: inverted, they read as gold ink on the page. */}
-        <div
-          className='absolute inset-0 bg-cover opacity-90 [filter:invert(1)_sepia(1)_saturate(2)_hue-rotate(-12deg)_brightness(0.22)_contrast(1.6)_drop-shadow(0_0_1px_oklch(0.85_0.12_80))_drop-shadow(0_0_22px_oklch(0.7_0.14_60/0.5))]'
-          style={{ backgroundImage: `url(${MINIMAP_URL})` }}
-        />
-        {marks?.deaths.map((death) => (
-          <Beam
-            delay={at(death.timeS)}
-            key={`d${death.timeS}`}
-            left={death.left}
-            tall={60}
-            tone='death'
-            top={death.top}
+      <div
+        className={cn(
+          "absolute size-[480px] [transform-style:preserve-3d]",
+          // Narrower and higher in 9:16, so the pins stand clear of the cut and the key.
+          tall
+            ? "top-0 left-[30px] origin-top scale-[0.8]"
+            : "top-[30px] left-[70px]",
+        )}>
+        <div className='ritual-tilt absolute inset-0 [transform:rotateX(55deg)_rotateZ(-30deg)] [transform-style:preserve-3d]'>
+          {/* The minimap's streets are dark on clear: inverted, they read as gold ink on the page. */}
+          <div
+            className='absolute inset-0 bg-cover opacity-90 [filter:invert(1)_sepia(1)_saturate(2)_hue-rotate(-12deg)_brightness(0.22)_contrast(1.6)_drop-shadow(0_0_1px_oklch(0.85_0.12_80))_drop-shadow(0_0_22px_oklch(0.7_0.14_60/0.5))]'
+            style={{ backgroundImage: `url(${MINIMAP_URL})` }}
           />
-        ))}
-        {marks?.kills.map((kill, index) => (
-          <Beam
-            delay={at(kill.timeS)}
-            key={`k${kill.timeS}:${index}`}
-            left={kill.left}
-            tall={110}
-            tone='kill'
-            top={kill.top}
-          />
-        ))}
+          {marks?.deaths.map((death) => (
+            <Beam
+              delay={at(death.timeS)}
+              key={`d${death.timeS}`}
+              left={death.left}
+              tall={60}
+              tone='death'
+              top={death.top}
+            />
+          ))}
+          {marks?.kills.map((kill, index) => (
+            <Beam
+              delay={at(kill.timeS)}
+              key={`k${kill.timeS}:${index}`}
+              left={kill.left}
+              tall={110}
+              tone='kill'
+              top={kill.top}
+            />
+          ))}
+        </div>
       </div>
       <div className='pointer-events-none absolute inset-0 bg-[radial-gradient(60%_55%_at_60%_50%,transparent_40%,oklch(0.14_0.05_25/0.9))]' />
       <p className='absolute right-10 bottom-8 flex gap-4 font-mono text-[10px] text-[oklch(0.85_0.03_85/0.7)] uppercase tracking-[0.2em]'>

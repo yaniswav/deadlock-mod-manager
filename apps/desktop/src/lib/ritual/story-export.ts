@@ -23,38 +23,45 @@ export const VIDEO_TYPES = [
 ];
 
 /** `fresh` refetches the page's images; a filmed page skips that on every frame after its first. */
+/** The styles an SVG child can take from a class or an animation. */
+const SVG_STYLES = [
+  "fill",
+  "fill-opacity",
+  "stroke",
+  "stroke-opacity",
+  "stroke-width",
+  "stroke-dasharray",
+  "stroke-dashoffset",
+  "opacity",
+  "color",
+  "filter",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "letter-spacing",
+  "transform",
+  "transform-box",
+  "transform-origin",
+  "scale",
+  "rotate",
+  "translate",
+  "visibility",
+  "mix-blend-mode",
+];
+
 /**
- * html-to-image copies an <svg> without its computed styles, so whatever its
- * children are animating would be lost: pin those values inline while it renders.
+ * html-to-image copies an <svg> as is, without the styles its children get
+ * from classes or animations: pin those inline while it renders.
  */
-const pinSvgAnimations = (node: HTMLElement) => {
+const pinSvgStyles = (node: HTMLElement) => {
   const pinned: { element: SVGElement; style: string }[] = [];
   for (const element of node.querySelectorAll<SVGElement>("svg *")) {
-    const animations = element.getAnimations();
-    if (animations.length === 0) continue;
+    if (!element.hasAttribute("class") && element.getAnimations().length === 0)
+      continue;
     const computed = getComputedStyle(element);
     pinned.push({ element, style: element.getAttribute("style") ?? "" });
-    for (const animation of animations) {
-      if (!(animation.effect instanceof KeyframeEffect)) continue;
-      for (const keyframe of animation.effect.getKeyframes())
-        for (const property of Object.keys(keyframe)) {
-          if (
-            ["offset", "easing", "composite", "computedOffset"].includes(
-              property,
-            )
-          )
-            continue;
-          const name = property.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
-          // A transform only means something with the box and origin it turns around.
-          const names = ["transform", "scale", "rotate", "translate"].includes(
-            name,
-          )
-            ? [name, "transform-box", "transform-origin"]
-            : [name];
-          for (const pin of names)
-            element.style.setProperty(pin, computed.getPropertyValue(pin));
-        }
-    }
+    for (const name of SVG_STYLES)
+      element.style.setProperty(name, computed.getPropertyValue(name));
   }
   return () => {
     for (const { element, style } of pinned)
@@ -67,7 +74,7 @@ export const renderPage = async (
   format: RitualFormat,
   fresh = true,
 ): Promise<HTMLCanvasElement> => {
-  const unpin = pinSvgAnimations(node);
+  const unpin = pinSvgStyles(node);
   try {
     return await toCanvas(node, {
       pixelRatio: EXPORT_RATIO,
