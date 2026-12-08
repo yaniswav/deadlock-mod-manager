@@ -23,17 +23,62 @@ export const VIDEO_TYPES = [
 ];
 
 /** `fresh` refetches the page's images; a filmed page skips that on every frame after its first. */
-export const renderPage = (
+/**
+ * html-to-image copies an <svg> without its computed styles, so whatever its
+ * children are animating would be lost: pin those values inline while it renders.
+ */
+const pinSvgAnimations = (node: HTMLElement) => {
+  const pinned: { element: SVGElement; style: string }[] = [];
+  for (const element of node.querySelectorAll<SVGElement>("svg *")) {
+    const animations = element.getAnimations();
+    if (animations.length === 0) continue;
+    const computed = getComputedStyle(element);
+    pinned.push({ element, style: element.getAttribute("style") ?? "" });
+    for (const animation of animations) {
+      if (!(animation.effect instanceof KeyframeEffect)) continue;
+      for (const keyframe of animation.effect.getKeyframes())
+        for (const property of Object.keys(keyframe)) {
+          if (
+            ["offset", "easing", "composite", "computedOffset"].includes(
+              property,
+            )
+          )
+            continue;
+          const name = property.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+          // A transform only means something with the box and origin it turns around.
+          const names = ["transform", "scale", "rotate", "translate"].includes(
+            name,
+          )
+            ? [name, "transform-box", "transform-origin"]
+            : [name];
+          for (const pin of names)
+            element.style.setProperty(pin, computed.getPropertyValue(pin));
+        }
+    }
+  }
+  return () => {
+    for (const { element, style } of pinned)
+      element.setAttribute("style", style);
+  };
+};
+
+export const renderPage = async (
   node: HTMLElement,
   format: RitualFormat,
   fresh = true,
-): Promise<HTMLCanvasElement> =>
-  toCanvas(node, {
-    pixelRatio: EXPORT_RATIO,
-    cacheBust: fresh,
-    imagePlaceholder: TRANSPARENT_PIXEL,
-    ...PAGE_SIZE[format],
-  });
+): Promise<HTMLCanvasElement> => {
+  const unpin = pinSvgAnimations(node);
+  try {
+    return await toCanvas(node, {
+      pixelRatio: EXPORT_RATIO,
+      cacheBust: fresh,
+      imagePlaceholder: TRANSPARENT_PIXEL,
+      ...PAGE_SIZE[format],
+    });
+  } finally {
+    unpin();
+  }
+};
 
 export const canvasToPng = (canvas: HTMLCanvasElement): Promise<Blob | null> =>
   new Promise((resolve) => canvas.toBlob(resolve, "image/png"));

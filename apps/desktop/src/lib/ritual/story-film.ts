@@ -1,12 +1,9 @@
 import { RuntimeError } from "@deadlock-mods/common/client-errors";
-import { invoke } from "@tauri-apps/api/core";
 import { flushSync } from "react-dom";
 import { createViewerRecorder } from "@/components/foundry/viewer-capture";
 import { createFilmEncoder, filmEncoderConfig } from "./film-encoder";
 import type { FilmClock } from "./ritual-clock";
 import {
-  EXPORT_RATIO,
-  PAGE_SIZE,
   type RitualFormat,
   renderPage,
   VIDEO_TYPES,
@@ -35,82 +32,6 @@ const toJpeg = (canvas: HTMLCanvasElement) =>
   new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/jpeg", FRAME_QUALITY),
   );
-
-/** Past this, a native capture is taken as stuck: a minimised window draws no frames. */
-const NATIVE_CAPTURE_TIMEOUT_MS = 3000;
-
-/**
- * The page as the webview's compositor draws it, several times faster than
- * html-to-image; null where the app has no native capture or it stalls.
- */
-const captureNatively = async (node: HTMLElement, format: RitualFormat) => {
-  const { x, y } = node.getBoundingClientRect();
-  const { width, height } = PAGE_SIZE[format];
-  // Only what the window shows, at the film's scale, is captured without the webview resizing itself.
-  if (
-    Math.abs(window.devicePixelRatio - EXPORT_RATIO) > 0.01 ||
-    x < 0 ||
-    y < 0 ||
-    x + width > window.innerWidth ||
-    y + height > window.innerHeight
-  )
-    return null;
-  const capture = invoke<ArrayBuffer>("capture_page_region", {
-    x,
-    y,
-    width,
-    height,
-    quality: Math.round(FRAME_QUALITY * 100),
-  });
-  const stalled = new Promise<null>((resolve) =>
-    window.setTimeout(() => resolve(null), NATIVE_CAPTURE_TIMEOUT_MS),
-  );
-  const bytes = await Promise.race([capture, stalled]).catch(() => null);
-  return bytes && new Blob([bytes], { type: "image/jpeg" });
-};
-
-/** Room around the page in the film's layout, for the overlay's controls. */
-const FILM_MARGIN = 64;
-
-const endNativeFilm = () => invoke("end_page_film").catch(() => {});
-
-/**
- * Lays the window out at the export's scale and tall enough for the page, once
- * for the whole film. Returns how to undo it, or null without native capture.
- */
-export const beginNativeFilm = async (format: RitualFormat) => {
-  // A film cut short by a reload may have left its layout behind.
-  await endNativeFilm();
-  const started = await invoke("begin_page_film", {
-    width: Math.max(window.innerWidth, PAGE_SIZE[format].width + FILM_MARGIN),
-    height: Math.max(
-      window.innerHeight,
-      PAGE_SIZE[format].height + FILM_MARGIN,
-    ),
-    scale: EXPORT_RATIO,
-  })
-    .then(() => true)
-    .catch(() => false);
-  return started ? endNativeFilm : null;
-};
-
-/** Pictures each frame natively while that works, and with html-to-image from the first time it doesn't. */
-export const createFramePicturer = (nativeFilm: boolean) => {
-  let native = nativeFilm;
-  const picture = async (
-    node: HTMLElement,
-    format: RitualFormat,
-    first: boolean,
-  ) => {
-    if (native) {
-      const frame = await captureNatively(node, format);
-      if (frame) return frame;
-      native = false;
-    }
-    return toJpeg(await renderPage(node, format, first));
-  };
-  return Object.assign(picture, { isNative: () => native });
-};
 
 /**
  * Moves every animation on the page to `time`, each counted from the frame it
@@ -152,10 +73,8 @@ export const filmPage = async ({
   signal,
   settle,
   onFrame,
-  picture,
   reel,
 }: {
-  picture: ReturnType<typeof createFramePicturer>;
   reel: FilmReel;
   node: HTMLElement;
   clock: FilmClock;
@@ -180,11 +99,11 @@ export const filmPage = async ({
       Math.max(MIN_ENTRANCE_MS, ends, clock.pending() ? time + FRAME_MS : 0),
     );
     if (time >= until) holdEnd = Math.min(holdEnd, time + HOLD_MS);
-    // html-to-image is too slow to film the hold: there it repeats the entrance's last frame.
+    // Rendering is too slow to film the hold too: it repeats the entrance's last frame.
     const frame: Blob | null =
-      holdEnd < Number.POSITIVE_INFINITY && last && !picture.isNative()
+      holdEnd < Number.POSITIVE_INFINITY && last
         ? last
-        : await picture(node, format, time === 0);
+        : await toJpeg(await renderPage(node, format, time === 0));
     if (frame) {
       last = frame;
       await reel.keep(frame);

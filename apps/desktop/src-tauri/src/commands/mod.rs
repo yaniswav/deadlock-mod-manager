@@ -16,8 +16,6 @@ pub mod downloads;
 pub mod e2e;
 #[cfg(feature = "plugins")]
 pub mod external_plugins;
-#[cfg(all(windows, feature = "plugins", not(feature = "cef")))]
-pub mod page_capture;
 pub mod folders;
 pub mod fonts;
 pub mod forge;

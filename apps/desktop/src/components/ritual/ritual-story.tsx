@@ -24,13 +24,7 @@ import {
   renderPage,
 } from "@/lib/ritual/story-export";
 import { createFilmClock, type FilmClock } from "@/lib/ritual/ritual-clock";
-import {
-  beginNativeFilm,
-  createFramePicturer,
-  type FilmReel,
-  filmPage,
-  prepareFilm,
-} from "@/lib/ritual/story-film";
+import { type FilmReel, filmPage, prepareFilm } from "@/lib/ritual/story-film";
 import { cn } from "@/lib/utils";
 import {
   RitualClockContext,
@@ -208,8 +202,6 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   });
   /** Plays each page off screen on a stepped clock and films its entrance, frame by frame. */
   const film = async (reel: FilmReel, signal: AbortSignal) => {
-    const endNativeFilm = await beginNativeFilm(format);
-    const picture = createFramePicturer(endNativeFilm !== null);
     try {
       for (const at of pages.keys()) {
         const clock = createFilmClock();
@@ -217,7 +209,6 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
         const node = filmNode.current;
         if (!node) continue;
         await filmPage({
-          picture,
           reel,
           node,
           clock,
@@ -232,7 +223,6 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
       }
     } finally {
       setFilming(null);
-      await endNativeFilm?.();
     }
   };
   const saveVideo = useMutation({
@@ -384,7 +374,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
 
       {filming &&
         createPortal(
-          // The page is filmed in plain sight: capturing it off screen makes the webview resize the whole window each frame.
+          // The page being filmed, shown while it is.
           <div className='fixed inset-0 z-[1000] flex items-center justify-center bg-[oklch(0.1_0.01_60/0.92)]'>
             <RitualFormatContext.Provider value={format}>
               <RitualClockContext.Provider value={filming.clock}>
