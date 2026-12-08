@@ -55,7 +55,10 @@ export const HeroPortrait = ({
   );
 };
 
-/** Whether the hero can be shown in 3D on this page: not in exports, not blurred NSFW. */
+/**
+ * Whether the hero can be shown in 3D on this page: not in exports, not on a
+ * phone page (its card portrait reads better there), not blurred NSFW.
+ */
 export const useHeroModel = (
   story: RitualStory,
   hero: DeadlockHero,
@@ -64,6 +67,7 @@ export const useHeroModel = (
   const frozen = useContext(RitualStatic);
   // A filmed page is pictured frame by frame, which a live 3D model can't follow.
   const { filming } = useContext(RitualClockContext);
+  const tall = useContext(RitualFormatContext) === "tall";
   const enabled3d = usePersistedStore((state) => state.foundry3dPreviewEnabled);
   const worn =
     story.arsenal.looks.find((look) => look.hero === hero.name)?.worn ?? null;
@@ -74,6 +78,7 @@ export const useHeroModel = (
       active &&
       !frozen &&
       !filming &&
+      !tall &&
       enabled3d &&
       !(shouldBlur && !nsfwSettings.disableBlur),
   };
