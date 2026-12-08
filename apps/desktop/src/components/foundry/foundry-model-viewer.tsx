@@ -167,6 +167,8 @@ const CLICK_SLOP_PX = 4;
 /** How often a still pointer is re-picked while the model or camera moves.
  *  Each pick is a synchronous pixel read, so not every frame. */
 const REPICK_INTERVAL_MS = 100;
+/** How far a stage raises its hero, so the ground under its feet stays in frame. */
+const STAGE_LIFT = 0.05;
 
 const isTintable = (material: THREE.Material): material is PaintableMaterial =>
   material instanceof THREE.MeshBasicMaterial ||
@@ -624,6 +626,7 @@ export const FoundryModelViewer = ({
       controls,
       renderer.domElement,
       () => modelRef.current,
+      { lift: transparentRef.current ? STAGE_LIFT : 0 },
     );
     fitRef.current = cameraControls.fit;
     renderer.domElement.setAttribute(

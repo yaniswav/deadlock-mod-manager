@@ -34,7 +34,7 @@ const BURST = Array.from({ length: 18 }, (_, orb) => {
 
 /** Where the hero stands: right of the text when wide, above it when tall. */
 const GROUND = {
-  wide: { spot: "bottom-[6%] left-[68%]", impact: "bottom-[8%] left-[68%]" },
+  wide: { spot: "bottom-[1%] left-[68%]", impact: "bottom-[3%] left-[68%]" },
   tall: {
     spot: "bottom-[36%] left-1/2",
     impact: "bottom-[38%] left-1/2",
@@ -128,9 +128,7 @@ export const HeroArrival = ({
         <div
           className={cn(
             "pointer-events-none absolute",
-            tall
-              ? "inset-x-0 top-[2%] h-[60%]"
-              : "top-[-8%] right-0 bottom-[8%] w-[64%]",
+            tall ? "inset-x-0 top-[2%] h-[60%]" : "inset-y-0 right-0 w-[64%]",
             landed ? "ritual-land" : "opacity-0",
           )}>
           <SkinModelPreview
@@ -155,7 +153,7 @@ export const HeroArrival = ({
               "ritual-hit pointer-events-none opacity-0 absolute inset-0",
               tall
                 ? "bg-[radial-gradient(70%_40%_at_50%_62%,oklch(0.98_0.02_85),transparent_70%)]"
-                : "bg-[radial-gradient(55%_60%_at_68%_80%,oklch(0.98_0.02_85),transparent_70%)]",
+                : "bg-[radial-gradient(55%_60%_at_68%_90%,oklch(0.98_0.02_85),transparent_70%)]",
             )}
             style={IMPACT_STYLE}
           />
