@@ -32,7 +32,8 @@ const Ritual = () => {
   const localMods = usePersistedStore((state) => state.localMods);
   const hideNSFW = usePersistedStore((state) => state.nsfwSettings.hideNSFW);
   const hiddenHeroMods = usePersistedStore((state) => state.hiddenHeroMods);
-  const rankAssets = useRankAssets().data?.data ?? NO_RANKS;
+  const ranks = useRankAssets();
+  const rankAssets = ranks.data?.data ?? NO_RANKS;
   const year = recapYear(new Date());
   const ritual = useMemo(
     () => ritualMatches(stats.allMatches, yearSpan(year)),
@@ -89,7 +90,13 @@ const Ritual = () => {
     i18n.language,
   ]);
 
-  if (stats.matchesPending || heroesPending) {
+  // Shown once everything it tells has landed, so the story doesn't start over with late data.
+  if (
+    stats.matchesPending ||
+    stats.localMatchesLoading ||
+    heroesPending ||
+    ranks.isLoading
+  ) {
     return (
       <div className='flex flex-1 items-center justify-center gap-2 text-muted-foreground'>
         <Loader2 className='h-4 w-4 animate-spin' />

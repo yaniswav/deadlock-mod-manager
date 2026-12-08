@@ -686,6 +686,8 @@ export const usePlayerStats = (
     profile: profile.data?.data ?? null,
     isPending: enabled && sources.some((query) => query.isPending),
     matchesPending: enabled && matchHistory.isPending,
+    /** Today's matches from the game, still on their way. */
+    localMatchesLoading: local.isLoading,
     isError: matchHistory.isError,
     refetchMatches: matchHistory.refetch,
     error: matchHistory.error,
