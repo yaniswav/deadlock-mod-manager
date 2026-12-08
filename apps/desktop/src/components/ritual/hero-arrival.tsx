@@ -128,7 +128,9 @@ export const HeroArrival = ({
         <div
           className={cn(
             "pointer-events-none absolute",
-            tall ? "inset-x-0 top-[4%] h-[62%]" : "inset-y-0 right-0 w-[64%]",
+            tall
+              ? "inset-x-0 top-[2%] h-[60%]"
+              : "top-[-8%] right-0 bottom-[8%] w-[64%]",
             landed ? "ritual-land" : "opacity-0",
           )}>
           <SkinModelPreview
