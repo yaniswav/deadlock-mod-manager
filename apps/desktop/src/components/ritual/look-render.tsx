@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { useContext } from "react";
+import { type Query, useIsFetching, useQuery } from "@tanstack/react-query";
+import { useContext, useEffect, useState } from "react";
 import { useActiveProfileFolder } from "@/hooks/use-mod-health";
 import { skinRenderOptions } from "@/lib/mod-thumbnails";
 import type { HeroLook } from "@/lib/ritual/ritual";
@@ -13,13 +13,18 @@ import { cn } from "@/lib/utils";
 import type { LocalMod } from "@/types/mods";
 import { RitualStatic } from "./ritual-motion";
 
+const isHeroDecode = ({ queryKey: [scope] }: Query) =>
+  scope === "skin-model-preview" || scope === "mod-preview-info";
+
 const useLookRender = (look: HeroLook<LocalMod>) => {
   const enabled3d = usePersistedStore((state) => state.foundry3dPreviewEnabled);
   const profileFolder = useActiveProfileFolder();
+  // The backend decodes one model at a time; the 3D heroes' pages wait on theirs.
+  const heroDecoding = useIsFetching({ predicate: isHeroDecode }) > 0;
   const skin = lookRenderSkin(look, enabled3d);
   return useQuery({
     ...skinRenderOptions(skin ?? { remoteId: "" }, profileFolder),
-    enabled: skin !== null,
+    enabled: skin !== null && !heroDecoding,
   });
 };
 
@@ -29,13 +34,14 @@ const useLookRender = (look: HeroLook<LocalMod>) => {
  */
 export const LookRender = ({ look }: { look: HeroLook<LocalMod> }) => {
   const frozen = useContext(RitualStatic);
-  const { data } = useLookRender(look);
+  const { data, isFetchedAfterMount } = useLookRender(look);
   if (!data) return null;
   return (
     <div
       className={cn(
         "absolute inset-0 flex items-end justify-center bg-[radial-gradient(ellipse_at_50%_75%,oklch(0.32_0.05_250),oklch(0.13_0.03_250))] pt-[18%]",
         !frozen &&
+          isFetchedAfterMount &&
           "motion-safe:fade-in motion-safe:animate-in motion-safe:duration-700",
       )}>
       <img
@@ -56,7 +62,12 @@ const LookRenderWarmup = ({ look }: { look: HeroLook<LocalMod> }) => {
  * Renders the dressing room's skins from the moment the story opens, one at a
  * time, and keeps them for its whole length and for exports.
  */
-export const LookRenderWarmups = ({ story }: { story: RitualStory }) =>
-  shownLooks(story).map((look) => (
+export const LookRenderWarmups = ({ story }: { story: RitualStory }) => {
+  // Mounts after the hero warmups beside it, so the decode gate already sees their fetches.
+  const [started, setStarted] = useState(false);
+  useEffect(() => setStarted(true), []);
+  if (!started) return null;
+  return shownLooks(story).map((look) => (
     <LookRenderWarmup key={look.hero} look={look} />
   ));
+};
