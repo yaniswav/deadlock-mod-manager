@@ -6,7 +6,11 @@ import { SkinModelWarmup } from "@/components/wardrobe/skin-look-preview";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { LookRenderWarmups } from "./look-render";
-import { RitualClockContext, RitualStatic } from "./ritual-motion";
+import {
+  RitualClockContext,
+  RitualFormatContext,
+  RitualStatic,
+} from "./ritual-motion";
 
 /** The model only turns on its own, so clicks reach the story and turn the page. */
 export const ModelLayer = ({
@@ -33,6 +37,7 @@ export const HeroPortrait = ({
   hero: DeadlockHero;
   className?: string;
 }) => {
+  const tall = useContext(RitualFormatContext) === "tall";
   const portrait = heroPortrait(hero);
   if (!portrait) return null;
   return (
@@ -40,6 +45,9 @@ export const HeroPortrait = ({
       alt=''
       className={cn(
         "absolute right-[10%] bottom-0 h-[380px] w-[280px] object-contain object-bottom",
+        // Above the cut on a phone page: centred, fading out instead of ending on the card's edge.
+        tall &&
+          "right-auto left-[calc(50%-140px)] [mask-image:linear-gradient(to_bottom,black_65%,transparent)]",
         className,
       )}
       src={portrait}

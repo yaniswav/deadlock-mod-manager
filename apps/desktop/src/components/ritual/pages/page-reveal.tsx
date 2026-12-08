@@ -8,6 +8,7 @@ import { HeroPortrait, ModelLayer, useHeroModel } from "../hero-stage";
 import {
   Beat,
   RitualClockContext,
+  RitualFormatContext,
   RitualStatic,
   type RitualVars,
 } from "../ritual-motion";
@@ -100,6 +101,7 @@ const RevealScene = ({
   setModelReady: (ready: boolean) => void;
 }) => {
   const frozen = useContext(RitualStatic);
+  const tall = useContext(RitualFormatContext) === "tall";
   const { worn, show3d } = useHeroModel(story, hero, active);
   const showModel = revealed && modelReady;
   return (
@@ -123,8 +125,8 @@ const RevealScene = ({
       })}
       <HeroPortrait
         className={cn(
-          "transition-[filter,opacity] duration-700",
-          revealed ? "brightness-100" : "brightness-0",
+          "origin-bottom transition-[filter,opacity,transform] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]",
+          revealed ? "brightness-100 scale-100" : "brightness-0 scale-[0.94]",
           showModel && "opacity-0",
         )}
         hero={hero}
@@ -139,7 +141,11 @@ const RevealScene = ({
           />
         </ModelLayer>
       )}
-      <div className='pointer-events-none absolute top-1/2 left-[58%]'>
+      <div
+        className={cn(
+          "pointer-events-none absolute top-1/2",
+          tall ? "left-1/2" : "left-[58%]",
+        )}>
         {GATHERING.map((orb) => {
           const style: RitualVars = {
             "--from-x": `${orb.x}px`,
@@ -156,7 +162,14 @@ const RevealScene = ({
         })}
       </div>
       {revealed && !frozen && (
-        <div className='ritual-flash pointer-events-none absolute inset-0 bg-[radial-gradient(50%_50%_at_58%_50%,oklch(0.95_0.06_85/0.9),transparent_70%)]' />
+        <div
+          className={cn(
+            "ritual-flash pointer-events-none absolute inset-0",
+            tall
+              ? "bg-[radial-gradient(60%_45%_at_50%_50%,oklch(0.95_0.06_85/0.9),transparent_70%)]"
+              : "bg-[radial-gradient(50%_50%_at_58%_50%,oklch(0.95_0.06_85/0.9),transparent_70%)]",
+          )}
+        />
       )}
     </div>
   );

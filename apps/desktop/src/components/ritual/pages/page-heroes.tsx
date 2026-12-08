@@ -1,10 +1,17 @@
+import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { HeroIcon } from "@/components/heroes/hero-icon";
 import type { RitualStory } from "@/lib/ritual/story";
 import { formatCompact } from "@/lib/stats/format";
 import { cn } from "@/lib/utils";
 import { RitualHeading } from "../ritual-figure";
-import { Beat, CountUp, type RitualVars, stagger } from "../ritual-motion";
+import {
+  Beat,
+  CountUp,
+  RitualFormatContext,
+  type RitualVars,
+  stagger,
+} from "../ritual-motion";
 
 const SHOWN = 5;
 
@@ -20,7 +27,8 @@ const riseDuration = (rank: number) => (rank === 0 ? LEAD_RISE : RISE);
 const settleAt = (rank: number) => riseDelay(rank) + riseDuration(rank);
 
 const GROUND = 72;
-const TALLEST = 330;
+/** The lead pillar's height; the phone shape's art is shorter, so its pillars are too. */
+const TALLEST = { wide: 330, tall: 250 };
 /** Pillar centers by rank: the lead in the middle, the rest flanking it outward. */
 const CENTERS = [322, 246, 398, 170, 474];
 
@@ -68,6 +76,7 @@ export const PageHeroes = ({ story }: { story: RitualStory }) => {
 export const HeroesArt = ({ story }: { story: RitualStory }) => {
   const heroes = story.ritual.heroes.slice(0, SHOWN);
   const top = heroes[0]?.souls || 1;
+  const tallest = TALLEST[useContext(RitualFormatContext)];
   return (
     <div aria-hidden className='absolute inset-0'>
       <div
@@ -79,7 +88,7 @@ export const HeroesArt = ({ story }: { story: RitualStory }) => {
         style={flareStyle}
       />
       {heroes.map((entry, rank) => {
-        const height = Math.max(24, (TALLEST * entry.souls) / top);
+        const height = Math.max(24, (tallest * entry.souls) / top);
         const lead = rank === 0;
         const width = lead ? 64 : 46;
         const pillarStyle: RitualVars = {
