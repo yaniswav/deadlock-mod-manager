@@ -25,7 +25,11 @@ import {
   videoExtension,
 } from "@/lib/ritual/story-export";
 import { createFilmClock, type FilmClock } from "@/lib/ritual/ritual-clock";
-import { filmPage, recordFilm } from "@/lib/ritual/story-film";
+import {
+  createFramePicturer,
+  filmPage,
+  recordFilm,
+} from "@/lib/ritual/story-film";
 import { cn } from "@/lib/utils";
 import {
   RitualClockContext,
@@ -204,6 +208,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   /** Plays each page off screen on a stepped clock and films its entrance, frame by frame. */
   const film = async (signal: AbortSignal) => {
     const reels: Blob[][] = [];
+    const picture = createFramePicturer();
     try {
       for (const at of pages.keys()) {
         const clock = createFilmClock();
@@ -212,6 +217,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
         if (!node) continue;
         reels.push(
           await filmPage({
+            picture,
             node,
             clock,
             format,
@@ -378,9 +384,10 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
       {filming && (
         <RitualFormatContext.Provider value={format}>
           <RitualClockContext.Provider value={filming.clock}>
+            {/* Just past the window's right edge: out of sight, yet still drawn for the native capture. */}
             <div
               aria-hidden
-              className='pointer-events-none fixed top-0 left-[-20000px]'>
+              className='pointer-events-none fixed top-0 left-[100vw]'>
               <div key={filming.index} ref={filmNode}>
                 {pages[filming.index] &&
                   renderStoryPage(pages[filming.index], filming.index, true)}

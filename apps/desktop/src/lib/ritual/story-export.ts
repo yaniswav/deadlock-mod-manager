@@ -8,7 +8,7 @@ export const PAGE_SIZE = {
   wide: { width: 960, height: 540 },
   tall: { width: 540, height: 960 },
 } as const satisfies Record<RitualFormat, { width: number; height: number }>;
-const EXPORT_RATIO = 2;
+export const EXPORT_RATIO = 2;
 // html-to-image otherwise swaps a failed image for nothing, for the whole session.
 const TRANSPARENT_PIXEL =
   "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";

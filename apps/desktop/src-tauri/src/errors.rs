@@ -104,6 +104,8 @@ pub enum Error {
   },
   #[error("Tauri error: {0}")]
   Tauri(#[from] tauri::Error),
+  #[error("Page capture failed: {0}")]
+  PageCapture(String),
   #[error("Failed to create backup: {0}")]
   BackupCreationFailed(String),
   #[error("Failed to restore backup: {0}")]
@@ -233,6 +235,7 @@ impl serde::Serialize for Error {
       Error::PerformanceConfig(_) => "performanceConfig",
       Error::ServerPicker { .. } => "serverPicker",
       Error::Tauri(_) => "tauri",
+      Error::PageCapture(_) => "pageCapture",
       Error::BackupCreationFailed(_) => "backupCreationFailed",
       Error::BackupRestoreFailed(_) => "backupRestoreFailed",
       Error::BackupNotFound => "backupNotFound",

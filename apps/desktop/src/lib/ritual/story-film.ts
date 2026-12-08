@@ -1,8 +1,15 @@
 import { RuntimeError } from "@deadlock-mods/common/client-errors";
+import { invoke } from "@tauri-apps/api/core";
 import { flushSync } from "react-dom";
 import { createViewerRecorder } from "@/components/foundry/viewer-capture";
 import type { FilmClock } from "./ritual-clock";
-import { type RitualFormat, renderPage, VIDEO_TYPES } from "./story-export";
+import {
+  EXPORT_RATIO,
+  PAGE_SIZE,
+  type RitualFormat,
+  renderPage,
+  VIDEO_TYPES,
+} from "./story-export";
 
 const FILM_FPS = 24;
 const FRAME_MS = 1000 / FILM_FPS;
@@ -26,6 +33,42 @@ const toJpeg = (canvas: HTMLCanvasElement) =>
   new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/jpeg", FRAME_QUALITY),
   );
+
+/** Past this, a native capture is taken as stuck: a minimised window draws no frames. */
+const NATIVE_CAPTURE_TIMEOUT_MS = 3000;
+
+/**
+ * The page as the webview's compositor draws it, several times faster than
+ * html-to-image; null where the app has no native capture or it stalls.
+ */
+const captureNatively = async (node: HTMLElement, format: RitualFormat) => {
+  const { x, y } = node.getBoundingClientRect();
+  const capture = invoke<ArrayBuffer>("capture_page_region", {
+    x,
+    y,
+    ...PAGE_SIZE[format],
+    scale: EXPORT_RATIO / window.devicePixelRatio,
+    quality: Math.round(FRAME_QUALITY * 100),
+  });
+  const stalled = new Promise<null>((resolve) =>
+    window.setTimeout(() => resolve(null), NATIVE_CAPTURE_TIMEOUT_MS),
+  );
+  const bytes = await Promise.race([capture, stalled]).catch(() => null);
+  return bytes && new Blob([bytes], { type: "image/jpeg" });
+};
+
+/** Pictures each frame natively while that works, and with html-to-image from the first time it doesn't. */
+export const createFramePicturer = () => {
+  let native = true;
+  return async (node: HTMLElement, format: RitualFormat, first: boolean) => {
+    if (native) {
+      const frame = await captureNatively(node, format);
+      if (frame) return frame;
+      native = false;
+    }
+    return toJpeg(await renderPage(node, format, first));
+  };
+};
 
 /**
  * Moves every animation on the page to `time`, each counted from the frame it
@@ -66,7 +109,9 @@ export const filmPage = async ({
   signal,
   settle,
   onFrame,
+  picture,
 }: {
+  picture: ReturnType<typeof createFramePicturer>;
   node: HTMLElement;
   clock: FilmClock;
   format: RitualFormat;
@@ -87,7 +132,7 @@ export const filmPage = async ({
       MAX_ENTRANCE_MS,
       Math.max(MIN_ENTRANCE_MS, ends, clock.pending() ? time + FRAME_MS : 0),
     );
-    const frame = await toJpeg(await renderPage(node, format, time === 0));
+    const frame = await picture(node, format, time === 0);
     if (frame) frames.push(frame);
     onFrame(time, until);
     if (time >= until) return frames;
