@@ -1,3 +1,4 @@
+import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { useMatchDetails } from "@/hooks/use-player-stats";
 import {
@@ -7,7 +8,7 @@ import {
 } from "@/lib/ritual/match-story";
 import type { RitualStory } from "@/lib/ritual/story";
 import type { MatchHistoryEntry } from "@/lib/stats/api";
-import type { RitualVars } from "./ritual-motion";
+import { RitualFormatContext, type RitualVars } from "./ritual-motion";
 
 const useMatchPlayer = (story: RitualStory, match: MatchHistoryEntry) => {
   const details = useMatchDetails(match.match_id, story.accountId);
@@ -59,6 +60,8 @@ export const RecordArt = ({
   const kills = data ? matchMarks(data.players, data.me).kills : [];
   const hero = story.heroesById.get(match.hero_id);
   const drawnMs = GROOVE_START_MS + stretches.length * 140;
+  // The phone shape leaves no room beside the record for its caption.
+  const tall = useContext(RitualFormatContext) === "tall";
   return (
     <div aria-hidden className='absolute inset-0'>
       <div
@@ -179,9 +182,11 @@ export const RecordArt = ({
           <span className='absolute top-[14px] left-1/2 h-[250px] w-[5px] -translate-x-1/2 origin-top rotate-[24deg] rounded-full bg-[linear-gradient(90deg,oklch(0.75_0.08_85),oklch(0.5_0.06_80))]' />
         </div>
       </div>
-      <p className='absolute right-10 bottom-8 max-w-[300px] text-right font-mono text-[9px] text-[oklch(0.85_0.03_85/0.6)] uppercase tracking-[0.2em]'>
-        {t("ritual.record.caption")}
-      </p>
+      {!tall && (
+        <p className='absolute right-10 bottom-8 max-w-[300px] text-right font-mono text-[9px] text-[oklch(0.85_0.03_85/0.6)] uppercase tracking-[0.2em]'>
+          {t("ritual.record.caption")}
+        </p>
+      )}
     </div>
   );
 };

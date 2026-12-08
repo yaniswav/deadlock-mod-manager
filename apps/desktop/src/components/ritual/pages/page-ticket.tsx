@@ -1,7 +1,14 @@
+import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { heroBackdrop, mainHero, type RitualStory } from "@/lib/ritual/story";
 import { formatCompact } from "@/lib/stats/format";
-import { Beat, type RitualVars, stagger } from "../ritual-motion";
+import { cn } from "@/lib/utils";
+import {
+  Beat,
+  RitualFormatContext,
+  type RitualVars,
+  stagger,
+} from "../ritual-motion";
 
 /** When the ticket has settled; the stub's lines and the stamp hang off it. */
 const SETTLED_MS = 700;
@@ -51,6 +58,7 @@ const StubLine = ({
 export const PageTicket = ({ story }: { story: RitualStory }) => {
   const { t } = useTranslation();
   const { ritual, moments, arsenal, heroesById, period } = story;
+  const tall = useContext(RitualFormatContext) === "tall";
   const main = mainHero(ritual);
   const hero = heroesById.get(main?.heroId ?? -1);
   const backdrop = heroBackdrop(hero);
@@ -65,7 +73,12 @@ export const PageTicket = ({ story }: { story: RitualStory }) => {
     [t("ritual.ticket.mods"), String(arsenal.installed)],
   ];
   return (
-    <div className='flex flex-1 items-center justify-center'>
+    <div
+      className={cn(
+        "flex flex-1 items-center justify-center",
+        // The ticket keeps its shape and shrinks to the phone's width.
+        tall && "scale-[0.6]",
+      )}>
       <div
         className='ritual-ticket relative flex h-[392px] w-[852px]'
         style={TICKET_STYLE}>
