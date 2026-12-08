@@ -8,7 +8,9 @@ const FILM_FPS = 24;
 const FRAME_MS = 1000 / FILM_FPS;
 /** Every page plays at least this long, and no entrance is filmed past the cap. */
 const MIN_ENTRANCE_MS = 1200;
-const MAX_ENTRANCE_MS = 4500;
+const MAX_ENTRANCE_MS = 6000;
+/** Background loops that outlast any entrance: they keep moving but don't hold the page. */
+const AMBIENT = new Set(["ritual-drift", "ritual-smoke"]);
 /** Once its entrance has played, a page stays still this long, then fades into the next. */
 const HOLD_MS = 1600;
 const FADE_MS = 400;
@@ -39,6 +41,11 @@ const seekAnimations = (
     born.set(animation, start);
     animation.pause();
     animation.currentTime = time - start;
+    if (
+      animation instanceof CSSAnimation &&
+      AMBIENT.has(animation.animationName)
+    )
+      continue;
     const ends = animation.effect?.getComputedTiming().endTime;
     if (typeof ends === "number" && Number.isFinite(ends))
       end = Math.max(end, start + ends);
@@ -48,24 +55,36 @@ const seekAnimations = (
 
 /**
  * Films a page that has just mounted on `clock`, one frame at a time, until
- * its entrance has played. `onFrame` gets how far it is out of how long.
+ * its entrance has played. The page is held at its first frame while `settle`
+ * waits for its data. `onFrame` gets how far it is out of how long.
  */
-export const filmPage = async (
-  node: HTMLElement,
-  clock: FilmClock,
-  format: RitualFormat,
-  signal: AbortSignal,
-  onFrame: (time: number, until: number) => void,
-): Promise<Blob[]> => {
+export const filmPage = async ({
+  node,
+  clock,
+  format,
+  signal,
+  settle,
+  onFrame,
+}: {
+  node: HTMLElement;
+  clock: FilmClock;
+  format: RitualFormat;
+  signal: AbortSignal;
+  settle: () => Promise<void>;
+  onFrame: (time: number, until: number) => void;
+}): Promise<Blob[]> => {
   const born = new Map<Animation, number>();
   const frames: Blob[] = [];
+  seekAnimations(node, born, 0);
+  await settle();
   for (let time = 0; ; time += FRAME_MS) {
     signal.throwIfAborted();
     flushSync(() => clock.advance(time));
     await nextTask();
+    const ends = seekAnimations(node, born, time);
     const until = Math.min(
       MAX_ENTRANCE_MS,
-      Math.max(MIN_ENTRANCE_MS, seekAnimations(node, born, time)),
+      Math.max(MIN_ENTRANCE_MS, ends, clock.pending() ? time + FRAME_MS : 0),
     );
     const frame = await toJpeg(await renderPage(node, format, time === 0));
     if (frame) frames.push(frame);
@@ -148,7 +167,8 @@ export const recordFilm = async (
   await draw(first);
   const total = shots.length * FRAME_MS;
   const recorder = createViewerRecorder(canvas, {
-    limitMs: total + 2000,
+    // Stopped below once the last frame is drawn; this only guards a stuck playback.
+    limitMs: total * 2 + 10_000,
     mimeTypes: VIDEO_TYPES,
   });
   const recording = recorder.record();

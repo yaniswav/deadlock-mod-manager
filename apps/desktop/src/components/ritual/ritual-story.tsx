@@ -1,3 +1,4 @@
+import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
@@ -36,13 +37,19 @@ import { RitualPreload } from "./ritual-preload";
 import { RitualWarmup } from "./hero-stage";
 import { modelHeroes, type StoryPage, storyPages } from "./ritual-story-pages";
 
-const saveBlob = async (blob: Blob, name: string, extension: string) => {
-  const path = await save({
+const pickSavePath = (name: string, extension: string) =>
+  save({
     defaultPath: `${name}.${extension}`,
     filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
   });
+
+const writeBlob = async (path: string, blob: Blob) =>
+  writeFile(path, new Uint8Array(await blob.arrayBuffer()));
+
+const saveBlob = async (blob: Blob, name: string, extension: string) => {
+  const path = await pickSavePath(name, extension);
   if (!path) return false;
-  await writeFile(path, new Uint8Array(await blob.arrayBuffer()));
+  await writeBlob(path, blob);
   return true;
 };
 
@@ -201,14 +208,21 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
       for (const at of pages.keys()) {
         const clock = createFilmClock();
         flushSync(() => setFilming({ index: at, clock }));
-        await settleMounted();
         const node = filmNode.current;
         if (!node) continue;
-        await imagesLoaded(node);
         reels.push(
-          await filmPage(node, clock, format, signal, (time, until) =>
-            setFilmed((at + Math.min(1, time / until)) / pages.length),
-          ),
+          await filmPage({
+            node,
+            clock,
+            format,
+            signal,
+            settle: async () => {
+              await settleMounted();
+              await imagesLoaded(node);
+            },
+            onFrame: (time, until) =>
+              setFilmed((at + Math.min(1, time / until)) / pages.length),
+          }),
         );
       }
       return reels;
@@ -218,13 +232,18 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   };
   const saveVideo = useMutation({
     mutationFn: async () => {
+      const extension = videoExtension();
+      if (!extension) throw new RuntimeError("Video recording is unsupported");
+      // Asked first: filming takes minutes, and nothing should be lost to a dialog at the end.
+      const path = await pickSavePath("the-ritual", extension);
+      if (!path) return false;
       const controller = new AbortController();
       stopFilm.current = controller;
       try {
         const reels = await film(controller.signal);
         setFilmed(null);
-        const blob = await recordFilm(reels, controller.signal);
-        return saveBlob(blob, "the-ritual", videoExtension(blob));
+        await writeBlob(path, await recordFilm(reels, controller.signal));
+        return true;
       } finally {
         stopFilm.current = null;
         setFilmed(null);

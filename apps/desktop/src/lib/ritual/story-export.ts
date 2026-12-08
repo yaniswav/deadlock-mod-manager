@@ -36,6 +36,11 @@ export const renderPage = (
 export const canvasToPng = (canvas: HTMLCanvasElement): Promise<Blob | null> =>
   new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
 
-/** The extension a recorded video is saved under. */
-export const videoExtension = (blob: Blob) =>
-  blob.type.startsWith("video/mp4") ? "mp4" : "webm";
+/** The extension the video will be saved under, from what this webview can record; null when it can't. */
+export const videoExtension = () => {
+  const type = VIDEO_TYPES.find((candidate) =>
+    MediaRecorder.isTypeSupported(candidate),
+  );
+  if (!type) return null;
+  return type.startsWith("video/mp4") ? "mp4" : "webm";
+};

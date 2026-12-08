@@ -21,6 +21,8 @@ export const liveClock: RitualClock = {
 export type FilmClock = RitualClock & {
   /** Moves time to `to` and runs whatever was waiting for it. */
   advance: (to: number) => void;
+  /** True while something still waits on a later frame or a timer. */
+  pending: () => boolean;
 };
 
 export const createFilmClock = (): FilmClock => {
@@ -43,6 +45,7 @@ export const createFilmClock = (): FilmClock => {
       return id;
     },
     cancelAfter: (id) => timers.delete(id),
+    pending: () => frames.size > 0 || timers.size > 0,
     advance: (to) => {
       time = to;
       for (const [id, timer] of timers) {
