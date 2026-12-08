@@ -269,7 +269,8 @@ const drawFlip = (
   if (Math.cos(angle) <= 0) return;
   const depth = height * 1.4;
   const project = (y: number) => {
-    const scale = depth / (depth - y * Math.sin(angle));
+    // Tilting away from the viewer, so its bottom edge rises from the first frame.
+    const scale = depth / (depth + y * Math.sin(angle));
     return { y: y * Math.cos(angle) * scale, scale };
   };
   const strip = height / FLIP_STRIPS;

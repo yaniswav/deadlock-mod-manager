@@ -2960,6 +2960,9 @@
 }
 .ritual-turn-diamond-rim {
   animation: ritual-turn-diamond-rim 625ms cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+/* On the rim's parent: a filter on the clipped rim itself would be clipped away. */
+.ritual-turn-glow {
   filter: drop-shadow(0 0 8px oklch(0.82 0.11 82 / 0.8));
 }
 .ritual-turn-circle {
@@ -3094,6 +3097,11 @@
   animation: ritual-turn-curtain 625ms cubic-bezier(0.7, 0, 0.2, 1) both;
 }
 
+/* The individual `scale` mirrors the right curtain without fighting its animated transform. */
+.ritual-turn-curtain-right {
+  scale: -1 1;
+}
+
 @keyframes ritual-turn-curtain {
   0%,
   100% {
@@ -3138,6 +3146,6 @@
     transform: perspective(1400px) rotateX(0);
   }
   to {
-    transform: perspective(1400px) rotateX(100deg);
+    transform: perspective(1400px) rotateX(-100deg);
   }
 }

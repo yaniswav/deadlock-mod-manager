@@ -117,7 +117,7 @@ const TURN_RIM = {
   diamond: "ritual-turn-diamond-rim",
   circle: "ritual-turn-circle-rim",
 } satisfies Record<PageTurn["opening"], string>;
-const CURTAINS = ["left-0", "right-0 -scale-x-100"];
+const CURTAINS = ["left-0", "right-0 ritual-turn-curtain-right"];
 
 const isMatchDetailsQuery = ({ queryKey: [scope, key] }: Query) =>
   scope === "stats" && String(key).startsWith("match:");
@@ -388,7 +388,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
         onPointerEnter={() => setHovered(true)}
         onPointerLeave={() => setHovered(false)}
         style={{ zoom }}>
-        <div className='relative' style={turnStyle}>
+        <div className='relative bg-[oklch(0.1_0.01_60)]' style={turnStyle}>
           {leaving && (
             <div
               className={cn("absolute inset-0", TURN_OUT[turnKind])}
@@ -398,13 +398,14 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
             </div>
           )}
           {turnKind === "iris" && (
-            <div
-              className={cn(
-                "absolute inset-0 z-10 bg-[oklch(0.82_0.11_82)]",
-                TURN_RIM[turnOpening],
-              )}
-              key='rim'
-            />
+            <div className='ritual-turn-glow absolute inset-0 z-10' key='rim'>
+              <div
+                className={cn(
+                  "absolute inset-0 bg-[oklch(0.82_0.11_82)]",
+                  TURN_RIM[turnOpening],
+                )}
+              />
+            </div>
           )}
           {turnKind === "curtain" &&
             CURTAINS.map((side) => (
