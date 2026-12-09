@@ -119,6 +119,17 @@ const getSidebarItems = (
       group: "general",
     },
     {
+      id: "ritual",
+      feature: "stats",
+      title: () => <span>{t("navigation.ritual")}</span>,
+      tooltipLabel: t("navigation.ritual"),
+      url: "/ritual",
+      icon: SparkleIcon,
+      group: "general",
+      isNew: true,
+      className: "ritual-spotlight",
+    },
+    {
       id: "downloads",
       title: ({ downloads }) => (
         <div className='flex w-full items-center justify-between'>
@@ -266,16 +277,6 @@ const getSidebarItems = (
       group: "customization",
       isNew: true,
       activeOnChildren: true,
-    },
-    {
-      id: "ritual",
-      feature: "stats",
-      title: () => <span>{t("navigation.ritual")}</span>,
-      tooltipLabel: t("navigation.ritual"),
-      url: "/ritual",
-      icon: SparkleIcon,
-      group: "customization",
-      isNew: true,
     },
     ...(developerMode
       ? [
@@ -433,6 +434,7 @@ const SidebarItemComponent = ({
     <SidebarMenuButton
       asChild
       className={item.className}
+      data-new={showNewBadge || undefined}
       isActive={titleProps.isActive}
       tooltip={item.tooltipLabel}>
       <Link draggable='false' to={item.url ?? "/"}>
