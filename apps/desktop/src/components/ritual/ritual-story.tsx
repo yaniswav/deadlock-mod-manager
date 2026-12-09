@@ -224,6 +224,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
               onCancelFilm={saves.stopFilming}
               onFilm={(kind) => saves.saveVideo.mutate(kind)}
               onRecord={() => setRecording("intro")}
+              onReplay={() => turn(-index)}
               onSaveAll={() => saves.saveAll.mutate()}
               settings={{
                 enabled3d,

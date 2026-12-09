@@ -1,5 +1,5 @@
 import { Button } from "@deadlock-mods/ui/components/button";
-import { ImagesIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, ImagesIcon } from "@phosphor-icons/react";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { RitualSaveSettings } from "./ritual-save-settings";
@@ -15,6 +15,7 @@ export const RitualKeepPanel = ({
   onFilm,
   onRecord,
   onCancelFilm,
+  onReplay,
 }: {
   settings: Omit<ComponentProps<typeof RitualSaveSettings>, "disabled">;
   busy: boolean;
@@ -24,6 +25,7 @@ export const RitualKeepPanel = ({
   onFilm: ComponentProps<typeof RitualVideoMenu>["onFilm"];
   onRecord: () => void;
   onCancelFilm: () => void;
+  onReplay: () => void;
 }) => {
   const { t } = useTranslation();
   return (
@@ -33,6 +35,10 @@ export const RitualKeepPanel = ({
       </p>
       <RitualSaveSettings {...settings} disabled={busy} />
       <div className='flex items-center gap-2'>
+        <Button onClick={onReplay} size='sm' variant='ghost'>
+          <ArrowCounterClockwiseIcon />
+          {t("ritual.story.replay")}
+        </Button>
         <Button disabled={busy} onClick={onSaveAll} size='sm' variant='outline'>
           <ImagesIcon />
           {t("ritual.story.saveAll")}
