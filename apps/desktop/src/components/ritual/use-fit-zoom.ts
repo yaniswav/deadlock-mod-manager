@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { PAGE_SIZE, type RitualFormat } from "@/lib/ritual/story-export";
 
-// Room the sidebar, the controls and the page's padding take from the window.
+// Room the sidebar, the app bars and the page's padding take from the window.
 const CHROME_WIDTH = 340;
-const CHROME_HEIGHT = 300;
-const MAX_ZOOM = 1.6;
+const CHROME_HEIGHT = 190;
+const MAX_ZOOM = 2;
 
 /** How much the page is enlarged to fill the window, or all of it when `bare`. */
 export const useFitZoom = (format: RitualFormat, bare: boolean) => {

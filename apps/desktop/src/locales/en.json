@@ -1414,6 +1414,7 @@
         "start": "Start"
       },
       "saveAll": "Save every page",
+      "keep": "Keep your Ritual",
       "savedAll_one": "{{count}} page saved.",
       "savedAll_other": "{{count}} pages saved.",
       "format": "Export as",
