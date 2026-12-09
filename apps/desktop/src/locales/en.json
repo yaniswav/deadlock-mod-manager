@@ -1421,6 +1421,16 @@
       "format": "Export as",
       "wide": "16:9",
       "tall": "9:16 phone",
+      "heroLook": "Hero as",
+      "heroLooks": {
+        "portrait": "Card",
+        "portraitHint": "The hero's card art",
+        "worn": "3D, your skin",
+        "wornHint": "A 3D render in the skin you have equipped, or the default one if it's hidden or not installed",
+        "default": "3D, default skin",
+        "defaultHint": "A 3D render in the hero's default look",
+        "needs3d": "Turn on 3D previews in Settings to render your hero in 3D"
+      },
       "recording": "Recording…",
       "filming": "Filming {{percent}}%",
       "filmingNote": "This takes a few minutes and can slow your PC down. Keep the app open; you can cancel at any time.",

@@ -34,6 +34,21 @@ export const lookRenderSkin = <T extends Pick<LocalMod, "isNSFW">>(
   enabled3d: boolean,
 ): T | null => (enabled3d && look.worn && !look.worn.isNSFW ? look.worn : null);
 
+/** How the hero stands on their pages: the card portrait, or a 3D render in the skin they wear or the game's own. */
+export type RitualHeroLook = "portrait" | "worn" | "default";
+
+/**
+ * The skin to render the hero in: `null` for the game's own model, which also
+ * stands in for a missing or NSFW skin; `undefined` keeps the card portrait.
+ */
+export const heroRenderSkin = <T extends Pick<LocalMod, "isNSFW">>(
+  choice: RitualHeroLook,
+  worn: T | null,
+): T | null | undefined => {
+  if (choice === "portrait") return undefined;
+  return choice === "worn" && worn && !worn.isNSFW ? worn : null;
+};
+
 /** How long a page stays before the story turns it on its own. */
 export const PAGE_MS = 6500;
 

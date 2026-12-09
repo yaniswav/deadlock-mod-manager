@@ -21,6 +21,7 @@ import {
 } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { useActiveProfileFolder } from "@/hooks/use-mod-health";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import {
   measureTurnPoint,
@@ -29,7 +30,12 @@ import {
   TURN_MS,
   type TurnPoint,
 } from "@/lib/ritual/page-turn";
-import { PAGE_MS, type RitualStory, turnPage } from "@/lib/ritual/story";
+import {
+  PAGE_MS,
+  type RitualHeroLook,
+  type RitualStory,
+  turnPage,
+} from "@/lib/ritual/story";
 import {
   canvasToPng,
   PAGE_SIZE,
@@ -43,17 +49,20 @@ import {
   filmStill,
   prepareFilm,
 } from "@/lib/ritual/story-film";
+import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { RitualChoice } from "./ritual-choice";
 import {
   RitualClockContext,
   RitualFormatContext,
+  RitualHeroLookContext,
   RitualStatic,
 } from "./ritual-motion";
 import { RITUAL_TONES, RitualPage } from "./ritual-page";
 import { RitualPreload } from "./ritual-preload";
 import { RitualRecordIntro } from "./ritual-record-intro";
 import { type RitualVideoKind, RitualVideoMenu } from "./ritual-video-menu";
-import { RitualWarmup } from "./hero-stage";
+import { prepareHeroRenders, RitualWarmup } from "./hero-stage";
 import { modelHeroes, type StoryPage, storyPages } from "./ritual-story-pages";
 
 const pickSavePath = (name: string, extension: string) =>
@@ -74,7 +83,7 @@ const saveBlob = async (blob: Blob, name: string, extension: string) => {
 
 // Room the sidebar, the controls and the page's padding take from the window.
 const CHROME_WIDTH = 340;
-const CHROME_HEIGHT = 260;
+const CHROME_HEIGHT = 300;
 const MAX_ZOOM = 1.6;
 const EXPORT_DATA_WAIT_MS = 10_000;
 
@@ -104,6 +113,7 @@ const useFitZoom = (format: RitualFormat, bare: boolean) => {
 const RECORD_LEAD_MS = 1000;
 
 const FORMATS: RitualFormat[] = ["wide", "tall"];
+const HERO_LOOKS: RitualHeroLook[] = ["portrait", "worn", "default"];
 
 type TurnStyle = CSSProperties & Record<"--ox" | "--oy" | "--wash", string>;
 type TurnState = PageTurn["kind"] | "pending";
@@ -147,6 +157,11 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   const { t } = useTranslation();
   const reducedMotion = usePrefersReducedMotion();
   const [format, setFormat] = useState<RitualFormat>("wide");
+  const enabled3d = usePersistedStore((state) => state.foundry3dPreviewEnabled);
+  const [chosenLook, setHeroLook] = useState<RitualHeroLook>("portrait");
+  // The 3D looks decode a model, which is what turning 3D previews off avoids.
+  const heroLook = enabled3d ? chosenLook : "portrait";
+  const profileFolder = useActiveProfileFolder();
   /** Playing full screen for the user's own screen recorder, from its instructions to its end. */
   const [recording, setRecording] = useState<
     "intro" | "lead" | "playing" | null
@@ -268,6 +283,13 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
    * each with the turn into it from the page pictured before.
    */
   const picture = async (indices: number[]) => {
+    await prepareHeroRenders(
+      queryClient,
+      story,
+      warmHeroes,
+      heroLook,
+      profileFolder,
+    );
     flushSync(() => setExporting(indices));
     try {
       await settleMounted();
@@ -337,6 +359,13 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   /** Plays each page off screen on a stepped clock and films its entrance, frame by frame. */
   const film = async (reel: FilmReel, signal: AbortSignal) => {
     let previous: { id: string; anchor: TurnPoint | null } | null = null;
+    await prepareHeroRenders(
+      queryClient,
+      story,
+      warmHeroes,
+      heroLook,
+      profileFolder,
+    );
     try {
       for (const [at, entry] of pages.entries()) {
         const clock = createFilmClock();
@@ -445,70 +474,72 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
 
   const stage = (
     <RitualFormatContext.Provider value={stageFormat}>
-      <section
-        aria-label={t("ritual.title")}
-        aria-roledescription={t("ritual.story.roleDescription")}
-        className={cn(
-          "relative select-none overflow-hidden",
-          recording
-            ? "cursor-none"
-            : "cursor-pointer rounded-md shadow-[0_30px_80px_-20px_oklch(0.1_0.01_70/0.9)]",
-        )}
-        onClick={(event) => {
-          if (recording) return;
-          const box = event.currentTarget.getBoundingClientRect();
-          turn(event.clientX - box.left < box.width / 3 ? -1 : 1);
-        }}
-        onPointerEnter={() => setHovered(true)}
-        onPointerLeave={() => setHovered(false)}
-        style={{ zoom }}>
-        <div className='relative bg-[oklch(0.1_0.01_60)]' style={turnStyle}>
-          {leaving && (
-            <div
-              className={cn("absolute inset-0", TURN_OUT[turnKind])}
-              key={leaving.id}
-              ref={pageRef(turning?.from ?? -1)}>
-              {renderStoryPage(leaving, turning?.from ?? 0, true)}
-            </div>
+      <RitualHeroLookContext.Provider value={recording ? heroLook : null}>
+        <section
+          aria-label={t("ritual.title")}
+          aria-roledescription={t("ritual.story.roleDescription")}
+          className={cn(
+            "relative select-none overflow-hidden",
+            recording
+              ? "cursor-none"
+              : "cursor-pointer rounded-md shadow-[0_30px_80px_-20px_oklch(0.1_0.01_70/0.9)]",
           )}
-          {turnKind === "iris" && (
-            <div className='ritual-turn-glow absolute inset-0 z-10' key='rim'>
+          onClick={(event) => {
+            if (recording) return;
+            const box = event.currentTarget.getBoundingClientRect();
+            turn(event.clientX - box.left < box.width / 3 ? -1 : 1);
+          }}
+          onPointerEnter={() => setHovered(true)}
+          onPointerLeave={() => setHovered(false)}
+          style={{ zoom }}>
+          <div className='relative bg-[oklch(0.1_0.01_60)]' style={turnStyle}>
+            {leaving && (
               <div
-                className={cn(
-                  "absolute inset-0 bg-[oklch(0.82_0.11_82)]",
-                  TURN_RIM[turnOpening],
-                )}
-              />
-            </div>
-          )}
-          {turnKind === "curtain" &&
-            CURTAINS.map((side) => (
-              <div
-                className={cn(
-                  "ritual-turn-curtain absolute inset-y-0 z-30 w-1/2",
-                  side,
-                )}
-                key={side}
-              />
-            ))}
-          <div
-            className={cn(
-              "relative",
-              leaving && TURN_IN[turnKind],
-              leaving && turnKind === "iris" && TURN_OPENING[turnOpening],
+                className={cn("absolute inset-0", TURN_OUT[turnKind])}
+                key={leaving.id}
+                ref={pageRef(turning?.from ?? -1)}>
+                {renderStoryPage(leaving, turning?.from ?? 0, true)}
+              </div>
             )}
-            key={page.id}
-            ref={pageRef(index)}>
-            {renderStoryPage(page, index, true)}
+            {turnKind === "iris" && (
+              <div className='ritual-turn-glow absolute inset-0 z-10' key='rim'>
+                <div
+                  className={cn(
+                    "absolute inset-0 bg-[oklch(0.82_0.11_82)]",
+                    TURN_RIM[turnOpening],
+                  )}
+                />
+              </div>
+            )}
+            {turnKind === "curtain" &&
+              CURTAINS.map((side) => (
+                <div
+                  className={cn(
+                    "ritual-turn-curtain absolute inset-y-0 z-30 w-1/2",
+                    side,
+                  )}
+                  key={side}
+                />
+              ))}
+            <div
+              className={cn(
+                "relative",
+                leaving && TURN_IN[turnKind],
+                leaving && turnKind === "iris" && TURN_OPENING[turnOpening],
+              )}
+              key={page.id}
+              ref={pageRef(index)}>
+              {renderStoryPage(page, index, true)}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </RitualHeroLookContext.Provider>
     </RitualFormatContext.Provider>
   );
 
   return (
     <div className='flex flex-col items-center gap-4'>
-      <RitualWarmup heroes={warmHeroes} story={story} />
+      <RitualWarmup heroes={warmHeroes} look={heroLook} story={story} />
       <RitualPreload story={story} />
       {recording
         ? createPortal(
@@ -554,31 +585,6 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
           <CaretRightIcon />
         </Button>
         <span className='mx-2 h-5 w-px bg-border' />
-        <span className='text-muted-foreground text-xs' id='ritual-format'>
-          {t("ritual.story.format")}
-        </span>
-        <div
-          aria-labelledby='ritual-format'
-          className='flex rounded-md border p-0.5'
-          role='radiogroup'>
-          {FORMATS.map((option) => (
-            <button
-              aria-checked={format === option}
-              className={cn(
-                "rounded px-2 py-1 text-xs tabular-nums transition-colors",
-                format === option
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-              disabled={busy}
-              key={option}
-              onClick={() => setFormat(option)}
-              role='radio'
-              type='button'>
-              {t(`ritual.story.${option}`)}
-            </button>
-          ))}
-        </div>
         <Button
           disabled={busy}
           onClick={() => savePage.mutate()}
@@ -619,21 +625,58 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
         )}
       </div>
 
+      <div className='flex flex-wrap items-center justify-center gap-x-4 gap-y-2'>
+        <RitualChoice
+          disabled={busy}
+          id='ritual-format'
+          label={t("ritual.story.format")}
+          onChange={setFormat}
+          options={FORMATS.map((option) => ({
+            value: option,
+            label: t(`ritual.story.${option}`),
+          }))}
+          value={format}
+        />
+        <RitualChoice
+          disabled={busy}
+          id='ritual-hero-look'
+          label={t("ritual.story.heroLook")}
+          onChange={setHeroLook}
+          options={HERO_LOOKS.map((option) => ({
+            value: option,
+            label: t(`ritual.story.heroLooks.${option}`),
+            hint: t(
+              option !== "portrait" && !enabled3d
+                ? "ritual.story.heroLooks.needs3d"
+                : `ritual.story.heroLooks.${option}Hint`,
+            ),
+            disabled: option !== "portrait" && !enabled3d,
+          }))}
+          value={heroLook}
+        />
+      </div>
+
       {filming &&
         createPortal(
           // The page being filmed, shown while it is.
           <div className='fixed inset-0 z-[1000] flex items-center justify-center bg-[oklch(0.1_0.01_60/0.92)]'>
             <RitualFormatContext.Provider value={format}>
-              <RitualClockContext.Provider value={filming.clock}>
-                <div
-                  aria-hidden
-                  className='pointer-events-none shrink-0'
-                  key={filming.index}
-                  ref={filmNode}>
-                  {pages[filming.index] &&
-                    renderStoryPage(pages[filming.index], filming.index, true)}
-                </div>
-              </RitualClockContext.Provider>
+              <RitualHeroLookContext.Provider value={heroLook}>
+                <RitualClockContext.Provider value={filming.clock}>
+                  <div
+                    aria-hidden
+                    className='pointer-events-none shrink-0'
+                    key={filming.index}
+                    ref={filmNode}>
+                    {pages[filming.index] &&
+                      renderStoryPage(
+                        pages[filming.index],
+                        filming.index,
+                        true,
+                      )}
+                  </div>
+                </RitualClockContext.Provider>
+              </RitualHeroLookContext.Provider>
             </RitualFormatContext.Provider>
             <div className='absolute top-4 right-4 flex max-w-xs flex-col items-end gap-2 text-sm'>
               <div className='flex items-center gap-3'>
@@ -660,26 +703,28 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
         )}
       {exporting && (
         <RitualFormatContext.Provider value={format}>
-          <RitualStatic.Provider value>
-            <div
-              aria-hidden
-              className='ritual-static pointer-events-none fixed top-0 left-[-20000px] flex'>
-              {exporting.map((at) => {
-                const entry = pages[at];
-                if (!entry) return null;
-                return (
-                  <div
-                    key={entry.id}
-                    ref={(node) => {
-                      if (node) exportNodes.current.set(at, node);
-                      else exportNodes.current.delete(at);
-                    }}>
-                    {renderStoryPage(entry, at, false)}
-                  </div>
-                );
-              })}
-            </div>
-          </RitualStatic.Provider>
+          <RitualHeroLookContext.Provider value={heroLook}>
+            <RitualStatic.Provider value>
+              <div
+                aria-hidden
+                className='ritual-static pointer-events-none fixed top-0 left-[-20000px] flex'>
+                {exporting.map((at) => {
+                  const entry = pages[at];
+                  if (!entry) return null;
+                  return (
+                    <div
+                      key={entry.id}
+                      ref={(node) => {
+                        if (node) exportNodes.current.set(at, node);
+                        else exportNodes.current.delete(at);
+                      }}>
+                      {renderStoryPage(entry, at, false)}
+                    </div>
+                  );
+                })}
+              </div>
+            </RitualStatic.Provider>
+          </RitualHeroLookContext.Provider>
         </RitualFormatContext.Provider>
       )}
     </div>

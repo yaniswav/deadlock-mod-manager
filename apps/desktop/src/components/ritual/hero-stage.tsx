@@ -1,7 +1,23 @@
+import {
+  type QueryClient,
+  type Query,
+  useIsFetching,
+  useQuery,
+} from "@tanstack/react-query";
 import { type ReactNode, useContext } from "react";
+import { useActiveProfileFolder } from "@/hooks/use-mod-health";
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
 import type { DeadlockHero } from "@/lib/deadlock-api";
-import { heroPortrait, type RitualStory } from "@/lib/ritual/story";
+import {
+  defaultHeroRenderOptions,
+  skinRenderOptions,
+} from "@/lib/mod-thumbnails";
+import {
+  heroPortrait,
+  heroRenderSkin,
+  type RitualHeroLook,
+  type RitualStory,
+} from "@/lib/ritual/story";
 import { SkinModelWarmup } from "@/components/wardrobe/skin-look-preview";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -9,8 +25,57 @@ import { LookRenderWarmups } from "./look-render";
 import {
   RitualClockContext,
   RitualFormatContext,
+  RitualHeroLookContext,
   RitualStatic,
 } from "./ritual-motion";
+
+const wornSkin = (story: RitualStory, hero: DeadlockHero) =>
+  story.arsenal.looks.find((look) => look.hero === hero.name)?.worn ?? null;
+
+const isHeroDecode = ({ queryKey: [scope] }: Query) =>
+  scope === "skin-model-preview" || scope === "mod-preview-info";
+
+/** The hero rendered in 3D as chosen for saving, or null while it renders or when the portrait was chosen. */
+const useHeroRender = (
+  story: RitualStory,
+  hero: DeadlockHero,
+  choice: RitualHeroLook | null,
+) => {
+  const profileFolder = useActiveProfileFolder();
+  // The backend decodes one model at a time; a live 3D hero goes first.
+  const heroDecoding = useIsFetching({ predicate: isHeroDecode }) > 0;
+  const skin =
+    choice === null ? undefined : heroRenderSkin(choice, wornSkin(story, hero));
+  const worn = useQuery({
+    ...skinRenderOptions(skin ?? { remoteId: "" }, profileFolder),
+    enabled: !!skin && !heroDecoding,
+  });
+  const base = useQuery({
+    ...defaultHeroRenderOptions(hero.name),
+    enabled: skin === null && !heroDecoding,
+  });
+  if (skin === undefined) return null;
+  return (skin ? worn.data : base.data) ?? null;
+};
+
+/** Renders the story's heroes as chosen before a save pictures them; one that fails keeps its portrait. */
+export const prepareHeroRenders = (
+  client: QueryClient,
+  story: RitualStory,
+  heroes: DeadlockHero[],
+  choice: RitualHeroLook,
+  profileFolder: string | null,
+) =>
+  Promise.all(
+    heroes.map((hero) => {
+      const skin = heroRenderSkin(choice, wornSkin(story, hero));
+      if (skin === undefined) return null;
+      const render = skin
+        ? client.ensureQueryData(skinRenderOptions(skin, profileFolder))
+        : client.ensureQueryData(defaultHeroRenderOptions(hero.name));
+      return render.catch(() => null);
+    }),
+  );
 
 /** The model only turns on its own, so clicks reach the story and turn the page. */
 export const ModelLayer = ({
@@ -29,16 +94,19 @@ export const ModelLayer = ({
   </div>
 );
 
-/** The card portrait at its own size, anchored to the bottom of the art. */
+/** The card portrait, or the hero's 3D render when one was chosen, at the card's size and anchored to the bottom of the art. */
 export const HeroPortrait = ({
+  story,
   hero,
   className,
 }: {
+  story: RitualStory;
   hero: DeadlockHero;
   className?: string;
 }) => {
   const tall = useContext(RitualFormatContext) === "tall";
-  const portrait = heroPortrait(hero);
+  const render = useHeroRender(story, hero, useContext(RitualHeroLookContext));
+  const portrait = render ?? heroPortrait(hero);
   if (!portrait) return null;
   return (
     <img
@@ -46,8 +114,10 @@ export const HeroPortrait = ({
       className={cn(
         "absolute right-[10%] bottom-0 h-[380px] w-[280px] object-contain object-bottom",
         // Above the cut on a phone page: centred, fading out instead of ending on the card's edge.
+        tall && "right-auto left-[calc(50%-140px)]",
         tall &&
-          "right-auto left-[calc(50%-140px)] [mask-image:linear-gradient(to_bottom,black_65%,transparent)]",
+          !render &&
+          "[mask-image:linear-gradient(to_bottom,black_65%,transparent)]",
         className,
       )}
       src={portrait}
@@ -56,8 +126,9 @@ export const HeroPortrait = ({
 };
 
 /**
- * Whether the hero can be shown in 3D on this page: not in exports, not on a
- * phone page (its card portrait reads better there), not blurred NSFW.
+ * Whether the hero turns live in 3D on this page, and in which skin: not in
+ * exports or on a phone page, which show the chosen still render, and on the
+ * in-app stage never in a blurred NSFW skin.
  */
 export const useHeroModel = (
   story: RitualStory,
@@ -69,29 +140,34 @@ export const useHeroModel = (
   const { filming } = useContext(RitualClockContext);
   const tall = useContext(RitualFormatContext) === "tall";
   const enabled3d = usePersistedStore((state) => state.foundry3dPreviewEnabled);
-  const worn =
-    story.arsenal.looks.find((look) => look.hero === hero.name)?.worn ?? null;
+  const choice = useContext(RitualHeroLookContext);
+  const worn = wornSkin(story, hero);
   const { shouldBlur, nsfwSettings } = useNSFWBlur(worn);
+  const blurred = shouldBlur && !nsfwSettings.disableBlur;
+  const skin =
+    choice === null
+      ? blurred
+        ? undefined
+        : worn
+      : heroRenderSkin(choice, worn);
   return {
-    worn,
+    worn: skin ?? null,
     show3d:
-      active &&
-      !frozen &&
-      !filming &&
-      !tall &&
-      enabled3d &&
-      !(shouldBlur && !nsfwSettings.disableBlur),
+      skin !== undefined && active && !frozen && !filming && !tall && enabled3d,
   };
 };
 
 const HeroWarmup = ({
   story,
   hero,
+  look,
 }: {
   story: RitualStory;
   hero: DeadlockHero;
+  look: RitualHeroLook;
 }) => {
   const { worn, show3d } = useHeroModel(story, hero, true);
+  useHeroRender(story, hero, look);
   return show3d ? <SkinModelWarmup hero={hero.name} skin={worn} /> : null;
 };
 
@@ -103,13 +179,16 @@ const HeroWarmup = ({
 export const RitualWarmup = ({
   story,
   heroes,
+  look,
 }: {
   story: RitualStory;
   heroes: DeadlockHero[];
+  /** The look chosen for saving, rendered ahead of a save. */
+  look: RitualHeroLook;
 }) => (
   <>
     {heroes.map((hero) => (
-      <HeroWarmup hero={hero} key={hero.id} story={story} />
+      <HeroWarmup hero={hero} key={hero.id} look={look} story={story} />
     ))}
     <LookRenderWarmups story={story} />
   </>

@@ -1,7 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { queryOptions } from "@tanstack/react-query";
 import { renderModelThumbnail } from "@/components/foundry/model-thumbnail";
-import { resolveModVpk } from "./foundry";
+import {
+  analyzeDefaultFoundryHero,
+  getPrimaryModelPath,
+  resolveModVpk,
+} from "./foundry";
 import { decodeFoundryModel, releaseFoundryModel } from "./model-assets";
 import { previewCaptureQueue } from "./preview-work-queue";
 import type { ModPreviewInfo } from "@/types/generated/ModPreviewInfo";
@@ -127,7 +131,7 @@ const trimToDrawn = async (image: Blob): Promise<Blob> => {
 };
 
 const renderCover = async (
-  info: ModPreviewInfo,
+  info: Pick<ModPreviewInfo, "filePath" | "modelPath" | "ambiguousHero">,
   signal: AbortSignal,
   size?: number,
 ): Promise<string | null> => {
@@ -201,6 +205,35 @@ export const skinRenderOptions = (
       profileFolder,
     ],
     queryFn: ({ signal }) => skinRender(mod, profileFolder, signal),
+    networkMode: "always",
+    staleTime: Infinity,
+    gcTime: 5 * 60_000,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+    meta: { skipGlobalErrorHandler: true },
+  });
+
+/** The hero's own model, as the game ships it. Kept in memory only, so a game patch renders it again. */
+export const defaultHeroRenderOptions = (hero: string) =>
+  queryOptions({
+    queryKey: ["default-hero-render", hero],
+    queryFn: ({ signal }) =>
+      previewCaptureQueue.run(async () => {
+        const manifest = await analyzeDefaultFoundryHero(hero);
+        signal.throwIfAborted();
+        const png = await renderCover(
+          {
+            filePath: manifest.filePath,
+            modelPath: getPrimaryModelPath(manifest),
+            ambiguousHero: false,
+          },
+          signal,
+          1024,
+        );
+        return png ? `data:image/png;base64,${png}` : null;
+      }, signal),
     networkMode: "always",
     staleTime: Infinity,
     gcTime: 5 * 60_000,

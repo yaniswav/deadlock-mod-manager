@@ -64,7 +64,7 @@ const useRevealed = (frozen: boolean) => {
 /**
  * The stage on the right: smoke, souls gathering into a black silhouette,
  * a flash, then the hero as they are dressed now, turning in 3D when it can.
- * Exports show the portrait, never an NSFW skin.
+ * Saves show the hero as chosen for them, never in an NSFW skin.
  */
 export const RevealStage = ({
   story,
@@ -137,6 +137,7 @@ const RevealScene = ({
             showModel && "opacity-0",
           )}
           hero={hero}
+          story={story}
         />
       </div>
       {show3d && (

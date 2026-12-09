@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { liveClock, type RitualClock } from "@/lib/ritual/ritual-clock";
+import type { RitualHeroLook } from "@/lib/ritual/story";
 import type { RitualFormat } from "@/lib/ritual/story-export";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +16,12 @@ export const RitualStatic = createContext(false);
 
 /** The shape the pages are laid out in, on screen and in exports. */
 export const RitualFormatContext = createContext<RitualFormat>("wide");
+
+/**
+ * How the hero stands on their pages, as chosen for saving and recording;
+ * null on the in-app stage, which turns the worn skin live when 3D previews are on.
+ */
+export const RitualHeroLookContext = createContext<RitualHeroLook | null>(null);
 
 /** The time the scripted animations follow; a filmed page gets a stepped one. */
 export const RitualClockContext = createContext<RitualClock>(liveClock);

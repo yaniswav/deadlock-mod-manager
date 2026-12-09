@@ -1,6 +1,20 @@
 import { describe, expect, it } from "bun:test";
 import type { LocalMod } from "@/types/mods";
-import { lookRenderSkin, turnPage } from "./story";
+import { heroRenderSkin, lookRenderSkin, turnPage } from "./story";
+
+describe("heroRenderSkin", () => {
+  it("keeps the portrait, renders the worn skin, or falls back to the game's own model", () => {
+    const worn = { isNSFW: false };
+    expect(heroRenderSkin("portrait", worn)).toBeUndefined();
+    expect(heroRenderSkin("worn", worn)).toBe(worn);
+    expect(heroRenderSkin("default", worn)).toBeNull();
+    expect(heroRenderSkin("worn", null)).toBeNull();
+  });
+
+  it("never renders an NSFW skin", () => {
+    expect(heroRenderSkin("worn", { isNSFW: true })).toBeNull();
+  });
+});
 
 describe("turnPage", () => {
   it("stops at the first and last page instead of wrapping", () => {

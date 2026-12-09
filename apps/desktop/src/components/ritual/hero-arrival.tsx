@@ -114,6 +114,7 @@ export const HeroArrival = ({
             tall && "right-auto bottom-[34%] left-[calc(50%-140px)]",
           )}
           hero={hero}
+          story={story}
         />
       )}
       {show3d && !ready && !frozen && (
