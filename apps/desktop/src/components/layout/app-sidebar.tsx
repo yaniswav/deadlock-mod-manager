@@ -32,6 +32,7 @@ import {
   PackageIcon,
   PuzzlePieceIcon,
   QuestionIcon,
+  SparkleIcon,
   TShirtIcon,
   UsersThreeIcon,
 } from "@phosphor-icons/react";
@@ -265,6 +266,16 @@ const getSidebarItems = (
       group: "customization",
       isNew: true,
       activeOnChildren: true,
+    },
+    {
+      id: "ritual",
+      feature: "stats",
+      title: () => <span>{t("navigation.ritual")}</span>,
+      tooltipLabel: t("navigation.ritual"),
+      url: "/ritual",
+      icon: SparkleIcon,
+      group: "customization",
+      isNew: true,
     },
     ...(developerMode
       ? [
