@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
-import { mainHero, type RitualStory } from "@/lib/ritual/story";
+import { mainHero, type RitualStory, rimNotches } from "@/lib/ritual/story";
 import { formatCompact } from "@/lib/stats/format";
 import { Beat, type RitualVars, stagger } from "../ritual-motion";
-import { HEADING_MS } from "../text-columns-kit";
+import { HEADING_MS } from "../text-columns";
 
 const SIZE = 440;
 const CENTER = SIZE / 2;
@@ -11,6 +11,8 @@ const RIM_INNER = 190;
 const ENGRAVING = 168;
 const NOTCHES_FROM_MS = 900;
 const NOTCHES_SPAN_MS = 1800;
+// About as many as the rim shows apart at the thinnest stroke.
+const MAX_NOTCHES = 360;
 const FLIP_STYLE: RitualVars = { "--d": "150ms" };
 const SHEEN_STYLE: RitualVars = { "--d": "1500ms" };
 
@@ -31,7 +33,7 @@ export const TokenArt = ({ story }: { story: RitualStory }) => {
   const { ritual, moments, heroesById, period } = story;
   const main = mainHero(ritual);
   const heroName = heroesById.get(main?.heroId ?? -1)?.name ?? "";
-  const results = moments.results;
+  const results = rimNotches(moments.results, MAX_NOTCHES);
   const engraving = [
     t("ritual.token.matches", { count: ritual.matches }),
     t("ritual.token.hours", { count: Math.round(ritual.seconds / 3600) }),
@@ -104,6 +106,7 @@ export const TokenArt = ({ story }: { story: RitualStory }) => {
             return (
               <line
                 className='ritual-groove'
+                // oxlint-disable-next-line react/no-array-index-key -- a result is only a win or a loss; its place in the year is its identity
                 key={index}
                 pathLength={1}
                 stroke={won ? "oklch(0.92 0.12 88)" : "oklch(0.24 0.03 60)"}

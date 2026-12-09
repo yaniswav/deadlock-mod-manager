@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, skipToken } from "@tanstack/react-query";
 import { renderModelThumbnail } from "@/components/foundry/model-thumbnail";
 import {
   analyzeDefaultFoundryHero,
@@ -102,6 +102,7 @@ const trimToDrawn = async (image: Blob): Promise<Blob> => {
   const context = canvas.getContext("2d");
   if (!context) return image;
   context.drawImage(bitmap, 0, 0);
+  bitmap.close();
   const { data, width, height } = context.getImageData(
     0,
     0,
@@ -192,27 +193,35 @@ const skinRender = (
     return remember(identity, `data:image/png;base64,${png}`);
   }, signal);
 
+/** A render is made once and kept; one that fails stays failed rather than retrying a decode. */
+const RENDER_QUERY = {
+  networkMode: "always",
+  staleTime: Infinity,
+  gcTime: 5 * 60_000,
+  refetchOnMount: false,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+  retry: false,
+  meta: { skipGlobalErrorHandler: true },
+} as const;
+
+/** An installed skin's own render; no query while `mod` is null. */
 export const skinRenderOptions = (
-  mod: SkinRenderMod,
+  mod: SkinRenderMod | null,
   profileFolder: string | null,
 ) =>
   queryOptions({
+    ...RENDER_QUERY,
     queryKey: [
       "skin-render",
-      mod.remoteId,
-      mod.installedVpks ?? [],
-      mod.downloadedAt ?? null,
+      mod?.remoteId ?? null,
+      mod?.installedVpks ?? [],
+      mod?.downloadedAt ?? null,
       profileFolder,
     ],
-    queryFn: ({ signal }) => skinRender(mod, profileFolder, signal),
-    networkMode: "always",
-    staleTime: Infinity,
-    gcTime: 5 * 60_000,
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    retry: false,
-    meta: { skipGlobalErrorHandler: true },
+    queryFn: mod
+      ? ({ signal }) => skinRender(mod, profileFolder, signal)
+      : skipToken,
   });
 
 /** The hero's own model, as the game ships it. Kept in memory only, so a game patch renders it again. */
@@ -234,14 +243,7 @@ export const defaultHeroRenderOptions = (hero: string) =>
         );
         return png ? `data:image/png;base64,${png}` : null;
       }, signal),
-    networkMode: "always",
-    staleTime: Infinity,
-    gcTime: 5 * 60_000,
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    retry: false,
-    meta: { skipGlobalErrorHandler: true },
+    ...RENDER_QUERY,
   });
 
 /**

@@ -1,9 +1,4 @@
-import {
-  type QueryClient,
-  type Query,
-  useIsFetching,
-  useQuery,
-} from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useContext } from "react";
 import { useActiveProfileFolder } from "@/hooks/use-mod-health";
 import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
@@ -21,7 +16,7 @@ import {
 import { SkinModelWarmup } from "@/components/wardrobe/skin-look-preview";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import { LookRenderWarmups } from "./look-render";
+import { LookRenderWarmups, useHeroDecoding } from "./look-render";
 import {
   RitualClockContext,
   RitualFormatContext,
@@ -32,9 +27,6 @@ import {
 const wornSkin = (story: RitualStory, hero: DeadlockHero) =>
   story.arsenal.looks.find((look) => look.hero === hero.name)?.worn ?? null;
 
-const isHeroDecode = ({ queryKey: [scope] }: Query) =>
-  scope === "skin-model-preview" || scope === "mod-preview-info";
-
 /** The hero rendered in 3D as chosen for saving, or null while it renders or when the portrait was chosen. */
 const useHeroRender = (
   story: RitualStory,
@@ -42,13 +34,12 @@ const useHeroRender = (
   choice: RitualHeroLook | null,
 ) => {
   const profileFolder = useActiveProfileFolder();
-  // The backend decodes one model at a time; a live 3D hero goes first.
-  const heroDecoding = useIsFetching({ predicate: isHeroDecode }) > 0;
+  const heroDecoding = useHeroDecoding();
   const skin =
     choice === null ? undefined : heroRenderSkin(choice, wornSkin(story, hero));
   const worn = useQuery({
-    ...skinRenderOptions(skin ?? { remoteId: "" }, profileFolder),
-    enabled: !!skin && !heroDecoding,
+    ...skinRenderOptions(skin ?? null, profileFolder),
+    enabled: !heroDecoding,
   });
   const base = useQuery({
     ...defaultHeroRenderOptions(hero.name),
@@ -113,7 +104,7 @@ export const HeroPortrait = ({
       alt=''
       className={cn(
         "absolute right-[10%] bottom-0 h-[380px] w-[280px] object-contain object-bottom",
-        // Above the cut on a phone page: centred, fading out instead of ending on the card's edge.
+        // Above the cut on a phone page: centred, fading out before the card's edge.
         tall && "right-auto left-[calc(50%-140px)]",
         tall &&
           !render &&

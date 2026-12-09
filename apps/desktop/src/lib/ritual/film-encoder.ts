@@ -4,7 +4,7 @@ import { EXPORT_RATIO, PAGE_SIZE, type RitualFormat } from "./story-export";
 
 const CODEC = "avc1.640028";
 // What vertical video apps take in at 1080x1920; they re-encode it anyway.
-const BITRATE = 16_000_000;
+export const FILM_BITRATE = 16_000_000;
 /** Encoded frames waiting at most, so filming never runs far ahead of the encoder. */
 const MAX_QUEUE = 8;
 const ACCELERATIONS: HardwareAcceleration[] = [
@@ -20,7 +20,7 @@ const encoderConfig = (
   codec: CODEC,
   width: PAGE_SIZE[format].width * EXPORT_RATIO,
   height: PAGE_SIZE[format].height * EXPORT_RATIO,
-  bitrate: BITRATE,
+  bitrate: FILM_BITRATE,
   framerate: fps,
   hardwareAcceleration,
 });

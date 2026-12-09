@@ -12,7 +12,7 @@ import {
   RitualStatic,
   type RitualVars,
 } from "../ritual-motion";
-import { SLAM_IMPACT_MS } from "../text-columns-kit";
+import { SLAM_IMPACT_MS } from "../text-columns";
 
 /** When the smoke parts and the hero shows; the name lands with it. */
 const REVEAL_MS = 1800;
@@ -28,7 +28,7 @@ const GATHERING = Array.from({ length: 22 }, (_, orb) => {
   };
 });
 
-// The silhouette forms while the souls gather instead of standing there from the first frame.
+// The silhouette forms while the souls gather.
 const SILHOUETTE_STYLE: RitualVars = {
   "--d": "200ms",
   animationDuration: "1400ms",

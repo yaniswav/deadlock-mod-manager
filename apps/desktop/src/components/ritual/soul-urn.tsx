@@ -1,4 +1,5 @@
 import { useContext, useEffect, useState } from "react";
+import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { cn } from "@/lib/utils";
 import {
   easeOutQuart,
@@ -54,13 +55,10 @@ export const URN_FILLED_MS = (ARRIVALS.at(-1) ?? 0) - LEAD_MS + SETTLE_MS;
 export const useSoulsLanded = () => {
   const frozen = useContext(RitualStatic);
   const clock = useContext(RitualClockContext);
+  const reducedMotion = usePrefersReducedMotion();
   const [share, setShare] = useState(frozen ? 1 : 0);
   useEffect(() => {
-    if (
-      frozen ||
-      (!clock.filming &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-    ) {
+    if (frozen || (!clock.filming && reducedMotion)) {
       setShare(1);
       return;
     }
@@ -73,7 +71,7 @@ export const useSoulsLanded = () => {
     };
     frame = clock.frame(tick);
     return () => clock.cancelFrame(frame);
-  }, [frozen, clock]);
+  }, [frozen, clock, reducedMotion]);
   return { share, full: share === 1 };
 };
 

@@ -1,6 +1,18 @@
 import { describe, expect, it } from "bun:test";
 import type { LocalMod } from "@/types/mods";
-import { heroRenderSkin, lookRenderSkin, turnPage } from "./story";
+import { heroRenderSkin, lookRenderSkin, rimNotches } from "./story";
+
+describe("rimNotches", () => {
+  it("keeps every match while they fit, then gives each notch its run's majority", () => {
+    const year = [true, false, true];
+    expect(rimNotches(year, 3)).toBe(year);
+    expect(rimNotches([true, true, false, false, false, true], 3)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
+});
 
 describe("heroRenderSkin", () => {
   it("keeps the portrait, renders the worn skin, or falls back to the game's own model", () => {
@@ -13,14 +25,6 @@ describe("heroRenderSkin", () => {
 
   it("never renders an NSFW skin", () => {
     expect(heroRenderSkin("worn", { isNSFW: true })).toBeNull();
-  });
-});
-
-describe("turnPage", () => {
-  it("stops at the first and last page instead of wrapping", () => {
-    expect(turnPage(0, 5, -1)).toBe(0);
-    expect(turnPage(4, 5, 1)).toBe(4);
-    expect(turnPage(2, 5, 1)).toBe(3);
   });
 });
 

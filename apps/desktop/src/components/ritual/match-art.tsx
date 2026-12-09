@@ -164,6 +164,7 @@ export const RecordArt = ({
             return (
               <span
                 className='ritual-mark absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-[0_0_10px_3px_hsl(var(--primary)/0.7)]'
+                // oxlint-disable-next-line react/no-array-index-key -- two kills can land in the same second; the list never reorders
                 key={`${kill.timeS}:${at}`}
                 style={style}
               />
@@ -285,6 +286,7 @@ export const MapArt = ({
           {marks?.kills.map((kill, index) => (
             <Beam
               delay={at(kill.timeS)}
+              // oxlint-disable-next-line react/no-array-index-key -- two kills can land in the same second; the list never reorders
               key={`k${kill.timeS}:${index}`}
               left={kill.left}
               tall={110}

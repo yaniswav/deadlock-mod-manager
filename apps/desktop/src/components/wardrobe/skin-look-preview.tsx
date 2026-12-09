@@ -25,7 +25,6 @@ type SkinLookPreviewProps = {
   children: ReactNode;
 };
 
-/** The skin's 3D model, or the hero's default model when `skin` is null. */
 const useWornMod = (skin: WardrobeSkin | null) =>
   usePersistedStore(
     (state) =>
@@ -52,6 +51,7 @@ export const SkinModelWarmup = ({
   ) : null;
 };
 
+/** The skin's 3D model, or the hero's default model when `skin` is null. */
 export const SkinModelPreview = ({
   hero,
   skin,

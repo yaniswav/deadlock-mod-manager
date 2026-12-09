@@ -49,6 +49,21 @@ export const heroRenderSkin = <T extends Pick<LocalMod, "isNSFW">>(
   return choice === "worn" && worn && !worn.isNSFW ? worn : null;
 };
 
+/**
+ * The year's results as at most `max` notches, each a run of matches won when
+ * most of them were: past a few hundred, notches would only overlap on the rim.
+ */
+export const rimNotches = (results: boolean[], max: number): boolean[] => {
+  if (results.length <= max) return results;
+  return Array.from({ length: max }, (_, notch) => {
+    const run = results.slice(
+      Math.floor((notch * results.length) / max),
+      Math.floor(((notch + 1) * results.length) / max),
+    );
+    return run.filter(Boolean).length * 2 > run.length;
+  });
+};
+
 /** How long a page stays before the story turns it on its own. */
 export const PAGE_MS = 6500;
 

@@ -1,7 +1,11 @@
 import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { flushSync } from "react-dom";
 import { createViewerRecorder } from "@/components/foundry/viewer-capture";
-import { createFilmEncoder, filmEncoderConfig } from "./film-encoder";
+import {
+  createFilmEncoder,
+  FILM_BITRATE,
+  filmEncoderConfig,
+} from "./film-encoder";
 import { drawTurn, type PageTurn, TURN_FRAMES } from "./page-turn";
 import type { FilmClock } from "./ritual-clock";
 import {
@@ -56,9 +60,9 @@ const seekAnimations = (
       AMBIENT.has(animation.animationName)
     )
       continue;
-    const ends = animation.effect?.getComputedTiming().endTime;
-    if (typeof ends === "number" && Number.isFinite(ends))
-      end = Math.max(end, start + ends);
+    // Chromium reports milliseconds as a plain number; anything else is skipped.
+    const ends = Number(animation.effect?.getComputedTiming().endTime);
+    if (Number.isFinite(ends)) end = Math.max(end, start + ends);
   }
   return end;
 };
@@ -251,8 +255,7 @@ const recordFilm = async (
   const recorder = createViewerRecorder(canvas, {
     // Stopped below once the last frame is drawn; this only guards a stuck playback.
     limitMs: total * 2 + 10_000,
-    // What vertical video apps take in at 1080x1920; they re-encode it anyway.
-    bitsPerSecond: 16_000_000,
+    bitsPerSecond: FILM_BITRATE,
     frameRate: 0,
     keyframeEveryMs: 1000,
     mimeTypes: VIDEO_TYPES,

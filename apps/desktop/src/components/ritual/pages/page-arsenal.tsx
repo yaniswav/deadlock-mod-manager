@@ -2,14 +2,13 @@ import { useTranslation } from "react-i18next";
 import type { RitualStory } from "@/lib/ritual/story";
 import { RitualFigure, RitualHeading } from "../ritual-figure";
 import { Beat, CountUp, Reveal } from "../ritual-motion";
+import { POP_PEAK_MS } from "../text-columns";
 
 const COLUMNS = 6;
 const SLOTS = COLUMNS * 6;
 const COUNT_FROM_MS = 400;
 const COUNT_MS = 850;
 const COUNT_END_MS = COUNT_FROM_MS + COUNT_MS;
-// ritual-pop overshoots at 65% of its 380ms: a slot lands on the count's beat.
-const POP_PEAK_MS = 250;
 
 /**
  * When a slot fills: the moment the count passes its share's midpoint,

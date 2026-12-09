@@ -12,7 +12,7 @@ import {
   type RitualVars,
   stagger,
 } from "../ritual-motion";
-import { SLAM_IMPACT_MS } from "../text-columns-kit";
+import { SLAM_IMPACT_MS } from "../text-columns";
 
 const SHOWN = 5;
 

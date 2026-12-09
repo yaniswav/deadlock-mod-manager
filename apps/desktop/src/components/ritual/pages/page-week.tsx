@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { RitualStory } from "@/lib/ritual/story";
 import { RitualHeading } from "../ritual-figure";
 import { Beat, type RitualVars, stagger } from "../ritual-motion";
+import { POP_PEAK_MS } from "../text-columns";
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6];
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
@@ -16,8 +17,7 @@ const GRID_LEFT = 156;
 const GRID_TOP = 150;
 
 const PEAK_AT = 300;
-// ritual-pop reaches full size at 65% of its 380ms.
-const PEAK_IMPACT = PEAK_AT + 250;
+const PEAK_IMPACT = PEAK_AT + POP_PEAK_MS;
 const WAVE_GAP = 70;
 const WAVE_DECAY = 0.9;
 const LIGHT_MS = 560;

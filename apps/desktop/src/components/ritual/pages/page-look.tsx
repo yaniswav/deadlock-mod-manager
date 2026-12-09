@@ -14,7 +14,7 @@ import {
 
 const CURTAINS_FROM_MS = 300;
 const CURTAIN_MS = 800;
-// The plate lands as the curtain settles, not as it starts.
+// The plate lands as the curtain settles.
 const PLATE_AT = CURTAIN_MS * 0.7;
 
 const CURTAIN =

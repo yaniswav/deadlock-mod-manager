@@ -6,6 +6,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { liveClock, type RitualClock } from "@/lib/ritual/ritual-clock";
 import type { RitualHeroLook } from "@/lib/ritual/story";
 import type { RitualFormat } from "@/lib/ritual/story-export";
@@ -100,13 +101,10 @@ export const CountUp = ({
 }) => {
   const frozen = useContext(RitualStatic);
   const clock = useContext(RitualClockContext);
+  const reducedMotion = usePrefersReducedMotion();
   const [shown, setShown] = useState(frozen ? value : 0);
   useEffect(() => {
-    if (
-      frozen ||
-      (!clock.filming &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-    ) {
+    if (frozen || (!clock.filming && reducedMotion)) {
       setShown(value);
       return;
     }
@@ -119,7 +117,7 @@ export const CountUp = ({
     };
     frame = clock.frame(tick);
     return () => clock.cancelFrame(frame);
-  }, [value, delay, duration, frozen, clock]);
+  }, [value, delay, duration, frozen, clock, reducedMotion]);
   return <>{format(shown)}</>;
 };
 

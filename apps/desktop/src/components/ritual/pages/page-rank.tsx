@@ -3,6 +3,7 @@ import type { RitualStory } from "@/lib/ritual/story";
 import { rankLabel, resolveRank } from "@/lib/stats/api";
 import { RitualHeading } from "../ritual-figure";
 import { Beat, type RitualVars } from "../ritual-motion";
+import { SLAM_IMPACT_MS } from "../text-columns";
 
 type Rank = NonNullable<RitualStory["moments"]["rank"]>;
 
@@ -10,15 +11,15 @@ const OLD_IN_MS = 250;
 const LINE_FROM_MS = 1000;
 const LINE_MS = 500;
 const IMPACT_MS = LINE_FROM_MS + LINE_MS;
-// The slam peaks 60% into its 560ms: started this early, it hits as the line arrives.
-const SLAM_MS = IMPACT_MS - 336;
+// Started this early, the slam hits as the line arrives.
+const SLAM_MS = IMPACT_MS - SLAM_IMPACT_MS;
 const OLD_SIZE = 96;
 const NEW_SIZE = 180;
 const OLD_STYLE: RitualVars = { "--d": `${OLD_IN_MS}ms` };
 const LINE_STYLE: RitualVars = {
   "--d": `${LINE_FROM_MS}ms`,
   "--dur": `${LINE_MS}ms`,
-  // Accelerates into the badge, so it arrives on the impact instead of stalling short of it.
+  // Accelerates into the badge, so it arrives on the impact.
   animationTimingFunction: "cubic-bezier(0.55, 0, 1, 0.45)",
 };
 const FLARE_STYLE: RitualVars = { "--d": `${IMPACT_MS}ms` };

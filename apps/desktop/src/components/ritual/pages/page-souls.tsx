@@ -1,11 +1,11 @@
 import { useTranslation } from "react-i18next";
 import type { RitualStory } from "@/lib/ritual/story";
-import { formatCompact } from "@/lib/stats/format";
+import { formatCompact, formatWhole } from "@/lib/stats/format";
 import { Beat, type RitualVars } from "../ritual-motion";
 import { URN_FILLED_MS, useSoulsLanded } from "../soul-urn";
-import { ColumnHeading, FIGURE_MS, SLAM_IMPACT_MS } from "../text-columns-kit";
+import { ColumnHeading, FIGURE_MS, SLAM_IMPACT_MS } from "../text-columns";
 
-// Not the slam's delay: the cyan ignite lands with the glow.
+// The cyan ignite lands with the glow, after the slam.
 const IGNITE_STYLE: RitualVars = { "--d": "0ms" };
 
 /** Walker: every soul of the period, counted up as the urn fills. */
@@ -18,7 +18,7 @@ export const PageSouls = ({ story }: { story: RitualStory }) => {
   const count = full
     ? formatCompact(ritual.souls, 1)
     : souls < 10_000
-      ? Math.round(souls).toLocaleString(i18n.language)
+      ? formatWhole(souls)
       : new Intl.NumberFormat(i18n.language, {
           notation: "compact",
           minimumSignificantDigits: 3,

@@ -1284,7 +1284,6 @@
     "empty": "No match played in {{year}}.",
     "error": "Could not load your matches.",
     "retry": "Try again",
-    "open": "Open The Ritual",
     "objectives": {
       "guardian": "Guardian",
       "walker": "Walker",
@@ -1439,7 +1438,6 @@
       "savedVideo": "Video saved.",
       "saveFailed": "Could not save the file."
     },
-    "hubLine": "Your Deadlock year, told page by page.",
     "record": {
       "label": "FASTEST PUSH",
       "caption": "Each turn of the groove is part of the match. It cuts wider where the souls came faster."
@@ -1452,7 +1450,9 @@
       "kicker": "Beyond your main, the hero who answered you most",
       "line_one": "{{count}} win together, {{rate}}% of your matches with them",
       "line_other": "{{count}} wins together, {{rate}}% of your matches with them"
-    }
+    },
+    "open": "Open The Ritual",
+    "hubLine": "Your Deadlock year, told page by page."
   },
   "hub": {
     "views": {

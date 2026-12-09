@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { mainHero, type RitualStory } from "@/lib/ritual/story";
 import { Beat, stagger } from "../ritual-motion";
-import { SlamFigure } from "../text-columns-kit";
+import { SlamFigure } from "../text-columns";
 
 const KICKER_MS = 150;
 /** The name is the lead; the figures slam in once it has mostly arrived. */

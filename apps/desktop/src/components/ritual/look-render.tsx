@@ -16,15 +16,17 @@ import { RitualStatic } from "./ritual-motion";
 const isHeroDecode = ({ queryKey: [scope] }: Query) =>
   scope === "skin-model-preview" || scope === "mod-preview-info";
 
+/** The backend decodes one model at a time; a render waits while a live 3D hero decodes. */
+export const useHeroDecoding = () =>
+  useIsFetching({ predicate: isHeroDecode }) > 0;
+
 const useLookRender = (look: HeroLook<LocalMod>) => {
   const enabled3d = usePersistedStore((state) => state.foundry3dPreviewEnabled);
   const profileFolder = useActiveProfileFolder();
-  // The backend decodes one model at a time; the 3D heroes' pages wait on theirs.
-  const heroDecoding = useIsFetching({ predicate: isHeroDecode }) > 0;
-  const skin = lookRenderSkin(look, enabled3d);
+  const heroDecoding = useHeroDecoding();
   return useQuery({
-    ...skinRenderOptions(skin ?? { remoteId: "" }, profileFolder),
-    enabled: skin !== null && !heroDecoding,
+    ...skinRenderOptions(lookRenderSkin(look, enabled3d), profileFolder),
+    enabled: !heroDecoding,
   });
 };
 

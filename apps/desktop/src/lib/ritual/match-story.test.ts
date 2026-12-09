@@ -57,22 +57,23 @@ describe("matchMarks", () => {
   });
 });
 
+const stat = (time_stamp_s: number, net_worth: number) => ({
+  time_stamp_s,
+  net_worth,
+  kills: 0,
+  deaths: 0,
+  assists: 0,
+  player_damage: 0,
+  player_damage_taken: 0,
+  player_healing: 0,
+  damage_mitigated: 0,
+  boss_damage: 0,
+  shots_hit: 0,
+  shots_missed: 0,
+});
+
 describe("soulStretches", () => {
   it("turns running totals into souls per stretch", () => {
-    const stat = (time_stamp_s: number, net_worth: number) => ({
-      time_stamp_s,
-      net_worth,
-      kills: 0,
-      deaths: 0,
-      assists: 0,
-      player_damage: 0,
-      player_damage_taken: 0,
-      player_healing: 0,
-      damage_mitigated: 0,
-      boss_damage: 0,
-      shots_hit: 0,
-      shots_missed: 0,
-    });
     const me = player(1, { stats: [stat(360, 5000), stat(180, 2000)] });
     expect(soulStretches(me)).toEqual([
       { fromS: 0, toS: 180, souls: 2000 },

@@ -9,7 +9,7 @@ import {
   FIGURE_MS,
   SLAM_SETTLE_MS,
   SlamFigure,
-} from "../text-columns-kit";
+} from "../text-columns";
 
 /** The match lines follow once the number has settled. */
 const LINES_MS = FIGURE_MS + SLAM_SETTLE_MS;

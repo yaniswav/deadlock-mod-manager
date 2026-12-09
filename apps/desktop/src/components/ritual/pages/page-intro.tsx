@@ -9,6 +9,7 @@ import {
   type RitualVars,
   stagger,
 } from "../ritual-motion";
+import { SLAM_IMPACT_MS } from "../text-columns";
 
 const CX = 320;
 const CY = 270;
@@ -18,8 +19,8 @@ const SPIRES = 16;
 
 const TITLE_MS = 600;
 const SLAM_MS = TITLE_MS + 350;
-// ritual-slam peaks at 60% of its 560ms: the seal's soul is struck as the number lands.
-const IMPACT_MS = SLAM_MS + 336;
+// The seal's soul is struck as the number lands.
+const IMPACT_MS = SLAM_MS + SLAM_IMPACT_MS;
 const SUPPORT_MS = SLAM_MS + 300;
 
 const ink = (delay: number, duration: number): RitualVars => ({

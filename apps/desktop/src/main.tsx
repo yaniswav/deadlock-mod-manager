@@ -41,6 +41,8 @@ import Stats from "./pages/stats";
 import StatsMatch from "./pages/stats-match";
 import "flag-icons/css/flag-icons.min.css";
 import "./index.css";
+// After the app's styles, which its animations override.
+import "./components/ritual/ritual.css";
 import "./lib/i18n";
 import { initializeApplication } from "./lib/application-bootstrap";
 

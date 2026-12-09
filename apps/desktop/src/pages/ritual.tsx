@@ -1,6 +1,6 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { Loader2 } from "@deadlock-mods/ui/icons";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RitualStoryPlayer } from "@/components/ritual/ritual-story";
 import {
@@ -19,9 +19,21 @@ import {
 } from "@/lib/ritual/ritual";
 import type { RitualStory } from "@/lib/ritual/story";
 import type { RankAsset } from "@/lib/stats/api";
+import { formatDayTick } from "@/lib/stats/format";
 import { usePersistedStore } from "@/lib/store";
 
 const NO_RANKS: RankAsset[] = [];
+// Today's matches come from the game, which may never answer: the story opens without them after this.
+const LOCAL_MATCHES_WAIT_MS = 3000;
+
+const useWaited = (ms: number) => {
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setWaited(true), ms);
+    return () => window.clearTimeout(timer);
+  }, [ms]);
+  return waited;
+};
 
 /** The player's year as a story, pushed down one lane objective by objective. */
 const Ritual = () => {
@@ -33,6 +45,7 @@ const Ritual = () => {
   const hideNSFW = usePersistedStore((state) => state.nsfwSettings.hideNSFW);
   const hiddenHeroMods = usePersistedStore((state) => state.hiddenHeroMods);
   const ranks = useRankAssets();
+  const localWaited = useWaited(LOCAL_MATCHES_WAIT_MS);
   const rankAssets = ranks.data?.data ?? NO_RANKS;
   const year = recapYear(new Date());
   const ritual = useMemo(
@@ -60,18 +73,13 @@ const Ritual = () => {
   );
   const story = useMemo((): RitualStory | null => {
     if (ritual === null) return null;
-    const day = (seconds: number) =>
-      new Date(seconds * 1000).toLocaleDateString(i18n.language, {
-        day: "numeric",
-        month: "short",
-      });
     return {
       ritual,
       moments,
       arsenal,
       period: t("ritual.period", {
-        from: day(ritual.from),
-        to: day(ritual.to),
+        from: formatDayTick(ritual.from, i18n.language),
+        to: formatDayTick(ritual.to, i18n.language),
         year,
       }),
       heroesById,
@@ -93,7 +101,7 @@ const Ritual = () => {
   // Shown once everything it tells has landed, so the story doesn't start over with late data.
   if (
     stats.matchesPending ||
-    stats.localMatchesLoading ||
+    (stats.localMatchesLoading && !localWaited) ||
     heroesPending ||
     ranks.isLoading
   ) {

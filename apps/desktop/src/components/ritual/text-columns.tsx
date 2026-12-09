@@ -7,6 +7,8 @@ export const HEADING_MS = 100;
 export const FIGURE_MS = 350;
 /** The slam's impact: the number has landed at full opacity (60% of ritual-slam's 560ms). */
 export const SLAM_IMPACT_MS = 336;
+/** ritual-pop at full size, 65% of its 380ms: what lands with a pop lands on this beat. */
+export const POP_PEAK_MS = 250;
 /** The slam has fully settled. */
 export const SLAM_SETTLE_MS = 560;
 

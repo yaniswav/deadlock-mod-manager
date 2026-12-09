@@ -34,7 +34,6 @@ export const WardrobeLookImage = ({
     : defaultArt === "card"
       ? card
       : (backdrop ?? card);
-  // A dead link falls back to the hero's own art instead of a broken image.
   const image =
     preferred &&
     [preferred, card, portrait].find(

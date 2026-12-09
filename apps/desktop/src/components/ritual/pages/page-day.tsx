@@ -2,12 +2,12 @@ import { useTranslation } from "react-i18next";
 import type { RitualStory } from "@/lib/ritual/story";
 import { RitualHeading } from "../ritual-figure";
 import { Beat, CountUp, type RitualVars } from "../ritual-motion";
+import { SLAM_IMPACT_MS } from "../text-columns";
 
 type Busiest = NonNullable<RitualStory["moments"]["busiestDay"]>;
 
 const STAMP_AT = 350;
-// ritual-slam lands at 60% of its 560ms.
-const STAMP_IMPACT = STAMP_AT + 336;
+const STAMP_IMPACT = STAMP_AT + SLAM_IMPACT_MS;
 const TALLY_AT = STAMP_IMPACT + 120;
 const TALLY_MS = 1200;
 const STROKE_MS = 200;

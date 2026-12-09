@@ -1,4 +1,4 @@
-import { toCanvas } from "html-to-image";
+import { getFontEmbedCSS, toCanvas } from "html-to-image";
 
 /** Wide pages for screens; tall ones for vertical video apps. */
 export type RitualFormat = "wide" | "tall";
@@ -22,7 +22,6 @@ export const VIDEO_TYPES = [
   "video/webm",
 ];
 
-/** `fresh` refetches the page's images; a filmed page skips that on every frame after its first. */
 /** The styles an SVG child can take from a class or an animation. */
 const SVG_STYLES = [
   "fill",
@@ -54,31 +53,50 @@ const SVG_STYLES = [
  * from classes or animations: pin those inline while it renders.
  */
 const pinSvgStyles = (node: HTMLElement) => {
-  const pinned: { element: SVGElement; style: string }[] = [];
-  for (const element of node.querySelectorAll<SVGElement>("svg *")) {
-    if (!element.hasAttribute("class") && element.getAnimations().length === 0)
-      continue;
+  const elements = [...node.querySelectorAll<SVGElement>("svg *")].filter(
+    (element) =>
+      element.hasAttribute("class") || element.getAnimations().length > 0,
+  );
+  // Every read before any write: a write between reads forces a style recalc each time.
+  const pinned = elements.map((element) => {
     const computed = getComputedStyle(element);
-    pinned.push({ element, style: element.getAttribute("style") ?? "" });
-    for (const name of SVG_STYLES)
-      element.style.setProperty(name, computed.getPropertyValue(name));
-  }
+    return {
+      element,
+      style: element.getAttribute("style") ?? "",
+      values: SVG_STYLES.map((name) => computed.getPropertyValue(name)),
+    };
+  });
+  for (const { element, values } of pinned)
+    SVG_STYLES.forEach((name, at) =>
+      element.style.setProperty(name, values[at] ?? ""),
+    );
   return () => {
     for (const { element, style } of pinned)
       element.setAttribute("style", style);
   };
 };
 
+// A page's fonts are inlined once, not again on every frame filmed of it.
+const fontEmbeds = new WeakMap<HTMLElement, Promise<string>>();
+
 export const renderPage = async (
   node: HTMLElement,
   format: RitualFormat,
+  /** Refetches the page's images; a filmed page skips that on every frame after its first. */
   fresh = true,
 ): Promise<HTMLCanvasElement> => {
+  const fonts = fontEmbeds.get(node) ?? getFontEmbedCSS(node);
+  fontEmbeds.set(node, fonts);
+  const fontEmbedCSS = await fonts.catch((error) => {
+    fontEmbeds.delete(node);
+    throw error;
+  });
   const unpin = pinSvgStyles(node);
   try {
     return await toCanvas(node, {
       pixelRatio: EXPORT_RATIO,
       cacheBust: fresh,
+      fontEmbedCSS,
       imagePlaceholder: TRANSPARENT_PIXEL,
       ...PAGE_SIZE[format],
     });
