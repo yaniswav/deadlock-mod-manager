@@ -103,11 +103,11 @@ export const useRitualSaves = ({
     clock: FilmClock;
   } | null>(null);
   const filmNode = useRef<HTMLDivElement>(null);
+  /** Percent filmed, or null while the reel is encoded. */
   const [filmed, setFilmed] = useState<number | null>(null);
   const stopFilm = useRef<AbortController | null>(null);
   // Whole percents: a render per frame would redraw the player behind the film.
-  const showFilmed = (share: number) =>
-    setFilmed(Math.floor(share * 100) / 100);
+  const showFilmed = (share: number) => setFilmed(Math.floor(share * 100));
 
   // The two match pages' details, the only data a page fetches as it mounts.
   const storyMatchDetails = isDetailsOf(
@@ -303,7 +303,7 @@ export const useRitualSaves = ({
     filmingLabel:
       filmed === null
         ? t("ritual.story.recording")
-        : t("ritual.story.filming", { percent: Math.floor(filmed * 100) }),
+        : t("ritual.story.filming", { percent: filmed }),
     stopFilming: () => stopFilm.current?.abort(),
   };
 };
