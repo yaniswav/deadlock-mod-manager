@@ -22,10 +22,14 @@ const TICKET_CUT =
   "polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% calc(100% - 18px), calc(100% - 18px) 100%, 18px 100%, 0 calc(100% - 18px), 0 18px)";
 const TICKET_STYLE: RitualVars = { "--d": "0ms", clipPath: TICKET_CUT };
 const STAMP_STYLE: RitualVars = { "--d": `${STAMP_MS}ms` };
-const HOLE_STYLES: RitualVars[] = Array.from({ length: HOLES }, (_, hole) => ({
-  top: `${((hole + 0.5) / HOLES) * 100}%`,
-  "--d": `${stagger(hole, 400, 30, 0.9)}ms`,
-}));
+/** The perforation's holes, down the tear on a wide page and across it on a phone page. */
+const holeStyles = (along: "top" | "left"): RitualVars[] =>
+  Array.from({ length: HOLES }, (_, hole) => ({
+    [along]: `${((hole + 0.5) / HOLES) * 100}%`,
+    "--d": `${stagger(hole, 400, 30, 0.9)}ms`,
+  }));
+const HOLES_DOWN = holeStyles("top");
+const HOLES_ACROSS = holeStyles("left");
 
 /** One line of the stub: what is counted, then the stamped number. */
 const StubLine = ({
@@ -73,17 +77,19 @@ export const PageTicket = ({ story }: { story: RitualStory }) => {
     [t("ritual.ticket.mods"), String(arsenal.installed)],
   ];
   return (
-    <div
-      className={cn(
-        "flex flex-1 items-center justify-center",
-        // The ticket keeps its shape and shrinks to the phone's width.
-        tall && "scale-[0.6]",
-      )}>
+    <div className='flex flex-1 items-center justify-center'>
       <div
-        className='ritual-ticket relative flex h-[392px] w-[852px]'
+        className={cn(
+          "ritual-ticket relative flex shrink-0",
+          // Stood upright on a phone page: the stub tears off below instead of beside.
+          tall ? "w-[440px] flex-col" : "h-[392px] w-[852px]",
+        )}
         style={TICKET_STYLE}>
         <div
-          className='relative flex flex-1 flex-col overflow-hidden px-9 py-8'
+          className={cn(
+            "relative flex flex-1 flex-col overflow-hidden px-9 py-8",
+            tall && "h-[420px] flex-none",
+          )}
           style={{ backgroundColor: INK }}>
           {backdrop && (
             <div
@@ -139,18 +145,28 @@ export const PageTicket = ({ story }: { story: RitualStory }) => {
 
         <div
           aria-hidden
-          className='relative w-0 border-[oklch(0.8_0.1_82/0.6)] border-l-2 border-dashed'>
-          {HOLE_STYLES.map((style) => (
+          className={cn(
+            "relative border-[oklch(0.8_0.1_82/0.6)] border-dashed",
+            tall ? "h-0 border-t-2" : "w-0 border-l-2",
+          )}>
+          {(tall ? HOLES_ACROSS : HOLES_DOWN).map((style, hole) => (
             <span
-              className='ritual-pop absolute left-[-5px] size-2 rounded-full bg-[oklch(0.08_0.01_60)]'
-              key={String(style.top)}
+              className={cn(
+                "ritual-pop absolute size-2 rounded-full bg-[oklch(0.08_0.01_60)]",
+                tall ? "top-[-5px]" : "left-[-5px]",
+              )}
+              // oxlint-disable-next-line react/no-array-index-key -- the holes are evenly spaced; their place is their identity
+              key={hole}
               style={style}
             />
           ))}
         </div>
 
         <div
-          className='relative flex w-[236px] flex-col px-6 py-8'
+          className={cn(
+            "relative flex flex-col px-6 py-8",
+            tall ? "w-full" : "w-[236px]",
+          )}
           style={{ backgroundColor: "oklch(0.2 0.03 65)" }}>
           <Beat delay={SETTLED_MS - 150} role='support'>
             <span className='font-mono text-[9px] text-[oklch(0.85_0.04_85/0.7)] uppercase tracking-[0.3em]'>
