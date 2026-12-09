@@ -53,6 +53,12 @@ mock.module("@/components/foundry/model-thumbnail", () => ({
   },
 }));
 
+// No DOM here: the trim to the drawn pixels finds no 2D canvas and keeps the render whole.
+Object.assign(globalThis, {
+  createImageBitmap: async () => ({ width: 1, height: 1 }),
+  document: { createElement: () => ({ getContext: () => null }) },
+});
+
 import { localModThumbnailOptions, skinRenderOptions } from "./mod-thumbnails";
 
 const clients: QueryClient[] = [];

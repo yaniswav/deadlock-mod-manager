@@ -278,18 +278,15 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
     await nextFrame();
   };
 
+  const prepareRenders = () =>
+    prepareHeroRenders(queryClient, story, warmHeroes, heroLook, profileFolder);
+
   /**
    * Lays the pages out off screen in their finished state and pictures them,
    * each with the turn into it from the page pictured before.
    */
   const picture = async (indices: number[]) => {
-    await prepareHeroRenders(
-      queryClient,
-      story,
-      warmHeroes,
-      heroLook,
-      profileFolder,
-    );
+    await prepareRenders();
     flushSync(() => setExporting(indices));
     try {
       await settleMounted();
@@ -359,13 +356,7 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   /** Plays each page off screen on a stepped clock and films its entrance, frame by frame. */
   const film = async (reel: FilmReel, signal: AbortSignal) => {
     let previous: { id: string; anchor: TurnPoint | null } | null = null;
-    await prepareHeroRenders(
-      queryClient,
-      story,
-      warmHeroes,
-      heroLook,
-      profileFolder,
-    );
+    await prepareRenders();
     try {
       for (const [at, entry] of pages.entries()) {
         const clock = createFilmClock();
@@ -548,7 +539,9 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
                 <div className='cursor-auto'>
                   <RitualRecordIntro
                     onCancel={() => setRecording(null)}
-                    onStart={() => {
+                    onStart={async () => {
+                      // A still that lands mid-recording would pop in on camera.
+                      await prepareRenders();
                       setHovered(false);
                       setTurning(null);
                       setIndex(0);

@@ -93,7 +93,6 @@ const localModThumbnail = async (
   }, signal);
 };
 
-// The hero model a VPK ships, rendered as a base64 PNG, or null without one.
 /** The image cropped to its opaque pixels, or itself when nothing is drawn. */
 const trimToDrawn = async (image: Blob): Promise<Blob> => {
   const bitmap = await createImageBitmap(image);
@@ -130,6 +129,7 @@ const trimToDrawn = async (image: Blob): Promise<Blob> => {
   );
 };
 
+/** The hero model a VPK ships, rendered as a base64 PNG, or null without one. */
 const renderCover = async (
   info: Pick<ModPreviewInfo, "filePath" | "modelPath" | "ambiguousHero">,
   signal: AbortSignal,
