@@ -1,13 +1,5 @@
-import { Button } from "@deadlock-mods/ui/components/button";
-import {
-  CameraIcon,
-  CaretLeftIcon,
-  CaretRightIcon,
-  ImagesIcon,
-} from "@phosphor-icons/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useTranslation } from "react-i18next";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { measureTurnPoint, resolveTurn, TURN_MS } from "@/lib/ritual/page-turn";
 import {
@@ -16,28 +8,30 @@ import {
   type RitualStory,
   turnPage,
 } from "@/lib/ritual/story";
-import type { RitualFormat } from "@/lib/ritual/story-export";
+import { PAGE_SIZE, type RitualFormat } from "@/lib/ritual/story-export";
 import { usePersistedStore } from "@/lib/store";
+import { cn } from "@/lib/utils";
 import { RitualWarmup } from "./hero-stage";
 import { RitualExportPages } from "./ritual-export-pages";
 import { RitualFilmOverlay } from "./ritual-film-overlay";
+import { RitualKeepPanel } from "./ritual-keep-panel";
 import { RitualFormatContext, RitualHeroLookContext } from "./ritual-motion";
 import { RITUAL_TONES } from "./ritual-page";
 import { RitualPreload } from "./ritual-preload";
 import { RitualRecordIntro } from "./ritual-record-intro";
-import { RitualSaveSettings } from "./ritual-save-settings";
+import { RitualStoryControls } from "./ritual-story-controls";
 import { modelHeroes, storyPages } from "./ritual-story-pages";
 import { RitualTurningStage, type Turning } from "./ritual-turning-stage";
-import { RitualVideoMenu } from "./ritual-video-menu";
 import { useFitZoom } from "./use-fit-zoom";
 import { useRitualSaves } from "./use-ritual-saves";
 
 /** Black before the first page, so the user's recorder doesn't catch the click on Start. */
 const RECORD_LEAD_MS = 1000;
+/** Room the keep panel needs under the story once it steps back on the last page. */
+const KEEP_PANEL_PX = 170;
 
 /** The Ritual as a story: one page at a time, turned by click, arrow keys or on its own. */
 export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
-  const { t } = useTranslation();
   const reducedMotion = usePrefersReducedMotion();
   const [format, setFormat] = useState<RitualFormat>("wide");
   const enabled3d = usePersistedStore((state) => state.foundry3dPreviewEnabled);
@@ -67,6 +61,11 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
   });
   const page = pages[index];
   const last = index === pages.length - 1;
+  const ending = last && recording === null;
+  const keepScale = Math.min(
+    0.85,
+    1 - KEEP_PANEL_PX / (PAGE_SIZE[stageFormat].height * zoom),
+  );
 
   const turn = (step: number) => {
     const next = turnPage(index, pages.length, step);
@@ -151,7 +150,6 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
       <RitualHeroLookContext.Provider value={recording ? heroLook : null}>
         <RitualTurningStage
           index={index}
-          onHoverChange={setHovered}
           onTurn={turn}
           pageNodes={pageNodes}
           pages={pages}
@@ -167,90 +165,78 @@ export const RitualStoryPlayer = ({ story }: { story: RitualStory }) => {
     <div className='flex flex-col items-center gap-4'>
       <RitualWarmup heroes={warmHeroes} look={heroLook} story={story} />
       <RitualPreload story={story} />
-      {recording
-        ? createPortal(
-            <div className='fixed inset-0 z-[1000] flex cursor-none items-center justify-center bg-[oklch(0.08_0.01_60)]'>
-              {recording === "intro" ? (
-                <div className='cursor-auto'>
-                  <RitualRecordIntro
-                    onCancel={() => setRecording(null)}
-                    onStart={async () => {
-                      // A still that lands mid-recording would pop in on camera.
-                      await saves.prepareRenders();
-                      if (recordingNow.current !== "intro") return;
-                      setHovered(false);
-                      setTurning(null);
-                      setIndex(0);
-                      setRecording("lead");
-                    }}
-                  />
-                </div>
-              ) : (
-                recording === "playing" && stage
-              )}
-            </div>,
-            document.body,
-          )
-        : stage}
-
-      <div className='flex items-center gap-2'>
-        <Button
-          aria-label={t("ritual.story.previous")}
-          disabled={index === 0}
-          onClick={() => turn(-1)}
-          size='icon'
-          variant='ghost'>
-          <CaretLeftIcon />
-        </Button>
-        <span className='w-14 text-center text-muted-foreground text-xs tabular-nums'>
-          {index + 1} / {pages.length}
-        </span>
-        <Button
-          aria-label={t("ritual.story.next")}
-          disabled={last}
-          onClick={() => turn(1)}
-          size='icon'
-          variant='ghost'>
-          <CaretRightIcon />
-        </Button>
-        <span className='mx-2 h-5 w-px bg-border' />
-        <Button
-          disabled={saves.busy}
-          onClick={() => saves.savePage.mutate(index)}
-          size='sm'
-          variant='outline'>
-          <CameraIcon />
-          {t("ritual.story.savePage")}
-        </Button>
-        <Button
-          disabled={saves.busy}
-          onClick={() => saves.saveAll.mutate()}
-          size='sm'
-          variant='outline'>
-          <ImagesIcon />
-          {t("ritual.story.saveAll")}
-        </Button>
-        <RitualVideoMenu
-          disabled={saves.busy}
-          label={saves.saveVideo.isPending ? saves.filmingLabel : undefined}
-          onFilm={(kind) => saves.saveVideo.mutate(kind)}
-          onRecord={() => setRecording("intro")}
-        />
-        {saves.saveVideo.isPending && (
-          <Button onClick={saves.stopFilming} size='sm' variant='ghost'>
-            {t("ritual.story.cancel")}
-          </Button>
-        )}
-      </div>
-
-      <RitualSaveSettings
-        disabled={saves.busy}
-        enabled3d={enabled3d}
-        format={format}
-        heroLook={heroLook}
-        onFormatChange={setFormat}
-        onHeroLookChange={setHeroLook}
-      />
+      {recording ? (
+        createPortal(
+          <div className='fixed inset-0 z-[1000] flex cursor-none items-center justify-center bg-[oklch(0.08_0.01_60)]'>
+            {recording === "intro" ? (
+              <div className='cursor-auto'>
+                <RitualRecordIntro
+                  onCancel={() => setRecording(null)}
+                  onStart={async () => {
+                    // A still that lands mid-recording would pop in on camera.
+                    await saves.prepareRenders();
+                    if (recordingNow.current !== "intro") return;
+                    setHovered(false);
+                    setTurning(null);
+                    setIndex(0);
+                    setRecording("lead");
+                  }}
+                />
+              </div>
+            ) : (
+              recording === "playing" && stage
+            )}
+          </div>,
+          document.body,
+        )
+      ) : (
+        <div
+          className='group/story relative'
+          onPointerEnter={() => setHovered(true)}
+          onPointerLeave={() => setHovered(false)}>
+          <div
+            className={cn(
+              "relative origin-top transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+              ending && "delay-[1800ms]",
+            )}
+            style={ending ? { transform: `scale(${keepScale})` } : undefined}>
+            {stage}
+            <RitualStoryControls
+              count={pages.length}
+              index={index}
+              onSavePage={() => saves.savePage.mutate(index)}
+              onTurn={turn}
+              saving={saves.busy}
+            />
+          </div>
+          <div
+            className={cn(
+              "absolute inset-x-0 bottom-0 flex justify-center transition-[opacity,translate] duration-500 motion-reduce:transition-none",
+              ending
+                ? "opacity-100 delay-[2000ms]"
+                : "pointer-events-none translate-y-3 opacity-0",
+            )}
+            inert={!ending}>
+            <RitualKeepPanel
+              busy={saves.busy}
+              filmingLabel={saves.filmingLabel}
+              filmingPending={saves.saveVideo.isPending}
+              onCancelFilm={saves.stopFilming}
+              onFilm={(kind) => saves.saveVideo.mutate(kind)}
+              onRecord={() => setRecording("intro")}
+              onReplay={() => turn(-index)}
+              onSaveAll={() => saves.saveAll.mutate()}
+              settings={{
+                enabled3d,
+                format,
+                heroLook,
+                onFormatChange: setFormat,
+                onHeroLookChange: setHeroLook,
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {saves.filming && (
         <RitualFilmOverlay

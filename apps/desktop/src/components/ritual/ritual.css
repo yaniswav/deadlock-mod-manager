@@ -1036,3 +1036,85 @@
     transform: perspective(1400px) rotateX(-100deg);
   }
 }
+
+/* The sidebar entry: tinted gold, its border breathing, a sheen passing over it and its sparkle twinkling. Faster until the page is first opened. */
+.ritual-spotlight {
+  position: relative;
+  color: hsl(var(--primary));
+  background: linear-gradient(
+    90deg,
+    hsl(var(--primary) / 0.16),
+    hsl(var(--primary) / 0.03) 85%
+  );
+  animation: ritual-breathe 3.2s ease-in-out infinite;
+}
+.ritual-spotlight:hover,
+.ritual-spotlight[data-active="true"] {
+  color: hsl(var(--primary));
+  background: linear-gradient(
+    90deg,
+    hsl(var(--primary) / 0.24),
+    hsl(var(--primary) / 0.06) 85%
+  );
+}
+.ritual-spotlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 35%,
+    hsl(var(--primary) / 0.35) 50%,
+    transparent 65%
+  );
+  transform: translateX(-100%);
+  animation: ritual-sheen 5.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.ritual-spotlight[data-new]::after {
+  animation-duration: 3.2s;
+}
+.ritual-spotlight > svg {
+  animation: ritual-twinkle 2.8s ease-in-out infinite;
+}
+@keyframes ritual-breathe {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 1px hsl(var(--primary) / 0.18);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 1px hsl(var(--primary) / 0.45),
+      0 0 12px -2px hsl(var(--primary) / 0.35);
+  }
+}
+@keyframes ritual-sheen {
+  0%,
+  60% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+@keyframes ritual-twinkle {
+  0%,
+  70%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    filter: none;
+  }
+  80% {
+    transform: scale(1.25) rotate(18deg);
+    filter: drop-shadow(0 0 4px hsl(var(--primary) / 0.9));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ritual-spotlight,
+  .ritual-spotlight > svg {
+    animation: none;
+  }
+  .ritual-spotlight::after {
+    display: none;
+  }
+}

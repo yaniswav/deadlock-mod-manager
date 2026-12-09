@@ -47,7 +47,6 @@ export const RitualTurningStage = ({
   zoom,
   recording,
   onTurn,
-  onHoverChange,
 }: {
   pages: StoryPage[];
   index: number;
@@ -58,7 +57,6 @@ export const RitualTurningStage = ({
   /** Played for a screen recorder: no cursor, no clicks. */
   recording: boolean;
   onTurn: (step: number) => void;
-  onHoverChange: (hovered: boolean) => void;
 }) => {
   const { t } = useTranslation();
   const page = pages[index];
@@ -93,8 +91,6 @@ export const RitualTurningStage = ({
         const box = event.currentTarget.getBoundingClientRect();
         onTurn(event.clientX - box.left < box.width / 3 ? -1 : 1);
       }}
-      onPointerEnter={() => onHoverChange(true)}
-      onPointerLeave={() => onHoverChange(false)}
       style={{ zoom }}>
       <div className='relative bg-[oklch(0.1_0.01_60)]' style={turnStyle}>
         {leaving && turning && (
