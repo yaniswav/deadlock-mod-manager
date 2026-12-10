@@ -70,9 +70,10 @@ impl MatchmakingTracker {
   pub(super) fn party_message(&mut self, sent: bool, name: &str) {
     match (sent, name) {
       (_, "ClientToGCPartyLeave" | "GCLeaveParty" | "GCKickFromParty") => self.ready = false,
-      // The line does not say ready or not: each send flips it. A reset the
-      // game makes on its own leaves the guard held, never released.
-      (true, "ClientToGCPartySetReadyState") => self.ready = !self.ready,
+      // The line does not say ready or not, and a mode change can reset Ready
+      // before the player sends it again, so any send holds until the match
+      // is over: taking Ready back is not seen.
+      (true, "ClientToGCPartySetReadyState") => self.ready = true,
       (true, "ClientToGCPartyStartMatch") => {
         self.own_match_start = true;
         self.ready = false;
@@ -273,7 +274,7 @@ mod tests {
   }
 
   const READY: &str =
-    "12/08 21:07:29 [GCClient] Send msg 9142 (k_EMsgClientToGCPartySetReadyState), 36 bytes";
+    "12/08 21:07:29 [GCClient] Send msg 9142 (k_EMsgClientToGCPartySetReadyState), 56 bytes";
 
   /// A member's match, in the order a real log wrote it: the leader's queue
   /// and the match found leave no line before the lobby's.
@@ -281,30 +282,36 @@ mod tests {
     "12/08 21:06:26 [GCClient] Send msg 9127 (k_EMsgClientToGCPartyJoin), 30 bytes
 12/08 21:06:26 [GCClient] Recv msg 9135 (k_EMsgGCToClientPartyEvent), 60 bytes
 12/08 21:06:27 [Client] Map: \"dl_hideout\"
-12/08 21:07:29 [GCClient] Send msg 9142 (k_EMsgClientToGCPartySetReadyState), 36 bytes
+12/08 21:07:29 [GCClient] Send msg 9142 (k_EMsgClientToGCPartySetReadyState), 56 bytes
 12/08 21:07:30 [GCClient] Send msg 9207 (k_EMsgClientToGCPartySetMode), 20 bytes
 12/08 21:08:10 Lobby 102196582885219514 for Match 150970331 created
 12/08 21:08:13 [Client] Map: \"start\"
 ";
 
+  /// A mode change reset Ready and the player readied again before the
+  /// queue, in the order a real log wrote it.
+  const READY_TWICE: &str =
+    "12/07 16:28:36 [GCClient] Send msg 9207 (k_EMsgClientToGCPartySetMode), 34 bytes
+12/07 16:28:37 [GCClient] Send msg 9142 (k_EMsgClientToGCPartySetReadyState), 56 bytes
+12/07 16:28:44 [GCClient] Send msg 9207 (k_EMsgClientToGCPartySetMode), 34 bytes
+12/07 16:28:44 CMsgGCToClientPartyEvent: { party_id: 1 event: k_eDraftEnded_User initiator_account_id: 2 }
+12/07 16:28:50 [GCClient] Send msg 9207 (k_EMsgClientToGCPartySetMode), 34 bytes
+12/07 16:28:51 [GCClient] Send msg 9142 (k_EMsgClientToGCPartySetReadyState), 56 bytes
+";
+
   #[test]
   fn a_party_member_changes_skins_until_ready() {
-    let joined = fold_phase(
-      &format!(
-        "{HIDEOUT_MAP}
-{JOIN}
-"
-      ),
-      LivePhase::default(),
-    );
+    let joined = fold_phase(&format!("{HIDEOUT_MAP}\n{JOIN}\n"), LivePhase::default());
     assert_eq!(joined.matchmaking.state(), MatchmakingState::Idle);
-    let ready = fold_phase(READY, joined);
-    assert_eq!(ready.matchmaking.state(), MatchmakingState::Active);
-    // A second send is taking it back.
     assert_eq!(
-      fold_phase(READY, ready).matchmaking.state(),
-      MatchmakingState::Idle
+      fold_phase(READY, joined).matchmaking.state(),
+      MatchmakingState::Active
     );
+  }
+
+  #[test]
+  fn readying_again_after_a_reset_still_holds_the_guard() {
+    assert_eq!(guard_after(READY_TWICE), MatchmakingState::Active);
   }
 
   #[test]
@@ -322,14 +329,7 @@ mod tests {
 
   #[test]
   fn a_hideout_reload_while_ready_keeps_the_guard() {
-    let ready = fold_phase(
-      &format!(
-        "{JOIN}
-{READY}
-"
-      ),
-      LivePhase::default(),
-    );
+    let ready = fold_phase(&format!("{JOIN}\n{READY}\n"), LivePhase::default());
     assert_eq!(
       fold_phase(HIDEOUT_MAP, ready).matchmaking.state(),
       MatchmakingState::Active
@@ -337,10 +337,7 @@ mod tests {
   }
 
   fn gc(direction: &str, name: &str) -> String {
-    format!(
-      "12/01 16:20:00 [GCClient] {direction} msg 9000 (k_EMsg{name}), 20 bytes
-"
-    )
+    format!("12/01 16:20:00 [GCClient] {direction} msg 9000 (k_EMsg{name}), 20 bytes\n")
   }
 
   #[test]
@@ -348,11 +345,7 @@ mod tests {
     for name in ["ClientToGCPartyLeave", "GCLeaveParty", "GCKickFromParty"] {
       for direction in ["Send", "Recv"] {
         assert_eq!(
-          guard_after(&format!(
-            "{READY}
-{}",
-            gc(direction, name)
-          )),
+          guard_after(&format!("{READY}\n{}", gc(direction, name))),
           MatchmakingState::Idle,
           "{direction} {name}"
         );
