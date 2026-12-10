@@ -186,7 +186,6 @@ export type PickStatus =
   | { kind: "inMatch" }
   | { kind: "paused" }
   | { kind: "pausedNoLog" }
-  | { kind: "pausedMember" }
   | { kind: "waitsForClose" }
   | { kind: "refused"; reason: string }
   | { kind: "failed" }
@@ -231,7 +230,6 @@ export const pendingPickTiming = (
     case "inMatch":
       return "hideout";
     case "pausedNoLog":
-    case "pausedMember":
     case "failed":
       return "later";
     default:
@@ -303,7 +301,6 @@ export const pickToastId = (heroKey: string) => `wardrobe-pick:${heroKey}`;
 const PAUSED_PICK = {
   matchmaking: "paused",
   noConsoleLog: "pausedNoLog",
-  partyMember: "pausedMember",
 } satisfies Record<MatchmakingPause, PickStatus["kind"]>;
 
 /**

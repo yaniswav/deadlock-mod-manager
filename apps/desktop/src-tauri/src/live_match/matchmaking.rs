@@ -11,11 +11,9 @@ use ts_rs::TS;
 #[serde(rename_all = "camelCase")]
 pub enum MatchmakingState {
   Idle,
-  /// Queued, or in a match this client did not start, until back in the hideout.
+  /// Queued, ready in a party, or in a match this client did not start, until
+  /// back in the hideout.
   Active,
-  /// In a party someone else leads: its matches start without a line in this
-  /// client's log, so it counts as matchmaking until the player leaves it.
-  Member,
   /// The log cannot tell: missing, unreadable, or left from an earlier run
   /// because the running game does not write it.
   #[default]
@@ -33,51 +31,6 @@ enum Stage {
   Matched,
 }
 
-/// The player's party, from the party messages this client sends. A member's
-/// queue and match-found states reach it without a log line.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-enum Party {
-  #[default]
-  Solo,
-  Leader,
-  /// Joined someone's party, or sent a party message without a create or join
-  /// this run, so whoever leads it is unknown.
-  Member,
-}
-
-impl Party {
-  /// The party after the GC message `name` (without `k_EMsg`), which the
-  /// client sent or, when `sent` is false, received.
-  fn after_message(self, sent: bool, name: &str) -> Self {
-    // Guild invites, not parties.
-    if name.contains("Cabal") {
-      return self;
-    }
-    match (sent, name) {
-      (_, "ClientToGCPartyLeave" | "GCLeaveParty" | "GCKickFromParty") => Self::Solo,
-      (
-        true,
-        "ClientToGCPartyJoin"
-        | "ClientToGCPartyJoinViaCode"
-        | "GCPartyInviteResponse"
-        | "GCLobbyInviteResponse",
-      ) => Self::Member,
-      // Only the leader starts a party's match or invites into it.
-      (
-        true,
-        "ClientToGCPartyCreate" | "ClientToGCPartyStartMatch" | "ClientToGCPartyInviteUser",
-      ) => Self::Leader,
-      (false, "GCToClientPartyEvent") if self != Self::Leader => Self::Member,
-      (true, _) => match name.strip_prefix("ClientToGCParty") {
-        Some(rest) if rest.starts_with("Join") => Self::Member,
-        Some(_) if self == Self::Solo => Self::Member,
-        _ => self,
-      },
-      _ => self,
-    }
-  }
-}
-
 /// Folds the log's matchmaking events into a [`MatchmakingState`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct MatchmakingTracker {
@@ -85,17 +38,18 @@ pub(super) struct MatchmakingTracker {
   /// This client started the match about to load: a private lobby it leads or
   /// a bot match. Cleared when the hideout loads.
   own_match_start: bool,
-  party: Party,
+  /// The player is ready in a party. A party queues once everyone is ready,
+  /// and neither its queue nor a found match writes a line before the lobby's,
+  /// seconds before the match's map loads.
+  ready: bool,
 }
 
 impl MatchmakingTracker {
   pub(super) fn state(&self) -> MatchmakingState {
-    if self.party == Party::Member {
-      MatchmakingState::Member
-    } else if self.stage == Stage::Off {
-      MatchmakingState::Idle
-    } else {
+    if self.ready || self.stage != Stage::Off {
       MatchmakingState::Active
+    } else {
+      MatchmakingState::Idle
     }
   }
 
@@ -111,10 +65,19 @@ impl MatchmakingTracker {
     }
   }
 
+  /// The GC message `name` (without `k_EMsg`), which the client sent or, when
+  /// `sent` is false, received.
   pub(super) fn party_message(&mut self, sent: bool, name: &str) {
-    self.party = self.party.after_message(sent, name);
-    if sent && name == "ClientToGCPartyStartMatch" {
-      self.own_match_start = true;
+    match (sent, name) {
+      (_, "ClientToGCPartyLeave" | "GCLeaveParty" | "GCKickFromParty") => self.ready = false,
+      // The line does not say ready or not: each send flips it. A reset the
+      // game makes on its own leaves the guard held, never released.
+      (true, "ClientToGCPartySetReadyState") => self.ready = !self.ready,
+      (true, "ClientToGCPartyStartMatch") => {
+        self.own_match_start = true;
+        self.ready = false;
+      }
+      _ => {}
     }
   }
 
@@ -124,7 +87,11 @@ impl MatchmakingTracker {
 
   pub(super) fn map_loaded(&mut self, name: &str) {
     self.stage = match (self.stage, name) {
-      (Stage::Matched, "dl_hideout") => Stage::Off,
+      (Stage::Matched, "dl_hideout") => {
+        // A party is not ready again after its match.
+        self.ready = false;
+        Stage::Off
+      }
       // A match whose lobby line was missed still holds.
       (_, "start") if !self.own_match_start => Stage::Matched,
       (unchanged, _) => unchanged,
@@ -218,8 +185,6 @@ mod tests {
 12/01 16:12:57 [GCClient] Send msg 10023 (k_EMsgServerToGCEnterMatchmaking), 43 bytes
 12/01 16:12:58 [Client] Map: \"dl_hideout\"
 ";
-  const LEAVE: &str =
-    "12/01 16:13:01 [GCClient] Send msg 9125 (k_EMsgClientToGCPartyLeave), 26 bytes";
   const JOIN: &str =
     "12/01 16:13:05 [GCClient] Send msg 9127 (k_EMsgClientToGCPartyJoinViaCode), 30 bytes";
   const CANCEL: &str = "[GCClient] Send msg 9012 (k_EMsgClientToGCStopMatchmaking), 8 bytes";
@@ -307,90 +272,88 @@ mod tests {
     }
   }
 
+  const READY: &str =
+    "12/08 21:07:29 [GCClient] Send msg 9142 (k_EMsgClientToGCPartySetReadyState), 36 bytes";
+
+  /// A member's match, in the order a real log wrote it: the leader's queue
+  /// and the match found leave no line before the lobby's.
+  const MEMBER_MATCH: &str =
+    "12/08 21:06:26 [GCClient] Send msg 9127 (k_EMsgClientToGCPartyJoin), 30 bytes
+12/08 21:06:26 [GCClient] Recv msg 9135 (k_EMsgGCToClientPartyEvent), 60 bytes
+12/08 21:06:27 [Client] Map: \"dl_hideout\"
+12/08 21:07:29 [GCClient] Send msg 9142 (k_EMsgClientToGCPartySetReadyState), 36 bytes
+12/08 21:07:30 [GCClient] Send msg 9207 (k_EMsgClientToGCPartySetMode), 20 bytes
+12/08 21:08:10 Lobby 102196582885219514 for Match 150970331 created
+12/08 21:08:13 [Client] Map: \"start\"
+";
+
   #[test]
-  fn a_party_member_holds_the_guard_until_leaving() {
-    let member = fold_phase(&format!("{HIDEOUT_MAP}\n{JOIN}\n"), LivePhase::default());
-    assert_eq!(member.matchmaking.state(), MatchmakingState::Member);
-    // The leader's match reaches the member as a lobby line and a map load.
-    let in_match = fold_phase(&format!("{CREATED}\n{MATCH_MAP}\n{HIDEOUT_MAP}\n"), member);
-    assert_eq!(in_match.matchmaking.state(), MatchmakingState::Member);
+  fn a_party_member_changes_skins_until_ready() {
+    let joined = fold_phase(
+      &format!(
+        "{HIDEOUT_MAP}
+{JOIN}
+"
+      ),
+      LivePhase::default(),
+    );
+    assert_eq!(joined.matchmaking.state(), MatchmakingState::Idle);
+    let ready = fold_phase(READY, joined);
+    assert_eq!(ready.matchmaking.state(), MatchmakingState::Active);
+    // A second send is taking it back.
     assert_eq!(
-      fold_phase(LEAVE, in_match).matchmaking.state(),
+      fold_phase(READY, ready).matchmaking.state(),
       MatchmakingState::Idle
     );
   }
 
   #[test]
-  fn a_party_whose_leader_is_unknown_holds_the_guard() {
-    let ready = "[GCClient] Send msg 9142 (k_EMsgClientToGCPartySetReadyState), 36 bytes";
-    assert_eq!(guard_after(ready), MatchmakingState::Member);
-    // The leader's own party messages keep it the leader.
-    let create = "[GCClient] Send msg 9123 (k_EMsgClientToGCPartyCreate), 269 bytes";
+  fn ready_holds_the_guard_through_the_match_until_the_hideout_after_it() {
+    let in_match = fold_phase(MEMBER_MATCH, LivePhase::default());
+    assert_eq!(in_match.matchmaking.state(), MatchmakingState::Active);
+    let back = fold_phase(HIDEOUT_MAP, in_match);
+    assert_eq!(back.matchmaking.state(), MatchmakingState::Idle);
+    // The party is not ready after its match, so the next send readies again.
     assert_eq!(
-      guard_after(&format!("{create}\n{ready}\n")),
-      MatchmakingState::Idle
+      fold_phase(READY, back).matchmaking.state(),
+      MatchmakingState::Active
     );
-    // A reply is not something the player did.
-    let reply = "[GCClient] Recv msg 9128 (k_EMsgClientToGCPartyJoinResponse), 19 bytes";
-    assert_eq!(guard_after(reply), MatchmakingState::Idle);
+  }
+
+  #[test]
+  fn a_hideout_reload_while_ready_keeps_the_guard() {
+    let ready = fold_phase(
+      &format!(
+        "{JOIN}
+{READY}
+"
+      ),
+      LivePhase::default(),
+    );
+    assert_eq!(
+      fold_phase(HIDEOUT_MAP, ready).matchmaking.state(),
+      MatchmakingState::Active
+    );
   }
 
   fn gc(direction: &str, name: &str) -> String {
-    format!("12/01 16:20:00 [GCClient] {direction} msg 9000 (k_EMsg{name}), 20 bytes\n")
-  }
-
-  fn party_after(log: &str) -> Party {
-    fold_phase(log, LivePhase::default()).matchmaking.party
-  }
-
-  #[test]
-  fn joining_or_accepting_an_invite_makes_a_member() {
-    for name in [
-      "ClientToGCPartyJoin",
-      "ClientToGCPartyJoinViaCode",
-      "GCPartyInviteResponse",
-      "GCLobbyInviteResponse",
-      "ClientToGCPartyJoinSomethingNew",
-    ] {
-      assert_eq!(party_after(&gc("Send", name)), Party::Member, "{name}");
-    }
-    // A leader who joins another party follows its leader.
-    let create = gc("Send", "ClientToGCPartyCreate");
-    assert_eq!(
-      party_after(&format!("{create}{}", gc("Send", "ClientToGCPartyJoin"))),
-      Party::Member
-    );
+    format!(
+      "12/01 16:20:00 [GCClient] {direction} msg 9000 (k_EMsg{name}), 20 bytes
+"
+    )
   }
 
   #[test]
-  fn a_party_event_makes_a_member_unless_the_player_leads() {
-    let event = gc("Recv", "GCToClientPartyEvent");
-    assert_eq!(party_after(&event), Party::Member);
-    for lead in ["ClientToGCPartyCreate", "ClientToGCPartyStartMatch"] {
-      assert_eq!(
-        party_after(&format!("{}{event}", gc("Send", lead))),
-        Party::Leader,
-        "{lead}"
-      );
-    }
-  }
-
-  #[test]
-  fn inviting_someone_marks_the_leader() {
-    assert_eq!(
-      party_after(&gc("Send", "ClientToGCPartyInviteUser")),
-      Party::Leader
-    );
-  }
-
-  #[test]
-  fn leaving_or_being_kicked_makes_the_player_solo_again() {
-    let join = gc("Send", "ClientToGCPartyJoin");
+  fn leaving_or_being_kicked_is_not_ready_any_more() {
     for name in ["ClientToGCPartyLeave", "GCLeaveParty", "GCKickFromParty"] {
       for direction in ["Send", "Recv"] {
         assert_eq!(
-          party_after(&format!("{join}{}", gc(direction, name))),
-          Party::Solo,
+          guard_after(&format!(
+            "{READY}
+{}",
+            gc(direction, name)
+          )),
+          MatchmakingState::Idle,
           "{direction} {name}"
         );
       }
@@ -398,17 +361,18 @@ mod tests {
   }
 
   #[test]
-  fn invitations_alone_and_guild_messages_change_nothing() {
+  fn other_party_messages_and_replies_change_nothing() {
     for (direction, name) in [
-      ("Recv", "GCInviteToParty"),
-      ("Recv", "GCInviteToLobby"),
+      ("Recv", "ClientToGCPartySetReadyStateResponse"),
+      ("Recv", "GCToClientPartyEvent"),
+      ("Send", "ClientToGCPartyJoin"),
+      ("Send", "ClientToGCPartyInviteUser"),
+      ("Send", "ClientToGCPartySetMode"),
       ("Send", "ClientToGCCabalPartyJoin"),
-      ("Send", "GCCabalInviteResponse"),
-      ("Recv", "GCToClientCabalPartyEvent"),
     ] {
       assert_eq!(
-        party_after(&gc(direction, name)),
-        Party::Solo,
+        guard_after(&gc(direction, name)),
+        MatchmakingState::Idle,
         "{direction} {name}"
       );
     }
