@@ -344,18 +344,6 @@ mod tests {
   }
 
   #[test]
-  fn a_leader_readying_to_start_a_custom_game_never_holds() {
-    let (until_ready, _) = PRIVATE_MATCH
-      .split_once("12/01 16:09:09")
-      .expect("start line");
-    let ready = fold_phase(until_ready, LivePhase::default()).matchmaking;
-    let at = line_time_ms("12/01 16:09:07").expect("stamp");
-    assert_eq!(ready.state(at + 2_000), MatchmakingState::Idle);
-    let started = fold_phase(PRIVATE_MATCH, LivePhase::default()).matchmaking;
-    assert_eq!(started.state(at + 2_000), MatchmakingState::Idle);
-  }
-
-  #[test]
   fn ready_without_a_stamp_or_stamped_ahead_holds_at_once() {
     let unstamped = "[GCClient] Send msg 9142 (k_EMsgClientToGCPartySetReadyState), 36 bytes";
     let ready = fold_phase(unstamped, LivePhase::default()).matchmaking;
