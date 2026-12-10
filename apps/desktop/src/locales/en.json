@@ -5253,7 +5253,7 @@
         "descriptionOn": "New skins apply from your next match, including skins you choose in the Wardrobe.",
         "guard": {
           "title": "Pause while matchmaking (recommended)",
-          "description": "Keeps your game files unmodified while you queue and in matched games: next-match skins come off for matchmaking, bot matches and custom games in a party, and come back in the hideout."
+          "description": "Keeps your game files unmodified while you queue and in matched games: next-match skins come off for matchmaking, bot matches and custom games someone else in your party starts, and come back in the hideout."
         },
         "nativeCards": {
           "title": "Hero cards in menus (risky)",
@@ -5607,7 +5607,7 @@
         },
         "risk": {
           "title": "Changing skins between matches is experimental",
-          "description": "Valve can check game files, so your account could be penalised. It was tested only in private matches. By default, skins come off for matchmaking, bot matches and custom games in a party, and come back in the hideout.",
+          "description": "Valve can check game files, so your account could be penalised. It was tested only in private matches. By default, skins come off for matchmaking, bot matches and custom games someone else in your party starts, and come back in the hideout.",
           "notNow": "Not now",
           "turnOn": "Turn on anyway"
         }
