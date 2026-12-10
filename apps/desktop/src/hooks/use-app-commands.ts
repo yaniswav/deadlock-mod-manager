@@ -6,7 +6,6 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { exit } from "@tauri-apps/plugin-process";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import type { KeybindHandlers } from "@/hooks/use-keybinds";
 import { useLaunch } from "@/hooks/use-launch";
 import { useKeybindsDialog } from "@/lib/keybinds-dialog";
@@ -113,7 +112,6 @@ export const useAppCommands = (): KeybindHandlers => {
   const markFeatureUsed = usePersistedStore((s) => s.markFeatureUsed);
   const showKeybinds = useKeybindsDialog((s) => s.show);
   const showWardrobe = useWardrobeDialog((s) => s.show);
-  const squadsEnabled = useExperimentalFeature("squads");
 
   const openFolder = async (command: string, args?: InvokeArgs) => {
     try {
@@ -145,9 +143,7 @@ export const useAppCommands = (): KeybindHandlers => {
     openKeybinds: () => showKeybinds(),
     launchModded: () => launchGame(false),
     launchVanilla: () => launchGame(true),
-    openWardrobe: () => {
-      if (squadsEnabled) showWardrobe();
-    },
+    openWardrobe: () => showWardrobe(),
     openModsFolder: () => {
       markFeatureUsed("mods-folder-shortcut");
       return openFolder("open_mods_folder", {

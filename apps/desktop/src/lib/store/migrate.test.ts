@@ -321,7 +321,7 @@ describe("safeMigrate", () => {
   it("LATEST_VERSION matches the highest step target", () => {
     const max = Math.max(...MIGRATION_STEPS.map((s) => s.to));
     expect(LATEST_VERSION).toBe(max);
-    expect(LATEST_VERSION).toBe(50);
+    expect(LATEST_VERSION).toBe(51);
   });
 
   it("v25 (themes switch): drops the leftover enabledPlugins.themes entry", () => {
@@ -449,6 +449,35 @@ describe("safeMigrate", () => {
         { heroKey: "lash", state: "undoing" },
         { heroKey: "vyper", state: "pending" },
       ],
+    });
+  });
+
+  it("v51 (next-match skins without Squads): turns them off unless Squads was on", () => {
+    expect(
+      safeMigrate(
+        {
+          hotSwapEnabled: true,
+          experimentalFeatures: { squads: false },
+          ownSkinPicks: [{ heroKey: "haze" }],
+        },
+        50,
+      ),
+    ).toStrictEqual({
+      hotSwapEnabled: false,
+      experimentalFeatures: { squads: false },
+      ownSkinPicks: [{ heroKey: "haze" }],
+    });
+    expect(safeMigrate({ hotSwapEnabled: true }, 50)).toStrictEqual({
+      hotSwapEnabled: false,
+    });
+    expect(
+      safeMigrate(
+        { hotSwapEnabled: true, experimentalFeatures: { squads: true } },
+        50,
+      ),
+    ).toStrictEqual({
+      hotSwapEnabled: true,
+      experimentalFeatures: { squads: true },
     });
   });
 
