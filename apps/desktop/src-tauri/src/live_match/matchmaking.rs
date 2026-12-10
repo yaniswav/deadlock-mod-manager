@@ -38,15 +38,25 @@ pub(super) struct MatchmakingTracker {
   /// This client started the match about to load: a private lobby it leads or
   /// a bot match. Cleared when the hideout loads.
   own_match_start: bool,
-  /// The player is ready in a party. A party queues once everyone is ready,
-  /// and neither its queue nor a found match writes a line before the lobby's,
-  /// seconds before the match's map loads.
-  ready: bool,
+  /// When the player readied in a party, in Unix milliseconds. A party queues
+  /// once everyone is ready, and neither its queue nor a found match writes a
+  /// line before the lobby's, seconds before the match's map loads.
+  ready_at: Option<i64>,
 }
 
+/// How long Ready waits for this client's own start before it holds. A leader
+/// readies then starts a custom game within two seconds in every log seen,
+/// while a party's queue took at least 16 seconds to find its lobby.
+const READY_GRACE_MS: i64 = 8_000;
+
 impl MatchmakingTracker {
-  pub(super) fn state(&self) -> MatchmakingState {
-    if self.ready || self.stage != Stage::Off {
+  /// The state at `now_ms`. A stamp ahead of it, as across a clock change,
+  /// holds at once.
+  pub(super) fn state(&self, now_ms: i64) -> MatchmakingState {
+    let ready = self
+      .ready_at
+      .is_some_and(|at| !(0..READY_GRACE_MS).contains(&now_ms.saturating_sub(at)));
+    if ready || self.stage != Stage::Off {
       MatchmakingState::Active
     } else {
       MatchmakingState::Idle
@@ -66,17 +76,18 @@ impl MatchmakingTracker {
   }
 
   /// The GC message `name` (without `k_EMsg`), which the client sent or, when
-  /// `sent` is false, received.
-  pub(super) fn party_message(&mut self, sent: bool, name: &str) {
+  /// `sent` is false, received, at the line's stamp `at`.
+  pub(super) fn party_message(&mut self, sent: bool, name: &str, at: Option<i64>) {
     match (sent, name) {
-      (_, "ClientToGCPartyLeave" | "GCLeaveParty" | "GCKickFromParty") => self.ready = false,
+      (_, "ClientToGCPartyLeave" | "GCLeaveParty" | "GCKickFromParty") => self.ready_at = None,
       // The line does not say ready or not, and a mode change can reset Ready
       // before the player sends it again, so any send holds until the match
-      // is over: taking Ready back is not seen.
-      (true, "ClientToGCPartySetReadyState") => self.ready = true,
+      // is over: taking Ready back is not seen. A stamp that does not parse
+      // holds at once.
+      (true, "ClientToGCPartySetReadyState") => self.ready_at = Some(at.unwrap_or(i64::MIN)),
       (true, "ClientToGCPartyStartMatch") => {
         self.own_match_start = true;
-        self.ready = false;
+        self.ready_at = None;
       }
       _ => {}
     }
@@ -90,7 +101,7 @@ impl MatchmakingTracker {
     self.stage = match (self.stage, name) {
       (Stage::Matched, "dl_hideout") => {
         // A party is not ready again after its match.
-        self.ready = false;
+        self.ready_at = None;
         Stage::Off
       }
       // A match whose lobby line was missed still holds.
@@ -113,7 +124,11 @@ impl MatchmakingTracker {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use crate::live_bridge::protocol::line_time_ms;
   use crate::live_match::{LivePhase, fold_phase};
+
+  /// Long after every line of these tests.
+  const LATER: i64 = i64::MAX;
 
   const CREATED: &str = "08/02 12:03:37 Lobby 174072581626958477 for Match 96996563 created";
   const QUEUED: &str =
@@ -191,15 +206,19 @@ mod tests {
   const CANCEL: &str = "[GCClient] Send msg 9012 (k_EMsgClientToGCStopMatchmaking), 8 bytes";
 
   fn guard_after(log: &str) -> MatchmakingState {
-    fold_phase(log, LivePhase::default()).matchmaking.state()
+    fold_phase(log, LivePhase::default())
+      .matchmaking
+      .state(LATER)
   }
 
   #[test]
   fn a_private_lobby_the_player_starts_never_holds_the_guard() {
     let in_match = fold_phase(PRIVATE_MATCH, LivePhase::default());
-    assert_eq!(in_match.matchmaking.state(), MatchmakingState::Idle);
+    assert_eq!(in_match.matchmaking.state(LATER), MatchmakingState::Idle);
     assert_eq!(
-      fold_phase(BACK_IN_HIDEOUT, in_match).matchmaking.state(),
+      fold_phase(BACK_IN_HIDEOUT, in_match)
+        .matchmaking
+        .state(LATER),
       MatchmakingState::Idle
     );
   }
@@ -252,22 +271,28 @@ mod tests {
     for stop in [CANCEL, STOPPED_BY_GC] {
       let found = fold_phase(&format!("{QUEUED}\n{stop}\n"), LivePhase::default());
       // Queued only: the stop may release.
-      assert_eq!(found.matchmaking.state(), MatchmakingState::Idle, "{stop}");
+      assert_eq!(
+        found.matchmaking.state(LATER),
+        MatchmakingState::Idle,
+        "{stop}"
+      );
       let lobby = fold_phase(CREATED, found);
       assert_eq!(
-        lobby.matchmaking.state(),
+        lobby.matchmaking.state(LATER),
         MatchmakingState::Active,
         "{stop}"
       );
       // Only the hideout releases it.
       let stopped_again = fold_phase(stop, lobby);
       assert_eq!(
-        stopped_again.matchmaking.state(),
+        stopped_again.matchmaking.state(LATER),
         MatchmakingState::Active,
         "{stop}"
       );
       assert_eq!(
-        fold_phase(HIDEOUT_MAP, stopped_again).matchmaking.state(),
+        fold_phase(HIDEOUT_MAP, stopped_again)
+          .matchmaking
+          .state(LATER),
         MatchmakingState::Idle
       );
     }
@@ -302,11 +327,42 @@ mod tests {
   #[test]
   fn a_party_member_changes_skins_until_ready() {
     let joined = fold_phase(&format!("{HIDEOUT_MAP}\n{JOIN}\n"), LivePhase::default());
-    assert_eq!(joined.matchmaking.state(), MatchmakingState::Idle);
+    assert_eq!(joined.matchmaking.state(LATER), MatchmakingState::Idle);
     assert_eq!(
-      fold_phase(READY, joined).matchmaking.state(),
+      fold_phase(READY, joined).matchmaking.state(LATER),
       MatchmakingState::Active
     );
+  }
+
+  #[test]
+  fn ready_holds_only_once_its_grace_passes_without_a_start() {
+    let ready = fold_phase(READY, LivePhase::default()).matchmaking;
+    let at = line_time_ms(READY).expect("stamped line");
+    assert_eq!(ready.state(at + 2_000), MatchmakingState::Idle);
+    assert_eq!(ready.state(at + READY_GRACE_MS - 1), MatchmakingState::Idle);
+    assert_eq!(ready.state(at + READY_GRACE_MS), MatchmakingState::Active);
+  }
+
+  #[test]
+  fn a_leader_readying_to_start_a_custom_game_never_holds() {
+    let (until_ready, _) = PRIVATE_MATCH
+      .split_once("12/01 16:09:09")
+      .expect("start line");
+    let ready = fold_phase(until_ready, LivePhase::default()).matchmaking;
+    let at = line_time_ms("12/01 16:09:07").expect("stamp");
+    assert_eq!(ready.state(at + 2_000), MatchmakingState::Idle);
+    let started = fold_phase(PRIVATE_MATCH, LivePhase::default()).matchmaking;
+    assert_eq!(started.state(at + 2_000), MatchmakingState::Idle);
+  }
+
+  #[test]
+  fn ready_without_a_stamp_or_stamped_ahead_holds_at_once() {
+    let unstamped = "[GCClient] Send msg 9142 (k_EMsgClientToGCPartySetReadyState), 36 bytes";
+    let ready = fold_phase(unstamped, LivePhase::default()).matchmaking;
+    assert_eq!(ready.state(0), MatchmakingState::Active);
+    let at = line_time_ms(READY).expect("stamped line");
+    let ahead = fold_phase(READY, LivePhase::default()).matchmaking;
+    assert_eq!(ahead.state(at - 1_000), MatchmakingState::Active);
   }
 
   #[test]
@@ -317,12 +373,12 @@ mod tests {
   #[test]
   fn ready_holds_the_guard_through_the_match_until_the_hideout_after_it() {
     let in_match = fold_phase(MEMBER_MATCH, LivePhase::default());
-    assert_eq!(in_match.matchmaking.state(), MatchmakingState::Active);
+    assert_eq!(in_match.matchmaking.state(LATER), MatchmakingState::Active);
     let back = fold_phase(HIDEOUT_MAP, in_match);
-    assert_eq!(back.matchmaking.state(), MatchmakingState::Idle);
+    assert_eq!(back.matchmaking.state(LATER), MatchmakingState::Idle);
     // The party is not ready after its match, so the next send readies again.
     assert_eq!(
-      fold_phase(READY, back).matchmaking.state(),
+      fold_phase(READY, back).matchmaking.state(LATER),
       MatchmakingState::Active
     );
   }
@@ -331,7 +387,7 @@ mod tests {
   fn a_hideout_reload_while_ready_keeps_the_guard() {
     let ready = fold_phase(&format!("{JOIN}\n{READY}\n"), LivePhase::default());
     assert_eq!(
-      fold_phase(HIDEOUT_MAP, ready).matchmaking.state(),
+      fold_phase(HIDEOUT_MAP, ready).matchmaking.state(LATER),
       MatchmakingState::Active
     );
   }
