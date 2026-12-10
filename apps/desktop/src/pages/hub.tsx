@@ -57,6 +57,7 @@ const Hub = () => {
         {view.kind === "ready" && (
           <>
             <HubLaunch />
+            <WardrobeEntry />
             <HubFriends />
             <HubRecap />
             {statsEnabled && <HubRitual />}
