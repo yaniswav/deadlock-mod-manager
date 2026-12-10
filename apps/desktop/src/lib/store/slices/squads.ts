@@ -72,6 +72,8 @@ export type SquadsState = {
   hotSwapMatchmakingGuard: boolean;
   /** Loads the Squads icon HUD with next-match skins; off once the user disables or deletes it. */
   squadsIconHud: boolean;
+  /** Next-match skins also replace the hero cards the game itself shows. */
+  squadsNativeCards: boolean;
   /** Picked while the game runs; installed for real once it closes, then cleared. */
   ownSkinPicks: OwnSkinPick[];
   /** Heroes where the user's own skin always stays on: friends' skins are never offered or put on there. */
@@ -111,6 +113,7 @@ export type SquadsState = {
   setHotSwapEnabled: (enabled: boolean) => void;
   setHotSwapMatchmakingGuard: (enabled: boolean) => void;
   setSquadsIconHud: (enabled: boolean) => void;
+  setSquadsNativeCards: (enabled: boolean) => void;
   /** Replaces the pick for the same profile and hero. */
   setOwnSkinPick: (pick: OwnSkinPick) => void;
   dropOwnSkinPicks: (picks: readonly OwnSkinPick[]) => void;
@@ -196,6 +199,7 @@ export const createSquadsSlice: StateCreator<
   hotSwapEnabled: false,
   hotSwapMatchmakingGuard: true,
   squadsIconHud: true,
+  squadsNativeCards: false,
   ownSkinPicks: [],
   keepOwnSkinHeroes: [],
   dismissedOffRosterHeroes: [],
@@ -247,6 +251,8 @@ export const createSquadsSlice: StateCreator<
     set({ hotSwapMatchmakingGuard: enabled }),
 
   setSquadsIconHud: (enabled) => set({ squadsIconHud: enabled }),
+
+  setSquadsNativeCards: (enabled) => set({ squadsNativeCards: enabled }),
 
   setOwnSkinPick: (pick) =>
     set((state) => ({

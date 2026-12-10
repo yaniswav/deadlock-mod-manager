@@ -24,6 +24,10 @@ export const AdvancedHotSwap = () => {
   );
   const iconHud = usePersistedStore((state) => state.squadsIconHud);
   const setIconHud = usePersistedStore((state) => state.setSquadsIconHud);
+  const nativeCards = usePersistedStore((state) => state.squadsNativeCards);
+  const setNativeCards = usePersistedStore(
+    (state) => state.setSquadsNativeCards,
+  );
   const gamePath = usePersistedStore((state) => state.gamePath);
   const status = useHotSwapStatus((state) => state.status);
   const [confirming, setConfirming] = useState(false);
@@ -92,6 +96,15 @@ export const AdvancedHotSwap = () => {
               indented
               onCheckedChange={setGuard}
               title={t("squads.settings.hotSwap.guard.title")}
+              variant='featureSub'
+            />
+            <AdvancedSwitchRow
+              checked={nativeCards}
+              description={t("squads.settings.hotSwap.nativeCards.description")}
+              id='toggle-squads-native-cards'
+              indented
+              onCheckedChange={setNativeCards}
+              title={t("squads.settings.hotSwap.nativeCards.title")}
               variant='featureSub'
             />
             <AdvancedSwitchRow

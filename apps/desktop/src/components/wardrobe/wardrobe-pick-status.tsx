@@ -7,7 +7,9 @@ import {
 import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { nextMatchSkinsOn } from "@/lib/squads/active-sync-server";
 import { type PickStatus, pickIconsKey } from "@/lib/squads/wardrobe";
+import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const ICONS = {
@@ -49,6 +51,9 @@ export const WardrobePickStatus = ({
   iconHudLoaded: boolean;
 }) => {
   const { t } = useTranslation();
+  const nativeCards = usePersistedStore(
+    (state) => state.squadsNativeCards && nextMatchSkinsOn(state),
+  );
   const text = pickStatusText(t, status);
 
   return (
@@ -83,7 +88,7 @@ export const WardrobePickStatus = ({
             {t("wardrobe.status.keeps")}
           </p>
           <p className='pl-5 text-muted-foreground'>
-            {t(pickIconsKey(status.kind, iconHudLoaded))}
+            {t(pickIconsKey(status.kind, iconHudLoaded, nativeCards))}
           </p>
         </>
       )}
