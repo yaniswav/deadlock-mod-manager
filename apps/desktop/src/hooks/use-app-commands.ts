@@ -7,6 +7,7 @@ import { exit } from "@tauri-apps/plugin-process";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import type { KeybindHandlers } from "@/hooks/use-keybinds";
+import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
 import { useLaunch } from "@/hooks/use-launch";
 import { useKeybindsDialog } from "@/lib/keybinds-dialog";
 import { createLogger } from "@/lib/logger";
@@ -112,6 +113,7 @@ export const useAppCommands = (): KeybindHandlers => {
   const markFeatureUsed = usePersistedStore((s) => s.markFeatureUsed);
   const showKeybinds = useKeybindsDialog((s) => s.show);
   const showWardrobe = useWardrobeDialog((s) => s.show);
+  const skinsEnabled = useFeatureEnabled("skins");
 
   const openFolder = async (command: string, args?: InvokeArgs) => {
     try {
@@ -143,7 +145,10 @@ export const useAppCommands = (): KeybindHandlers => {
     openKeybinds: () => showKeybinds(),
     launchModded: () => launchGame(false),
     launchVanilla: () => launchGame(true),
-    openWardrobe: () => showWardrobe(),
+    // Same gate as the Hero Skins page, its other way in.
+    openWardrobe: () => {
+      if (skinsEnabled) showWardrobe();
+    },
     openModsFolder: () => {
       markFeatureUsed("mods-folder-shortcut");
       return openFolder("open_mods_folder", {
