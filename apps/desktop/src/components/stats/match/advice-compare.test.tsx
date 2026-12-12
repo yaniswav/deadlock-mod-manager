@@ -76,6 +76,7 @@ const ready = (
   status: "ready",
   keyItems: keys,
   pick,
+  ranked: pick ? [pick] : [],
   hasReservoir: true,
   traitsById: new Map(),
   authorName: null,

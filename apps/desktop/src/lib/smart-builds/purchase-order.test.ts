@@ -90,7 +90,7 @@ describe("purchaseOrder", () => {
       { itemId: key, threat: 1, against: [] },
     ]);
 
-    expect(plan.kind).toBe("ordered");
+    if (plan.kind !== "ordered") throw new Error("expected an ordered plan");
     expect(plan.itemIds.slice(0, first.length)).toEqual(first);
     expect(plan.itemIds[first.length]).toBe(key);
   });

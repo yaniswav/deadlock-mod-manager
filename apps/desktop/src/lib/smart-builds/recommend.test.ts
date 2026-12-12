@@ -271,6 +271,6 @@ describe("rankBuilds", () => {
     const ranked = rankBuilds(6, reservoirFor(6), allBuilds, keys);
 
     expect(ranked.length).toBeGreaterThan(1);
-    expect(ranked[0]).toEqual(pickBuild(6, reservoirFor(6), allBuilds, keys));
+    expect(pickBuild(6, reservoirFor(6), allBuilds, keys)).toEqual(ranked[0]);
   });
 });
