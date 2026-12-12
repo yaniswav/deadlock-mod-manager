@@ -26,9 +26,11 @@ const STATUS = {
 export const FriendRow = ({
   friend,
   action,
+  removable = true,
 }: {
   friend: Friend;
   action?: ReactNode;
+  removable?: boolean;
 }) => {
   const { t } = useTranslation();
   const remove = useRemoveFriend();
@@ -71,26 +73,30 @@ export const FriendRow = ({
         )}
       </div>
       {action}
-      <Button
-        aria-label={removeLabel}
-        className='opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'
-        disabled={remove.isPending}
-        onClick={() => setConfirming(true)}
-        size='icon'
-        title={removeLabel}
-        variant='ghost'>
-        <UserMinus className='size-4' />
-      </Button>
-      <SquadConfirmDialog
-        actionLabel={t("friends.removeConfirm.action")}
-        description={t("friends.removeConfirm.description")}
-        icon={<UserMinusIcon />}
-        onConfirm={() => remove.mutate(friend.steamId)}
-        onOpenChange={setConfirming}
-        open={confirming}
-        title={t("friends.removeConfirm.title", { name: friend.name })}
-        tone='danger'
-      />
+      {removable && (
+        <>
+          <Button
+            aria-label={removeLabel}
+            className='opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'
+            disabled={remove.isPending}
+            onClick={() => setConfirming(true)}
+            size='icon'
+            title={removeLabel}
+            variant='ghost'>
+            <UserMinus className='size-4' />
+          </Button>
+          <SquadConfirmDialog
+            actionLabel={t("friends.removeConfirm.action")}
+            description={t("friends.removeConfirm.description")}
+            icon={<UserMinusIcon />}
+            onConfirm={() => remove.mutate(friend.steamId)}
+            onOpenChange={setConfirming}
+            open={confirming}
+            title={t("friends.removeConfirm.title", { name: friend.name })}
+            tone='danger'
+          />
+        </>
+      )}
     </li>
   );
 };

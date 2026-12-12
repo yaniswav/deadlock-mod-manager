@@ -51,7 +51,8 @@ const steamFriends = fakeSteamFriends(friends);
 
 const render = async (
   onAdd: ((steamId: string) => void) | null,
-  onChat: (steamId: string) => void = () => {},
+  onChat: ((steamId: string) => void) | null = () => {},
+  sent: readonly string[] = [],
 ) => {
   const i18n = createInstance();
   await i18n.init({
@@ -67,6 +68,7 @@ const render = async (
         onAdd={onAdd}
         onChat={onChat}
         onManage={() => {}}
+        sent={sent}
         steamFriends={steamFriends}
       />
     </I18nextProvider>,
@@ -95,8 +97,19 @@ describe("hub squad view", () => {
     expect(added).toEqual([newcomer.steamId64]);
   });
 
-  it("sends nothing when adding is off, as in the dev fixtures", async () => {
-    const html = await render(null);
+  it("sends nothing from the dev fixtures", async () => {
+    const html = await render(null, null);
     expect(html).not.toContain("on DMM");
+    expect(html).not.toContain("Message");
+  });
+
+  it("shows a request as sent instead of offering it again", async () => {
+    const html = await render(
+      () => {},
+      () => {},
+      [steamFriends[2].steamId64],
+    );
+    expect(html).toContain("Sent");
+    expect(html).not.toContain(`Add ${steamFriends[2].name} on DMM`);
   });
 });

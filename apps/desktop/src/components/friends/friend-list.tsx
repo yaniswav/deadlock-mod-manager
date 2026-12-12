@@ -14,10 +14,12 @@ const GROUPS: readonly FriendGroup[] = ["inGame", "online", "offline"];
 export const FriendList = ({
   friends,
   renderAction,
+  removable = true,
 }: {
   friends: readonly Friend[];
   /** An extra control at the end of each row, such as a Steam message button. */
   renderAction?: (friend: Friend) => ReactNode;
+  removable?: boolean;
 }) => {
   const { t } = useTranslation();
 
@@ -41,6 +43,7 @@ export const FriendList = ({
                   action={renderAction?.(friend)}
                   friend={friend}
                   key={friend.steamId}
+                  removable={removable}
                 />
               ))}
             </ul>
