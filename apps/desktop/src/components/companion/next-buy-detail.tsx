@@ -13,6 +13,8 @@ interface NextBuyDetailProps {
   enemyName: (heroId: number) => string;
 }
 
+const count = (value: number | null) => (value === null ? "?" : value);
+
 /** What the respawn timer leaves time to read: the next items, why the key ones, and who is winning their lane. */
 export const NextBuyDetail = ({
   upcoming,
@@ -26,7 +28,6 @@ export const NextBuyDetail = ({
   const factor = new Intl.NumberFormat(i18n.language, {
     maximumFractionDigits: 1,
   });
-  const count = (value: number | null) => (value === null ? "?" : value);
 
   return (
     <section className='flex flex-col gap-3'>
