@@ -58,6 +58,8 @@ interface LiveScoreboardProps {
   rankAssets: RankAsset[];
   scope: StatsScope;
   you: LiveScoreboardYou;
+  /** Shows the dev fixture picker; off where the page has its own. */
+  mockPicker?: boolean;
 }
 
 /** What the dev-only fixture switch needs to stand in for the live source. */
@@ -66,6 +68,8 @@ export interface LiveMockSwitchProps {
   /** The tab on the running game, shown while no fixture is picked. */
   live: ReactNode;
   renderView: (source: LiveSource) => ReactNode;
+  /** False where the page has its own fixture picker, such as the Hub. */
+  picker: boolean;
 }
 
 // Development builds only: fixtures for each state, so they can be checked
@@ -86,6 +90,7 @@ export const LiveScoreboard = ({
   rankAssets,
   scope,
   you,
+  mockPicker = true,
 }: LiveScoreboardProps) => {
   const { heroByName } = useHeroCatalog();
   // The top bar may have no readable hero id, only the hero's display name.
@@ -123,6 +128,7 @@ export const LiveScoreboard = ({
           <LiveMockSwitch
             heroIdOf={heroIdOf}
             live={live}
+            picker={mockPicker}
             renderView={renderView}
           />
         </Suspense>

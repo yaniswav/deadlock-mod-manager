@@ -18,6 +18,8 @@ export const LIVE_MOCK_SCENARIOS = [
   "queued",
   "pregame",
   "inMatch",
+  "dead",
+  "noHudMod",
   "matchOver",
   "afterMatch",
 ] as const;
@@ -187,6 +189,7 @@ const trail: SoulsPoint[] = Array.from({ length: 36 }, (_, i) => ({
 const toPlayer = (
   [name, heroName, level, kills, deaths, assists, souls, objective, dead]: Row,
   hidden: boolean,
+  localDead = false,
 ): LiveScoreboardPlayer => ({
   name,
   accountId: name in RECORDS ? accountOf(name) : null,
@@ -199,7 +202,7 @@ const toPlayer = (
   souls: hidden ? null : souls,
   objectiveDamage: hidden ? null : objective,
   isLocal: name === "Stormix",
-  isDead: !hidden && !!dead,
+  isDead: !hidden && (!!dead || (localDead && name === "Stormix")),
 });
 
 const MATCH_ID = "38201445";
@@ -211,6 +214,9 @@ const LOBBY_PHASES = {
   queued: null,
   pregame: "pregame",
   inMatch: "inProgress",
+  dead: "inProgress",
+  // In a match the game knows of, without the HUD mod printing a board.
+  noHudMod: null,
   matchOver: "ended",
   // Back in the hideout, the lobby closed; the backend kept the board.
   afterMatch: null,
@@ -262,7 +268,9 @@ export const buildLiveMock = (
   const pregame = scenario === "pregame";
   const board = {
     clockSeconds: pregame ? null : NOW_MINUTES * 60,
-    friendly: FRIENDLY.map((row) => toPlayer(row, pregame)),
+    friendly: FRIENDLY.map((row) =>
+      toPlayer(row, pregame, scenario === "dead"),
+    ),
     enemy: ENEMY.map((row) => toPlayer(row, pregame)),
     team: "hiddenKing" as const,
     reportedAt: Date.now() - 2000,

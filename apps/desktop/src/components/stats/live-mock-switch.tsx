@@ -47,7 +47,7 @@ const toSource = (mock: LiveMock): LiveSource => ({
   rememberGrade: null,
 });
 
-const MockPicker = ({
+export const MockPicker = ({
   scenario,
   onChange,
 }: {
@@ -76,26 +76,32 @@ const MockPicker = ({
  * the fixtures stay out of production bundles. Switches the Live tab between
  * the running game and a fixture for each state, remembered in localStorage.
  */
-export const LiveMockSwitch = ({
-  heroIdOf,
-  live,
-  renderView,
-}: LiveMockSwitchProps) => {
+/** The picked fixture, shared by the Live tab and the Hub through localStorage. */
+export const useMockScenario = () => {
   const [scenario, setScenarioState] = useState(storedScenario);
-  const mock = useMemo(
-    () => (scenario ? buildLiveMock(scenario, heroIdOf) : null),
-    [scenario, heroIdOf],
-  );
-
   const setScenario = (next: LiveMockScenario | null) => {
     if (next) localStorage.setItem(LIVE_MOCK_STORAGE_KEY, next);
     else localStorage.removeItem(LIVE_MOCK_STORAGE_KEY);
     setScenarioState(next);
   };
+  return { scenario, setScenario };
+};
+
+export const LiveMockSwitch = ({
+  heroIdOf,
+  live,
+  renderView,
+  picker,
+}: LiveMockSwitchProps) => {
+  const { scenario, setScenario } = useMockScenario();
+  const mock = useMemo(
+    () => (scenario ? buildLiveMock(scenario, heroIdOf) : null),
+    [scenario, heroIdOf],
+  );
 
   return (
     <>
-      <MockPicker onChange={setScenario} scenario={scenario} />
+      {picker && <MockPicker onChange={setScenario} scenario={scenario} />}
       {/* A new fixture remounts the view, so no state leaks between them. */}
       {mock ? (
         <Fragment key={scenario}>{renderView(toSource(mock))}</Fragment>

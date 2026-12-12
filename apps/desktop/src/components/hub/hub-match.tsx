@@ -18,6 +18,8 @@ export const HubMatch = () => {
     <LiveScoreboard
       heroesById={heroesById}
       rankAssets={rankAssets}
+      // The Hub has its own fixture picker in development builds.
+      mockPicker={false}
       scope={ALL_STATS_SCOPE}
       you={{ accountId, rank: stats.rank, matches: stats.allMatches }}
     />

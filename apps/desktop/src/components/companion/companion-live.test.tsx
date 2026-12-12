@@ -76,7 +76,7 @@ const render = async (dead: boolean) => {
       <CompanionLive
         board={{
           clockSeconds: 300,
-          team: 0,
+          team: "hiddenKing",
           reportedAt: null,
           friendly: [player(1, 0, { isLocal: true, isDead: dead })],
           enemy: [2, 3, 4, 5, 6, 7].map((id) => player(id, id === 3 ? 9 : 1)),

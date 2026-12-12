@@ -20,8 +20,8 @@ const THREAT_COUNT = 3;
 export const topThreats = (
   enemies: readonly LiveScoreboardPlayer[],
 ): LiveScoreboardPlayer[] =>
-  enemies
-    .toSorted(
+  [...enemies]
+    .sort(
       (a, b) =>
         (b.kills ?? -1) - (a.kills ?? -1) || (b.souls ?? -1) - (a.souls ?? -1),
     )
