@@ -117,7 +117,7 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
     profileId,
     hero,
     pick: hero ? picks.get(hero) : undefined,
-    skinIds,
+    launch: group?.activeSkins.map((mod) => mod.remoteId) ?? [],
     sources: sources.data,
   });
 
@@ -209,7 +209,10 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
                   iconHudLoaded={iconHudLoaded && !waitsForClose}
                   status={status}
                 />
-                <WardrobeLaunchOnly launchOnly={launchOnly.data} />
+                <WardrobeLaunchOnly
+                  failed={launchOnly.isError}
+                  launchOnly={launchOnly.data}
+                />
               </>
             )
           }
