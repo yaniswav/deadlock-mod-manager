@@ -39,6 +39,9 @@ export const deadlockItemSchema = z.object({
   image_webp: z.string().optional(),
   shop_image: z.string().optional(),
   shop_image_webp: z.string().optional(),
+  class_name: z.string().optional(),
+  /** The class names of the items this upgrade is built from. */
+  component_items: z.array(z.string()).nullish(),
 });
 
 /** Only the fields the model preview reads to put a hero's abilities on screen. */

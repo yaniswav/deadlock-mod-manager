@@ -72,6 +72,8 @@ export const getItems = async (): Promise<DeadlockItem[]> => {
       cost: item.cost,
       shop_image_webp: item.shop_image_webp,
       shop_image: item.shop_image,
+      class_name: item.class_name,
+      component_items: item.component_items,
     }));
 };
 
