@@ -3,7 +3,7 @@ import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Button } from "@deadlock-mods/ui/components/button";
 import { UserMinus } from "@deadlock-mods/ui/icons";
 import { UserMinusIcon } from "@phosphor-icons/react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SquadConfirmDialog } from "@/components/squads/squad-confirm-dialog";
 import { MemberActivity } from "@/components/squads/member-activity";
@@ -23,7 +23,13 @@ const STATUS = {
   Record<MemberStatus, { label: string; dot: string }>
 >;
 
-export const FriendRow = ({ friend }: { friend: Friend }) => {
+export const FriendRow = ({
+  friend,
+  action,
+}: {
+  friend: Friend;
+  action?: ReactNode;
+}) => {
   const { t } = useTranslation();
   const remove = useRemoveFriend();
   const [confirming, setConfirming] = useState(false);
@@ -64,6 +70,7 @@ export const FriendRow = ({ friend }: { friend: Friend }) => {
           <p className='text-muted-foreground text-xs'>{t(statusLabel)}</p>
         )}
       </div>
+      {action}
       <Button
         aria-label={removeLabel}
         className='opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'

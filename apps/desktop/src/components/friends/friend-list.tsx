@@ -1,4 +1,5 @@
 import type { Friend } from "@deadlock-mods/shared";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { FriendRow } from "./friend-row";
 import { FriendsEmpty } from "./friends-empty";
@@ -10,7 +11,14 @@ const groupOf = (friend: Friend): FriendGroup =>
 
 const GROUPS: readonly FriendGroup[] = ["inGame", "online", "offline"];
 
-export const FriendList = ({ friends }: { friends: readonly Friend[] }) => {
+export const FriendList = ({
+  friends,
+  renderAction,
+}: {
+  friends: readonly Friend[];
+  /** An extra control at the end of each row, such as a Steam message button. */
+  renderAction?: (friend: Friend) => ReactNode;
+}) => {
   const { t } = useTranslation();
 
   if (friends.length === 0) return <FriendsEmpty />;
@@ -29,7 +37,11 @@ export const FriendList = ({ friends }: { friends: readonly Friend[] }) => {
             </h3>
             <ul className='divide-y'>
               {members.map((friend) => (
-                <FriendRow friend={friend} key={friend.steamId} />
+                <FriendRow
+                  action={renderAction?.(friend)}
+                  friend={friend}
+                  key={friend.steamId}
+                />
               ))}
             </ul>
           </section>

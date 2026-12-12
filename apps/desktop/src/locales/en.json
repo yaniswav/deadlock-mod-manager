@@ -1506,6 +1506,17 @@
     "recap": {
       "ended": "Last session lasted {{duration}}.",
       "crashed": "Last session crashed after {{duration}}."
+    },
+    "squad": {
+      "title": "Your squad",
+      "manage": "Manage friends",
+      "empty": "No DMM friends yet. Add some from your Steam friends below.",
+      "message": "Message",
+      "messageLabel": "Message {{name}} on Steam",
+      "steamTitle": "Bring your Steam friends",
+      "steamHint": "From the Steam friends list on this PC; some may not be confirmed friends.",
+      "add": "Add",
+      "addLabel": "Add {{name}} on DMM"
     }
   },
   "stats": {

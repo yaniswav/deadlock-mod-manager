@@ -7,6 +7,7 @@ import { HubLaunch } from "@/components/hub/hub-launch";
 import { HubMatch } from "@/components/hub/hub-match";
 import { HubRecap } from "@/components/hub/hub-recap";
 import { HubRitual } from "@/components/hub/hub-ritual";
+import { HubSquad } from "@/components/hub/hub-squad";
 import PageTitle from "@/components/shared/page-title";
 import { WardrobeEntry } from "@/components/wardrobe/wardrobe-entry";
 import { hubView, offersManualCompanion } from "@/lib/hub/hub-view";
@@ -67,6 +68,7 @@ export const HubBody = ({
           </>
         )}
         {view.kind === "match" && <HubMatch />}
+        <HubSquad />
       </div>
     </div>
   );
