@@ -10635,6 +10635,10 @@
       "next": "Next items",
       "threats": "Biggest threats",
       "threat": "{{kills}}/{{deaths}}/{{assists}}, {{souls}} souls"
+    },
+    "manual": {
+      "open": "Prepare my match",
+      "close": "Hide"
     }
   }
 }

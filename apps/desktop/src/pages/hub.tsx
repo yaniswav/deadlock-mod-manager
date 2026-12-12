@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { Button } from "@deadlock-mods/ui/components/button";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CompanionManual } from "@/components/companion/companion-manual";
 import { HubFriends } from "@/components/hub/hub-friends";
 import { HubLaunch } from "@/components/hub/hub-launch";
 import { HubMatch } from "@/components/hub/hub-match";
@@ -45,6 +47,15 @@ const Hub = () => {
     liveBoard(status, gameRunning, Date.now()),
   );
   const key = view.kind === "between" ? `between.${view.phase}` : view.kind;
+  const [preparing, setPreparing] = useState(false);
+  const prepare = (
+    <div className='flex flex-col items-start gap-4'>
+      <Button onClick={() => setPreparing(!preparing)} variant='outline'>
+        {t(preparing ? "companion.manual.close" : "companion.manual.open")}
+      </Button>
+      {preparing && <CompanionManual />}
+    </div>
+  );
 
   return (
     <div className='w-full overflow-y-auto px-5 pb-6 [scrollbar-gutter:stable]'>
@@ -57,6 +68,7 @@ const Hub = () => {
         {view.kind === "ready" && (
           <>
             <HubLaunch />
+            {prepare}
             <WardrobeEntry />
             <HubFriends />
             <HubRecap />
@@ -65,6 +77,7 @@ const Hub = () => {
         )}
         {view.kind === "between" && (
           <>
+            {prepare}
             <WardrobeEntry />
             <HubFriends />
             <HubRecap />

@@ -3,18 +3,16 @@ import { createInstance } from "i18next";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
-import { z } from "zod";
 import type { DeadlockItem } from "@/lib/deadlock-api";
-import builds from "@/lib/smart-builds/fixtures/builds.json";
-import buildStats from "@/lib/smart-builds/fixtures/hero-build-stats.json";
-import type { BuildPick, KeyItem } from "@/lib/smart-builds/recommend";
-import { deadlockHeroSchema } from "@/lib/validation/deadlock-api";
-import {
-  communityBuildSchema,
-  heroBuildStatsSchema,
-} from "@/lib/validation/stats-api";
 import en from "@/locales/en.json";
 import type { LiveScoreboardPlayer } from "@/types/generated/LiveScoreboardPlayer";
+import {
+  build,
+  heroesById,
+  itemsById,
+  keyItemId,
+  readyResult,
+} from "./test-fixtures";
 
 const store = { companionLiveCards: true };
 mock.module("@/lib/store", () => ({
@@ -36,54 +34,12 @@ mock.module("@/components/builds/build-result", () => ({
   BuildResult: () => <p>build result</p>,
 }));
 
-const [build] = Object.values(
-  z.record(z.string(), communityBuildSchema.array()).parse(builds),
-).flat();
-const [stats] = Object.values(
-  z.record(z.string(), heroBuildStatsSchema.array()).parse(buildStats),
-).flat();
-const pick: BuildPick = { build, stats, coverage: 1, missing: [] };
-const buildItemIds = build.hero_build.details.mod_categories.flatMap(
-  (category) => category.mods.map((mod) => mod.ability_id),
-);
-const keyItemId = buildItemIds[0];
-const keyItems: KeyItem[] = [
-  { itemId: keyItemId, threat: 1, against: [{ enemyId: 2, lift: 2 }] },
-];
-const itemsById = new Map<number, DeadlockItem>(
-  buildItemIds.map((id) => [
-    id,
-    { id, name: `Item ${id}`, type: "upgrade", cost: 800 },
-  ]),
-);
-const heroesById = new Map(
-  [1, 2, 3, 4, 5, 6, 7].map((id) => [
-    id,
-    deadlockHeroSchema.parse({
-      id,
-      name: `Hero${id}`,
-      class_name: `hero_${id}`,
-    }),
-  ]),
-);
-
 mock.module("@/hooks/use-player-stats", () => ({
   useHeroCatalog: () => ({ heroesById, heroByName: () => undefined }),
   useItemCatalog: () => ({ itemsById }),
 }));
 mock.module("@/hooks/use-smart-build", () => ({
-  useSmartBuild: () => ({
-    status: "ready",
-    keyItems,
-    pick,
-    ranked: [pick],
-    hasReservoir: true,
-    traitsById: new Map(),
-    authorName: null,
-    fetchedAt: null,
-    isStale: false,
-    refetch: () => {},
-  }),
+  useSmartBuild: () => readyResult,
 }));
 
 const { CompanionLive } = await import("./companion-live");
