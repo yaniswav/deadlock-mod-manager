@@ -56,10 +56,13 @@ export const useDevExtras = create<{
     }),
 }));
 
-const reshape = (pick: BuildPick, extras: readonly DevExtra[]): BuildPick => {
+const applyBuildExtra = (
+  pick: BuildPick,
+  extras: readonly DevExtra[],
+): BuildPick => {
   const categories = pick.build.hero_build.details.mod_categories;
   const next = extras.includes("build:noOrder")
-    ? categories.map((category) => ({ ...category, name: "Optional" }))
+    ? categories.map(({ mods }) => ({ name: "Optional", mods }))
     : categories.map((category, index) =>
         index === 0
           ? {
@@ -86,6 +89,6 @@ export const withDevBuild = (
   extras: readonly DevExtra[],
 ): SmartBuildResult => {
   if (!extras.some((extra) => groupOf(extra) === "build")) return result;
-  const ranked = result.ranked.map((pick) => reshape(pick, extras));
+  const ranked = result.ranked.map((pick) => applyBuildExtra(pick, extras));
   return { ...result, ranked, pick: ranked[0] ?? null };
 };
