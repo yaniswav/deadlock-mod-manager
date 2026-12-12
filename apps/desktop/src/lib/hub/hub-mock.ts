@@ -1,3 +1,4 @@
+import type { DevExtra } from "@/lib/dev/dev-extras";
 import { buildLiveMock, type LiveMockScenario } from "@/lib/stats/live-mock";
 import { type LiveBoard, liveBoard } from "@/lib/stats/live-view";
 import type { GameActivityPhase } from "@/types/generated/GameActivityPhase";
@@ -6,6 +7,9 @@ import type { GameActivityPhase } from "@/types/generated/GameActivityPhase";
 const ACTIVITY = {
   notInstalled: undefined,
   closed: undefined,
+  menu: "menu",
+  hideout: "hideout",
+  sandbox: "match",
   queued: "queue",
   pregame: "match",
   inMatch: "match",
@@ -25,8 +29,9 @@ export interface HubInputs {
 export const hubMock = (
   scenario: LiveMockScenario,
   heroIdOf: (name: string) => number | undefined,
+  extras: readonly DevExtra[] = [],
 ): HubInputs => {
-  const mock = buildLiveMock(scenario, heroIdOf);
+  const mock = buildLiveMock(scenario, heroIdOf, extras);
   return {
     gameRunning: mock.gameRunning,
     phase: ACTIVITY[scenario],

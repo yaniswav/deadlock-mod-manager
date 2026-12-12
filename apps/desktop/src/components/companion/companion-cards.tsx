@@ -5,6 +5,7 @@ import { NextBuyCard } from "@/components/companion/next-buy-card";
 import { NextBuyDetail } from "@/components/companion/next-buy-detail";
 import { useHeroCatalog, useItemCatalog } from "@/hooks/use-player-stats";
 import { useSmartBuild } from "@/hooks/use-smart-build";
+import { useDevExtras, withDevBuild } from "@/lib/dev/dev-extras";
 import { useBuildsPage } from "@/lib/smart-builds/builds-page";
 import { topThreats, useLiveBuild } from "@/lib/smart-builds/live-build";
 import {
@@ -41,7 +42,11 @@ export const CompanionCards = ({
   const { heroesById } = useHeroCatalog();
   const { itemsById } = useItemCatalog();
   const rankRange = useBuildsPage((state) => state.rankRange);
-  const result = useSmartBuild({ heroId, enemyIds, rankRange });
+  const extras = useDevExtras((state) => state.extras);
+  const result = withDevBuild(
+    useSmartBuild({ heroId, enemyIds, rankRange }),
+    extras,
+  );
   const { buildId, owned, sync, choose, toggleOwned } = useLiveBuild();
   const pickedId = result.pick?.build.hero_build.hero_build_id ?? null;
   useEffect(() => {

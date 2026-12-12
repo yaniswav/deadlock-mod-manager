@@ -4,6 +4,7 @@ import {
   useMockScenario,
 } from "@/components/stats/live-mock-switch";
 import { useHeroCatalog } from "@/hooks/use-player-stats";
+import { useDevExtras } from "@/lib/dev/dev-extras";
 import { type HubInputs, hubMock } from "@/lib/hub/hub-mock";
 
 /**
@@ -20,9 +21,13 @@ export const HubMockSwitch = ({
 }) => {
   const { heroByName } = useHeroCatalog();
   const { scenario, setScenario } = useMockScenario();
+  const extras = useDevExtras((state) => state.extras);
   const inputs = useMemo(
-    () => (scenario ? hubMock(scenario, (name) => heroByName(name)?.id) : null),
-    [scenario, heroByName],
+    () =>
+      scenario
+        ? hubMock(scenario, (name) => heroByName(name)?.id, extras)
+        : null,
+    [scenario, heroByName, extras],
   );
 
   return (

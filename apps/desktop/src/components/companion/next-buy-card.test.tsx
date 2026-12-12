@@ -84,6 +84,23 @@ describe("next buy card", () => {
     expect(html).toContain("Healbane");
   });
 
+  it("lists at most five items of a long category", async () => {
+    const many = new Map(
+      [1, 2, 3, 4, 5, 6, 7].map((id) => [id, item(id, `Item ${id}`, 800)]),
+    );
+    const html = await render(
+      <NextBuyCard
+        category={{ name: "Core", itemIds: [1, 2, 3, 4, 5, 6, 7] }}
+        itemsById={many}
+        next={null}
+        onBought={() => {}}
+        owned={[]}
+      />,
+    );
+    expect(html).toContain("Item 5");
+    expect(html).not.toContain("Item 6");
+  });
+
   it("names the alternative key item", async () => {
     expect(await card({ alternativeId: 2 })).toContain("Healbane");
   });

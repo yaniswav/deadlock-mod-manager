@@ -2,6 +2,7 @@ import type { MatchHistoryEntry, PerformanceCurvePoint } from "@/lib/stats/api";
 import type { Grade } from "@/lib/stats/live-grades";
 import type { LiveLobby } from "@/lib/stats/live-lobby";
 import type { SoulsPoint } from "@/lib/stats/live-session";
+import type { DevExtra } from "@/lib/dev/dev-extras";
 import type { GamePhase } from "@/types/generated/GamePhase";
 import type { LiveMatchStatus } from "@/types/generated/LiveMatchStatus";
 import type { LiveScoreboardPlayer } from "@/types/generated/LiveScoreboardPlayer";
@@ -15,6 +16,9 @@ import type { LiveScoreboardPlayer } from "@/types/generated/LiveScoreboardPlaye
 export const LIVE_MOCK_SCENARIOS = [
   "notInstalled",
   "closed",
+  "menu",
+  "hideout",
+  "sandbox",
   "queued",
   "pregame",
   "inMatch",
@@ -211,6 +215,10 @@ const MATCH_ID = "38201445";
 const LOBBY_PHASES = {
   notInstalled: null,
   closed: null,
+  menu: null,
+  hideout: null,
+  // The sandbox runs as a match with no lobby line and no board.
+  sandbox: null,
   queued: null,
   pregame: "pregame",
   inMatch: "inProgress",
@@ -263,6 +271,7 @@ const match = (
 export const buildLiveMock = (
   scenario: LiveMockScenario,
   heroIdOf: (name: string) => number | undefined,
+  extras: readonly DevExtra[] = [],
 ): LiveMock => {
   const heroId = (name: string) => heroIdOf(name) ?? 0;
   const pregame = scenario === "pregame";
@@ -271,7 +280,12 @@ export const buildLiveMock = (
     friendly: FRIENDLY.map((row) =>
       toPlayer(row, pregame, scenario === "dead"),
     ),
-    enemy: ENEMY.map((row) => toPlayer(row, pregame)),
+    enemy: ENEMY.map((row, index) => {
+      const player = toPlayer(row, pregame);
+      return index === 0 && extras.includes("enemy:unknown")
+        ? { ...player, heroName: "Unreleased Hero" }
+        : player;
+    }),
     team: "hiddenKing" as const,
     reportedAt: Date.now() - 2000,
   };

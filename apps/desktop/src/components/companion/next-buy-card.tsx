@@ -4,6 +4,8 @@ import { ItemTile } from "@/components/stats/match/item-tile";
 import type { DeadlockItem } from "@/lib/deadlock-api";
 import type { NextBuy } from "@/lib/smart-builds/next-buy";
 
+const CATEGORY_SHOWN = 5;
+
 interface NextBuyCardProps {
   next: NextBuy | null;
   /** Set when the build has no buying order: the author's category to pick from. */
@@ -47,7 +49,7 @@ export const NextBuyCard = ({
             {t("companion.nextBuy.category", { name: category.name })}
           </p>
           <ul className='flex flex-col gap-1'>
-            {category.itemIds.flatMap((itemId) => {
+            {category.itemIds.slice(0, CATEGORY_SHOWN).flatMap((itemId) => {
               const entry = itemsById.get(itemId);
               return entry
                 ? [

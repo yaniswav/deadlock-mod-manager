@@ -35,4 +35,25 @@ describe("hubMock", () => {
   it("goes back between matches once the match is over", () => {
     expect(viewOf("afterMatch").view.kind).toBe("between");
   });
+
+  it("shows the menu and the hideout as between matches", () => {
+    expect(viewOf("menu").view).toEqual({ kind: "between", phase: "menu" });
+    expect(viewOf("hideout").view).toEqual({
+      kind: "between",
+      phase: "hideout",
+    });
+  });
+
+  it("shows the sandbox as the game reports it: a match with no board", () => {
+    const { view, live } = viewOf("sandbox");
+    expect(view).toEqual({ kind: "match" });
+    expect(live.board).toBeNull();
+  });
+
+  it("gives an enemy a hero name the catalog does not know", () => {
+    const { live } = hubMock("inMatch", heroIdOf, ["enemy:unknown"]);
+    expect(
+      live.board?.enemy.some((player) => player.heroName === "Unreleased Hero"),
+    ).toBe(true);
+  });
 });
