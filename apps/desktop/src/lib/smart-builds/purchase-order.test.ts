@@ -97,9 +97,10 @@ describe("purchaseOrder", () => {
 
   test("falls back to one category when fewer than two phases remain", () => {
     const build = allBuilds[0];
-    const [only] = categoriesOf(build).filter(
+    const only = categoriesOf(build).find(
       (category) => !isNoteCategory(category.name ?? ""),
     );
+    if (!only) throw new Error("no fixture build with a phase category");
     const plan = purchaseOrder(
       withCategories(build, [
         only,
