@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { CompanionCards } from "@/components/companion/companion-cards";
 import { useHeroCatalog } from "@/hooks/use-player-stats";
@@ -30,6 +30,11 @@ export const CompanionLive = ({ board, matchId }: CompanionLiveProps) => {
     [enemyKey],
   );
   const heroId = prefill?.heroId ?? null;
+  const shown = enabled && heroId !== null;
+  const noteMatch = usePersistedStore((state) => state.noteCompanionMatch);
+  useEffect(() => {
+    if (shown && matchId) noteMatch(matchId);
+  }, [shown, matchId, noteMatch]);
   if (!enabled || heroId === null) return null;
   const sides = boardSides(board);
   const unrecognised = unrecognisedEnemies(board, heroesById, heroByName);

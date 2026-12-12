@@ -4,6 +4,7 @@ import { formatDistanceToNow } from "date-fns";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { RecommendedBuildCard } from "@/components/builds/recommended-build-card";
+import { CompanionRating } from "@/components/companion/companion-rating";
 import { ItemTile } from "@/components/stats/match/item-tile";
 import { useSmartBuild } from "@/hooks/use-smart-build";
 import type { DeadlockItem } from "@/lib/deadlock-api";
@@ -161,6 +162,7 @@ export const AdviceCompare = ({
 
   return (
     <div className='flex flex-col gap-4'>
+      <CompanionRating matchId={String(match.match_id)} />
       {body()}
       <p className='border-border/60 border-t pt-3 text-muted-foreground text-xs leading-relaxed'>
         {t("stats.match.advice.basis", {

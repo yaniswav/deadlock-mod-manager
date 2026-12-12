@@ -36,4 +36,13 @@ describe("companion slice", () => {
     expect(kept).not.toContain("m0");
     expect(kept).toContain(`m${COMPANION_RATED_MATCHES}`);
   });
+
+  it("notes a match the cards showed without touching its answers", () => {
+    const store = createTestStore();
+    store.getState().noteCompanionMatch("m1");
+    expect(store.getState().companionUseful).toEqual({ m1: {} });
+    store.getState().rateCompanion("m1", "build", true);
+    store.getState().noteCompanionMatch("m1");
+    expect(store.getState().companionUseful).toEqual({ m1: { build: true } });
+  });
 });

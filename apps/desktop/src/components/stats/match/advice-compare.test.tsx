@@ -123,6 +123,12 @@ mock.module("@/components/stats/match/item-tile", () => ({
   ItemTile: Icon,
 }));
 
+mock.module("@/components/companion/companion-rating", () => ({
+  CompanionRating: ({ matchId }: { matchId: string }) => (
+    <p>rating for {matchId}</p>
+  ),
+}));
+
 const { AdviceCompare } = await import("./advice-compare");
 
 type Badges = { average_badge_team0?: number; average_badge_team1?: number };
@@ -184,6 +190,10 @@ describe("AdviceCompare", () => {
       enemyIds: SIX_ENEMIES,
       rankRange: { minTier: 3, maxTier: 5 },
     });
+  });
+
+  it("asks whether the live advice helped in this match", async () => {
+    expect(await render()).toContain("rating for 1");
   });
 
   it("compares each key item with what was bought, then gives the build", async () => {

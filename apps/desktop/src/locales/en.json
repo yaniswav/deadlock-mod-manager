@@ -10639,6 +10639,11 @@
     "manual": {
       "open": "Prepare my match",
       "close": "Hide"
+    },
+    "rating": {
+      "heading": "Did the live advice help?",
+      "yes": "Yes",
+      "no": "No"
     }
   }
 }
