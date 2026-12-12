@@ -104,6 +104,7 @@ mock.module("./next-match-commands", () => ({
     hideoutApplied.push(skins.map((skin) => skin.modId));
     return hideoutOutcome();
   },
+  getSquadsLaunchOnly: async () => null,
   getSquadsSwappableSkins: async (
     skins: SquadsOverlaySkin[],
   ): Promise<SquadsSwappableSkin[] | null> => {

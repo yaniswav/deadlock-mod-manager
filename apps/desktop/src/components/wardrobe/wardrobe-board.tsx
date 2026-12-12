@@ -34,7 +34,9 @@ import { useWardrobePick } from "./use-wardrobe-pick";
 import { useWardrobeSquads } from "./use-wardrobe-squads";
 import { WardrobeAudienceCaption } from "./wardrobe-audience-caption";
 import { WardrobeHeroBanner } from "./wardrobe-hero-banner";
+import { useWardrobeLaunchOnly } from "./use-wardrobe-launch-only";
 import { WardrobeHeroRail } from "./wardrobe-hero-rail";
+import { WardrobeLaunchOnly } from "./wardrobe-launch-only";
 import { WardrobeNotice } from "./wardrobe-notice";
 import { WardrobePickStatus } from "./wardrobe-pick-status";
 import { WardrobeSkinCard } from "./wardrobe-skin-card";
@@ -108,6 +110,15 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
     enabled: skinIds.length > 0,
     retry: false,
     meta: { skipGlobalErrorHandler: true },
+  });
+
+  const launchOnly = useWardrobeLaunchOnly({
+    enabled: mode === "nextMatch",
+    profileId,
+    hero,
+    pick: hero ? picks.get(hero) : undefined,
+    skinIds,
+    sources: sources.data,
   });
 
   if (!hero) return null;
@@ -192,11 +203,14 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
           skinCount={visibleSkinCount}
           status={
             status && (
-              <WardrobePickStatus
-                // A pick that waits for the close changes no icon this session.
-                iconHudLoaded={iconHudLoaded && !waitsForClose}
-                status={status}
-              />
+              <>
+                <WardrobePickStatus
+                  // A pick that waits for the close changes no icon this session.
+                  iconHudLoaded={iconHudLoaded && !waitsForClose}
+                  status={status}
+                />
+                <WardrobeLaunchOnly launchOnly={launchOnly.data} />
+              </>
             )
           }
           timing={timing}
