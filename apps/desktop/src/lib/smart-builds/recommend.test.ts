@@ -18,6 +18,7 @@ import {
   keyItems,
   pickBuild,
   purchaseLifts,
+  rankBuilds,
   STRONG_LIFT,
 } from "./recommend";
 
@@ -261,5 +262,15 @@ describe("pickBuild", () => {
         .hero_build_id,
     ).toBe(752534);
     expect(pickBuild(63, reservoirFor(63), [], [])).toBeNull();
+  });
+});
+
+describe("rankBuilds", () => {
+  test("ranks every fetched build, the pick first", () => {
+    const keys = keyItems(liftsFor(6), SIX_ENEMIES, shopable);
+    const ranked = rankBuilds(6, reservoirFor(6), allBuilds, keys);
+
+    expect(ranked.length).toBeGreaterThan(1);
+    expect(ranked[0]).toEqual(pickBuild(6, reservoirFor(6), allBuilds, keys));
   });
 });

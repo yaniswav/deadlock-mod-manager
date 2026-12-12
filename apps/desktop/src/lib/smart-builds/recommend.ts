@@ -155,12 +155,13 @@ const buildItemIds = (build: CommunityBuild): number[] => [
   ),
 ];
 
-export const pickBuild = (
+/** Every fetched build of the hero, best first: key items covered, then win rate, then matches. */
+export const rankBuilds = (
   heroId: number,
   reservoir: HeroBuildStats[],
   builds: CommunityBuild[],
   keys: KeyItem[],
-): BuildPick | null => {
+): BuildPick[] => {
   const statsById = new Map(reservoir.map((row) => [row.hero_build_id, row]));
   const picks = builds.flatMap((build): BuildPick[] => {
     const stats = statsById.get(build.hero_build.hero_build_id);
@@ -185,5 +186,12 @@ export const pickBuild = (
       b.stats.matches - a.stats.matches ||
       a.stats.hero_build_id - b.stats.hero_build_id,
   );
-  return picks[0] ?? null;
+  return picks;
 };
+
+export const pickBuild = (
+  heroId: number,
+  reservoir: HeroBuildStats[],
+  builds: CommunityBuild[],
+  keys: KeyItem[],
+): BuildPick | null => rankBuilds(heroId, reservoir, builds, keys)[0] ?? null;
