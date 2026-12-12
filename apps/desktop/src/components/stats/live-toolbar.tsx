@@ -34,6 +34,10 @@ export const LiveToolbar = () => {
   const { phase, board, matchId } = useLiveBoard();
   const autoOpenLive = usePersistedStore((state) => state.autoOpenLive);
   const setAutoOpenLive = usePersistedStore((state) => state.setAutoOpenLive);
+  const liveCards = usePersistedStore((state) => state.companionLiveCards);
+  const setLiveCards = usePersistedStore(
+    (state) => state.setCompanionLiveCards,
+  );
   const inMatch = board && (phase === "pregame" || phase === "inProgress");
 
   return (
@@ -49,6 +53,19 @@ export const LiveToolbar = () => {
           checked={autoOpenLive}
           id='stats-live-auto-open'
           onCheckedChange={setAutoOpenLive}
+        />
+      </Label>
+      <Label
+        className={cn(
+          "flex h-8 cursor-pointer items-center gap-2 whitespace-nowrap font-medium text-muted-foreground text-xs transition-colors hover:text-foreground",
+          liveCards && "text-foreground",
+        )}
+        htmlFor='stats-live-companion'>
+        {t("companion.switch")}
+        <Switch
+          checked={liveCards}
+          id='stats-live-companion'
+          onCheckedChange={setLiveCards}
         />
       </Label>
       {inMatch && (

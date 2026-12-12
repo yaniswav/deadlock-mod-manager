@@ -13,7 +13,7 @@ import { WardrobeEntry } from "@/components/wardrobe/wardrobe-entry";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
 import { useLiveMatchDetection } from "@/hooks/use-live-match";
 import { useGameRunning } from "@/hooks/use-mod-health";
-import { hubView } from "@/lib/hub/hub-view";
+import { hubView, offersManualCompanion } from "@/lib/hub/hub-view";
 import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { liveBoard } from "@/lib/stats/live-view";
 import logger from "@/lib/logger";
@@ -41,11 +41,8 @@ const Hub = () => {
   });
   const statsEnabled = useFeatureEnabled("stats");
   const status = useLiveMatchDetection(statsEnabled).data;
-  const view = hubView(
-    gameRunning,
-    activity.data?.phase,
-    liveBoard(status, gameRunning, Date.now()),
-  );
+  const live = liveBoard(status, gameRunning, Date.now());
+  const view = hubView(gameRunning, activity.data?.phase, live);
   const key = view.kind === "between" ? `between.${view.phase}` : view.kind;
   const [preparing, setPreparing] = useState(false);
   const prepare = (
@@ -65,10 +62,10 @@ const Hub = () => {
         title={t(`hub.views.${key}.title`)}
       />
       <div className='flex flex-col gap-4'>
+        {offersManualCompanion(view, live) && prepare}
         {view.kind === "ready" && (
           <>
             <HubLaunch />
-            {prepare}
             <WardrobeEntry />
             <HubFriends />
             <HubRecap />
@@ -77,7 +74,6 @@ const Hub = () => {
         )}
         {view.kind === "between" && (
           <>
-            {prepare}
             <WardrobeEntry />
             <HubFriends />
             <HubRecap />

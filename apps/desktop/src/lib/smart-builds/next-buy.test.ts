@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { DeadlockItem } from "@/lib/deadlock-api";
-import { nextBuy, ownedWithComponents, upcomingBuys } from "./next-buy";
+import {
+  currentCategory,
+  nextBuy,
+  ownedWithComponents,
+  upcomingBuys,
+} from "./next-buy";
 import type { PurchasePlan } from "./purchase-order";
 
 const item = (
@@ -23,6 +28,7 @@ const items = new Map(
     item(2, 1600, "upgrade_b"),
     item(3, 3200, "upgrade_c", ["upgrade_a"]),
     item(4, 6400, "upgrade_d"),
+    item(5, 6400, "upgrade_e", ["upgrade_c"]),
   ].map((entry) => [entry.id, entry]),
 );
 const ordered: PurchasePlan = { kind: "ordered", itemIds: [1, 2, 3, 4] };
@@ -78,8 +84,7 @@ describe("nextBuy", () => {
   test("walks the fallback category the same way", () => {
     const category: PurchasePlan = {
       kind: "category",
-      name: "Core",
-      itemIds: [2, 4],
+      categories: [{ name: "Core", itemIds: [2, 4] }],
     };
     expect(nextBuy(category, new Set([2]), null, items, [])?.itemId).toBe(4);
   });
@@ -92,5 +97,46 @@ describe("upcomingBuys", () => {
 
   test("stops at the count asked", () => {
     expect(upcomingBuys(ordered, new Set(), items, 2)).toEqual([1, 2]);
+  });
+});
+
+describe("removed and nested items", () => {
+  test("skips an item the shop no longer sells", () => {
+    const plan: PurchasePlan = { kind: "ordered", itemIds: [99, 2] };
+    expect(nextBuy(plan, new Set(), null, items, [])?.itemId).toBe(2);
+  });
+
+  test("owning an upgrade of an upgrade counts the whole chain as owned", () => {
+    expect([...ownedWithComponents(new Set([5]), items)].sort()).toEqual([
+      1, 3, 5,
+    ]);
+  });
+});
+
+describe("currentCategory", () => {
+  const plan: PurchasePlan = {
+    kind: "category",
+    categories: [
+      { name: "Lane", itemIds: [1, 2] },
+      { name: "Core", itemIds: [4, 99] },
+    ],
+  };
+
+  test("is the first category with an item left to buy", () => {
+    expect(currentCategory(plan, new Set([2]), items)).toEqual({
+      name: "Lane",
+      itemIds: [1],
+    });
+  });
+
+  test("moves to the next category once one is bought", () => {
+    expect(currentCategory(plan, new Set([1, 2]), items)).toEqual({
+      name: "Core",
+      itemIds: [4],
+    });
+  });
+
+  test("is null once every category is bought", () => {
+    expect(currentCategory(plan, new Set([1, 2, 4]), items)).toBeNull();
   });
 });

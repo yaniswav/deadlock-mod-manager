@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import type { LiveScoreboardPlayer } from "@/types/generated/LiveScoreboardPlayer";
-import { shouldFreeze, topThreats, useLiveBuild } from "./live-build";
+import {
+  manualMatchKey,
+  shouldFreeze,
+  topThreats,
+  useLiveBuild,
+} from "./live-build";
 
 const SIX = [1, 2, 3, 4, 5, 6];
 
@@ -101,5 +106,13 @@ describe("topThreats", () => {
       player("e", 2, 500),
     ]);
     expect(threats.map((threat) => threat.name)).toEqual(["c", "b", "e"]);
+  });
+});
+
+describe("manualMatchKey", () => {
+  test("starts over when the hero or the enemies change", () => {
+    expect(manualMatchKey(1, [2, 3])).not.toBe(manualMatchKey(1, [2]));
+    expect(manualMatchKey(1, [2])).not.toBe(manualMatchKey(4, [2]));
+    expect(manualMatchKey(1, [2, 3])).toBe(manualMatchKey(1, [2, 3]));
   });
 });

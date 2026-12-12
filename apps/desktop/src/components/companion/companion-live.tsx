@@ -13,7 +13,7 @@ import type { LiveScoreboard } from "@/types/generated/LiveScoreboard";
 
 interface CompanionLiveProps {
   board: LiveScoreboard;
-  /** `null` while scouting, before the match has an id. */
+  /** `null` when the game has not named the match yet. */
   matchId: string | null;
 }
 

@@ -7,11 +7,14 @@ import { useHeroCatalog, useItemCatalog } from "@/hooks/use-player-stats";
 import { useSmartBuild } from "@/hooks/use-smart-build";
 import { useBuildsPage } from "@/lib/smart-builds/builds-page";
 import { topThreats, useLiveBuild } from "@/lib/smart-builds/live-build";
-import { nextBuy, upcomingBuys } from "@/lib/smart-builds/next-buy";
+import {
+  currentCategory,
+  nextBuy,
+  upcomingBuys,
+} from "@/lib/smart-builds/next-buy";
 import { purchaseOrder } from "@/lib/smart-builds/purchase-order";
 import type { LiveScoreboardPlayer } from "@/types/generated/LiveScoreboardPlayer";
 
-const CATEGORY_SHOWN = 5;
 const DETAIL_ITEMS = 3;
 const OTHER_BUILDS = 2;
 
@@ -63,7 +66,6 @@ export const CompanionCards = ({
 
   const plan = purchaseOrder(chosen.build, result.keyItems);
   const ownedSet = new Set(owned);
-  const lastOwned = owned.at(-1);
   const heroNameOf = (id: number) => heroesById.get(id)?.name ?? String(id);
 
   return (
@@ -79,23 +81,11 @@ export const CompanionCards = ({
         pick={chosen}
       />
       <NextBuyCard
-        category={
-          plan.kind === "category"
-            ? {
-                name: plan.name,
-                itemIds: upcomingBuys(
-                  plan,
-                  ownedSet,
-                  itemsById,
-                  CATEGORY_SHOWN,
-                ),
-              }
-            : null
-        }
+        category={currentCategory(plan, ownedSet, itemsById)}
         itemsById={itemsById}
         next={nextBuy(plan, ownedSet, null, itemsById, chosen.missing)}
         onBought={toggleOwned}
-        onUndo={lastOwned === undefined ? null : () => toggleOwned(lastOwned)}
+        owned={owned}
       />
       {deadAgainst && (
         <NextBuyDetail

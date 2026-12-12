@@ -37,6 +37,20 @@ const kindOf = (
 ) => liveViewState({ status: value, gameRunning, needsSetup, now: NOW }).kind;
 
 describe("liveViewState", () => {
+  it("keeps the match id while scouting the lobby", () => {
+    expect(
+      liveViewState({
+        status: status({
+          current: inLobby("pregame"),
+          scoreboard: board(NOW),
+        }),
+        gameRunning: true,
+        needsSetup: false,
+        now: NOW,
+      }),
+    ).toMatchObject({ kind: "scouting", matchId: "38201445" });
+  });
+
   it("shows a match while the bridge keeps reporting", () => {
     const value = status({
       current: inLobby("inProgress"),

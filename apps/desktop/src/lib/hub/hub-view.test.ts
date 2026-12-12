@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { LiveBoard } from "@/lib/stats/live-view";
 import type { LiveScoreboard } from "@/types/generated/LiveScoreboard";
-import { hubView } from "./hub-view";
+import { hubView, offersManualCompanion } from "./hub-view";
 
 const BOARD: LiveScoreboard = {
   clockSeconds: 600,
@@ -52,5 +52,29 @@ describe("hubView", () => {
         phase: "unknown",
       });
     }
+  });
+});
+
+describe("offersManualCompanion", () => {
+  it("offers the manual cards outside a match", () => {
+    expect(offersManualCompanion({ kind: "ready" }, NO_MATCH)).toBe(true);
+  });
+
+  it("offers them in a match the HUD mod does not report", () => {
+    expect(
+      offersManualCompanion(
+        { kind: "match" },
+        { ...NO_MATCH, phase: "inProgress" },
+      ),
+    ).toBe(true);
+  });
+
+  it("leaves a reported match to the live cards", () => {
+    expect(
+      offersManualCompanion(
+        { kind: "match" },
+        { phase: "inProgress", board: BOARD, matchId: "1" },
+      ),
+    ).toBe(false);
   });
 });

@@ -58,7 +58,7 @@ export const liveBoard = (
 export type LiveViewState =
   | { kind: "checking" }
   | { kind: "condebug" }
-  | { kind: "scouting"; board: LiveScoreboard }
+  | { kind: "scouting"; board: LiveScoreboard; matchId: string | null }
   | {
       kind: "match";
       board: LiveScoreboard;
@@ -91,7 +91,7 @@ export const liveViewState = ({
   if (!status.consoleLogAvailable) return { kind: "condebug" };
 
   const { phase, board, matchId } = liveBoard(status, gameRunning, now);
-  if (board && phase === "pregame") return { kind: "scouting", board };
+  if (board && phase === "pregame") return { kind: "scouting", board, matchId };
   if (board && (phase === "inProgress" || phase === "ended")) {
     return {
       kind: "match",

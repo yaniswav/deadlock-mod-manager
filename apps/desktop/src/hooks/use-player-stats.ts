@@ -232,7 +232,7 @@ export const useRankAssets = () =>
 
 export const useItemCatalog = (active = true) => {
   const query = useStatsQuery(
-    { key: "assets:items", ttl: STATS_TTL.assets, enabled: active },
+    { key: "assets:items:components", ttl: STATS_TTL.assets, enabled: active },
     getItems,
   );
 

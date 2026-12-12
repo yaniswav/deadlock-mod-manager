@@ -9,9 +9,10 @@ interface NextBuyCardProps {
   /** Set when the build has no buying order: the author's category to pick from. */
   category: { name: string; itemIds: number[] } | null;
   itemsById: ReadonlyMap<number, DeadlockItem>;
+  /** Marks an item bought, or takes it back when it is already marked. */
   onBought: (itemId: number) => void;
-  /** Takes back the last item marked bought; null when there is none. */
-  onUndo: (() => void) | null;
+  /** Items marked bought, in the order they were marked. */
+  owned: number[];
 }
 
 export const NextBuyCard = ({
@@ -19,7 +20,7 @@ export const NextBuyCard = ({
   category,
   itemsById,
   onBought,
-  onUndo,
+  owned,
 }: NextBuyCardProps) => {
   const { t } = useTranslation();
   const label = (buy: NextBuy) => {
@@ -37,16 +38,9 @@ export const NextBuyCard = ({
 
   return (
     <section className='flex flex-col gap-2'>
-      <div className='flex items-center justify-between gap-2'>
-        <h2 className='font-semibold text-sm'>
-          {t("companion.nextBuy.heading")}
-        </h2>
-        {onUndo && (
-          <Button onClick={onUndo} size='sm' variant='ghost'>
-            {t("companion.nextBuy.undo")}
-          </Button>
-        )}
-      </div>
+      <h2 className='font-semibold text-sm'>
+        {t("companion.nextBuy.heading")}
+      </h2>
       {category ? (
         <>
           <p className='text-muted-foreground text-xs'>
@@ -97,6 +91,27 @@ export const NextBuyCard = ({
         <p className='text-muted-foreground text-sm'>
           {t("companion.nextBuy.done")}
         </p>
+      )}
+      {owned.length > 0 && (
+        <div className='flex flex-wrap items-center gap-1'>
+          <span className='text-muted-foreground text-xs'>
+            {t("companion.nextBuy.owned")}
+          </span>
+          {owned.flatMap((itemId) => {
+            const entry = itemsById.get(itemId);
+            return entry
+              ? [
+                  <Button
+                    key={itemId}
+                    onClick={() => onBought(itemId)}
+                    size='sm'
+                    variant='ghost'>
+                    {entry.name}
+                  </Button>,
+                ]
+              : [];
+          })}
+        </div>
       )}
     </section>
   );

@@ -10627,8 +10627,8 @@
       "alternative": "Or {{item}}, bought often against this team",
       "category": "This build has no buying order. From {{name}}:",
       "bought": "Bought",
-      "undo": "Undo",
-      "done": "You have every item in this build."
+      "done": "You have every item in this build.",
+      "owned": "Bought so far, click one you sold:"
     },
     "detail": {
       "heading": "While you respawn",
@@ -10644,6 +10644,7 @@
       "heading": "Did the live advice help?",
       "yes": "Yes",
       "no": "No"
-    }
+    },
+    "switch": "Live advice"
   }
 }

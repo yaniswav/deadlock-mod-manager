@@ -86,7 +86,7 @@ const seededClient = (staleBuildId: number | null) => {
     fresh(buildStats),
   );
   client.setQueryData(["stats", "assets:item-traits"], fresh([]));
-  client.setQueryData(["stats", "assets:items"], fresh([]));
+  client.setQueryData(["stats", "assets:items:components"], fresh([]));
   for (const row of buildStats) {
     const sheet: CommunityBuild[] = builds.filter(
       (build) =>
@@ -143,7 +143,7 @@ describe("useSmartBuild", () => {
 
   it("waits for the item catalog that shows the key items", () => {
     const client = seededClient(null);
-    client.removeQueries({ queryKey: ["stats", "assets:items"] });
+    client.removeQueries({ queryKey: ["stats", "assets:items:components"] });
     expect(render(client, [HAZE]).status).toBe("loading");
   });
 

@@ -19,15 +19,30 @@ export const ownedWithComponents = (
       item.class_name ? [[item.class_name, item.id]] : [],
     ),
   );
-  const all = new Set(owned);
-  for (const id of owned) {
+  const all = new Set<number>();
+  const visit = (id: number) => {
+    if (all.has(id)) return;
+    all.add(id);
     for (const component of items.get(id)?.component_items ?? []) {
       const componentId = idByClass.get(component);
-      if (componentId !== undefined) all.add(componentId);
+      if (componentId !== undefined) visit(componentId);
     }
-  }
+  };
+  for (const id of owned) visit(id);
   return all;
 };
+
+const planItems = (plan: PurchasePlan) =>
+  plan.kind === "ordered"
+    ? plan.itemIds
+    : plan.categories.flatMap((category) => category.itemIds);
+
+// A build can still list an item the shop no longer sells.
+const toBuy = (
+  ids: readonly number[],
+  have: ReadonlySet<number>,
+  items: ReadonlyMap<number, DeadlockItem>,
+) => ids.filter((id) => items.has(id) && !have.has(id));
 
 /** The plan's next `count` items not owned yet, in order. */
 export const upcomingBuys = (
@@ -35,9 +50,25 @@ export const upcomingBuys = (
   owned: ReadonlySet<number>,
   items: ReadonlyMap<number, DeadlockItem>,
   count: number,
-): number[] => {
+): number[] =>
+  toBuy(planItems(plan), ownedWithComponents(owned, items), items).slice(
+    0,
+    count,
+  );
+
+/** The first of the author's categories with an item left to buy, with those items. */
+export const currentCategory = (
+  plan: PurchasePlan,
+  owned: ReadonlySet<number>,
+  items: ReadonlyMap<number, DeadlockItem>,
+): { name: string; itemIds: number[] } | null => {
+  if (plan.kind === "ordered") return null;
   const have = ownedWithComponents(owned, items);
-  return plan.itemIds.filter((id) => !have.has(id)).slice(0, count);
+  for (const category of plan.categories) {
+    const left = toBuy(category.itemIds, have, items);
+    if (left.length > 0) return { name: category.name, itemIds: left };
+  }
+  return null;
 };
 
 /** The plan's first item not owned yet, and the first key item missing from the build as an alternative. */

@@ -111,8 +111,9 @@ describe("purchaseOrder", () => {
 
     expect(plan).toEqual({
       kind: "category",
-      name: only.name ?? "",
-      itemIds: [...new Set(idsOf(only))],
+      categories: [
+        { name: only.name ?? "", itemIds: [...new Set(idsOf(only))] },
+      ],
     });
   });
 
@@ -124,7 +125,26 @@ describe("purchaseOrder", () => {
       [],
     );
 
-    expect(plan.kind).toBe("category");
-    expect(plan.itemIds).toEqual([...new Set(idsOf(first))]);
+    expect(plan).toEqual({
+      kind: "category",
+      categories: [{ name: "Optional", itemIds: [...new Set(idsOf(first))] }],
+    });
+  });
+
+  test("leaves empty categories out of the fallback", () => {
+    const build = allBuilds[0];
+    const [first] = categoriesOf(build);
+    const plan = purchaseOrder(
+      withCategories(build, [
+        { ...first, name: "Notes", mods: [] },
+        { ...first, name: "Optional" },
+      ]),
+      [],
+    );
+
+    expect(plan).toEqual({
+      kind: "category",
+      categories: [{ name: "Optional", itemIds: [...new Set(idsOf(first))] }],
+    });
   });
 });

@@ -231,7 +231,9 @@ const LiveView = ({
       case "scouting":
         return (
           <LiveScouting
-            advice={<CompanionLive board={state.board} matchId={null} />}
+            advice={
+              <CompanionLive board={state.board} matchId={state.matchId} />
+            }
             board={resolveBoard(state.board, heroFor)}
             lobby={source.lobby}
             rankAssets={rankAssets}

@@ -48,7 +48,7 @@ const card = (next: Partial<NextBuy>) =>
       itemsById={itemsById}
       next={{ itemId: 1, cost: 800, short: null, alternativeId: null, ...next }}
       onBought={() => {}}
-      onUndo={null}
+      owned={[]}
     />,
   );
 
@@ -70,6 +70,20 @@ describe("next buy card", () => {
     expect(html).not.toContain("short");
   });
 
+  it("lists the items marked bought so a sold one can be taken back", async () => {
+    const html = await render(
+      <NextBuyCard
+        category={null}
+        itemsById={itemsById}
+        next={{ itemId: 1, cost: 800, short: null, alternativeId: null }}
+        onBought={() => {}}
+        owned={[2]}
+      />,
+    );
+    expect(html).toContain("Bought so far");
+    expect(html).toContain("Healbane");
+  });
+
   it("names the alternative key item", async () => {
     expect(await card({ alternativeId: 2 })).toContain("Healbane");
   });
@@ -81,7 +95,7 @@ describe("next buy card", () => {
         itemsById={itemsById}
         next={null}
         onBought={() => {}}
-        onUndo={null}
+        owned={[]}
       />,
     );
     expect(html).toContain("Core");

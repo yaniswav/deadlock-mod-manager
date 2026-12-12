@@ -3,6 +3,7 @@ import { CompanionCards } from "@/components/companion/companion-cards";
 import { HeroPicker } from "@/components/stats/party/hero-picker";
 import { useHeroCatalog } from "@/hooks/use-player-stats";
 import { useBuildsPage } from "@/lib/smart-builds/builds-page";
+import { manualMatchKey } from "@/lib/smart-builds/live-build";
 import { MAX_PARTY_SIZE } from "@/lib/stats/party";
 
 /** The companion cards without the HUD mod: the player picks the heroes and ticks what they buy. */
@@ -42,7 +43,7 @@ export const CompanionManual = () => {
             enemyIds={enemyIds}
             freeze={false}
             heroId={heroId}
-            matchKey='manual'
+            matchKey={manualMatchKey(heroId, enemyIds)}
           />
         </div>
       )}

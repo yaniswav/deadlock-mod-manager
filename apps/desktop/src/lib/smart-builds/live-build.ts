@@ -10,6 +10,10 @@ export const shouldFreeze = (
 ): boolean =>
   enemyIds.length >= ENEMY_COUNT && clockSeconds !== null && clockSeconds > 0;
 
+/** Manual mode's stand-in for a match id: a new hero or enemy team is a new match. */
+export const manualMatchKey = (heroId: number, enemyIds: readonly number[]) =>
+  `manual:${heroId}:${enemyIds.join(",")}`;
+
 const THREAT_COUNT = 3;
 
 /** The enemies doing best as the top bar shows them: kills first, then souls. */

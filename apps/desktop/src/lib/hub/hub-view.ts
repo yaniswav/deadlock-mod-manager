@@ -32,3 +32,7 @@ export const hubView = (
   }
   return { kind: "between", phase: "unknown" };
 };
+
+/** Whether the Hub offers "Prepare my match": always, except in a match the HUD mod reports. */
+export const offersManualCompanion = (view: HubView, live: LiveBoard) =>
+  view.kind !== "match" || live.board === null;

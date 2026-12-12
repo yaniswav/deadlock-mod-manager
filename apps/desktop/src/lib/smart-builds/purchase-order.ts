@@ -12,12 +12,12 @@ export const isNoteCategory = (name: string): boolean =>
   NOTE_CATEGORY.test(name);
 
 /**
- * The order the next buy walks, or a single category when the build is too
- * loosely sorted to trust an order.
+ * The order the next buy walks, or the author's categories when the build is
+ * too loosely sorted to trust an order.
  */
 export type PurchasePlan =
   | { kind: "ordered"; itemIds: number[] }
-  | { kind: "category"; name: string; itemIds: number[] };
+  | { kind: "category"; categories: { name: string; itemIds: number[] }[] };
 
 const unique = (ids: number[]) => [...new Set(ids)];
 
@@ -45,10 +45,15 @@ export const purchaseOrder = (
   if (phases.length >= MIN_PHASES && itemIds.length >= MIN_ITEMS) {
     return { kind: "ordered", itemIds };
   }
-  const fallback = phases[0] ?? categories[0];
   return {
     kind: "category",
-    name: fallback?.name ?? "",
-    itemIds: unique(fallback?.mods.map((mod) => mod.ability_id) ?? []),
+    categories: (phases.length > 0 ? phases : categories).flatMap(
+      (category) => {
+        const ids = unique(category.mods.map((mod) => mod.ability_id));
+        return ids.length > 0
+          ? [{ name: category.name ?? "", itemIds: ids }]
+          : [];
+      },
+    ),
   };
 };
