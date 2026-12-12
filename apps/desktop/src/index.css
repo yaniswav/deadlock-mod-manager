@@ -394,6 +394,12 @@
   .light svg.inverted {
     filter: invert(0.8);
   }
+
+  /* The webview hands a dragged image to a drop target as a file, so a dragged
+     thumbnail trips the window-wide mod drop (see global-file-drop.tsx). */
+  :where(img, a) {
+    -webkit-user-drag: none;
+  }
 }
 
 /* Onboarding Step Transitions */
@@ -926,7 +932,7 @@
   border-color: transparent;
 }
 
-.tea-theme-active [data-sidebar="sidebar"] * {
+.tea-theme-active [data-sidebar="sidebar"] :where(:not([data-slot="badge"])) {
   background-color: transparent;
 }
 
@@ -1007,7 +1013,9 @@
   border-color: transparent;
 }
 
-.nightshift-theme-active [data-sidebar="sidebar"] * {
+.nightshift-theme-active
+  [data-sidebar="sidebar"]
+  :where(:not([data-slot="badge"])) {
   background-color: transparent;
 }
 
@@ -1108,7 +1116,9 @@
   border-color: transparent;
 }
 
-.bloodmoon-theme-active [data-sidebar="sidebar"] * {
+.bloodmoon-theme-active
+  [data-sidebar="sidebar"]
+  :where(:not([data-slot="badge"])) {
   background-color: transparent;
 }
 

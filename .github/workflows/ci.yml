@@ -181,27 +181,69 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build native dependencies
-        run: |
-          FAILED_PACKAGES=()
-
-          if ! pnpm --filter @deadlock-mods/vpk-parser build; then
-            echo "::error::Build failed for @deadlock-mods/vpk-parser"
-            FAILED_PACKAGES+=("@deadlock-mods/vpk-parser")
-          fi
-
-          if ! pnpm --filter @deadlock-mods/kv-parser build; then
-            echo "::error::Build failed for @deadlock-mods/kv-parser"
-            FAILED_PACKAGES+=("@deadlock-mods/kv-parser")
-          fi
-
-          if [ ${#FAILED_PACKAGES[@]} -gt 0 ]; then
-            echo "::error::Native build failed for the following packages: ${FAILED_PACKAGES[*]}"
-            exit 1
-          fi
-
       - name: Run tests
         run: pnpm test
+
+  macos-changes:
+    name: Detect desktop Rust changes
+    runs-on: depot-ubuntu-24.04
+    outputs:
+      rust: ${{ steps.diff.outputs.rust }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Compare against the base
+        id: diff
+        env:
+          # A force push drops the old head from history; an empty base checks.
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || (!github.event.forced && github.event.before) || '' }}
+        run: |
+          if [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "$BASE_SHA" HEAD | grep -qE '^(apps/desktop/src-tauri/|packages/[^/]+/(src|src-rs)/.*\.rs$|(.*/)?Cargo\.(toml|lock)$)'; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rust=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Most desktop Rust is gated per platform and nobody builds on a Mac day to
+  # day, so this is where a Windows-only call breaking macOS shows up.
+  check-macos:
+    name: Check macOS build
+    needs: macos-changes
+    if: needs.macos-changes.outputs.rust == 'true'
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install protoc
+        uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          components: clippy
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> apps/desktop/target
+
+      # tauri::generate_context! needs the frontend folder to exist.
+      - name: Clippy without match sync, as macOS ships
+        working-directory: apps/desktop
+        run: |
+          mkdir -p dist
+          cargo clippy --locked --all-targets --no-default-features --features tauri-wry
 
   test-rust:
     name: Run Rust Tests
@@ -251,11 +293,16 @@ jobs:
         with:
           workspaces: |
             . -> apps/desktop/target
-            packages/vpkmanager -> target
-            packages/source2-model -> target
+            packages/deadlock-discord-presence -> target
             packages/deadlock-match-sync -> target
             packages/deadlock-server-picker -> target
+            packages/hero-parser -> target
+            packages/kv-parser -> target
             packages/plugin-runtime -> target
+            packages/plugin-sdk-rust -> target
+            packages/source2-model -> target
+            packages/vpk-parser -> target
+            packages/vpkmanager -> target
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -264,11 +311,6 @@ jobs:
       # must be synced there before merge.
       - name: Check CEF lockfile
         run: pnpm --filter @deadlock-mods/desktop cef:check-lockfile
-
-      - name: Run plugin runtime tests
-        env:
-          RUSTFLAGS: -C link-arg=-lstdc++
-        run: cargo test --manifest-path packages/plugin-runtime/Cargo.toml --locked
 
       # Desktop cargo commands run from apps/desktop so its .cargo/config.toml
       # keeps the build in apps/desktop/target, the directory cached above.
@@ -279,13 +321,11 @@ jobs:
           cargo test --locked \
             -- --skip download_manager::downloader::tests::test_download_file
 
-      - name: Run match sync tests
-        run: cargo test --manifest-path packages/deadlock-match-sync/Cargo.toml --locked
+      - name: Run package crate tests
+        run: pnpm test:rust
 
       - name: Check server picker
-        run: |
-          cargo test --manifest-path packages/deadlock-server-picker/Cargo.toml --locked
-          cargo clippy --manifest-path packages/deadlock-server-picker/Cargo.toml --locked --all-targets -- -D warnings
+        run: cargo clippy --manifest-path packages/deadlock-server-picker/Cargo.toml --locked --all-targets -- -D warnings
 
       - name: Check build with plugins
         working-directory: apps/desktop
@@ -297,11 +337,3 @@ jobs:
         run: |
           cargo check --locked --all-targets \
             --no-default-features --features tauri-wry
-
-      - name: Run Source 2 codec tests
-        env:
-          # intel_tex_2's prebuilt compressor objects require the C++ runtime.
-          RUSTFLAGS: -C link-arg=-lstdc++
-        run: |
-          cargo test --manifest-path packages/vpkmanager/Cargo.toml --locked
-          cargo test --manifest-path packages/source2-model/Cargo.toml --locked

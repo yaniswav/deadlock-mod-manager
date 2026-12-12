@@ -321,7 +321,32 @@ describe("safeMigrate", () => {
   it("LATEST_VERSION matches the highest step target", () => {
     const max = Math.max(...MIGRATION_STEPS.map((s) => s.to));
     expect(LATEST_VERSION).toBe(max);
-    expect(LATEST_VERSION).toBe(51);
+    expect(LATEST_VERSION).toBe(52);
+  });
+
+  it("v52 (Forge permission): limits the old Forge permission to the two previously accepted origins", () => {
+    const state = { forgeInstallEnabled: true };
+    const expected = {
+      builderGrants: [
+        {
+          id: "deadlockforge",
+          origins: [
+            "https://deadlockforge.net",
+            "https://www.deadlockforge.net",
+          ],
+        },
+      ],
+    };
+    expect(safeMigrate(state, 51)).toEqual(expected);
+    expect(safeMigrate(state, 51)).toEqual(expected);
+    for (const value of [false, "true", 1, null]) {
+      expect(safeMigrate({ forgeInstallEnabled: value }, 51)).toEqual({
+        builderGrants: [],
+      });
+    }
+    expect(
+      safeMigrate({ forgeInstallEnabled: true, builderGrants: [] }, 51),
+    ).toEqual({ builderGrants: [] });
   });
 
   it("v25 (themes switch): drops the leftover enabledPlugins.themes entry", () => {

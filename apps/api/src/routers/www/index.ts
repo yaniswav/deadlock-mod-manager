@@ -1,4 +1,5 @@
 import { ProviderError, RuntimeError } from "@deadlock-mods/common";
+import { desktopUpdates } from "@/lib/desktop-updates";
 import { env } from "@/lib/env";
 import { publicProcedure } from "../../lib/orpc";
 import { GitHubReleasesService } from "../../services/github-releases";
@@ -18,7 +19,7 @@ import {
   TransparencyStatsResponseSchema,
   VersionResponseSchema,
 } from "../../validation/www";
-import { version } from "../../version";
+import { getDesktopVersion } from "./desktop-version";
 
 export const publicRouter = {
   healthCheck: publicProcedure
@@ -32,26 +33,7 @@ export const publicRouter = {
   getVersion: publicProcedure
     .route({ method: "GET", path: "/version" })
     .output(VersionResponseSchema)
-    .handler(async () => {
-      try {
-        const response = await fetch(
-          "https://github.com/Stormix/deadlock-modmanager/releases/latest/download/latest.json",
-          {
-            headers: { Accept: "application/json" },
-          },
-        );
-
-        if (!response.ok) {
-          return { version: "unknown" };
-        }
-
-        const data = (await response.json()) as { version: string };
-        return { version: data.version };
-      } catch {
-        // Fallback to hardcoded version if GitHub fetch fails
-        return { version };
-      }
-    }),
+    .handler(() => getDesktopVersion(desktopUpdates)),
 
   getStatus: publicProcedure
     .route({ method: "GET", path: "/status" })

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, mock } from "bun:test";
+import { beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import * as tauriCore from "@tauri-apps/api/core";
 import { ModStatus } from "@/types/mods";
 import { createProfileId } from "@/types/profiles";
@@ -193,13 +193,27 @@ const importStoreFreshly = async () => {
   // each call from the seeded backing store, so we don't need to re-evaluate.
   const storageModule = await import("./storage");
   storageModule["__resetForTests"]();
-  const storeModule = await import("./index");
-  return storeModule;
+  const { usePersistedStore, getPersistedStore } = await import("./index");
+  return { usePersistedStore, getPersistedStore, storageModule };
 };
 
 describe("persisted store integration with real production fixture", () => {
   beforeEach(() => {
     memory.clear();
+  });
+
+  it("discards malformed builder grants without resetting the rest of the library", async () => {
+    seedFromVersion(51, {
+      localMods: seededState.localMods,
+      builderGrants: [
+        { id: "deadlockforge", origins: "https://deadlockforge.net" },
+      ],
+    });
+    const { usePersistedStore } = await importStoreFreshly();
+    await usePersistedStore.persist.rehydrate();
+    const state = usePersistedStore.getState();
+    expect(state.builderGrants).toEqual([]);
+    expect(state.localMods).toHaveLength(seededState.localMods.length);
   });
 
   it("upgrades older profiles and persists groups through the production merge and storage pipeline", async () => {
@@ -574,20 +588,82 @@ describe("NSFW choice reset", () => {
   });
 });
 
-describe("hot reload", () => {
-  it("keeps the state file when a store instance that never hydrated changes", async () => {
+describe("store hydration and hot reload", () => {
+  beforeEach(() => {
     seedFromVersion(15, seededState);
-    const { usePersistedStore } = await importStoreFreshly();
+  });
+
+  it("keeps the original bytes when saved state cannot be parsed", async () => {
+    const { getPersistedStore, storageModule } = await importStoreFreshly();
+    const store = getPersistedStore(storageModule.default);
+    await store.persist.rehydrate();
+    memory.set("local-config", '{"state":');
+    await store.persist.rehydrate();
+    store.getState().setShowModUpdateBadges(false);
+    await storageModule.flushPendingWrites();
+    expect(memory.get("local-config")).toBe('{"state":');
+  });
+
+  it("does not save defaults after a second store fails to read", async () => {
+    const { getPersistedStore, storageModule } = await importStoreFreshly();
+    const storage = storageModule.default;
+    await getPersistedStore(storage).persist.rehydrate();
+    const before = memory.get("local-config");
+    const next = getPersistedStore(storage);
+    const read = spyOn(memory, "get").mockImplementation(() => {
+      throw new Error("unavailable");
+    });
+    try {
+      await next.persist.rehydrate();
+    } finally {
+      read.mockRestore();
+    }
+    next.getState().setShowModUpdateBadges(false);
+    await storageModule.flushPendingWrites();
+    expect(memory.get("local-config")).toBe(before);
+  });
+
+  it("keeps hydrated mods and saves edits when only the store reloads", async () => {
+    const { getPersistedStore, storageModule } = await importStoreFreshly();
+    const data = {};
+    const store = getPersistedStore(storageModule.default, data);
+    await store.persist.rehydrate();
+
+    const reloaded = getPersistedStore(storageModule.default, data);
+    expect(reloaded.getState().localMods).toHaveLength(
+      seededState.localMods.length,
+    );
+    reloaded.getState().setShowModUpdateBadges(false);
+    await storageModule.flushPendingWrites();
+    expect(memory.get("local-config")).toContain('"showModUpdateBadges":false');
+  });
+
+  it("reads and flushes through the new adapter when storage also reloads", async () => {
+    const { getPersistedStore, storageModule } = await importStoreFreshly();
+    const data = {};
+    const previous = { ...storageModule.default, getItem: () => null };
+    await getPersistedStore(previous, data).persist.rehydrate();
+
+    const reloaded = getPersistedStore(storageModule.default, data);
+    await reloaded.persist.rehydrate();
+    expect(reloaded.getState().localMods).toHaveLength(
+      seededState.localMods.length,
+    );
+    expect(await storageModule.storageReady()).toEqual({ ok: true });
+    expect(await storageModule.flushPendingWrites()).toBe(true);
+  });
+
+  it("keeps the state file when a store instance that never hydrated changes", async () => {
+    const { usePersistedStore, getPersistedStore, storageModule } =
+      await importStoreFreshly();
     await usePersistedStore.persist.rehydrate();
-    const { flushPendingWrites } = await import("./storage");
-    await flushPendingWrites();
+    const { flushPendingWrites } = storageModule;
+    expect(await flushPendingWrites()).toBe(true);
     const onDisk = memory.get("local-config");
 
-    // Vite re-runs the store module on a hot update but keeps storage.ts.
-    const reloadedPath = "./index.ts?hot-update";
-    const reloaded: typeof import("./index") = await import(reloadedPath);
-    expect(reloaded.usePersistedStore).not.toBe(usePersistedStore);
-    reloaded.usePersistedStore.getState().setShowModUpdateBadges(false);
+    const reloaded = getPersistedStore(storageModule.default);
+    reloaded.getState().setShowModUpdateBadges(false);
+    reloaded.persist.clearStorage();
     await flushPendingWrites();
 
     expect(memory.get("local-config")).toBe(onDisk);

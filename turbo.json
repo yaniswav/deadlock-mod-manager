@@ -47,8 +47,59 @@
     "//#format": {
       "cache": false
     },
-    "version:generate": {
-      "cache": false
+    "@deadlock-mods/kv-parser#build": {
+      "dependsOn": ["^build", "native:toolchain"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["target/native-toolchain.json"],
+          "from": ["native:toolchain"]
+        }
+      ],
+      "env": ["RUSTUP_TOOLCHAIN", "RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS"],
+      "outputs": [
+        "target/release/kv_parser.dll",
+        "target/release/libkv_parser.so",
+        "target/release/libkv_parser.dylib"
+      ]
+    },
+    "@deadlock-mods/kv-parser#test": {
+      "dependsOn": ["^build", "build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/build-parser-for-test.ts"
+      ]
+    },
+    "@deadlock-mods/vpk-parser#build": {
+      "dependsOn": ["^build", "native:toolchain"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["target/native-toolchain.json"],
+          "from": ["native:toolchain"]
+        }
+      ],
+      "env": ["RUSTUP_TOOLCHAIN", "RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS"],
+      "outputs": [
+        "target/release/vpk_parser.dll",
+        "target/release/libvpk_parser.so",
+        "target/release/libvpk_parser.dylib"
+      ]
+    },
+    "@deadlock-mods/vpk-parser#test": {
+      "dependsOn": ["^build", "build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/build-parser-for-test.ts"
+      ]
+    },
+    "native:toolchain": {
+      "cache": false,
+      "inputs": ["$TURBO_ROOT$/scripts/native-toolchain.mjs"],
+      "outputs": ["target/native-toolchain.json"],
+      "passThroughEnv": ["RUSTUP_TOOLCHAIN"]
     }
   },
   "globalEnv": ["BETTERSTACK_API_KEY", "DATABASE_URL"]
