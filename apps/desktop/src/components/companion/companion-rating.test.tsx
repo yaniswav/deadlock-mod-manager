@@ -3,14 +3,14 @@ import { createInstance } from "i18next";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
+import type {
+  CompanionCard,
+  CompanionState,
+} from "@/lib/store/slices/companion";
 import en from "@/locales/en.json";
 
-type Card = "build" | "nextBuy";
-const ratings: [string, Card, boolean][] = [];
-const store: {
-  companionUseful: Record<string, Partial<Record<Card, boolean>>>;
-  rateCompanion: (matchId: string, card: Card, useful: boolean) => void;
-} = {
+const ratings: [string, CompanionCard, boolean][] = [];
+const store: Pick<CompanionState, "companionUseful" | "rateCompanion"> = {
   companionUseful: {},
   rateCompanion: (matchId, card, useful) => {
     ratings.push([matchId, card, useful]);
