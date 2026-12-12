@@ -5,7 +5,7 @@ import {
   RefreshCw,
   Unplug,
 } from "@deadlock-mods/ui/icons";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
@@ -96,6 +96,7 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
   );
   const skinIds = skins.map((mod) => mod.remoteId);
 
+  const queryClient = useQueryClient();
   const sources = useQuery({
     queryKey: [
       "wardrobe-skins",
@@ -282,7 +283,12 @@ export const WardrobeBoard = ({ mode }: { mode: WardrobeMode }) => {
                             pick.mutate({ hero, remoteId: card.remoteId, mode })
                           }
                           onPreview={() => setPreviewed({ hero, skin: mod })}
-                          onVersionChosen={() => sources.refetch()}
+                          onVersionChosen={() => {
+                            void sources.refetch();
+                            void queryClient.invalidateQueries({
+                              queryKey: ["wardrobe-launch-only"],
+                            });
+                          }}
                           timing={timing}
                         />
                       );

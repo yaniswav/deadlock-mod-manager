@@ -360,10 +360,9 @@ const CustomSettings = ({ value }: { value?: string }) => {
   const { analytics } = useAnalyticsContext();
   const location = useLocation();
   const navigate = useNavigate();
-  const initialTab =
-    value ??
-    (location.state as { activeTab?: string } | null)?.activeTab ??
-    "launch-options";
+  const requestedTab = (location.state as { activeTab?: string } | null)
+    ?.activeTab;
+  const initialTab = value ?? requestedTab ?? "launch-options";
   const [activeTab, setActiveTab] = useState(initialTab);
   const isAutoexecEnabled = useFeatureEnabled("autoexec");
   const isSkinsEnabled = useFeatureEnabled("skins");
@@ -382,6 +381,11 @@ const CustomSettings = ({ value }: { value?: string }) => {
       setActiveTab(value);
     }
   }, [value]);
+
+  // Settings stays mounted when a link asks for another tab.
+  useEffect(() => {
+    if (requestedTab) setActiveTab(requestedTab);
+  }, [requestedTab]);
 
   const goToSearchResult = ({
     tab,
