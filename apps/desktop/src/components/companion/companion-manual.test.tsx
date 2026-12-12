@@ -29,13 +29,15 @@ mock.module("@/hooks/use-player-stats", () => ({
   useItemCatalog: () => ({ itemsById }),
 }));
 // Server rendering reads a zustand store's initial state, so the picks come from here.
-const picks: {
+interface ManualPicks {
   heroId: number | null;
   enemyIds: number[];
   rankRange: null;
   toggleHero: () => void;
   toggleEnemy: () => void;
-} = {
+}
+
+const picks: ManualPicks = {
   heroId: null,
   enemyIds: [],
   rankRange: null,
