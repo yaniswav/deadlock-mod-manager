@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { LiveScoreboardPlayer } from "@/types/generated/LiveScoreboardPlayer";
 
 const ENEMY_COUNT = 6;
 
@@ -8,6 +9,19 @@ export const shouldFreeze = (
   clockSeconds: number | null,
 ): boolean =>
   enemyIds.length >= ENEMY_COUNT && clockSeconds !== null && clockSeconds > 0;
+
+const THREAT_COUNT = 3;
+
+/** The enemies doing best as the top bar shows them: kills first, then souls. */
+export const topThreats = (
+  enemies: readonly LiveScoreboardPlayer[],
+): LiveScoreboardPlayer[] =>
+  enemies
+    .toSorted(
+      (a, b) =>
+        (b.kills ?? -1) - (a.kills ?? -1) || (b.souls ?? -1) - (a.souls ?? -1),
+    )
+    .slice(0, THREAT_COUNT);
 
 type LiveBuildState = {
   matchId: string | null;

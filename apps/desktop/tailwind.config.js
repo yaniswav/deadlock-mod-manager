@@ -79,6 +79,10 @@ export default {
         },
       },
       keyframes: {
+        // Only the start state: the card settles where its layout puts it.
+        'card-in': {
+          from: { transform: 'translateY(8px)', opacity: '0' },
+        },
         'results-loading': {
           from: { transform: 'translateX(-100%)' },
           to: { transform: 'translateX(300%)' },
@@ -112,6 +116,7 @@ export default {
       },
 
       animation: {
+        'card-in': 'card-in 180ms cubic-bezier(0.23, 1, 0.32, 1)',
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
         'pulse-x': 'pulse-x 1.5s ease-in-out infinite',

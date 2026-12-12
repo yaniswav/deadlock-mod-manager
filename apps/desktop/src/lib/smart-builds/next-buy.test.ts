@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { DeadlockItem } from "@/lib/deadlock-api";
-import { nextBuy, ownedWithComponents } from "./next-buy";
+import { nextBuy, ownedWithComponents, upcomingBuys } from "./next-buy";
 import type { PurchasePlan } from "./purchase-order";
 
 const item = (
@@ -82,5 +82,15 @@ describe("nextBuy", () => {
       itemIds: [2, 4],
     };
     expect(nextBuy(category, new Set([2]), null, items, [])?.itemId).toBe(4);
+  });
+});
+
+describe("upcomingBuys", () => {
+  test("lists the next items of the plan not owned, in order", () => {
+    expect(upcomingBuys(ordered, new Set([1]), items, 3)).toEqual([2, 3, 4]);
+  });
+
+  test("stops at the count asked", () => {
+    expect(upcomingBuys(ordered, new Set(), items, 2)).toEqual([1, 2]);
   });
 });

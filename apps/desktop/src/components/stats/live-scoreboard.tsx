@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
+import { CompanionLive } from "@/components/companion/companion-live";
 import { PENDING_COLOR, WARN_COLOR } from "@/components/stats/chart-fx";
 import {
   LiveBanner,
@@ -23,7 +24,6 @@ import {
   LivePreview,
   LiveSessionCard,
 } from "@/components/stats/live-between";
-import { LiveBuildAdvice } from "@/components/stats/live-build-advice";
 import { LiveNowStrip } from "@/components/stats/live-now-strip";
 import { LivePace, type LivePaceNotice } from "@/components/stats/live-pace";
 import { LiveScouting } from "@/components/stats/live-scouting";
@@ -231,7 +231,7 @@ const LiveView = ({
       case "scouting":
         return (
           <LiveScouting
-            advice={<LiveBuildAdvice board={state.board} />}
+            advice={<CompanionLive board={state.board} matchId={null} />}
             board={resolveBoard(state.board, heroFor)}
             lobby={source.lobby}
             rankAssets={rankAssets}
@@ -444,7 +444,7 @@ const LiveMatch = ({
             )}
         </div>
       )}
-      {!isOver && <LiveBuildAdvice board={board} />}
+      {!isOver && <CompanionLive board={board} matchId={matchId} />}
       <LiveTeamBoard board={resolved} lobby={lobby} rankAssets={rankAssets} />
     </>
   );

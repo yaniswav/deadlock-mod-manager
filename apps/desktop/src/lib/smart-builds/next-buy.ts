@@ -29,6 +29,17 @@ export const ownedWithComponents = (
   return all;
 };
 
+/** The plan's next `count` items not owned yet, in order. */
+export const upcomingBuys = (
+  plan: PurchasePlan,
+  owned: ReadonlySet<number>,
+  items: ReadonlyMap<number, DeadlockItem>,
+  count: number,
+): number[] => {
+  const have = ownedWithComponents(owned, items);
+  return plan.itemIds.filter((id) => !have.has(id)).slice(0, count);
+};
+
 /** The plan's first item not owned yet, and the first key item missing from the build as an alternative. */
 export const nextBuy = (
   plan: PurchasePlan,
@@ -38,7 +49,7 @@ export const nextBuy = (
   missingKeys: readonly number[],
 ): NextBuy | null => {
   const have = ownedWithComponents(owned, items);
-  const itemId = plan.itemIds.find((id) => !have.has(id));
+  const [itemId] = upcomingBuys(plan, owned, items, 1);
   if (itemId === undefined) return null;
   const cost = items.get(itemId)?.cost ?? null;
   return {

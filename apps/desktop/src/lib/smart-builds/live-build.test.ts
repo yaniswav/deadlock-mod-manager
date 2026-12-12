@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { shouldFreeze, useLiveBuild } from "./live-build";
+import type { LiveScoreboardPlayer } from "@/types/generated/LiveScoreboardPlayer";
+import { shouldFreeze, topThreats, useLiveBuild } from "./live-build";
 
 const SIX = [1, 2, 3, 4, 5, 6];
 
@@ -68,5 +69,37 @@ describe("useLiveBuild", () => {
     toggleOwned(5);
 
     expect(useLiveBuild.getState().owned).toEqual([6]);
+  });
+});
+
+const player = (
+  name: string,
+  kills: number | null,
+  souls: number | null,
+): LiveScoreboardPlayer => ({
+  name,
+  accountId: null,
+  heroId: null,
+  heroName: name,
+  souls,
+  level: null,
+  kills,
+  deaths: 0,
+  assists: 0,
+  objectiveDamage: null,
+  isLocal: false,
+  isDead: false,
+});
+
+describe("topThreats", () => {
+  test("ranks enemies by kills, then souls, and keeps three", () => {
+    const threats = topThreats([
+      player("a", 1, 9000),
+      player("b", 4, 1000),
+      player("c", 4, 3000),
+      player("d", null, 99000),
+      player("e", 2, 500),
+    ]);
+    expect(threats.map((threat) => threat.name)).toEqual(["c", "b", "e"]);
   });
 });

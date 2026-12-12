@@ -29,7 +29,7 @@ export const livePrefill = (
 
 // `friendly` is the Hidden King until the local player appears, so only the
 // local player tells the sides apart.
-const sides = (board: LiveScoreboard) => {
+export const boardSides = (board: LiveScoreboard) => {
   const local = localIn(board.friendly) ?? localIn(board.enemy);
   if (!local) return null;
   return {
@@ -52,7 +52,7 @@ export const boardPrefill = (
   heroesById: Map<number, DeadlockHero>,
   heroByName: HeroByName,
 ): BuildSelection | null => {
-  const found = sides(board);
+  const found = boardSides(board);
   if (!found) return null;
   const { local, enemies } = found;
   const heroIdOf = heroResolver(heroesById, heroByName);
@@ -100,7 +100,7 @@ export const unrecognisedEnemies = (
   heroesById: Map<number, DeadlockHero>,
   heroByName: HeroByName,
 ): number => {
-  const enemies = sides(board)?.enemies ?? [];
+  const enemies = boardSides(board)?.enemies ?? [];
   const heroIdOf = heroResolver(heroesById, heroByName);
   return enemies.filter(
     (player) =>

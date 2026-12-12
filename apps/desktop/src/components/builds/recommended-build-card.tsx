@@ -1,15 +1,7 @@
-import { Button } from "@deadlock-mods/ui/components/button";
-import { Check, Copy } from "@deadlock-mods/ui/icons";
-import { useMutation } from "@tanstack/react-query";
-import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { createLogger } from "@/lib/logger";
+import { CopyBuildId } from "@/components/builds/copy-build-id";
 import type { BuildPick } from "@/lib/smart-builds/recommend";
 import { formatPercent } from "@/lib/stats/format";
-
-const logger = createLogger("smart-builds");
-const COPIED_SHOWN_MS = 2000;
 
 interface RecommendedBuildCardProps {
   pick: BuildPick;
@@ -23,20 +15,6 @@ export const RecommendedBuildCard = ({
   keyCount,
 }: RecommendedBuildCardProps) => {
   const { t, i18n } = useTranslation();
-  const copy = useMutation({
-    mutationFn: (id: number) => writeText(String(id)),
-    meta: { skipGlobalErrorHandler: true },
-    onError: (error) => {
-      logger.withError(error).warn("Failed to copy the build ID");
-    },
-  });
-  const { isSuccess: copied, reset: resetCopy } = copy;
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(resetCopy, COPIED_SHOWN_MS);
-    return () => clearTimeout(timer);
-  }, [copied, resetCopy]);
-
   const { hero_build: build } = pick.build;
   const held = keyCount - pick.missing.length;
 
@@ -56,34 +34,8 @@ export const RecommendedBuildCard = ({
             </span>
           )}
         </div>
-        <div className='flex items-center gap-2'>
-          <span className='font-mono text-sm'>
-            {t("smartBuilds.build.id", { id: build.hero_build_id })}
-          </span>
-          <Button
-            disabled={copy.isPending}
-            onClick={() => copy.mutate(build.hero_build_id)}
-            size='sm'
-            variant='outline'>
-            {copied ? (
-              <Check aria-hidden className='h-3.5 w-3.5' />
-            ) : (
-              <Copy aria-hidden className='h-3.5 w-3.5' />
-            )}
-            {copied
-              ? t("smartBuilds.build.copied")
-              : t("smartBuilds.build.copy")}
-          </Button>
-          <span className='sr-only' role='status'>
-            {copied ? t("smartBuilds.build.copied") : ""}
-          </span>
-        </div>
+        <CopyBuildId id={build.hero_build_id} />
       </div>
-      {copy.isError && (
-        <p className='text-destructive text-xs' role='alert'>
-          {t("smartBuilds.build.copyFailed")}
-        </p>
-      )}
       <ul className='flex flex-col gap-0.5 text-muted-foreground text-xs'>
         <li>
           {t("smartBuilds.build.record", {

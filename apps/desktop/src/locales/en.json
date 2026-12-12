@@ -10611,5 +10611,30 @@
         "antiDebuff": "Removes or shortens debuffs"
       }
     }
+  },
+  "companion": {
+    "build": {
+      "heading": "Counter-build",
+      "reason": "Has {{item}}, bought {{factor}}× as often against {{enemy}}",
+      "others": "Other builds"
+    },
+    "nextBuy": {
+      "heading": "Next buy",
+      "affordable": "You can buy it",
+      "short_one": "{{count}} soul short",
+      "short_other": "{{count}} souls short",
+      "price": "{{price}} souls",
+      "alternative": "Or {{item}}, bought often against this team",
+      "category": "This build has no buying order. From {{name}}:",
+      "bought": "Bought",
+      "undo": "Undo",
+      "done": "You have every item in this build."
+    },
+    "detail": {
+      "heading": "While you respawn",
+      "next": "Next items",
+      "threats": "Biggest threats",
+      "threat": "{{kills}}/{{deaths}}/{{assists}}, {{souls}} souls"
+    }
   }
 }

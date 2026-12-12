@@ -14,7 +14,7 @@ import {
   type KeyItem,
   type PurchaseLifts,
   keyItems,
-  pickBuild,
+  rankBuilds,
   purchaseLifts,
 } from "@/lib/smart-builds/recommend";
 import {
@@ -33,6 +33,8 @@ export interface SmartBuildResult {
   status: "idle" | "loading" | "error" | "ready";
   keyItems: KeyItem[];
   pick: BuildPick | null;
+  /** Every fetched build, best first; `pick` is the first. */
+  ranked: BuildPick[];
   hasReservoir: boolean;
   traitsById: Map<number, ItemTrait[]>;
   /** `undefined` while the author is still being looked up. */
@@ -171,13 +173,14 @@ export const useSmartBuild = ({
     () => keyItems(lifts, enemyIds, shopable),
     [lifts, enemyIds, shopable],
   );
-  const pick = useMemo(
+  const ranked = useMemo(
     () =>
       heroId === null
-        ? null
-        : pickBuild(heroId, reservoir, communityBuilds.builds, keys),
+        ? []
+        : rankBuilds(heroId, reservoir, communityBuilds.builds, keys),
     [heroId, reservoir, communityBuilds.builds, keys],
   );
+  const pick = ranked[0] ?? null;
 
   const authorId = pick?.build.hero_build.author_account_id ?? null;
   const author = useStatsQuery(
@@ -214,6 +217,7 @@ export const useSmartBuild = ({
     status,
     keyItems: keys,
     pick,
+    ranked,
     hasReservoir: reservoir.length > 0,
     traitsById,
     authorName:
