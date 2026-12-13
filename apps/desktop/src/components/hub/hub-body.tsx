@@ -8,6 +8,7 @@ import { HubMatch } from "@/components/hub/hub-match";
 import { HubRecap } from "@/components/hub/hub-recap";
 import { HubRitual } from "@/components/hub/hub-ritual";
 import { HubSquad } from "@/components/hub/hub-squad";
+import { MapTimersCard } from "@/components/hub/map-timers-card";
 import PageTitle from "@/components/shared/page-title";
 import { WardrobeEntry } from "@/components/wardrobe/wardrobe-entry";
 import {
@@ -71,6 +72,9 @@ export const HubBody = ({
           </>
         )}
         {view.kind === "match" && <HubMatch />}
+        {view.kind === "match" && live.board?.clockSeconds != null && (
+          <MapTimersCard clock={live.board.clockSeconds} />
+        )}
         <HubSquad />
       </div>
     </div>

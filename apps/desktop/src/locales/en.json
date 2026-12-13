@@ -1522,6 +1522,20 @@
       "add": "Add",
       "addLabel": "Add {{name}} on DMM",
       "sent": "Sent"
+    },
+    "timers": {
+      "title": "Next spawns",
+      "hint": "Public spawn times from the match clock. A carried urn can delay the next one.",
+      "names": {
+        "powerups": "Bridge buffs",
+        "urn": "Soul urn",
+        "smallCamps": "Small camps",
+        "snacks": "Healing snacks",
+        "crates": "Crates",
+        "mediumCamps": "Medium camps",
+        "largeCamps": "Large camps",
+        "sinners": "Sinner's Sacrifice"
+      }
     }
   },
   "stats": {
