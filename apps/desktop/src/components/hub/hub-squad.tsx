@@ -9,6 +9,7 @@ import { createLogger } from "@/lib/logger";
 import { activeSyncServerUrl } from "@/lib/squads/active-sync-server";
 import { useFriends, useSendFriendRequest } from "@/lib/squads/use-friends";
 import { usePersistedStore } from "@/lib/store";
+import { hasTokens } from "@/lib/auth/token";
 import { isDmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
 
 const logger = createLogger("hub");
@@ -58,6 +59,13 @@ const DmmSquad = () => {
   return (
     <HubSquadView
       friends={squad?.friends ?? null}
+      missing={
+        !hasTokens() || extras.includes("friends:none")
+          ? "signedOut"
+          : friends.isError
+            ? "loadFailed"
+            : "steamRequired"
+      }
       onAdd={
         !squad || squad.fake
           ? null

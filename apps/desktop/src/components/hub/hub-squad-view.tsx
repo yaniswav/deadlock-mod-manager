@@ -7,9 +7,19 @@ import type { SteamFriendDto } from "@/types/generated/SteamFriendDto";
 
 const STEAM_SHOWN = 8;
 
+/** Why there is no friend list to show. */
+export type SquadMissing = "signedOut" | "steamRequired" | "loadFailed";
+
+const MISSING_TEXT = {
+  signedOut: "hub.friends.signedOut",
+  steamRequired: "friends.steamRequired",
+  loadFailed: "friends.loadFailed",
+} as const satisfies Record<SquadMissing, string>;
+
 interface HubSquadViewProps {
-  /** Null while signed out of DMM. */
+  /** Null when there is no list; `missing` says why. */
   friends: readonly Friend[] | null;
+  missing: SquadMissing;
   steamFriends: readonly SteamFriendDto[];
   /** Sends a DMM friend request; null where nothing may be sent, as in dev fixtures. */
   onAdd: ((steamId: string) => void) | null;
@@ -28,6 +38,7 @@ export const HubSquadView = ({
   onChat,
   onManage,
   sent,
+  missing,
 }: HubSquadViewProps) => {
   const { t } = useTranslation();
   const newcomers =
@@ -60,7 +71,7 @@ export const HubSquadView = ({
       </div>
       {friends === null ? (
         <p className='text-muted-foreground text-sm'>
-          {t("hub.friends.signedOut")}
+          {t(MISSING_TEXT[missing])}
         </p>
       ) : friends.length === 0 ? (
         <p className='text-muted-foreground text-sm'>{t("hub.squad.empty")}</p>

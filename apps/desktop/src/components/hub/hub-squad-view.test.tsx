@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
 import { fakeFriends, fakeSteamFriends } from "@/lib/dev/dev-friends";
 import en from "@/locales/en.json";
+import type { SquadMissing } from "./hub-squad-view";
 
 const clicks = new Map<string, () => void>();
 mock.module("@deadlock-mods/ui/components/button", () => ({
@@ -54,6 +55,7 @@ const render = async (
   onChat: ((steamId: string) => void) | null = () => {},
   sent: readonly string[] = [],
   shown: readonly Friend[] | null = friends,
+  missing: SquadMissing = "signedOut",
 ) => {
   const i18n = createInstance();
   await i18n.init({
@@ -66,6 +68,7 @@ const render = async (
     <I18nextProvider i18n={i18n}>
       <HubSquadView
         friends={shown}
+        missing={missing}
         onAdd={onAdd}
         onChat={onChat}
         onManage={() => {}}
@@ -118,5 +121,14 @@ describe("hub squad view", () => {
     const html = await render(null, null, [], null);
     expect(html).toContain("Sign in on the Squads page");
     expect(html).not.toContain("Bring your Steam friends");
+  });
+
+  it("tells a missing Steam link and a failed load apart from signing out", async () => {
+    expect(await render(null, null, [], null, "steamRequired")).toContain(
+      en.friends.steamRequired,
+    );
+    expect(await render(null, null, [], null, "loadFailed")).toContain(
+      en.friends.loadFailed,
+    );
   });
 });
