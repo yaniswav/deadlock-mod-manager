@@ -10,13 +10,16 @@ import { HubRitual } from "@/components/hub/hub-ritual";
 import { HubSquad } from "@/components/hub/hub-squad";
 import PageTitle from "@/components/shared/page-title";
 import { WardrobeEntry } from "@/components/wardrobe/wardrobe-entry";
-import { hubView, offersManualCompanion } from "@/lib/hub/hub-view";
+import {
+  type HubPhase,
+  hubView,
+  offersManualCompanion,
+} from "@/lib/hub/hub-view";
 import type { LiveBoard } from "@/lib/stats/live-view";
-import type { GameActivityPhase } from "@/types/generated/GameActivityPhase";
 
 interface HubBodyProps {
   gameRunning: boolean;
-  phase: GameActivityPhase | undefined;
+  phase: HubPhase | undefined;
   live: LiveBoard;
   statsEnabled: boolean;
 }

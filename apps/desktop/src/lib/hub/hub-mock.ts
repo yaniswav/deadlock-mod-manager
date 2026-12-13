@@ -1,7 +1,7 @@
 import type { DevExtra } from "@/lib/dev/dev-extras";
 import { buildLiveMock, type LiveMockScenario } from "@/lib/stats/live-mock";
 import { type LiveBoard, liveBoard } from "@/lib/stats/live-view";
-import type { GameActivityPhase } from "@/types/generated/GameActivityPhase";
+import type { HubPhase } from "@/lib/hub/hub-view";
 
 /** Where the game watcher would put the player in each Live tab fixture. */
 const ACTIVITY = {
@@ -9,7 +9,7 @@ const ACTIVITY = {
   closed: undefined,
   menu: "menu",
   hideout: "hideout",
-  sandbox: "match",
+  sandbox: "sandbox",
   queued: "queue",
   pregame: "match",
   inMatch: "match",
@@ -17,11 +17,11 @@ const ACTIVITY = {
   noHudMod: "match",
   matchOver: "hideout",
   afterMatch: "hideout",
-} satisfies Record<LiveMockScenario, GameActivityPhase | undefined>;
+} satisfies Record<LiveMockScenario, HubPhase | undefined>;
 
 export interface HubInputs {
   gameRunning: boolean;
-  phase: GameActivityPhase | undefined;
+  phase: HubPhase | undefined;
   live: LiveBoard;
 }
 

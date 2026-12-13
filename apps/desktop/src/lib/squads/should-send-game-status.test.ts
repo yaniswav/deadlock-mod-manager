@@ -182,11 +182,13 @@ describe("shouldSendGameStatus", () => {
 });
 
 const SNAPSHOTS: [GameActivitySnapshot, GameActivity | null][] = [
-  [{ phase: "unknown", heroKey: null }, null],
-  [{ phase: "notRunning", heroKey: null }, null],
-  [{ phase: "hideout", heroKey: "haze" }, { phase: "hideout" }],
-  [{ phase: "match", heroKey: null }, { phase: "match" }],
-  [{ phase: "match", heroKey: "haze" }, MATCH_HAZE],
+  [{ phase: "unknown", heroKey: null, sandbox: false }, null],
+  [{ phase: "notRunning", heroKey: null, sandbox: false }, null],
+  [{ phase: "hideout", heroKey: "haze", sandbox: false }, { phase: "hideout" }],
+  [{ phase: "match", heroKey: null, sandbox: false }, { phase: "match" }],
+  [{ phase: "match", heroKey: "haze", sandbox: false }, MATCH_HAZE],
+  // The sandbox flag is for the Hub only; friends still see a match.
+  [{ phase: "match", heroKey: "haze", sandbox: true }, MATCH_HAZE],
 ];
 
 describe("shouldSendGameStatus teammates", () => {

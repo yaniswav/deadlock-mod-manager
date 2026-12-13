@@ -2,9 +2,11 @@
 import type { GameActivityPhase } from "./GameActivityPhase";
 
 /**
- * What squads may see of the game: the phase and, in a match, the hero. Nothing else.
+ * What squads may see of the game: the phase and, in a match, the hero.
+ * `sandbox` is for this app only and never published.
  */
 export type GameActivityDto = {
   phase: GameActivityPhase;
   heroKey: string | null;
+  sandbox: boolean;
 };

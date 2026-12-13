@@ -3,7 +3,10 @@ import type { GameActivityPhase } from "@/types/generated/GameActivityPhase";
 
 export const HUB_PATH = "/hub";
 
-type BetweenPhase = "menu" | "hideout" | "queue" | "unknown";
+/** The game's phase, with the sandbox told apart from a real match. */
+export type HubPhase = GameActivityPhase | "sandbox";
+
+type BetweenPhase = "menu" | "hideout" | "queue" | "sandbox" | "unknown";
 
 export type HubView =
   | { kind: "ready" }
@@ -16,7 +19,7 @@ export type HubView =
  */
 export const hubView = (
   gameRunning: boolean,
-  phase: GameActivityPhase | undefined,
+  phase: HubPhase | undefined,
   live: LiveBoard,
 ): HubView => {
   if (!gameRunning) return { kind: "ready" };
@@ -27,7 +30,12 @@ export const hubView = (
   ) {
     return { kind: "match" };
   }
-  if (phase === "menu" || phase === "hideout" || phase === "queue") {
+  if (
+    phase === "menu" ||
+    phase === "hideout" ||
+    phase === "queue" ||
+    phase === "sandbox"
+  ) {
     return { kind: "between", phase };
   }
   return { kind: "between", phase: "unknown" };

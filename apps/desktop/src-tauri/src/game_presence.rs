@@ -9,7 +9,8 @@ use ts_rs::TS;
 
 pub(crate) use deadlock_discord_presence::GamePresenceWatcher;
 use deadlock_discord_presence::{
-  GameExitCallback, GamePhase, GameState, HeroDataStore, MatchEndCallback, PresenceBuildConfig,
+  GameExitCallback, GamePhase, GameState, HeroDataStore, MatchEndCallback, MatchMode,
+  PresenceBuildConfig,
   PresencePhase, PresenceStatusCallback, console_log_path,
 };
 
@@ -96,13 +97,15 @@ pub enum GameActivityPhase {
   Unknown,
 }
 
-/// What squads may see of the game: the phase and, in a match, the hero. Nothing else.
+/// What squads may see of the game: the phase and, in a match, the hero.
+/// `sandbox` is for this app only and never published.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
 pub struct GameActivityDto {
   pub phase: GameActivityPhase,
   pub hero_key: Option<String>,
+  pub sandbox: bool,
 }
 
 impl GameActivityDto {
@@ -110,6 +113,7 @@ impl GameActivityDto {
     Self {
       phase: GameActivityPhase::Unknown,
       hero_key: None,
+      sandbox: false,
     }
   }
 
@@ -129,7 +133,12 @@ impl GameActivityDto {
       .hero_key
       .clone()
       .filter(|key| in_match && !key.is_empty() && key.len() <= MAX_HERO_KEY_LEN);
-    Self { phase, hero_key }
+    let sandbox = phase == GameActivityPhase::Match && state.match_mode == MatchMode::Sandbox;
+    Self {
+      phase,
+      hero_key,
+      sandbox,
+    }
   }
 }
 
@@ -465,7 +474,20 @@ mod tests {
     GameActivityDto {
       phase,
       hero_key: hero_key.map(str::to_string),
+      sandbox: false,
     }
+  }
+
+  #[test]
+  fn flags_the_sandbox_only_while_in_it() {
+    let sandbox = |phase| GameState {
+      match_mode: MatchMode::Sandbox,
+      ..state(phase, "haze")
+    };
+    assert!(GameActivityDto::from_state(&sandbox(GamePhase::InMatch)).sandbox);
+    assert!(GameActivityDto::from_state(&sandbox(GamePhase::MatchIntro)).sandbox);
+    assert!(!GameActivityDto::from_state(&sandbox(GamePhase::Hideout)).sandbox);
+    assert!(!GameActivityDto::from_state(&state(GamePhase::InMatch, "haze")).sandbox);
   }
 
   #[test]

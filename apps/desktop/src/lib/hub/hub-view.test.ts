@@ -45,6 +45,13 @@ describe("hubView", () => {
     });
   });
 
+  it("shows the sandbox between matches, not as a match", () => {
+    expect(hubView(true, "sandbox", NO_MATCH)).toEqual({
+      kind: "between",
+      phase: "sandbox",
+    });
+  });
+
   it("stays in game when the phase cannot be read", () => {
     for (const phase of ["unknown", "notRunning", undefined] as const) {
       expect(hubView(true, phase, NO_MATCH)).toEqual({

@@ -43,7 +43,7 @@ const Hub = () => {
     <HubBody
       gameRunning={gameRunning}
       live={liveBoard(status, gameRunning, Date.now())}
-      phase={activity.data?.phase}
+      phase={activity.data?.sandbox ? "sandbox" : activity.data?.phase}
       statsEnabled={statsEnabled}
     />
   );

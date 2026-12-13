@@ -36,7 +36,7 @@ export type GameStatusPlan = {
 export const knownActivity = ({
   phase,
   heroKey,
-}: GameActivitySnapshot): GameActivity | null => {
+}: Pick<GameActivitySnapshot, "phase" | "heroKey">): GameActivity | null => {
   if (phase === "notRunning" || phase === "unknown") return null;
   return phase === "match" && heroKey ? { phase, heroKey } : { phase };
 };

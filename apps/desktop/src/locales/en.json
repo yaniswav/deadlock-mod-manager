@@ -1478,6 +1478,10 @@
           "title": "Looking for a match",
           "subtitle": "The match shows here once it starts."
         },
+        "sandbox": {
+          "title": "In the sandbox",
+          "subtitle": "Practice on your own. The live cards wait for a real match."
+        },
         "unknown": {
           "title": "In game",
           "subtitle": "The game is running. The match shows here once it starts."

@@ -44,9 +44,9 @@ describe("hubMock", () => {
     });
   });
 
-  it("shows the sandbox as the game reports it: a match with no board", () => {
+  it("shows the sandbox with its own view and no board", () => {
     const { view, live } = viewOf("sandbox");
-    expect(view).toEqual({ kind: "match" });
+    expect(view).toEqual({ kind: "between", phase: "sandbox" });
     expect(live.board).toBeNull();
   });
 
