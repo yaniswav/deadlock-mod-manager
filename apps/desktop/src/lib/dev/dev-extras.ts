@@ -43,10 +43,13 @@ const storedExtras = (): DevExtra[] => {
   return parsed.success ? parsed.data.filter(isExtra) : [];
 };
 
-export const useDevExtras = create<{
+interface DevExtrasState {
   extras: DevExtra[];
   toggle: (extra: DevExtra) => void;
-}>()((set) => ({
+}
+
+// Pure, so a release build, where nothing reads it, drops this module.
+export const useDevExtras = /* @__PURE__ */ create<DevExtrasState>((set) => ({
   extras: storedExtras(),
   toggle: (extra) =>
     set((state) => {
@@ -92,3 +95,7 @@ export const withDevBuild = (
   const ranked = result.ranked.map((pick) => applyBuildExtra(pick, extras));
   return { ...result, ranked, pick: ranked[0] ?? null };
 };
+
+/** The picked extras; callers swap it for an empty list outside dev builds. */
+export const useDevExtrasList = (): readonly DevExtra[] =>
+  useDevExtras((state) => state.extras);

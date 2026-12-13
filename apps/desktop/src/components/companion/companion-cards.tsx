@@ -4,8 +4,12 @@ import { CounterBuildCard } from "@/components/companion/counter-build-card";
 import { NextBuyCard } from "@/components/companion/next-buy-card";
 import { NextBuyDetail } from "@/components/companion/next-buy-detail";
 import { useHeroCatalog, useItemCatalog } from "@/hooks/use-player-stats";
-import { useSmartBuild } from "@/hooks/use-smart-build";
-import { useDevExtras, withDevBuild } from "@/lib/dev/dev-extras";
+import { type SmartBuildResult, useSmartBuild } from "@/hooks/use-smart-build";
+import {
+  type DevExtra,
+  useDevExtrasList,
+  withDevBuild,
+} from "@/lib/dev/dev-extras";
 import { useBuildsPage } from "@/lib/smart-builds/builds-page";
 import { topThreats, useLiveBuild } from "@/lib/smart-builds/live-build";
 import {
@@ -18,6 +22,13 @@ import type { LiveScoreboardPlayer } from "@/types/generated/LiveScoreboardPlaye
 
 const DETAIL_ITEMS = 3;
 const OTHER_BUILDS = 2;
+const NO_EXTRAS: readonly DevExtra[] = [];
+
+// Constant per build, so release builds never call the dev scenario code.
+const useExtras = import.meta.env.DEV ? useDevExtrasList : () => NO_EXTRAS;
+const applyDevBuild = import.meta.env.DEV
+  ? withDevBuild
+  : (result: SmartBuildResult) => result;
 
 interface CompanionCardsProps {
   heroId: number;
@@ -42,10 +53,9 @@ export const CompanionCards = ({
   const { heroesById } = useHeroCatalog();
   const { itemsById } = useItemCatalog();
   const rankRange = useBuildsPage((state) => state.rankRange);
-  const extras = useDevExtras((state) => state.extras);
-  const result = withDevBuild(
+  const result = applyDevBuild(
     useSmartBuild({ heroId, enemyIds, rankRange }),
-    extras,
+    useExtras(),
   );
   const { buildId, owned, sync, choose, toggleOwned } = useLiveBuild();
   const pickedId = result.pick?.build.hero_build.hero_build_id ?? null;

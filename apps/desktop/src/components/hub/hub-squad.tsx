@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { HubSquadView } from "@/components/hub/hub-squad-view";
 import { useSteamFriends } from "@/hooks/use-steam-friends";
-import { useDevExtras } from "@/lib/dev/dev-extras";
+import { type DevExtra, useDevExtrasList } from "@/lib/dev/dev-extras";
 import { devSquad } from "@/lib/dev/dev-friends";
 import { createLogger } from "@/lib/logger";
 import { activeSyncServerUrl } from "@/lib/squads/active-sync-server";
@@ -12,6 +12,14 @@ import { usePersistedStore } from "@/lib/store";
 import { isDmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
 
 const logger = createLogger("hub");
+const NO_EXTRAS: readonly DevExtra[] = [];
+
+// Constant per build, so release builds never call the dev scenario code.
+const useExtras = import.meta.env.DEV ? useDevExtrasList : () => NO_EXTRAS;
+const toSquad = import.meta.env.DEV
+  ? devSquad
+  : (_extras: readonly DevExtra[], real: Parameters<typeof devSquad>[1]) =>
+      real && { ...real, fake: false };
 
 /** Opens the Steam chat with a friend; the Steam client takes it from there. */
 const messageOnSteam = (steamId: string) =>
@@ -27,19 +35,19 @@ export const HubSquad = () => {
   const dmm = usePersistedStore((state) =>
     isDmmSquadsOrigin(activeSyncServerUrl(state)),
   );
-  const extras = useDevExtras((state) => state.extras);
+  const extras = useExtras();
   return dmm || extras.length > 0 ? <DmmSquad /> : null;
 };
 
 const DmmSquad = () => {
   const navigate = useNavigate();
   const [sent, setSent] = useState<string[]>([]);
-  const extras = useDevExtras((state) => state.extras);
+  const extras = useExtras();
   const friends = useFriends();
   const steamId = friends.data?.steamId ?? null;
   const steam = useSteamFriends(steamId ?? "", steamId !== null);
   const send = useSendFriendRequest();
-  const squad = devSquad(
+  const squad = toSquad(
     extras,
     steamId !== null && friends.data
       ? { friends: friends.data.friends, steam: steam.data ?? [] }
