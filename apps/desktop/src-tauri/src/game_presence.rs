@@ -10,8 +10,7 @@ use ts_rs::TS;
 pub(crate) use deadlock_discord_presence::GamePresenceWatcher;
 use deadlock_discord_presence::{
   GameExitCallback, GamePhase, GameState, HeroDataStore, MatchEndCallback, MatchMode,
-  PresenceBuildConfig,
-  PresencePhase, PresenceStatusCallback, console_log_path,
+  PresenceBuildConfig, PresencePhase, PresenceStatusCallback, console_log_path,
 };
 
 use crate::commands::state::MANAGER;
