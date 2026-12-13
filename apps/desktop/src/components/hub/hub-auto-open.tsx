@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { isGameRunning } from "@/lib/tauri-commands";
-import { HUB_PATH } from "@/lib/hub/hub-view";
+import { COMPANION_PATH } from "@/lib/hub/hub-view";
 import { hasUnappliedDrafts } from "@/lib/performance/editor/unapplied-drafts";
 import { usePersistedStore } from "@/lib/store";
 
@@ -35,7 +35,7 @@ export const HubAutoOpen = () => {
     const started = gameRunning && wasRunning.current === false;
     wasRunning.current = gameRunning;
     if (!started || !autoOpen || hasUnappliedDrafts()) return;
-    if (pathRef.current !== HUB_PATH) navigateRef.current(HUB_PATH);
+    if (pathRef.current !== COMPANION_PATH) navigateRef.current(COMPANION_PATH);
   }, [gameRunning, autoOpen]);
 
   return null;

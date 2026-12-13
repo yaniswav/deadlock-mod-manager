@@ -20,6 +20,7 @@ export const HubMatch = () => {
       rankAssets={rankAssets}
       // The Hub has its own fixture picker in development builds.
       mockPicker={false}
+      advice='cards'
       scope={ALL_STATS_SCOPE}
       you={{ accountId, rank: stats.rank, matches: stats.allMatches }}
     />

@@ -3,7 +3,7 @@ import {
   type DashboardLayout,
   tabPanelId,
 } from "@/lib/stats/dashboard/layout";
-import { HUB_PATH } from "@/lib/hub/hub-view";
+import { COMPANION_PATH } from "@/lib/hub/hub-view";
 import type { LiveBoard } from "@/lib/stats/live-view";
 
 /** The match to open the Live tab for: a lobby in hero select or in progress, with a board to show. */
@@ -41,7 +41,7 @@ export const createLiveAutoOpen = () => {
     handled = match;
     if (unappliedDrafts) return null;
     const tab = liveTabId(layout);
-    if (tab === null || location.pathname === HUB_PATH) return null;
+    if (tab === null || location.pathname === COMPANION_PATH) return null;
     if (
       location.pathname === "/stats" &&
       new URLSearchParams(location.search).get("tab") === tab

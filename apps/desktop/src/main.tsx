@@ -10,7 +10,6 @@ import { useFeatureEnabled } from "./hooks/use-feature-enabled";
 import { queryClient } from "./lib/client";
 import type { OptionalFeature } from "./lib/features";
 import Author from "./pages/author";
-import Builds from "./pages/builds";
 import Hub from "./pages/hub";
 import Ritual from "./pages/ritual";
 import Collection from "./pages/collection";
@@ -159,7 +158,15 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
                 path='/crosshairs'
               />
               <Route element={<HeroSkinsRouteGate />} path='/skins' />
-              <Route element={<Hub />} path='/hub' />
+              <Route element={<Hub />} path='/companion' />
+              <Route
+                element={<Navigate replace to='/companion' />}
+                path='/hub'
+              />
+              <Route
+                element={<Navigate replace to='/companion' />}
+                path='/builds'
+              />
               <Route
                 element={
                   <FeatureRouteGate feature='stats'>
@@ -167,14 +174,6 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
                   </FeatureRouteGate>
                 }
                 path='/ritual'
-              />
-              <Route
-                element={
-                  <FeatureRouteGate feature='stats'>
-                    <Builds />
-                  </FeatureRouteGate>
-                }
-                path='/builds'
               />
               <Route
                 element={

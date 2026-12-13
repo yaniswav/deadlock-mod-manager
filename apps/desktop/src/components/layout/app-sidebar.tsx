@@ -33,7 +33,6 @@ import {
   PackageIcon,
   PuzzlePieceIcon,
   QuestionIcon,
-  SwordIcon,
   TShirtIcon,
   UsersThreeIcon,
 } from "@phosphor-icons/react";
@@ -120,10 +119,10 @@ const getSidebarItems = (
       group: "general",
     },
     {
-      id: "hub",
-      title: () => <span>{t("navigation.hub")}</span>,
-      tooltipLabel: t("navigation.hub"),
-      url: "/hub",
+      id: "companion",
+      title: () => <span>{t("navigation.companion")}</span>,
+      tooltipLabel: t("navigation.companion"),
+      url: "/companion",
       icon: GameControllerIcon,
       group: "general",
       isNew: true,
@@ -265,15 +264,6 @@ const getSidebarItems = (
       icon: GlobeHemisphereWestIcon,
       group: "customization",
       isNew: true,
-    },
-    {
-      id: "builds",
-      feature: "stats",
-      title: () => <span>{t("navigation.builds")}</span>,
-      tooltipLabel: t("navigation.builds"),
-      url: "/builds",
-      icon: SwordIcon,
-      group: "customization",
     },
     {
       id: "stats",

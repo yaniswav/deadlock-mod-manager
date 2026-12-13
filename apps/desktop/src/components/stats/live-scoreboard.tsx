@@ -11,6 +11,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { CompanionLive } from "@/components/companion/companion-live";
+import { CompanionLiveLink } from "@/components/companion/companion-live-link";
 import { PENDING_COLOR, WARN_COLOR } from "@/components/stats/chart-fx";
 import {
   LiveBanner,
@@ -60,6 +61,8 @@ interface LiveScoreboardProps {
   you: LiveScoreboardYou;
   /** Shows the dev fixture picker; off where the page has its own. */
   mockPicker?: boolean;
+  /** Companion shows the advice cards; the Live tab links there instead. */
+  advice?: "cards" | "link";
 }
 
 /** What the dev-only fixture switch needs to stand in for the live source. */
@@ -91,6 +94,7 @@ export const LiveScoreboard = ({
   scope,
   you,
   mockPicker = true,
+  advice = "link",
 }: LiveScoreboardProps) => {
   const { heroByName } = useHeroCatalog();
   // The top bar may have no readable hero id, only the hero's display name.
@@ -104,8 +108,15 @@ export const LiveScoreboard = ({
     (heroName: string) => heroByName(heroName)?.id,
     [heroByName],
   );
+  const renderAdvice: RenderAdvice = (board, matchId) =>
+    advice === "cards" ? (
+      <CompanionLive board={board} matchId={matchId} />
+    ) : (
+      <CompanionLiveLink />
+    );
   const renderView = (source: LiveSource) => (
     <LiveView
+      renderAdvice={renderAdvice}
       heroFor={heroFor}
       heroesById={heroesById}
       rankAssets={rankAssets}
@@ -151,7 +162,11 @@ const RealLiveView = ({
   you: LiveScoreboardYou;
 }) => renderView(useRealLiveSource({ you, scope, heroFor }));
 
+/** The match advice slot: the Companion cards, or a link to them. */
+type RenderAdvice = (board: LiveBoard, matchId: string | null) => ReactNode;
+
 interface LiveViewProps {
+  renderAdvice: RenderAdvice;
   source: LiveSource;
   heroFor: HeroFor;
   heroesById: Map<number, DeadlockHero>;
@@ -159,6 +174,7 @@ interface LiveViewProps {
 }
 
 const LiveView = ({
+  renderAdvice,
   source,
   heroFor,
   heroesById,
@@ -236,9 +252,7 @@ const LiveView = ({
       case "scouting":
         return (
           <LiveScouting
-            advice={
-              <CompanionLive board={state.board} matchId={state.matchId} />
-            }
+            advice={renderAdvice(state.board, state.matchId)}
             board={resolveBoard(state.board, heroFor)}
             lobby={source.lobby}
             rankAssets={rankAssets}
@@ -247,6 +261,7 @@ const LiveView = ({
       case "match":
         return (
           <LiveMatch
+            advice={renderAdvice(state.board, state.matchId)}
             board={state.board}
             heroFor={heroFor}
             isOver={state.isOver}
@@ -336,6 +351,7 @@ const LiveView = ({
 };
 
 const LiveMatch = ({
+  advice,
   board,
   matchId,
   isOver,
@@ -343,6 +359,7 @@ const LiveMatch = ({
   heroFor,
   rankAssets,
 }: {
+  advice: ReactNode;
   board: LiveBoard;
   matchId: string | null;
   isOver: boolean;
@@ -455,7 +472,7 @@ const LiveMatch = ({
             )}
         </div>
       )}
-      {!isOver && <CompanionLive board={board} matchId={matchId} />}
+      {!isOver && advice}
       <LiveTeamBoard board={resolved} lobby={lobby} rankAssets={rankAssets} />
     </>
   );

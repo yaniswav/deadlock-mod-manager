@@ -1,7 +1,7 @@
 import type { LiveBoard } from "@/lib/stats/live-view";
 import type { GameActivityPhase } from "@/types/generated/GameActivityPhase";
 
-export const HUB_PATH = "/hub";
+export const COMPANION_PATH = "/companion";
 
 /** The game's phase, with the sandbox told apart from a real match. */
 export type HubPhase = GameActivityPhase | "sandbox";

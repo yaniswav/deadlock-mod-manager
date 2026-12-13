@@ -125,12 +125,12 @@ describe("createLiveAutoOpen", () => {
     expect(autoOpen("B", tabs, home, false)).toBe(LIVE);
   });
 
-  it("stays on the hub, which shows the match itself", () => {
+  it("stays on Companion, which shows the match itself", () => {
     expect(
       createLiveAutoOpen()(
         "38201445",
         tabs,
-        { pathname: "/hub", search: "" },
+        { pathname: "/companion", search: "" },
         false,
       ),
     ).toBeNull();

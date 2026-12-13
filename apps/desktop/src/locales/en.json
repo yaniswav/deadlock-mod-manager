@@ -282,8 +282,7 @@
     "general": "General",
     "mods": "Mods",
     "modSources": "Mod Sources",
-    "hub": "Hub",
-    "builds": "Builds"
+    "companion": "Companion"
   },
   "performance": {
     "title": "Performance",
@@ -2726,7 +2725,7 @@
       "laneKiller_other": "{{name}} had {{count}} kills before {{time}}.",
       "advice": {
         "title": "Advised vs bought",
-        "description": "The key items the Builds page advises against this enemy team, next to what you bought",
+        "description": "The key items Companion advises against this enemy team, next to what you bought",
         "show": "Show",
         "hide": "Hide",
         "bought": "You bought it",
@@ -10748,6 +10747,11 @@
       "yes": "Yes",
       "no": "No"
     },
-    "switch": "Live advice"
+    "switch": "Live advice",
+    "liveLink": {
+      "title": "Match advice",
+      "description": "The counter-build, your next buy and the spawn timers are in Companion.",
+      "open": "Open Companion"
+    }
   }
 }
