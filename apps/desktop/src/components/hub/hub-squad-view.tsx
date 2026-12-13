@@ -8,7 +8,8 @@ import type { SteamFriendDto } from "@/types/generated/SteamFriendDto";
 const STEAM_SHOWN = 8;
 
 interface HubSquadViewProps {
-  friends: readonly Friend[];
+  /** Null while signed out of DMM. */
+  friends: readonly Friend[] | null;
   steamFriends: readonly SteamFriendDto[];
   /** Sends a DMM friend request; null where nothing may be sent, as in dev fixtures. */
   onAdd: ((steamId: string) => void) | null;
@@ -29,11 +30,15 @@ export const HubSquadView = ({
   sent,
 }: HubSquadViewProps) => {
   const { t } = useTranslation();
-  const newcomers = steamFriends
-    .filter(
-      (steam) => !friends.some((friend) => friend.steamId === steam.steamId64),
-    )
-    .slice(0, STEAM_SHOWN);
+  const newcomers =
+    friends === null
+      ? []
+      : steamFriends
+          .filter(
+            (steam) =>
+              !friends.some((friend) => friend.steamId === steam.steamId64),
+          )
+          .slice(0, STEAM_SHOWN);
   const messageButton = (steamId: string, name: string) =>
     onChat && (
       <Button
@@ -53,7 +58,11 @@ export const HubSquadView = ({
           {t("hub.squad.manage")}
         </Button>
       </div>
-      {friends.length === 0 ? (
+      {friends === null ? (
+        <p className='text-muted-foreground text-sm'>
+          {t("hub.friends.signedOut")}
+        </p>
+      ) : friends.length === 0 ? (
         <p className='text-muted-foreground text-sm'>{t("hub.squad.empty")}</p>
       ) : (
         <FriendList

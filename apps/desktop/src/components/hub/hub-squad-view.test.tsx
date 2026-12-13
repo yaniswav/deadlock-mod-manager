@@ -53,6 +53,7 @@ const render = async (
   onAdd: ((steamId: string) => void) | null,
   onChat: ((steamId: string) => void) | null = () => {},
   sent: readonly string[] = [],
+  shown: readonly Friend[] | null = friends,
 ) => {
   const i18n = createInstance();
   await i18n.init({
@@ -64,7 +65,7 @@ const render = async (
   return renderToStaticMarkup(
     <I18nextProvider i18n={i18n}>
       <HubSquadView
-        friends={friends}
+        friends={shown}
         onAdd={onAdd}
         onChat={onChat}
         onManage={() => {}}
@@ -111,5 +112,11 @@ describe("hub squad view", () => {
     );
     expect(html).toContain("Sent");
     expect(html).not.toContain(`Add ${steamFriends[2].name} on DMM`);
+  });
+
+  it("asks to sign in when there is no squad to show", async () => {
+    const html = await render(null, null, [], null);
+    expect(html).toContain("Sign in on the Squads page");
+    expect(html).not.toContain("Bring your Steam friends");
   });
 });

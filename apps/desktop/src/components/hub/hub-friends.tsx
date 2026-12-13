@@ -7,6 +7,7 @@ import { LivePanel } from "@/components/stats/live-parts";
 import { memberLabel } from "@/lib/squads/member-label";
 import { activeSyncServerUrl } from "@/lib/squads/active-sync-server";
 import { useSquads } from "@/lib/squads/use-squads";
+import { isDmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
 import { usePersistedStore } from "@/lib/store";
 import { useSyncLoginStatus } from "@/lib/sync/use-sync-auth";
 
@@ -55,9 +56,20 @@ const SquadFriends = ({ serverOrigin }: { serverOrigin: string }) => {
   );
 };
 
-/** Squad friends online and whether their skins are ready; nothing without Squads. */
+/** Whether your skins are ready; the friend list itself is the Hub squad block. */
+const DmmReady = ({ serverOrigin }: { serverOrigin: string }) => {
+  const status = useSyncLoginStatus(serverOrigin);
+  return status.data?.signedIn ? <SquadsReadyCard /> : null;
+};
+
+/**
+ * Squad friends online and whether their skins are ready; nothing without
+ * Squads. On the DMM backend the squad block lists the friends instead.
+ */
 export const HubFriends = () => {
   const serverOrigin = usePersistedStore(activeSyncServerUrl);
   if (serverOrigin === null) return null;
+  if (isDmmSquadsOrigin(serverOrigin))
+    return <DmmReady serverOrigin={serverOrigin} />;
   return <SquadFriends serverOrigin={serverOrigin} />;
 };

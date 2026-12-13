@@ -45,23 +45,23 @@ const DmmSquad = () => {
       ? { friends: friends.data.friends, steam: steam.data ?? [] }
       : null,
   );
-  if (!squad) return null;
+  if (friends.isPending && extras.length === 0) return null;
 
   return (
     <HubSquadView
-      friends={squad.friends}
+      friends={squad?.friends ?? null}
       onAdd={
-        squad.fake
+        !squad || squad.fake
           ? null
           : (id) =>
               send.mutate(id, {
                 onSuccess: () => setSent((ids) => [...ids, id]),
               })
       }
-      onChat={squad.fake ? null : (id) => void messageOnSteam(id)}
+      onChat={!squad || squad.fake ? null : (id) => void messageOnSteam(id)}
       sent={sent}
       onManage={() => navigate("/squads")}
-      steamFriends={squad.steam}
+      steamFriends={squad?.steam ?? []}
     />
   );
 };
