@@ -10,25 +10,6 @@ export type WardrobeSkin = Pick<
   "remoteId" | "name" | "author" | "images" | "thumbnailUrl" | "isNSFW"
 >;
 
-export type WardrobeHero = { hero: string; skinCount: number };
-
-/**
- * Heroes with a skin to choose come first, so the rail opens on something to
- * do; the rest follow so a hero without skins can still say how to get one.
- */
-export const wardrobeHeroes = (
-  heroes: readonly string[],
-  skinCounts: ReadonlyMap<string, number>,
-): WardrobeHero[] => {
-  const all = [...new Set([...heroes, ...skinCounts.keys()])]
-    .map((hero) => ({ hero, skinCount: skinCounts.get(hero) ?? 0 }))
-    .sort((a, b) => a.hero.localeCompare(b.hero));
-  return [
-    ...all.filter((entry) => entry.skinCount > 0),
-    ...all.filter((entry) => entry.skinCount === 0),
-  ];
-};
-
 type WardrobeAvailability = "ready" | "checking" | "unavailable";
 
 /** Why a skin cannot go on from the wardrobe, so the card can say what to do. */
@@ -302,7 +283,7 @@ export const pickNowOutcome = (
 /** One toast per hero, shared by the wardrobe and the apply at game close. */
 export const pickToastId = (heroKey: string) => `wardrobe-pick:${heroKey}`;
 
-const PAUSED_PICK = {
+export const PAUSED_PICK = {
   matchmaking: "paused",
   noConsoleLog: "pausedNoLog",
 } satisfies Record<MatchmakingPause, PickStatus["kind"]>;

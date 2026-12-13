@@ -1,17 +1,21 @@
 import { beforeEach, describe, expect, it, jest, mock } from "bun:test";
+import { setImmediate } from "node:timers/promises";
 import type { MatchmakingState } from "@/types/generated/MatchmakingState";
 import type { SquadsOverlayOutcome } from "@/types/generated/SquadsOverlayOutcome";
 import type { SquadsOverlaySkin } from "@/types/generated/SquadsOverlaySkin";
 import type { SquadsSwappableSkin } from "@/types/generated/SquadsSwappableSkin";
 import { ModCategory } from "@/lib/constants";
-import type { OwnSkinPick } from "@/lib/store/slices/squads";
+import type { OwnSkinPick } from "@/lib/store/slices/next-match-skins";
 import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
 import { createProfileId } from "@/types/profiles";
 import type { HotSwapStatus } from "./hot-swap";
 import type { HotSwapSkin } from "./hot-swap-skins";
 
+mock.module("@tauri-apps/plugin-os", () => ({ platform: () => "windows" }));
 const applied: string[][] = [];
 const hideoutApplied: string[][] = [];
+const hideoutCards: boolean[] = [];
+let nativeCardsOn = false;
 let hideoutOutcome = async (): Promise<SquadsOverlayOutcome> => ({
   status: "applied",
 });
@@ -30,7 +34,6 @@ let silentTree: { files: { name: string; is_selected: boolean }[] } | null =
   null;
 let snapshotFails = false;
 let guardOn = true;
-let squadsOn = true;
 const VARIANTS = {
   files: ["red_dir.vpk", "blue_dir.vpk"].map((name) => ({
     name,
@@ -50,8 +53,8 @@ mock.module("@/lib/store", () => ({
       gamePath: "game",
       hotSwapEnabled: true,
       hotSwapMatchmakingGuard: guardOn,
-      syncServerUrl: "https://sync.example",
-      experimentalFeatures: { squads: squadsOn },
+      squadsNativeCards: nativeCardsOn,
+      experimentalFeatures: { squads: true },
       activeProfileId: PROFILE,
       ownSkinPicks,
       getActiveProfile: () => undefined,
@@ -105,8 +108,11 @@ mock.module("./next-match-commands", () => ({
   },
   applyHideoutOverlay: async (
     skins: SquadsOverlaySkin[],
+    _hidden: string[],
+    nativeCards: boolean,
   ): Promise<SquadsOverlayOutcome> => {
     hideoutApplied.push(skins.map((skin) => skin.modId));
+    hideoutCards.push(nativeCards);
     return hideoutOutcome();
   },
   getSquadsLaunchOnly: async (
@@ -166,12 +172,14 @@ const {
   pauseNextMatch,
   pickLaunchOnly,
   removeNextMatchSkins,
+  settlePreviousSkinSession,
   swappableOwnSkins,
   updateNextMatch,
   useHotSwapStatus,
   useOverlayPicks,
 } = await import("./hot-swap");
 const { useSquadActivity } = await import("./squad-activity");
+const { resetSkinSession } = await import("./reception");
 
 const PAUSED: HotSwapStatus = { kind: "paused", reason: "matchmaking" };
 
@@ -197,6 +205,8 @@ describe("updateNextMatch", () => {
   beforeEach(() => {
     applied.length = 0;
     hideoutApplied.length = 0;
+    hideoutCards.length = 0;
+    nativeCardsOn = false;
     hideoutOutcome = async () => ({ status: "applied" });
     hiddenSent.length = 0;
     ownSkinPicks = [];
@@ -212,7 +222,6 @@ describe("updateNextMatch", () => {
     silentTree = null;
     snapshotFails = false;
     guardOn = true;
-    squadsOn = true;
     matchmaking = "idle";
   });
 
@@ -260,6 +269,23 @@ describe("updateNextMatch", () => {
         kind: "applied",
         hideout: { kind: "ready" },
       });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("retries the hideout with the card setting of the moment", async () => {
+    jest.useFakeTimers();
+    try {
+      nativeCardsOn = true;
+      hideoutOutcome = async () => ({ status: "deferred" });
+      await updateNextMatch(true, true, next([skin("Haze", "a")]), false);
+      await hideoutSettled();
+      nativeCardsOn = false;
+      jest.advanceTimersByTime(HIDEOUT_RETRY_MS);
+      await hideoutSettled();
+
+      expect(hideoutCards).toEqual([true, false]);
     } finally {
       jest.useRealTimers();
     }
@@ -411,6 +437,51 @@ describe("updateNextMatch", () => {
       kind: "applied",
       hideout: { kind: "ready" },
     });
+  });
+
+  it("keeps local picks when a mixed hideout write finishes after sign-out", async () => {
+    const started = Promise.withResolvers<void>();
+    const hideout = Promise.withResolvers<SquadsOverlayOutcome>();
+    hideoutOutcome = () => {
+      started.resolve();
+      return hideout.promise;
+    };
+    ownSkinPicks = [
+      { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
+    ];
+    await updateNextMatch(true, true, next([skin("Vindicta", "b")]), false);
+    await started.promise;
+    await resetSkinSession();
+    const local = settlePreviousSkinSession().then(() =>
+      updateNextMatch(true, true, null, false),
+    );
+    await setImmediate();
+    hideout.resolve({ status: "applied" });
+    await local;
+    await hideoutSettled();
+    expect(applied).toEqual([["b", "own-haze"], ["own-haze"]]);
+    expect(hideoutApplied).toEqual(applied);
+    expect(useOverlayPicks.getState().picks.start?.get("Haze")).toBe(
+      "own-haze",
+    );
+  });
+
+  it("removes a mixed overlay on sign-out even when the profile cannot be read", async () => {
+    ownSkinPicks = [
+      { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
+    ];
+    await updateNextMatch(true, true, next([skin("Vindicta", "b")]), false);
+    await hideoutSettled();
+    await resetSkinSession();
+    snapshotFails = true;
+    await settlePreviousSkinSession();
+    await updateNextMatch(true, true, next([]), false);
+    expect(removals).toBe(1);
+    expect(useOverlayPicks.getState().picks).toEqual({});
+
+    snapshotFails = false;
+    await updateNextMatch(true, true, null, false);
+    expect(applied).toEqual([["b", "own-haze"], ["own-haze"]]);
   });
 
   it("says skins come off later, not that a match runs, when a removal waits", async () => {
@@ -574,27 +645,25 @@ describe("updateNextMatch", () => {
     expect(applied).toEqual([["own-haze"]]);
   });
 
-  it("applies own picks with the last friend skins while the server cannot tell", async () => {
+  it("applies and undoes the last own pick alongside cached friend skins offline", async () => {
     await updateNextMatch(true, true, next([skin("Vindicta", "b")]), false);
     ownSkinPicks = [
       { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
     ];
 
     await updateNextMatch(true, true, null, false);
+    await hideoutSettled();
 
     expect(applied).toEqual([["b"], ["b", "own-haze"]]);
-  });
 
-  it("applies own picks in a blocked cycle without the friend skins known before the Squads switch went off", async () => {
-    await updateNextMatch(true, true, next([skin("Vindicta", "b")]), false);
-    squadsOn = false;
-    ownSkinPicks = [
-      { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
-    ];
-
+    ownSkinPicks = [];
+    await updateNextMatch(true, true, null, true);
+    expect(applied).toHaveLength(2);
     await updateNextMatch(true, true, null, false);
-
-    expect(applied).toEqual([["b"], ["own-haze"]]);
+    await hideoutSettled();
+    expect(applied).toEqual([["b"], ["b", "own-haze"], ["b"]]);
+    expect(hideoutApplied.at(-1)).toEqual(["b"]);
+    expect(useOverlayPicks.getState().picks.start?.size).toBe(0);
   });
 
   it("leaves the next match alone while the cycle is blocked or no pick waits", async () => {
@@ -619,7 +688,7 @@ describe("updateNextMatch", () => {
     expect({ applied, removals }).toEqual({ applied: [["b"]], removals: 1 });
   });
 
-  it("applies a pick with the friend skins of a cycle that showed none", async () => {
+  it("retries undoing the only pick offline when the game holds the overlay", async () => {
     await updateNextMatch(true, true, next([]), false);
     ownSkinPicks = [
       { profileId: PROFILE, heroKey: "Haze", remoteId: "own-haze" },
@@ -631,6 +700,16 @@ describe("updateNextMatch", () => {
       applied: [["own-haze"]],
       removals: 1,
     });
+
+    await hideoutSettled();
+    ownSkinPicks = [];
+    removalDeferred = true;
+    await updateNextMatch(true, true, null, false);
+    expect(useHotSwapStatus.getState().status?.kind).toBe("removing");
+    removalDeferred = false;
+    await updateNextMatch(true, true, null, false);
+    expect(useOverlayPicks.getState().picks).toEqual({});
+    expect(removals).toBe(3);
   });
 
   it("ignores picks of another profile", async () => {

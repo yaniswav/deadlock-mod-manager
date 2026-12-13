@@ -63,6 +63,14 @@ impl MatchmakingTracker {
     }
   }
 
+  /// A Ready stamped ahead of `now_ms`, as across a clock change, keeps
+  /// holding once the clock catches up instead of opening a grace then.
+  pub(super) fn hold_if_ahead(&mut self, now_ms: i64) {
+    if self.ready_at.is_some_and(|at| at > now_ms) {
+      self.ready_at = Some(i64::MIN);
+    }
+  }
+
   pub(super) fn queue_started(&mut self) {
     self.stage = Stage::Queued;
     // A private start that led nowhere does not cover the queue's match.
@@ -354,6 +362,20 @@ mod tests {
     let at = line_time_ms(READY).expect("stamped line");
     let ahead = fold_phase(READY, LivePhase::default()).matchmaking;
     assert_eq!(ahead.state(at - 1_000), MatchmakingState::Active);
+  }
+
+  #[test]
+  fn a_ready_stamped_ahead_keeps_holding_once_the_clock_catches_up() {
+    let at = line_time_ms(READY).expect("stamped line");
+    let mut ahead = fold_phase(READY, LivePhase::default()).matchmaking;
+    ahead.hold_if_ahead(at - 1_000);
+    for now in [at, at + 2_000, at + READY_GRACE_MS] {
+      assert_eq!(ahead.state(now), MatchmakingState::Active, "{now}");
+    }
+    // A stamp already behind the clock keeps its grace.
+    let mut behind = fold_phase(READY, LivePhase::default()).matchmaking;
+    behind.hold_if_ahead(at + 1_000);
+    assert_eq!(behind.state(at + 2_000), MatchmakingState::Idle);
   }
 
   #[test]

@@ -6,7 +6,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@deadlock-mods/ui/components/dropdown-menu";
-import { Separator } from "@deadlock-mods/ui/components/separator";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@deadlock-mods/ui/components/tooltip";
 import { ChevronDown, Shuffle } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
 import { HeaderToggle } from "@/components/skins/header-toggle";
@@ -60,6 +64,7 @@ export const SkinRandomizerSwitch = ({
   return (
     <HeaderToggle
       checked={enabled}
+      count={enabled ? randomizedHeroCount : undefined}
       description={
         enabled
           ? t("skins.randomizer.activeSummary", { count: randomizedHeroCount })
@@ -68,16 +73,22 @@ export const SkinRandomizerSwitch = ({
       icon={<Shuffle />}
       id='skin-randomizer'
       onCheckedChange={setEnabled}
-      title={t("skins.randomizer.title")}
-      tone='gold'>
-      <Separator className='h-5' orientation='vertical' />
+      title={t("skins.randomizer.title")}>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button className='h-8 gap-1 px-2' size='sm' variant='ghost'>
-            {t("skins.randomizer.bulk")}
-            <ChevronDown className='h-3.5 w-3.5' />
-          </Button>
-        </DropdownMenuTrigger>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <Button
+                aria-label={t("skins.randomizer.managePools")}
+                className='size-8 text-muted-foreground aria-expanded:bg-accent aria-expanded:text-foreground aria-expanded:[&_svg]:rotate-180'
+                size='icon'
+                variant='ghost'>
+                <ChevronDown aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>{t("skins.randomizer.managePools")}</TooltipContent>
+        </Tooltip>
         <DropdownMenuContent align='end'>
           <DropdownMenuItem
             onSelect={() =>

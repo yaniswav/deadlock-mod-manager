@@ -15,7 +15,10 @@ export const envSchema = z.object({
     ),
   POD_NAME: z.string().optional(),
   BOT_TOKEN: z.string(),
-  BOT_ENABLED: z.coerce.boolean().default(false),
+  BOT_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((val) => val === "true"),
   AI_SUPPORT_ENABLED: aiSupportEnabledSchema,
   FORUM_CHANNEL_ID: z.string().default("1412799289301925908"),
   SUPPORT_CHANNEL_ID: z.string().default("1431734280463188100"),
@@ -92,9 +95,6 @@ export const envSchema = z.object({
     .default("1322369692962390119")
     .transform((val) => val.split(",").map((id) => id.trim())),
   OPENAI_API_KEY: z.string(),
-  LANGFUSE_SECRET_KEY: z.string(),
-  LANGFUSE_PUBLIC_KEY: z.string(),
-  LANGFUSE_BASE_URL: z.string().url().default("https://cloud.langfuse.com"),
   DEBUG: z
     .string()
     .default("false")

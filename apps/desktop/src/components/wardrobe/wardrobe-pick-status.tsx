@@ -7,7 +7,7 @@ import {
 import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { nextMatchSkinsOn } from "@/lib/squads/active-sync-server";
+import { nextMatchSkinsOn } from "@/lib/next-match-skins";
 import { type PickStatus, pickIconsKey } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -46,9 +46,11 @@ const PUT_ON_NOW: ReadonlySet<PickStatus["kind"]> = new Set([
 export const WardrobePickStatus = ({
   status,
   iconHudLoaded,
+  inline,
 }: {
   status: PickStatus;
   iconHudLoaded: boolean;
+  inline: boolean;
 }) => {
   const { t } = useTranslation();
   const nativeCards = usePersistedStore(
@@ -84,12 +86,18 @@ export const WardrobePickStatus = ({
       </p>
       {!PUT_ON_NOW.has(status.kind) && (
         <>
-          <p className='pl-5 text-muted-foreground'>
-            {t("wardrobe.status.keeps")}
-          </p>
-          <p className='pl-5 text-muted-foreground'>
-            {t(pickIconsKey(status.kind, iconHudLoaded, nativeCards))}
-          </p>
+          {!inline && (
+            <p className='pl-5 text-muted-foreground'>
+              {t("wardrobe.status.keeps")}
+            </p>
+          )}
+          {(!inline ||
+            status.kind === "ready" ||
+            status.kind === "readyHideoutLater") && (
+            <p className='pl-5 text-muted-foreground'>
+              {t(pickIconsKey(status.kind, iconHudLoaded, nativeCards))}
+            </p>
+          )}
         </>
       )}
     </div>

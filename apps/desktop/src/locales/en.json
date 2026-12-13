@@ -154,7 +154,7 @@
     "contentTypeFilter": "Filter by content type",
     "allTypes": "All types",
     "verified": "Verified",
-    "verifiedHint": "A moderator reviewed this source.",
+    "verifiedHint": "A moderator reviewed this listing.",
     "addTileTitle": "Add a source by URL",
     "addTileHint": "Paste the descriptor URL from a publisher's site.",
     "builtIn": "Built in",
@@ -190,13 +190,13 @@
     "breadcrumb": "Breadcrumb",
     "report": "Report",
     "reportTitle": "Report {{name}}",
-    "reportDescription": "Tell moderators what's wrong, for example re-uploaded mods, paywalled downloads or files that aren't mods. A source with several reports is hidden until a moderator looks at it.",
+    "reportDescription": "Tell us what's wrong with this listing. If several people report it, we'll hide it until a moderator reviews it.",
     "reportReason": "Reason (optional)",
-    "reportReasonPlaceholder": "What's wrong with this source?",
+    "reportReasonPlaceholder": "What's wrong with this listing?",
     "reportSubmit": "Send report",
     "reportFailed": "Couldn't send the report. Try again.",
-    "reportAccepted": "Thanks. A moderator will review this source.",
-    "reportDuplicate": "You already reported this source. A moderator will review it.",
+    "reportAccepted": "Thanks for letting us know. A moderator will review this listing.",
+    "reportDuplicate": "You've already reported this listing. A moderator will review it.",
     "previewNotice": "Add this source to install its mods. They then appear in the Mods Store. Files download from {{hosts}}.",
     "addedNotice": "You added this source, so its mods are in the Mods Store. Files download from {{hosts}}.",
     "previewErrorTitle": "Couldn't load this source's mods",
@@ -256,7 +256,6 @@
   },
   "navigation": {
     "dashboard": "Dashboard",
-    "hub": "Hub",
     "plugins": "Plugins",
     "myMods": "Mods Library",
     "getMods": "Mods Store",
@@ -283,6 +282,7 @@
     "general": "General",
     "mods": "Mods",
     "modSources": "Mod Sources",
+    "hub": "Hub",
     "builds": "Builds"
   },
   "performance": {
@@ -1249,7 +1249,7 @@
       "inactiveSummary": "Off, skins stay as you set them",
       "activeSummary_one": "{{count}} hero gets a random skin on every launch",
       "activeSummary_other": "{{count}} heroes get a random skin on every launch",
-      "bulk": "Bulk",
+      "managePools": "Manage shuffle pools for all heroes",
       "selectAllHeroes": "Select all skins on every hero",
       "includeDefaultAll": "Include the default skin for every hero",
       "excludeDefaultAll": "Exclude the default skin for every hero",
@@ -1270,272 +1270,8 @@
       "notPoolMember": "Not in the shuffle pool",
       "cannotRandomize": "Can’t be randomized yet",
       "unavailable": "Can’t be randomized: install it once to pick its files, or it needs a confirmation",
-      "listSubtitle": "Random skin on launch"
-    }
-  },
-  "ritual": {
-    "title": "Deadlock: The Ritual",
-    "summon": {
-      "whisper": "All year, something kept count.",
-      "inscription": "Every soul is counted ◆ The Patron remembers ◆",
-      "title": "The Ritual",
-      "line": "Your year in the city, read back to you."
-    },
-    "period": "{{from}} to {{to}} {{year}}",
-    "loading": "Gathering your matches…",
-    "noAccount": "Pick your Steam account on the Stats page first.",
-    "empty": "No match played in {{year}}.",
-    "error": "Could not load your matches.",
-    "retry": "Try again",
-    "objectives": {
-      "guardian": "Guardian",
-      "walker": "Walker",
-      "baseGuardian": "Base Guardian",
-      "shrines": "Shrines",
-      "patron": "Patron"
-    },
-    "intro": {
-      "title": "The count",
-      "matches_one": "match",
-      "matches_other": "matches",
-      "hours_one": "{{count}} hour in the city",
-      "hours_other": "{{count}} hours in the city",
-      "push": "Push the lane →"
-    },
-    "arsenal": {
-      "title": "Your arsenal",
-      "installed": "mods enabled",
-      "skinsOn_one": "skins across {{count}} hero",
-      "skinsOn_other": "skins across {{count}} heroes",
-      "line": "{{hero}} has the deepest wardrobe.",
-      "lineSingle": "{{hero}} wears every skin you own.",
-      "more_one": "+{{count}} more",
-      "more_other": "+{{count}} more"
-    },
-    "look": {
-      "title": "Dressed for the city",
-      "base": "Base look",
-      "private": "A skin kept private",
-      "skins_one": "{{count}} skin in the wardrobe",
-      "skins_other": "{{count}} skins in the wardrobe"
-    },
-    "souls": {
-      "title": "Souls gathered",
-      "total": "souls this year",
-      "perMatchLine": "About {{souls}} a match, every one taken from the lanes, the jungle or someone's pockets."
-    },
-    "hero": {
-      "kicker": "{{share}}% of your matches went to",
-      "matches": "matches",
-      "winrate": "won"
-    },
-    "heroes": {
-      "title": "Who carried the souls",
-      "lead_one": "souls carried over {{count}} match",
-      "lead_other": "souls carried over {{count}} matches"
-    },
-    "week": {
-      "title": "When the city calls",
-      "peak": "Most often on {{day}}, around {{hour}}",
-      "count_one": "{{count}} match started in that hour",
-      "count_other": "{{count}} matches started in that hour"
-    },
-    "day": {
-      "title": "The longest night",
-      "matches_one": "match in one day",
-      "matches_other": "matches in one day",
-      "line": "{{share}}% of your year in a single sitting.",
-      "more": "+{{count}}"
-    },
-    "match": {
-      "won": "{{hero}}, {{date}}. Won in {{duration}}.",
-      "lost": "{{hero}}, {{date}}. Lost after {{duration}}.",
-      "souls": "{{souls}} souls"
-    },
-    "push": {
-      "title": "Your fastest push",
-      "perMinute": "souls a minute"
-    },
-    "kills": {
-      "title": "The bloodiest match",
-      "label": "kills"
-    },
-    "streak": {
-      "title": "Shrine after shrine",
-      "label": "wins in a row",
-      "line": "Your longest run without a loss."
-    },
-    "rank": {
-      "climbed": "You climbed",
-      "held": "You held the line",
-      "fell": "A rough year on the ladder"
-    },
-    "ticket": {
-      "admit": "Admit one",
-      "main": "Main hero",
-      "mainLine_one": "{{count}} match",
-      "mainLine_other": "{{count}} matches",
-      "serial": "No.",
-      "matches": "matches this year",
-      "hours": "Hours",
-      "souls": "Souls",
-      "won": "Won",
-      "streak": "Best streak",
-      "mods": "Mods",
-      "stamp": "Admitted"
-    },
-    "token": {
-      "title": "Yours to keep",
-      "legend": "Every notch on the rim is one of your matches, in the order you played them. Gold ones you won.",
-      "matches_one": "{{count}} match",
-      "matches_other": "{{count}} matches",
-      "hours_one": "{{count}} hour",
-      "hours_other": "{{count}} hours",
-      "souls": "{{souls}} souls",
-      "streak_one": "best streak {{count}}",
-      "streak_other": "best streak {{count}}"
-    },
-    "story": {
-      "roleDescription": "story",
-      "previous": "Previous page",
-      "next": "Next page",
-      "savePage": "Save this page",
-      "video": "Video",
-      "videos": {
-        "quick": "Quick video",
-        "quickHint": "Each page finished, with its turn into the next. Ready in about a minute.",
-        "full": "Full video",
-        "fullHint": "Every animation, filmed frame by frame. Takes several minutes and can slow your PC down.",
-        "record": "Record it yourself",
-        "recordHint": "Plays the story full screen for OBS or any screen recorder."
-      },
-      "record": {
-        "title": "Record The Ritual yourself",
-        "stepRecorder": "Open your screen recorder (OBS or another) and point it at this window.",
-        "stepStart": "Start recording, then press Start here. The story plays from the first page and closes on its own after the last.",
-        "stepStop": "Press Esc to stop early, then stop your recording.",
-        "sharpness": "The video is only as sharp as your screen: in 9:16, a 1080p monitor gives a frame about 1080 pixels tall. For a full 1080x1920 file, use Full video.",
-        "start": "Start"
-      },
-      "saveAll": "Save every page",
-      "keep": "Keep your Ritual",
-      "replay": "Play again",
-      "savedAll_one": "{{count}} page saved.",
-      "savedAll_other": "{{count}} pages saved.",
-      "format": "Export as",
-      "wide": "16:9",
-      "tall": "9:16 phone",
-      "heroLook": "Hero as",
-      "heroLooks": {
-        "portrait": "Card",
-        "portraitHint": "The hero's card art",
-        "worn": "3D, your skin",
-        "wornHint": "A 3D render in the skin you have equipped, or the default one if it's hidden or not installed",
-        "default": "3D, default skin",
-        "defaultHint": "A 3D render in the hero's default look",
-        "needs3d": "Turn on 3D previews in Settings to render your hero in 3D"
-      },
-      "recording": "Recording…",
-      "filming": "Filming {{percent}}%",
-      "filmingNote": "This takes a few minutes and can slow your PC down. Keep the app open; you can cancel at any time.",
-      "cancel": "Cancel",
-      "savedPage": "Page saved.",
-      "savedVideo": "Video saved.",
-      "saveFailed": "Could not save the file."
-    },
-    "record": {
-      "label": "FASTEST PUSH",
-      "caption": "Each turn of the groove is part of the match. It cuts wider where the souls came faster."
-    },
-    "map": {
-      "kills": "Your kills",
-      "deaths": "Your deaths"
-    },
-    "reveal": {
-      "kicker": "Beyond your main, the hero who answered you most",
-      "line_one": "{{count}} win together, {{rate}}% of your matches with them",
-      "line_other": "{{count}} wins together, {{rate}}% of your matches with them"
-    },
-    "open": "Open The Ritual",
-    "hubLine": "Your Deadlock year, told page by page."
-  },
-  "hub": {
-    "views": {
-      "ready": {
-        "title": "Ready to play",
-        "subtitle": "The game is closed. Launch it when your squad is ready."
-      },
-      "between": {
-        "menu": {
-          "title": "In the main menu",
-          "subtitle": "Pick a look before you queue."
-        },
-        "hideout": {
-          "title": "In the hideout",
-          "subtitle": "Between matches: pick a look for the next one."
-        },
-        "queue": {
-          "title": "Looking for a match",
-          "subtitle": "The match shows here once it starts."
-        },
-        "sandbox": {
-          "title": "In the sandbox",
-          "subtitle": "Practice on your own. The live cards wait for a real match."
-        },
-        "unknown": {
-          "title": "In game",
-          "subtitle": "The game is running. The match shows here once it starts."
-        }
-      },
-      "match": {
-        "title": "In a match",
-        "subtitle": "The Live view of your match: the board, your pace and item advice."
-      }
-    },
-    "ready": {
-      "title": "Launch",
-      "description": "Starts Deadlock with the mods enabled in your profile.",
-      "noGame": "Set the game folder in Settings first.",
-      "updates_one": "{{count}} mod has an update.",
-      "updates_other": "{{count}} mods have an update.",
-      "review": "Review"
-    },
-    "friends": {
-      "title": "Friends",
-      "open": "Open Squads",
-      "signedOut": "Sign in on the Squads page to see who is online.",
-      "noPresence": "Your server doesn't report who is online.",
-      "online": "{{online}} of {{total}} online, {{playing}} playing"
-    },
-    "recap": {
-      "ended": "Last session lasted {{duration}}.",
-      "crashed": "Last session crashed after {{duration}}."
-    },
-    "squad": {
-      "title": "Your squad",
-      "manage": "Manage friends",
-      "empty": "No DMM friends yet. Add some from your Steam friends below.",
-      "message": "Message",
-      "messageLabel": "Message {{name}} on Steam",
-      "steamTitle": "Bring your Steam friends",
-      "steamHint": "From the Steam friends list on this PC; some may not be confirmed friends.",
-      "add": "Add",
-      "addLabel": "Add {{name}} on DMM",
-      "sent": "Sent"
-    },
-    "timers": {
-      "title": "Next spawns",
-      "hint": "Public spawn times from the match clock. A carried urn can delay the next one.",
-      "names": {
-        "powerups": "Bridge buffs",
-        "urn": "Soul urn",
-        "smallCamps": "Small camps",
-        "snacks": "Healing snacks",
-        "crates": "Crates",
-        "mediumCamps": "Medium camps",
-        "largeCamps": "Large camps",
-        "sinners": "Sinner's Sacrifice"
-      }
+      "listSubtitle": "Random skin on launch",
+      "bulk": "Bulk"
     }
   },
   "stats": {
@@ -1603,7 +1339,6 @@
       "tierSlot": "T{{tier}} {{slot}}"
     },
     "live": {
-      "autoOpen": "Open Live when a match starts",
       "checking": "Checking the console log…",
       "condebugTitle": "Console log is off",
       "condebugDescription": "The live scoreboard reads your match from the game's console log, which Deadlock only writes with the -condebug launch option. Turn it on, then restart the game.",
@@ -1794,7 +1529,8 @@
         "perMinute": "{{value}} / min",
         "games_one": "{{count}} game",
         "games_other": "{{count}} games"
-      }
+      },
+      "autoOpen": "Open Live when a match starts"
     },
     "player": {
       "onHeroShort": "{{matches}} × this hero, {{winrate}}",
@@ -2943,19 +2679,6 @@
       "soulsAtTime": "Souls at {{time}}",
       "final": "Final build",
       "finalDescription": "What you ended the match with",
-      "advice": {
-        "title": "Advised vs bought",
-        "description": "The key items the Builds page advises against this enemy team, next to what you bought",
-        "show": "Show",
-        "hide": "Hide",
-        "bought": "You bought it",
-        "notBought": "You didn’t buy it",
-        "sold": "sold at {{time}}",
-        "noBuild": "No community build has enough matches at this rank.",
-        "basis": "Advice worked out today from the last 30 days of matches at ranks {{from}} to {{to}} ({{source}}), not from the stats on the day of this match.",
-        "matchRank": "this match’s rank",
-        "defaultRank": "default range"
-      },
       "lane": "Your lane",
       "laneDescription": "Souls when laning ended, at {{time}}",
       "laneWon": "Lane won by {{souls}} souls.",
@@ -3000,7 +2723,20 @@
       "leadTaken": "Lead taken {{time}}",
       "versus": "vs",
       "laneKiller_one": "{{name}} had {{count}} kill before {{time}}.",
-      "laneKiller_other": "{{name}} had {{count}} kills before {{time}}."
+      "laneKiller_other": "{{name}} had {{count}} kills before {{time}}.",
+      "advice": {
+        "title": "Advised vs bought",
+        "description": "The key items the Builds page advises against this enemy team, next to what you bought",
+        "show": "Show",
+        "hide": "Hide",
+        "bought": "You bought it",
+        "notBought": "You didn’t buy it",
+        "sold": "sold at {{time}}",
+        "noBuild": "No community build has enough matches at this rank.",
+        "basis": "Advice worked out today from the last 30 days of matches at ranks {{from}} to {{to}} ({{source}}), not from the stats on the day of this match.",
+        "matchRank": "this match’s rank",
+        "defaultRank": "default range"
+      }
     }
   },
   "foundry": {
@@ -4982,15 +4718,16 @@
       },
       "currentTier": "(current)",
       "hotSwapConfirmTitle": "Turn on an experimental option?",
-      "hotSwapConfirmDescription": "New skins are added to a copy of a game file that the game reads at the start of each match. This was only tried in private matches, never in matchmaking. Valve can check game files remotely, so a penalty from the game can't be ruled out. If the game updates while this app is closed, the copy can be out of date until the app starts again. It's removed when the game closes, before every launch and when you turn this off.",
+      "hotSwapConfirmDescription": "The app adds skins to temporary copies of game maps. This has only been tested in private matches. Valve can check game files remotely, so your account could be penalized. If Deadlock updates while the app is closed, these copies can be out of date until you reopen the app. The app removes them when the game closes, before launch and when you turn this off.",
       "hotSwapConfirmAction": "Turn on",
       "iconHud": {
-        "title": "Icon HUD",
-        "description": "Shows your squad's hero portraits in the top bar and kill feed. Loaded only for games launched from the app, and only while the game's HUD matches the one it was built for. Disabling or deleting the Squads icon HUD mod turns this off.",
-        "modDescription": "Shows your squad's hero portraits in the top bar and kill feed when you change skins between matches. Added and removed with that option.",
-        "outdated": "The Squads icon HUD is off: a game update changed the HUD, and it stays off until an app update rebuilds it. Changing skins between matches still works.",
-        "unchecked": "The Squads icon HUD is off for this launch: the game's HUD couldn't be checked. Changing skins between matches still works.",
-        "overridden": "The Squads icon HUD is inactive because {{mods}} changes the HUD."
+        "name": "Hero Skin Portraits",
+        "title": "Update in-game portraits",
+        "description": "The app builds Hero Skin Portraits from the game's current HUD at launch. Disabling or deleting the mod turns this option off.",
+        "modDescription": "Updates hero portraits in the top bar and kill feed when skins change between matches. The app removes this mod after the game closes.",
+        "outdated": "Hero Skin Portraits is off for this launch because the game's HUD layout is incompatible. You can still change skins between matches.",
+        "unchecked": "The app couldn't check the game's HUD, so Hero Skin Portraits is off for this launch. You can still change skins between matches.",
+        "overridden": "Hero Skin Portraits is inactive because {{mods}} changes the HUD."
       },
       "hotSwapStatus": {
         "inUse": "Waiting for you to be back in the hideout to get your next match ready.",
@@ -5164,7 +4901,7 @@
         "sharingHere_other": "You share {{count}} skins here",
         "notSharingHere": "You don't share in this squad",
         "noSkinForHero": "No skin shared",
-        "helper": "Wardrobe sets your skin per hero. Main heroes sets which of your skins friends get."
+        "helper": "Choose a main hero to change their skin. Manage all skins opens your full collection."
       },
       "ready": {
         "title": "Before your next match",
@@ -5202,7 +4939,7 @@
           "onDetail": "Experimental: new skins go on from your next match",
           "off": "Friends' skins go on at your next launch",
           "offDetail": "Changing skins between matches is off (experimental)",
-          "turnOn": "Turn on changing skins between matches"
+          "turnOn": "Open Hero Skins settings"
         }
       }
     },
@@ -5282,32 +5019,35 @@
       "hotSwap": {
         "title": "Change skins between matches",
         "pill": "Experimental",
-        "descriptionOff": "Your Wardrobe picks and friends' skins go on from your next match instead of at your next launch. Risky: read the warning before turning it on.",
-        "descriptionOn": "New skins apply from your next match, including skins you choose in the Wardrobe.",
+        "descriptionOff": "Pick a skin on the Hero Skins page for your next match without restarting Deadlock. Read the experimental warning before turning this on.",
+        "descriptionOn": "Skin changes apply from your next match and stay equipped after you close the game. Turning this off discards pending picks.",
+        "sharedTiming": "Hero Skins settings control when your picks and the skins you accept from friends take effect.",
         "guard": {
           "title": "Pause while matchmaking (recommended)",
-          "description": "Keeps your game files unmodified while you queue and in matched games: next-match skins come off for matchmaking and custom games someone else in your party starts, and come back in the hideout."
+          "description": "Pause from queueing until you return to the hideout, while someone else leads your party, or when the console log is unavailable. You can still swap in private games you host."
         },
         "nativeCards": {
           "title": "Hero cards in menus (risky)",
           "description": "Your picks also show on the hero select and loading screens. The game crashed once while a card changed mid-game, so this is off by default."
         },
         "iconHud": {
-          "title": "Squad icons in the HUD",
-          "description": "Shows the portraits of next-match skins, yours and your squad's, in the top bar and kill feed.",
-          "ranked": "The icon HUD stays loaded until you restart the game. Before ranked, turn it off and restart for an unmodified game."
+          "title": "Update in-game portraits",
+          "description": "Update the top bar and kill feed when skins change. The app builds Hero Skin Portraits from the game's current HUD at your next modded launch. Disabling or deleting the mod turns this off.",
+          "ranked": "The portrait HUD stays loaded until you restart Deadlock, even while swaps are paused. Before ranked, turn it off and restart the game."
         },
         "status": {
           "gameClosed": "Starts working when you launch the game.",
-          "waiting": "Nothing new yet. A friend's new skin or your Wardrobe pick goes on from your next match.",
+          "waiting": "Choose a skin on the Hero Skins page for your next match.",
           "applied": "{{heroes}}: ready from your next match",
           "appliedHideoutLater": "{{heroes}}: ready from your next match, and in the hideout after it.",
           "paused": "Paused while you're ready or in matchmaking.",
-          "pausedNoLog": "Paused: needs a game setting. Turn it on, then restart the game.",
-          "turnOn": "Turn it on",
+          "pausedMember": "Works when you host the lobby. As a party member, it waits until you leave the party.",
+          "pausedNoLog": "Swaps paused. Enable -condebug in Launch Options and restart Deadlock.",
+          "turnOn": "Open Launch Options",
           "failed": "Couldn't get your next match ready. Try again in a moment.",
           "tryAgain": "Try again",
-          "removing": "Friends' skins come off at your next match or when you close the game."
+          "cleanupFailed": "The app couldn't remove the temporary skin files. Close Deadlock and try again.",
+          "removing": "Temporary skins come off at your next match or when you close the game."
         }
       },
       "displayName": {
@@ -5595,21 +5335,21 @@
           "default": "No tier"
         },
         "defaultLook": "Default look",
-        "changeInWardrobe": "Change in Wardrobe",
-        "changeInWardrobeLabel": "Change your {{hero}} skin in the Wardrobe",
+        "changeSkin": "Change skin",
+        "changeSkinLabel": "Change skin for {{hero}}",
         "footer": "Your tier decides whose skin friends get when several of you share one for the same hero. On a tie, the skin already on stays.",
         "allHeroes": "All heroes",
         "gridHint": "Click a hero to add it or set its tier",
-        "heroOut": "{{hero}}, not in your main heroes"
+        "heroOut": "{{hero}}, not in your main heroes",
+        "changeInWardrobe": "Change in Wardrobe",
+        "changeInWardrobeLabel": "Change your {{hero}} skin in the Wardrobe"
       },
       "wardrobe": {
         "subtitle": {
-          "now": "Your skins from My Mods, one per hero. The game is closed, so a pick goes on right away.",
-          "nextMatch": "Your skins from My Mods, one per hero. A pick shows from your next match, no restart needed.",
-          "view": "Your skins from My Mods, one per hero. While the game runs you can only look until changing skins between matches is on."
+          "now": "Choose one skin to equip now.",
+          "nextMatch": "Choose one skin for your next match.",
+          "view": "Turn on next-match changes to swap skins while Deadlock is running."
         },
-        "skinCount_one": "{{count}} skin in your library, plus Default",
-        "skinCount_other": "{{count}} skins in your library, plus Default",
         "done": "Done",
         "audience": {
           "seen_one": "{{names}} sees this on your {{hero}}",
@@ -5633,6 +5373,10 @@
             "title": "Only you see this",
             "body": "You aren't sharing your skins with your squads."
           },
+          "localOnly": {
+            "title": "This skin stays local",
+            "body": "Your shared loadout doesn't include this {{hero}} skin."
+          },
           "defaultLook": {
             "title": "You wear the default look",
             "body": "Friends keep their own {{hero}} skin."
@@ -5640,10 +5384,12 @@
         },
         "risk": {
           "title": "Changing skins between matches is experimental",
-          "description": "Valve can check game files, so your account could be penalised. It was tested only in private matches. By default, skins come off for matchmaking and custom games someone else in your party starts, and come back in the hideout.",
+          "description": "Valve can check game files, so your account could be penalized. Swaps have only been tested in private matches. By default they pause during matchmaking.",
           "notNow": "Not now",
           "turnOn": "Turn on anyway"
-        }
+        },
+        "skinCount_one": "{{count}} skin in your library, plus Default",
+        "skinCount_other": "{{count}} skins in your library, plus Default"
       }
     },
     "offer": {
@@ -5666,19 +5412,23 @@
     }
   },
   "wardrobe": {
-    "title": "Wardrobe",
-    "heroes": "Heroes",
-    "skinCount_one": "{{count}} skin",
-    "skinCount_other": "{{count}} skins",
-    "noSkins": "No skins",
-    "picked": "New look for your next match",
+    "heroTitle": "Change {{hero}} skin",
+    "manageSkins": "Manage all skins",
+    "undo": "Undo",
+    "hiddenSkin": "Hidden skin",
+    "inUse": "You picked this skin for {{hero}}. Undo the pick or choose another skin before editing it.",
+    "liveSubtitle": "Choose a skin for your next match without restarting Deadlock.",
+    "liveHint": "Pick one skin per hero. It stays equipped after you close the game.",
+    "restartSubtitle": "Changes take effect when you restart Deadlock.",
+    "settings": "Next-match settings",
+    "windowsOnly": "Changing skins between matches is available on Windows only.",
+    "picked": "Pending skin change",
     "now": "Now",
     "next": "Next match",
     "atClose": "At game close",
     "inHideout": "In the hideout",
-    "nextLater": "Next",
+    "nextLater": "Saved",
     "installed": "Installed",
-    "wearing": "Wearing now",
     "unavailable": {
       "chooseVersion_one": "This skin needs a version picked before you can wear it.",
       "chooseVersion_other": "This skin comes in {{count}} versions. Choose one to wear it.",
@@ -5727,13 +5477,13 @@
       }
     },
     "emptyHero": {
-      "title": "No {{hero}} skins yet",
       "description": "Download a skin for {{hero}} and it shows up here. Downloading works while you play.",
+      "title": "No {{hero}} skins yet",
       "action": "Find skins"
     },
     "unmounted": {
       "title": "Skins can't change in this game session",
-      "description": "The game wasn't started with this app's mods. Launch it from this app next time to use the wardrobe."
+      "description": "The game wasn't started with this app's mods. Launch it from this app next time to change skins between matches."
     },
     "checkFailed": {
       "title": "Couldn't check your skins",
@@ -5742,18 +5492,23 @@
     },
     "pickFailed": "The {{hero}} skin you picked couldn't go on. Check {{hero}} in My Mods.",
     "entry": {
-      "ready": "Pick your own skins for your next match, without restarting the game.",
+      "ready": "Choose a skin for your next match.",
+      "open": "Change {{hero}} skin",
       "closed": "Pick your own skins. With the game closed, they go on right away.",
-      "off": "Turn on \"Change skins between matches\" in the Wardrobe to change your own skins while you play.",
-      "open": "Open wardrobe"
+      "off": "Turn on \"Change skins between matches\" in the Wardrobe to change your own skins while you play."
     },
+    "title": "Wardrobe",
+    "heroes": "Heroes",
+    "skinCount_one": "{{count}} skin",
+    "skinCount_other": "{{count}} skins",
+    "noSkins": "No skins",
+    "wearing": "Wearing now",
     "fromNextMatch": "From your next match",
     "fromHideout": "Back in the hideout",
     "fromClose": "After you close the game",
     "fromLater": "Next",
     "tierHint": "Right-click a hero to add it to your main heroes or set its priority",
-    "previewing": "Previewing",
-    "settings": "Next-match skin settings"
+    "previewing": "Previewing"
   },
   "settings": {
     "searchPlaceholder": "Search settings",
@@ -6373,10 +6128,10 @@
     "featureTips": "Show feature tips",
     "featureTipsDescription": "Point out features you haven't tried yet, at most one tip every few days.",
     "modelPreview": "3D model preview",
-    "modelPreviewDescription": "Render skin models in Hero Skins, the Wardrobe and main heroes. Turn it off on a slower PC to see pictures instead.",
+    "modelPreviewDescription": "Render skin models in Hero Skins and main heroes. Turn it off on a slower PC to see pictures instead.",
     "modelPreviewWarning": "The preview decodes a whole character model and renders it on your GPU. It is the slowest part of opening a skin, and not every skin can be decoded. An unusual or broken model may fail to load or, rarely, upset the graphics driver. Behaviour varies between graphics drivers and platforms; switch this off if previews are slow, blank or crash.",
-    "heroSkins": "Hero Skins Page",
-    "heroSkinsDescription": "What the Hero Skins page lists, and how picking an entry there behaves.",
+    "heroSkins": "Hero Skins",
+    "heroSkinsDescription": "Choose how to manage and wear skins for each hero.",
     "multipleSkins": "Allow several skins per hero",
     "multipleSkinsDescription": "Picking a skin adds it instead of replacing the one already on. Only useful for skins that change different parts of a hero. Two full skins will fight over the same files.",
     "heroExtras": "Sort sounds and weapon skins by hero",
@@ -7449,8 +7204,16 @@
     },
     "versions": {
       "2.4.0": {
-        "title": "Party lineups and more control over your mods",
+        "title": "Squads, next-match skins and macOS support",
         "highlights": [
+          {
+            "image": "/whats-new/2.4.0-squads.webp",
+            "caption": "Squads"
+          },
+          {
+            "image": "/whats-new/2.4.0-next-match-skins.webp",
+            "caption": "Changing skins between matches in Hero Skins"
+          },
           {
             "image": "/whats-new/2.4.0-1-party-tab.webp",
             "caption": "Party tab in Stats"
@@ -7469,6 +7232,17 @@
           }
         ],
         "features": [
+          "✨ Swap hero skins between matches in Hero Skins without restarting Deadlock. This is experimental, so read the warning before turning it on",
+          "✨ Try experimental Squads: share skins and main heroes with friends, see their skins in matches you play together, and recommend mods to each other",
+          "✨ macOS support on Apple Silicon through CrossOver, Highball or Whisky",
+          "✨ Pick a browser builder by URL or from the community directory, with separate 1-click permissions for each site",
+          "✨ Add several VPKs as one custom mod and toggle its parts in Manage files. The Add mod dialog detects category, cover and map name",
+          "✨ Turn off extras in the new Features tab, or all at once with Minimal DMM",
+          "✨ Customizable keyboard shortcuts, with F11 to maximize or restore the window",
+          "✨ List view in the Mods Store. Sounds open in list view by default",
+          "✨ A License tab on mod pages shows each mod's GameBanana license",
+          "✨ Filter Stats by ranked season and end date. Match details show abandoned matches and the teammates who left",
+          "🔌 Plugins can read the game file types you approve and install mods they build",
           "✨ The Party tab in Stats rates every lineup your party can get in queue",
           "✨ Filter Mods, Sounds, Maps and WiPs by category and subcategory alongside the hero filter",
           "✨ Watch YouTube and Vimeo videos from GameBanana on mod pages. Videos on NSFW mods follow your blur setting",
@@ -7483,13 +7257,14 @@
           "✨ Compatibility reports check HUD mods against the game's current layouts and let you copy the results for support",
           "✨ Analyze asks before re-adding leftover files and offers to remove files it can't place",
           "✨ Tips explain new mod, performance and matchmaking features",
-          "✨ Add mod sources and install from them in the app or through links on their websites",
+          "✨ Add mod sources, browse community ones on the new Mod Sources page, and install from them in the app or through links on their websites",
           "✨ Disable a mod by unchecking all its variants or files in Manage files",
           "✨ Turn off the map mod launch warning from the dialog or Settings",
           "🎨 The Hero Skins page has hero banners, sound rows and a shuffle pool mode",
           "🎨 New Le Deadlock theme",
           "🎨 Drag the dashboard hero and trending rows to scroll, or use their draggable scrollbars",
           "🎨 Menu items and sliders show a pointer cursor, and disabled sliders are dimmed",
+          "🎨 Sidebar count badges show in the Nightshift, Bloodmoon and Tea themes",
           "📦 Performance configs back up your video settings before applying their own and show which settings you changed in game",
           "📦 Analyze runs faster and uses less memory, identifying up to four unknown files at once",
           "📦 ZIP and 7z imports read the file list without unpacking the archive",
@@ -7500,6 +7275,8 @@
           "📦 GameBanana catalog and mod data use less bandwidth, and conflict icons load smaller covers",
           "📦 Match sync makes fewer requests to deadlock-api, returns to untried matches sooner and skips your matches that already have salts, saving daily quota for missing ones",
           "📦 The Foundry frees old texture previews after each edit",
+          "📦 Full compatibility rechecks check two mods at once",
+          "🔧 Fixed freezes and runaway memory on Linux, and running out of memory when the skin randomizer runs at launch",
           "🔧 Compatibility fixes stay working after game or app updates, mod changes and closing the game. Fixes prepared while a mod is disabled load when you enable it",
           "🔧 Mods enabled during a compatibility check no longer get stuck at Needs an update",
           "📁 Profile imports and backup restores keep each mod's chosen variant and list any mods they couldn't install",
@@ -7523,7 +7300,19 @@
           "🔧 Fixed launching Deadlock on NixOS",
           "🔧 Flatpak: fixed false crash reports, silent audio previews, and the Live tab and Stop failing to detect the running game",
           "🔧 The Collapse menu button and collapsed sidebar items are no longer cut off",
-          "🔧 Settings explains nightly and rollback builds and no longer offers older nightlies"
+          "🔧 Settings explains nightly and rollback builds and no longer offers older nightlies",
+          "🔧 Discord Game Presence no longer needs -condebug on every launch",
+          "📥 Updates are detected when mods like QoL Lock rename releases alongside optional files",
+          "📥 Cancelled downloads no longer install, and files uploaded moments ago install instead of failing a checksum check",
+          "📁 The Default profile's mods no longer load under other profiles, and a failed or interrupted save no longer overwrites or blocks your profiles",
+          "🔧 Fixed map launches, server joins and crash relaunches overlapping another launch",
+          "🔧 1-click links that start the app now install their mod. Linux packages no longer list the app twice when opening them",
+          "🔧 Player stats no longer count non-scored matches as losses",
+          "🔧 Trending mods rank by recent downloads, so the dashboard rows stop repeating",
+          "🔧 The Foundry keeps your edits when reverting a file fails",
+          "🔧 Saved compatibility reviews reset when a mod's archive changes",
+          "🔧 Fixed wrong or missing map names on the Custom Maps tab, and crosshair previews for heroes without a custom gap",
+          "🔧 Steam accounts are detected when local.vdf uses lowercase keys"
         ]
       },
       "2.3.0": {
@@ -9706,6 +9495,21 @@
     "title": "Builders",
     "catalogs": "Catalogs",
     "subtitle": "Create mods in your browser and send them to your Mods Library.",
+    "addTitle": "Add a builder by URL",
+    "addHint": "Paste the link to the site's descriptor file, usually builder.json. You can turn on 1-click imports after you add the builder.",
+    "identifier": "Builder ID: {{id}}",
+    "suggestHint": "Share this URL with DMM moderators. If they approve the builder, anyone can find it in the directory.",
+    "preview": "Preview builder",
+    "add": "Add builder",
+    "previewFailed": "Couldn't preview this builder. Check that the link starts with https:// and points to the site's public descriptor file.",
+    "addFailed": "Couldn't add this builder. Preview it again to check for changes.",
+    "mismatch": "The builder ID or site address doesn't match the directory listing.",
+    "duplicate": "You already have a builder with this ID or site address.",
+    "remove": "Remove builder",
+    "removeTitle": "Remove {{site}}?",
+    "removeBody": "{{host}} will lose permission to send you mods. You'll keep the mods you've already imported.",
+    "removeFailed": "Couldn't remove the builder. Check whether 1-click imports are still on, then try again.",
+    "directoryUnavailable": "Couldn't load the directory. You can still use the builders you've added.",
     "forgeDescription": "Browse Deadlock assets, recolor hero skins and build your own VPKs.",
     "siteDescription": "Build a custom VPK in your browser and import it into your library.",
     "imports": "1-click imports",
@@ -9718,7 +9522,7 @@
     "noMatches": "No builders match your search.",
     "open": "Open site",
     "settingsTitle": "1-click imports from mod builders",
-    "settingsDescription": "Choose which sites, such as DeadlockForge, can send 1-click installs to your library.",
+    "settingsDescription": "Choose whether DeadlockForge and other builders can send mods to your library.",
     "description": "Allow only sites you trust. Each enabled site can send a VPK to this computer. You’ll review each import before it’s added to your library.",
     "unavailable": "Couldn’t connect to the mod builder bridge. Try again in Settings.",
     "enableTitle": "Allow 1-click imports from {{site}}?",
@@ -10270,6 +10074,10 @@
       "title": "Search every setting",
       "body": "Press this shortcut on the settings page to jump straight to the setting you need."
     },
+    "wardrobe": {
+      "title": "Swap skins without restarting Deadlock",
+      "body": "Turn on this experimental option to pick a skin right here for your next match. It works even with Squads off."
+    },
     "skinRandomizer": {
       "title": "Mix up your skins",
       "body": "Turn on the skin randomizer and each launch picks one of the skins you selected for this hero."
@@ -10491,7 +10299,7 @@
       "openKeybinds": "Open keyboard shortcuts",
       "launchModded": "Launch modded",
       "launchVanilla": "Launch vanilla",
-      "openWardrobe": "Open wardrobe",
+      "openWardrobe": "Open Hero Skins",
       "openModsFolder": "Open mods folder",
       "openGameFolder": "Open game folder",
       "openModsDataFolder": "Open app data folder",
@@ -10587,6 +10395,271 @@
       "title": "Remove {{name}}?",
       "description": "You stop seeing each other's skins and status. To be friends again, one of you sends a new request.",
       "action": "Remove friend"
+    }
+  },
+  "ritual": {
+    "title": "Deadlock: The Ritual",
+    "summon": {
+      "whisper": "All year, something kept count.",
+      "inscription": "Every soul is counted ◆ The Patron remembers ◆",
+      "title": "The Ritual",
+      "line": "Your year in the city, read back to you."
+    },
+    "period": "{{from}} to {{to}} {{year}}",
+    "loading": "Gathering your matches…",
+    "noAccount": "Pick your Steam account on the Stats page first.",
+    "empty": "No match played in {{year}}.",
+    "error": "Could not load your matches.",
+    "retry": "Try again",
+    "objectives": {
+      "guardian": "Guardian",
+      "walker": "Walker",
+      "baseGuardian": "Base Guardian",
+      "shrines": "Shrines",
+      "patron": "Patron"
+    },
+    "intro": {
+      "title": "The count",
+      "matches_one": "match",
+      "matches_other": "matches",
+      "hours_one": "{{count}} hour in the city",
+      "hours_other": "{{count}} hours in the city",
+      "push": "Push the lane →"
+    },
+    "arsenal": {
+      "title": "Your arsenal",
+      "installed": "mods enabled",
+      "skinsOn_one": "skins across {{count}} hero",
+      "skinsOn_other": "skins across {{count}} heroes",
+      "line": "{{hero}} has the deepest wardrobe.",
+      "lineSingle": "{{hero}} wears every skin you own.",
+      "more_one": "+{{count}} more",
+      "more_other": "+{{count}} more"
+    },
+    "look": {
+      "title": "Dressed for the city",
+      "base": "Base look",
+      "private": "A skin kept private",
+      "skins_one": "{{count}} skin in the wardrobe",
+      "skins_other": "{{count}} skins in the wardrobe"
+    },
+    "souls": {
+      "title": "Souls gathered",
+      "total": "souls this year",
+      "perMatchLine": "About {{souls}} a match, every one taken from the lanes, the jungle or someone's pockets."
+    },
+    "hero": {
+      "kicker": "{{share}}% of your matches went to",
+      "matches": "matches",
+      "winrate": "won"
+    },
+    "heroes": {
+      "title": "Who carried the souls",
+      "lead_one": "souls carried over {{count}} match",
+      "lead_other": "souls carried over {{count}} matches"
+    },
+    "week": {
+      "title": "When the city calls",
+      "peak": "Most often on {{day}}, around {{hour}}",
+      "count_one": "{{count}} match started in that hour",
+      "count_other": "{{count}} matches started in that hour"
+    },
+    "day": {
+      "title": "The longest night",
+      "matches_one": "match in one day",
+      "matches_other": "matches in one day",
+      "line": "{{share}}% of your year in a single sitting.",
+      "more": "+{{count}}"
+    },
+    "match": {
+      "won": "{{hero}}, {{date}}. Won in {{duration}}.",
+      "lost": "{{hero}}, {{date}}. Lost after {{duration}}.",
+      "souls": "{{souls}} souls"
+    },
+    "push": {
+      "title": "Your fastest push",
+      "perMinute": "souls a minute"
+    },
+    "kills": {
+      "title": "The bloodiest match",
+      "label": "kills"
+    },
+    "streak": {
+      "title": "Shrine after shrine",
+      "label": "wins in a row",
+      "line": "Your longest run without a loss."
+    },
+    "rank": {
+      "climbed": "You climbed",
+      "held": "You held the line",
+      "fell": "A rough year on the ladder"
+    },
+    "ticket": {
+      "admit": "Admit one",
+      "main": "Main hero",
+      "mainLine_one": "{{count}} match",
+      "mainLine_other": "{{count}} matches",
+      "serial": "No.",
+      "matches": "matches this year",
+      "hours": "Hours",
+      "souls": "Souls",
+      "won": "Won",
+      "streak": "Best streak",
+      "mods": "Mods",
+      "stamp": "Admitted"
+    },
+    "token": {
+      "title": "Yours to keep",
+      "legend": "Every notch on the rim is one of your matches, in the order you played them. Gold ones you won.",
+      "matches_one": "{{count}} match",
+      "matches_other": "{{count}} matches",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours",
+      "souls": "{{souls}} souls",
+      "streak_one": "best streak {{count}}",
+      "streak_other": "best streak {{count}}"
+    },
+    "story": {
+      "roleDescription": "story",
+      "previous": "Previous page",
+      "next": "Next page",
+      "savePage": "Save this page",
+      "video": "Video",
+      "videos": {
+        "quick": "Quick video",
+        "quickHint": "Each page finished, with its turn into the next. Ready in about a minute.",
+        "full": "Full video",
+        "fullHint": "Every animation, filmed frame by frame. Takes several minutes and can slow your PC down.",
+        "record": "Record it yourself",
+        "recordHint": "Plays the story full screen for OBS or any screen recorder."
+      },
+      "record": {
+        "title": "Record The Ritual yourself",
+        "stepRecorder": "Open your screen recorder (OBS or another) and point it at this window.",
+        "stepStart": "Start recording, then press Start here. The story plays from the first page and closes on its own after the last.",
+        "stepStop": "Press Esc to stop early, then stop your recording.",
+        "sharpness": "The video is only as sharp as your screen: in 9:16, a 1080p monitor gives a frame about 1080 pixels tall. For a full 1080x1920 file, use Full video.",
+        "start": "Start"
+      },
+      "saveAll": "Save every page",
+      "keep": "Keep your Ritual",
+      "replay": "Play again",
+      "savedAll_one": "{{count}} page saved.",
+      "savedAll_other": "{{count}} pages saved.",
+      "format": "Export as",
+      "wide": "16:9",
+      "tall": "9:16 phone",
+      "heroLook": "Hero as",
+      "heroLooks": {
+        "portrait": "Card",
+        "portraitHint": "The hero's card art",
+        "worn": "3D, your skin",
+        "wornHint": "A 3D render in the skin you have equipped, or the default one if it's hidden or not installed",
+        "default": "3D, default skin",
+        "defaultHint": "A 3D render in the hero's default look",
+        "needs3d": "Turn on 3D previews in Settings to render your hero in 3D"
+      },
+      "recording": "Recording…",
+      "filming": "Filming {{percent}}%",
+      "filmingNote": "This takes a few minutes and can slow your PC down. Keep the app open; you can cancel at any time.",
+      "cancel": "Cancel",
+      "savedPage": "Page saved.",
+      "savedVideo": "Video saved.",
+      "saveFailed": "Could not save the file."
+    },
+    "record": {
+      "label": "FASTEST PUSH",
+      "caption": "Each turn of the groove is part of the match. It cuts wider where the souls came faster."
+    },
+    "map": {
+      "kills": "Your kills",
+      "deaths": "Your deaths"
+    },
+    "reveal": {
+      "kicker": "Beyond your main, the hero who answered you most",
+      "line_one": "{{count}} win together, {{rate}}% of your matches with them",
+      "line_other": "{{count}} wins together, {{rate}}% of your matches with them"
+    },
+    "open": "Open The Ritual",
+    "hubLine": "Your Deadlock year, told page by page."
+  },
+  "hub": {
+    "views": {
+      "ready": {
+        "title": "Ready to play",
+        "subtitle": "The game is closed. Launch it when your squad is ready."
+      },
+      "between": {
+        "menu": {
+          "title": "In the main menu",
+          "subtitle": "Pick a look before you queue."
+        },
+        "hideout": {
+          "title": "In the hideout",
+          "subtitle": "Between matches: pick a look for the next one."
+        },
+        "queue": {
+          "title": "Looking for a match",
+          "subtitle": "The match shows here once it starts."
+        },
+        "sandbox": {
+          "title": "In the sandbox",
+          "subtitle": "Practice on your own. The live cards wait for a real match."
+        },
+        "unknown": {
+          "title": "In game",
+          "subtitle": "The game is running. The match shows here once it starts."
+        }
+      },
+      "match": {
+        "title": "In a match",
+        "subtitle": "The Live view of your match: the board, your pace and item advice."
+      }
+    },
+    "ready": {
+      "title": "Launch",
+      "description": "Starts Deadlock with the mods enabled in your profile.",
+      "noGame": "Set the game folder in Settings first.",
+      "updates_one": "{{count}} mod has an update.",
+      "updates_other": "{{count}} mods have an update.",
+      "review": "Review"
+    },
+    "friends": {
+      "title": "Friends",
+      "open": "Open Squads",
+      "signedOut": "Sign in on the Squads page to see who is online.",
+      "noPresence": "Your server doesn't report who is online.",
+      "online": "{{online}} of {{total}} online, {{playing}} playing"
+    },
+    "recap": {
+      "ended": "Last session lasted {{duration}}.",
+      "crashed": "Last session crashed after {{duration}}."
+    },
+    "squad": {
+      "title": "Your squad",
+      "manage": "Manage friends",
+      "empty": "No DMM friends yet. Add some from your Steam friends below.",
+      "message": "Message",
+      "messageLabel": "Message {{name}} on Steam",
+      "steamTitle": "Bring your Steam friends",
+      "steamHint": "From the Steam friends list on this PC; some may not be confirmed friends.",
+      "add": "Add",
+      "addLabel": "Add {{name}} on DMM",
+      "sent": "Sent"
+    },
+    "timers": {
+      "title": "Next spawns",
+      "hint": "Public spawn times from the match clock. A carried urn can delay the next one.",
+      "names": {
+        "powerups": "Bridge buffs",
+        "urn": "Soul urn",
+        "smallCamps": "Small camps",
+        "snacks": "Healing snacks",
+        "crates": "Crates",
+        "mediumCamps": "Medium camps",
+        "largeCamps": "Large camps",
+        "sinners": "Sinner's Sacrifice"
+      }
     }
   },
   "smartBuilds": {

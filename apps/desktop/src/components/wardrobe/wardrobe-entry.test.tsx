@@ -4,12 +4,14 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
 import { useWardrobeDialog } from "@/lib/wardrobe-dialog";
-import en from "@/locales/en.json";
 
-const store = { hotSwapEnabled: true, experimentalFeatures: { squads: true } };
+const store = { hotSwapEnabled: true, experimentalFeatures: { squads: false } };
 const game = { running: true };
+let platform = "windows";
+const navigate = mock((_to: string) => undefined);
 const clicks = new Map<string, () => void>();
 
+mock.module("@tauri-apps/plugin-os", () => ({ platform: () => platform }));
 mock.module("@/lib/store", () => ({
   usePersistedStore: <T,>(select: (state: typeof store) => T): T =>
     select(store),
@@ -17,6 +19,7 @@ mock.module("@/lib/store", () => ({
 mock.module("@/hooks/use-mod-health", () => ({
   useGameRunning: () => game.running,
 }));
+mock.module("react-router", () => ({ useNavigate: () => navigate }));
 mock.module("@deadlock-mods/ui/components/button", () => ({
   Button: ({
     children,
@@ -32,55 +35,66 @@ mock.module("@deadlock-mods/ui/components/button", () => ({
 
 const { WardrobeEntry } = await import("./wardrobe-entry");
 
-const render = async (onlyWhenReady = false) => {
-  const i18n = createInstance();
-  await i18n.init({
-    lng: "en",
-    resources: { en: { translation: en } },
-    interpolation: { escapeValue: false },
-  });
-  return renderToStaticMarkup(
+const i18n = createInstance();
+await i18n.init({ lng: "cimode" });
+
+const render = (heroName?: string) =>
+  renderToStaticMarkup(
     <I18nextProvider i18n={i18n}>
-      <WardrobeEntry onlyWhenReady={onlyWhenReady} />
+      <WardrobeEntry heroName={heroName} />
     </I18nextProvider>,
   );
-};
 
-describe("wardrobe entry", () => {
+describe("Live skin actions", () => {
   beforeEach(() => {
     clicks.clear();
+    navigate.mockClear();
     store.hotSwapEnabled = true;
-    store.experimentalFeatures.squads = true;
     game.running = true;
+    platform = "windows";
     useWardrobeDialog.setState({ open: false, opener: null, hero: null });
   });
 
-  it("opens the pop-up with the game closed even while the option is off", async () => {
+  it("opens the last hero's quick picker without leaving Live or joining Squads", () => {
+    render("MoKrill");
+    clicks.get("wardrobe.entry.open")?.();
+    expect(useWardrobeDialog.getState()).toMatchObject({
+      open: true,
+      hero: "Mo & Krill",
+    });
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("keeps a hero containing spaces and ampersands selected on the full page", () => {
+    render("MoKrill");
+    clicks.get("wardrobe.manageSkins")?.();
+    const [url] = navigate.mock.calls[0] ?? [];
+    expect(url?.split("?")[0]).toBe("/skins");
+    expect(new URLSearchParams(url?.split("?")[1]).get("hero")).toBe(
+      "Mo & Krill",
+    );
+    expect(useWardrobeDialog.getState().open).toBe(false);
+  });
+
+  it.each([undefined, "unknown hero"])(
+    "links straight to Hero Skins when Live cannot identify %s",
+    (name) => {
+      render(name);
+      expect(clicks.has("wardrobe.entry.open")).toBe(false);
+      clicks.get("wardrobe.manageSkins")?.();
+      expect(navigate).toHaveBeenCalledWith("/skins");
+      expect(useWardrobeDialog.getState().open).toBe(false);
+    },
+  );
+
+  it("stays hidden until Live can offer next-match changes", () => {
     game.running = false;
+    expect(render("Graves")).toBe("");
+    game.running = true;
     store.hotSwapEnabled = false;
-    await render();
-    clicks.get(en.wardrobe.entry.open)?.();
-
-    expect(useWardrobeDialog.getState().open).toBe(true);
-  });
-
-  it("opens the wardrobe while the option is off and the game runs", async () => {
-    store.hotSwapEnabled = false;
-    await render();
-    clicks.get(en.wardrobe.entry.open)?.();
-
-    expect(useWardrobeDialog.getState().open).toBe(true);
-  });
-
-  it("stays hidden in the Live tab until it can be used", async () => {
-    game.running = false;
-
-    expect(await render(true)).toBe("");
-  });
-
-  it("shows in the Live tab with the Squads switch off once the option is on", async () => {
-    store.experimentalFeatures.squads = false;
-
-    expect(await render(true)).toContain(en.wardrobe.entry.open);
+    expect(render("Graves")).toBe("");
+    store.hotSwapEnabled = true;
+    platform = "linux";
+    expect(render("Graves")).toBe("");
   });
 });

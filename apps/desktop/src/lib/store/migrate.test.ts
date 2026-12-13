@@ -324,7 +324,36 @@ describe("safeMigrate", () => {
     expect(LATEST_VERSION).toBe(52);
   });
 
-  it("v52 (Forge permission): limits the old Forge permission to the two previously accepted origins", () => {
+  it.each([true, false])(
+    "only carries over active next-match skins with squadsIconHud=%j",
+    (squadsIconHud) => {
+      const pick = { profileId: "default", heroKey: "Haze", remoteId: null };
+      for (const squads of [true, false]) {
+        for (const hotSwapEnabled of [true, false]) {
+          const state = {
+            activeProfileId: "default",
+            experimentalFeatures: { squads },
+            hotSwapEnabled,
+            hotSwapMatchmakingGuard: false,
+            squadsIconHud,
+            ownSkinPicks: [pick, { ...pick, profileId: "other" }],
+            shareSkins: true,
+          };
+          const enabled = squads && hotSwapEnabled;
+          const expected = {
+            ...state,
+            hotSwapEnabled: enabled,
+            squadsIconHud: enabled && squadsIconHud,
+            ownSkinPicks: enabled ? [pick] : [],
+          };
+          expect(safeMigrate(state, 51)).toEqual(expected);
+          expect(safeMigrate(state, 51)).toEqual(expected);
+        }
+      }
+    },
+  );
+
+  it("limits the old Forge permission to the two previously accepted origins", () => {
     const state = { forgeInstallEnabled: true };
     const expected = {
       builderGrants: [
@@ -337,15 +366,15 @@ describe("safeMigrate", () => {
         },
       ],
     };
-    expect(safeMigrate(state, 51)).toEqual(expected);
-    expect(safeMigrate(state, 51)).toEqual(expected);
+    expect(safeMigrate(state, 50)).toEqual(expected);
+    expect(safeMigrate(state, 50)).toEqual(expected);
     for (const value of [false, "true", 1, null]) {
-      expect(safeMigrate({ forgeInstallEnabled: value }, 51)).toEqual({
+      expect(safeMigrate({ forgeInstallEnabled: value }, 50)).toEqual({
         builderGrants: [],
       });
     }
     expect(
-      safeMigrate({ forgeInstallEnabled: true, builderGrants: [] }, 51),
+      safeMigrate({ forgeInstallEnabled: true, builderGrants: [] }, 50),
     ).toEqual({ builderGrants: [] });
   });
 
@@ -474,35 +503,6 @@ describe("safeMigrate", () => {
         { heroKey: "lash", state: "undoing" },
         { heroKey: "vyper", state: "pending" },
       ],
-    });
-  });
-
-  it("v51 (next-match skins without Squads): turns them off unless Squads was on", () => {
-    expect(
-      safeMigrate(
-        {
-          hotSwapEnabled: true,
-          experimentalFeatures: { squads: false },
-          ownSkinPicks: [{ heroKey: "haze" }],
-        },
-        50,
-      ),
-    ).toStrictEqual({
-      hotSwapEnabled: false,
-      experimentalFeatures: { squads: false },
-      ownSkinPicks: [{ heroKey: "haze" }],
-    });
-    expect(safeMigrate({ hotSwapEnabled: true }, 50)).toStrictEqual({
-      hotSwapEnabled: false,
-    });
-    expect(
-      safeMigrate(
-        { hotSwapEnabled: true, experimentalFeatures: { squads: true } },
-        50,
-      ),
-    ).toStrictEqual({
-      hotSwapEnabled: true,
-      experimentalFeatures: { squads: true },
     });
   });
 

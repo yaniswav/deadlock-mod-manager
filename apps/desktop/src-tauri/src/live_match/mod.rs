@@ -395,14 +395,15 @@ pub fn status(game_path: &Path) -> LiveMatchStatus {
 
   let since = crate::game_session::running_since();
   let written = crate::game_session::current_run_log(&path);
-  let Some(phase) = phase(&path, since, written) else {
+  let now_ms = Local::now().timestamp_millis();
+  let Some(phase) = phase(&path, since, written, now_ms) else {
     return LiveMatchStatus {
       console_log_available: true,
       ..LiveMatchStatus::default()
     };
   };
   let matchmaking = if written {
-    phase.matchmaking.state(Local::now().timestamp_millis())
+    phase.matchmaking.state(now_ms)
   } else {
     MatchmakingState::Unknown
   };
@@ -417,7 +418,12 @@ pub fn status(game_path: &Path) -> LiveMatchStatus {
   }
 }
 
-fn phase(path: &Path, game_since: Option<SystemTime>, written: bool) -> Option<LivePhase> {
+fn phase(
+  path: &Path,
+  game_since: Option<SystemTime>,
+  written: bool,
+  now_ms: i64,
+) -> Option<LivePhase> {
   use std::io::{Read, Seek, SeekFrom};
 
   let mut state = STATE.lock().ok()?;
@@ -437,6 +443,7 @@ fn phase(path: &Path, game_since: Option<SystemTime>, written: bool) -> Option<L
     };
   }
   state.written = written;
+  state.phase.matchmaking.hold_if_ahead(now_ms);
   if len == state.offset {
     return Some(state.phase.clone());
   }
@@ -472,6 +479,7 @@ fn phase(path: &Path, game_since: Option<SystemTime>, written: bool) -> Option<L
   {
     state.phase = fold_phase(&chunk, previous);
   }
+  state.phase.matchmaking.hold_if_ahead(now_ms);
   Some(state.phase.clone())
 }
 

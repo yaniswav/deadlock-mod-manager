@@ -1,4 +1,5 @@
 import { isExperimentalFeatureOn } from "@/lib/features";
+import { nextMatchSkinsOn } from "@/lib/next-match-skins";
 import type { State } from "@/lib/store";
 
 /** The saved sync server while the experimental Squads switch is on; null otherwise, so nothing is sent. */
@@ -7,7 +8,6 @@ export const activeSyncServerUrl = (
 ): string | null =>
   isExperimentalFeatureOn(state, "squads") ? state.syncServerUrl : null;
 
-/** The next-match option, for own Wardrobe picks with or without the Squads switch. */
-export const nextMatchSkinsOn = (
-  state: Pick<State, "hotSwapEnabled">,
-): boolean => state.hotSwapEnabled;
+export const nextMatchFriendSkinsOn = (
+  state: Pick<State, "experimentalFeatures" | "hotSwapEnabled">,
+) => isExperimentalFeatureOn(state, "squads") && nextMatchSkinsOn(state);

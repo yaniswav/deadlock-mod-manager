@@ -1,11 +1,10 @@
 {
   "name": "@deadlock-mods/database",
-  "version": "2.6.1",
+  "version": "2.7.0",
   "exports": {
     ".": "./src/client.ts",
     "./schema/source-directory": "./src/schema/source-directory.ts",
-    "./schema/mod-licenses": "./src/schema/mod-licenses.ts",
-    "./testing": "./src/testing.ts"
+    "./schema/mod-licenses": "./src/schema/mod-licenses.ts"
   },
   "scripts": {
     "test": "bun test",

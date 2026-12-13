@@ -15,7 +15,7 @@ import {
   type NextMatchHero,
   nextMatchHeroes,
 } from "./hot-swap-skins";
-import { activeSyncServerUrl, nextMatchSkinsOn } from "./active-sync-server";
+import { nextMatchSkinsOn } from "@/lib/next-match-skins";
 import { type MatchmakingPause, matchmakingPause } from "./matchmaking-guard";
 import {
   applyHideoutOverlay,
@@ -28,6 +28,7 @@ import {
 } from "./next-match-commands";
 import { type SquadSkinResolver, squadSkinResolver } from "./squad-skin-tree";
 import { activeSkinsByHero } from "./reception-input";
+import { skinSession } from "./reception";
 import { useSquadActivity } from "./squad-activity";
 import { type OwnSkinSource, unavailableReason } from "./wardrobe";
 
@@ -85,12 +86,17 @@ export const useOverlayPicks = create<{ picks: OverlayPicks }>()(() => ({
   picks: {},
 }));
 
+const friendOverlays = new Map<SquadsOverlayMap, AbortSignal>();
+
 const setOverlayPicks = (
   map: SquadsOverlayMap,
   outcome: SquadsOverlayOutcome,
   heroes: readonly NextMatchHero[],
 ) => {
   if (outcome.status !== "applied" && outcome.status !== "unchanged") return;
+  if (heroes.some((hero) => hero.friend))
+    friendOverlays.set(map, skinSession());
+  else friendOverlays.delete(map);
   const picks = new Map(
     heroes.flatMap((hero): [string, string | null][] =>
       hero.friend ? [] : [[hero.heroKey, hero.show]],
@@ -117,7 +123,11 @@ export const NO_FRIEND_SKINS: NextMatchSkins = {
  * The friend skins of the last cycle that could tell, so own picks still apply
  * while the squads server cannot be reached. Any removal makes them stale.
  */
-let lastFriendSkins: { skins: NextMatchSkins; removals: number } | null = null;
+let lastFriendSkins: {
+  skins: NextMatchSkins;
+  removals: number;
+  session: AbortSignal;
+} | null = null;
 
 /**
  * Before any cycle could tell, this session has shown no friend skin, so own
@@ -127,13 +137,8 @@ let lastFriendSkins: { skins: NextMatchSkins; removals: number } | null = null;
  * running loses its friend skins until the server answers again.
  */
 const knownFriendSkins = (): NextMatchSkins | null => {
-  // Friends' skins remembered while Squads was on must not outlive its switch.
-  if (
-    lastFriendSkins === null ||
-    activeSyncServerUrl(usePersistedStore.getState()) === null
-  ) {
+  if (lastFriendSkins === null || lastFriendSkins.session.aborted)
     return NO_FRIEND_SKINS;
-  }
   return lastFriendSkins.removals === removalCount()
     ? lastFriendSkins.skins
     : null;
@@ -354,6 +359,7 @@ export const removeNextMatchSkins = async (): Promise<boolean> => {
     return false;
   }
   setStatus(null);
+  friendOverlays.clear();
   useOverlayPicks.setState({ picks: {} });
   return true;
 };
@@ -475,6 +481,7 @@ const updateHideout = async (
 export const HIDEOUT_RETRY_MS = 2_000;
 
 let hideoutQueue: Promise<void> = Promise.resolve();
+let hideoutSession: AbortSignal | undefined;
 let hideoutRequest = 0;
 let hideoutRetry: ReturnType<typeof setTimeout> | undefined;
 
@@ -482,20 +489,21 @@ let hideoutRetry: ReturnType<typeof setTimeout> | undefined;
 const queueHideout = (
   skins: SquadsOverlaySkin[],
   hidden: string[],
-  nativeCards: boolean,
   heroes: readonly NextMatchHero[],
   wanted: () => boolean,
 ) => {
   const request = ++hideoutRequest;
+  hideoutSession = skinSession();
   clearTimeout(hideoutRetry);
   const attempt = () => {
     hideoutQueue = hideoutQueue
       .then(async () => {
         if (request !== hideoutRequest) return;
+        // Read at each try, so a retry follows a card setting turned off since.
         const waits = await updateHideout(
           skins,
           hidden,
-          nativeCards,
+          usePersistedStore.getState().squadsNativeCards,
           heroes,
           wanted,
         );
@@ -513,14 +521,28 @@ const queueHideout = (
 /** Settles once the hideout copies started so far are done; a cycle does not wait for them. */
 export const hideoutSettled = (): Promise<void> => hideoutQueue;
 
+/** Retire the last account's copies before any new server or profile lookup can stall. */
+export const settlePreviousSkinSession = async (): Promise<boolean> => {
+  // An old hideout write can still remove both maps as it finishes.
+  const previous = hideoutSession?.aborted === true;
+  if (previous) {
+    await hideoutSettled();
+    hideoutSession = undefined;
+  }
+  if ([...friendOverlays.values()].some((session) => session.aborted)) {
+    await removeNextMatchSkins();
+    return true;
+  }
+  return previous;
+};
+
 /**
  * Puts the friend skins this session waits for and the user's own picks into
  * the next match while the game runs, or takes them out. A file the game
  * holds is retried next cycle. `next` is null when the cycle could not tell
- * the friend skins; own picks then go with the last ones known (none before
- * the first cycle that could tell), unless the
- * cycle is `blocked` or none are known since the last removal, which would
- * drop the friend skins already shown.
+ * the friend skins. Applying or undoing an own pick can then reuse the
+ * last known friend skins unless the profile is blocked or a separate
+ * removal invalidated them.
  */
 export const updateNextMatch = async (
   gameRunning: boolean,
@@ -528,8 +550,9 @@ export const updateNextMatch = async (
   next: NextMatchSkins | null,
   blocked: boolean,
 ): Promise<void> => {
-  const rememberFriendSkins = () => {
-    if (next) lastFriendSkins = { skins: next, removals: removalCount() };
+  const session = skinSession();
+  const rememberFriendSkins = (skins = next) => {
+    if (skins) lastFriendSkins = { skins, removals: removalCount(), session };
   };
   rememberFriendSkins();
   const state = usePersistedStore.getState();
@@ -538,7 +561,14 @@ export const updateNextMatch = async (
     : state.ownSkinPicks.filter(
         (pick) => pick.profileId === state.activeProfileId,
       );
-  const friends = next ?? (picks.length > 0 ? knownFriendSkins() : null);
+  const hasOwnOverlay = Object.values(useOverlayPicks.getState().picks).some(
+    (map) => map.size > 0,
+  );
+  const friends =
+    next ??
+    (!blocked && (picks.length > 0 || hasOwnOverlay)
+      ? knownFriendSkins()
+      : null);
   const memberName = (memberId: string) =>
     friends?.memberNames.get(memberId) ?? memberId;
   const recordActivity = useSquadActivity.getState().record;
@@ -567,8 +597,8 @@ export const updateNextMatch = async (
   if (step === "remove") {
     if (enabled) await showNoSkins(friends);
     else await removeNextMatchSkins();
-    // This cycle's own removal leaves the friend skins it was told current.
-    rememberFriendSkins();
+    // A deferred Undo must be able to retry with the same cached set.
+    rememberFriendSkins(enabled ? friends : next);
     return;
   }
   if (step !== "apply" || !heroes) return;
@@ -576,6 +606,7 @@ export const updateNextMatch = async (
   // over an apply that was already under way.
   const removalsBefore = removalCount();
   const wanted = () =>
+    !session.aborted &&
     nextMatchSkinsOn(usePersistedStore.getState()) &&
     removalCount() === removalsBefore;
   const skinWaits = (skin: HotSwapSkin) =>
@@ -650,7 +681,7 @@ export const updateNextMatch = async (
     setOverlayPicks("start", outcome, shown);
     if (outcome.status !== "refused") {
       // Building the hideout's 300 MB map takes seconds; a pick shows as soon as the match's map is in.
-      queueHideout(skins(), hidden(), state.squadsNativeCards, shown, wanted);
+      queueHideout(skins(), hidden(), shown, wanted);
     }
   } catch (error) {
     setStatus({ kind: "failed" });

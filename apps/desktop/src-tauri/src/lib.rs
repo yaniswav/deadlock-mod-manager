@@ -36,6 +36,7 @@ mod match_sync;
 #[path = "match_sync/disabled.rs"]
 mod match_sync;
 mod mod_manager;
+mod panorama;
 pub mod providers;
 #[doc(hidden)]
 pub use mod_manager::vdata_history::encode_history_index;
@@ -550,6 +551,10 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       commands::ingest::get_ingest_status,
       commands::ingest::initialize_ingest_tool,
       builder_sites::list_builder_sites,
+      builder_sites::preview_builder_site,
+      builder_sites::builder_image,
+      builder_sites::add_builder_site,
+      forge_bridge::remove_builder_site,
       builder_sites::take_builder_launches,
       commands::forge::configure_forge_bridge,
       commands::forge::finish_forge_install,

@@ -4,6 +4,7 @@ import React, { type ReactNode, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import App from "./app";
+import { useWardrobeAvailable } from "./components/wardrobe/use-wardrobe-available";
 import { useExperimentalFeature } from "./hooks/use-experimental-feature";
 import { useFeatureEnabled } from "./hooks/use-feature-enabled";
 import { queryClient } from "./lib/client";
@@ -59,6 +60,9 @@ const MapsRouteGate = () => {
   }
   return <GetMaps />;
 };
+
+const HeroSkinsRouteGate = () =>
+  useWardrobeAvailable() ? <Skins /> : <Navigate replace to='/' />;
 
 const FeatureRouteGate = ({
   feature,
@@ -154,14 +158,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
                 }
                 path='/crosshairs'
               />
-              <Route
-                element={
-                  <FeatureRouteGate feature='skins'>
-                    <Skins />
-                  </FeatureRouteGate>
-                }
-                path='/skins'
-              />
+              <Route element={<HeroSkinsRouteGate />} path='/skins' />
               <Route element={<Hub />} path='/hub' />
               <Route
                 element={

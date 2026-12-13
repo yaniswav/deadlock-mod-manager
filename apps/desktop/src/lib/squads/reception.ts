@@ -1,7 +1,7 @@
 import type { LoadoutMod, ModDto } from "@deadlock-mods/shared";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
-import { activeSyncServerUrl, nextMatchSkinsOn } from "./active-sync-server";
+import { activeSyncServerUrl } from "./active-sync-server";
 import type { ExecutionResult } from "./execute-plan";
 import type { NextMatchSkins } from "./hot-swap";
 import {
@@ -19,7 +19,6 @@ export const LAUNCH_RECEPTION_TIMEOUT_MS = 4000;
 export type ReceptionTrigger =
   | "startup"
   | "poll"
-  | "signIn"
   | "gameClosed"
   | "change"
   | "accept"
@@ -53,6 +52,8 @@ export type ReceptionCycle = (
 ) => Promise<CycleOutcome>;
 
 let cycle: ReceptionCycle | null = null;
+let session = new AbortController();
+export const skinSession = () => session.signal;
 let tail: Promise<CycleOutcome | null> = Promise.resolve(null);
 let queued: Promise<CycleOutcome | null> | null = null;
 let running = false;
@@ -126,6 +127,13 @@ export const requestReception = (
   return next;
 };
 
+/** Invalidate old friend data and in-flight writes before rebuilding the active profile. */
+export const resetSkinSession = () => {
+  session.abort();
+  session = new AbortController();
+  return requestReception("change");
+};
+
 /**
  * One wait budget for the network waits squad skins add to a launch. Past it,
  * or once `cancel` aborts, no new swap starts, but the launch still waits for
@@ -148,9 +156,14 @@ export const launchReceptionBudget = (
       const syncServerUrl = activeSyncServerUrl(state);
       const mark = latestActivityId();
       let checked = false;
-      // Next-match skins without Squads still need the cycle to put on picks left from the last game.
-      const runs = syncServerUrl !== null || nextMatchSkinsOn(state);
-      if (runs && left > 0 && !cancel.aborted) {
+      if (
+        syncServerUrl === null &&
+        !cancel.aborted &&
+        (state.ownSkinPicks.length > 0 || state.friendSkinRecords.length > 0)
+      ) {
+        // Local picks and restores can still be waiting for game exit when a new launch starts.
+        await requestReception("launch", cancel);
+      } else if (syncServerUrl !== null && left > 0 && !cancel.aborted) {
         const deadline = new AbortController();
         const stop = () => deadline.abort();
         cancel.addEventListener("abort", stop);

@@ -5,6 +5,7 @@ import { placeholderModFromManifest } from "@/lib/store/utils/manifest-install-s
 import { type LocalMod, type ModDownloadItem, ModStatus } from "@/types/mods";
 import type { VpkManifestEntry } from "@/types/profiles";
 
+mock.module("@tauri-apps/plugin-os", () => ({ platform: () => "windows" }));
 mock.module("@/lib/plugins", () => ({ getPlugins: () => [] }));
 mock.module("@/hooks/use-install-with-collection", () => ({
   default: () => undefined,
@@ -134,6 +135,12 @@ describe("syncLoadout", () => {
   it("publishes nothing while the Squads switch is off", async () => {
     expect(await publishedMods(jiraiKei([]), false)).toEqual([]);
   });
+
+  it("rechecks consent if sharing stops while login is being checked", async () => {
+    const pending = publishedMods(jiraiKei([]));
+    usePersistedStore.setState({ shareSkins: false });
+    expect(await pending).toEqual([]);
+  });
 });
 
 describe("loadoutInput with a skin picked in game", () => {
@@ -150,8 +157,9 @@ describe("loadoutInput with a skin picked in game", () => {
       (hero) => `${hero.heroKey}=${hero.mods.map((mod) => mod.remoteId)}`,
     );
 
-  const setUp = (hotSwapEnabled: boolean) => {
-    const { activeProfileId, profiles } = usePersistedStore.getState();
+  const setUp = (hotSwapEnabled: boolean, squadsOn = true) => {
+    const { activeProfileId, profiles, experimentalFeatures } =
+      usePersistedStore.getState();
     const profile = profiles[activeProfileId];
     if (!profile) throw new Error("No active profile");
     const mods = [
@@ -160,6 +168,7 @@ describe("loadoutInput with a skin picked in game", () => {
     ];
     useHotSwapStatus.setState({ status: null });
     usePersistedStore.setState({
+      experimentalFeatures: { ...experimentalFeatures, squads: squadsOn },
       localMods: mods,
       profiles: { ...profiles, [activeProfileId]: { ...profile, mods } },
       friendSkinRecords: [],
@@ -174,6 +183,9 @@ describe("loadoutInput with a skin picked in game", () => {
 
   it("publishes the pick right away only with the next-match option on", () => {
     setUp(false);
+    expect(publishedSkins()).toEqual(["Mina=42"]);
+
+    setUp(true, false);
     expect(publishedSkins()).toEqual(["Mina=42"]);
 
     setUp(true);

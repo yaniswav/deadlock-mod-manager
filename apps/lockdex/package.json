@@ -1,6 +1,6 @@
 {
   "name": "@deadlock-mods/lockdex",
-  "version": "0.4.5",
+  "version": "0.5.0",
   "scripts": {
     "test": "bun test",
     "check-types": "tsc --noEmit --skipLibCheck && tsc --noEmit --skipLibCheck -p tsconfig.tests.json",
@@ -19,7 +19,7 @@
     "@deadlock-mods/queue": "workspace:*",
     "@deadlock-mods/shared": "workspace:*",
     "@deadlock-mods/vpk-parser": "workspace:*",
-    "@sentry/node": "catalog:",
+    "@sentry/bun": "catalog:",
     "bullmq": "^5.71.1",
     "dotenv-cli": "^7.4.4",
     "ioredis": "^5.10.1",

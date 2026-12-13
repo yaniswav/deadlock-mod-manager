@@ -55,6 +55,10 @@ import {
   type NetworkState,
 } from "./slices/network";
 import {
+  createNextMatchSkinsSlice,
+  type NextMatchSkinsState,
+} from "./slices/next-match-skins";
+import {
   createPerformanceSlice,
   performanceDeepMergeKeys,
   type PerformanceState,
@@ -115,6 +119,7 @@ export type State = ModsState &
   LaunchHealthState &
   BisectState &
   CloudBackupsState &
+  NextMatchSkinsState &
   SquadsState &
   CompanionState;
 
@@ -163,6 +168,7 @@ const createPersistedStore = (storage: StateStorage) => {
         ...createLaunchHealthSlice(...a),
         ...createBisectSlice(...a),
         ...createCloudBackupsSlice(...a),
+        ...createNextMatchSkinsSlice(...a),
         ...createSquadsSlice(...a),
         ...createCompanionSlice(...a),
       }),

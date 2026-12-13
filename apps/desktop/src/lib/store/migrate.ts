@@ -829,19 +829,6 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
   },
   {
     to: 51,
-    label: "next-match-skins-without-squads",
-    apply: (state) => {
-      // The Squads switch used to turn next-match skins off too; now that it
-      // no longer does, they wait for a new risk confirmation instead.
-      const features = state.experimentalFeatures;
-      const squadsOn = isPlainObject(features) && features.squads === true;
-      if (state.hotSwapEnabled === true && !squadsOn) {
-        state.hotSwapEnabled = false;
-      }
-    },
-  },
-  {
-    to: 52,
     label: "scope-forge-permission-to-legacy-origins",
     apply: (state) => {
       if (!("forgeInstallEnabled" in state)) return;
@@ -858,6 +845,32 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
             ]
           : [];
       delete state.forgeInstallEnabled;
+    },
+  },
+  {
+    to: 52,
+    label: "standalone-next-match-skins",
+    apply: (state) => {
+      // Disabling Squads used to suspend the experiment without clearing its switch.
+      if ("hotSwapEnabled" in state) {
+        state.hotSwapEnabled =
+          state.hotSwapEnabled === true &&
+          isPlainObject(state.experimentalFeatures) &&
+          state.experimentalFeatures.squads === true;
+      }
+      // The old default was saved as true even for players who never used Squads.
+      if ("squadsIconHud" in state) {
+        state.squadsIconHud =
+          state.hotSwapEnabled === true && state.squadsIconHud === true;
+      }
+      if (Array.isArray(state.ownSkinPicks)) {
+        state.ownSkinPicks = state.hotSwapEnabled
+          ? state.ownSkinPicks.filter(
+              (pick) =>
+                isPlainObject(pick) && pick.profileId === state.activeProfileId,
+            )
+          : [];
+      }
     },
   },
 ];
