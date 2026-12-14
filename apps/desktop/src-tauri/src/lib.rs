@@ -82,11 +82,6 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
   let mut builder =
     tauri::Builder::<app_runtime::AppRuntime>::new().plugin(tauri_plugin_dialog::init());
 
-  #[cfg(feature = "cef")]
-  {
-    builder = builder.runtime(app_runtime::cef_runtime());
-  }
-
   #[cfg(all(debug_assertions, desktop, feature = "tauri-wry"))]
   {
     if runtime_environment::current().e2e().is_none() {
@@ -108,6 +103,11 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
   }
   runtime_environment::apply_to_context(&mut context);
   updater_channel::apply_to_context(&mut context);
+
+  #[cfg(feature = "cef")]
+  {
+    builder = builder.runtime(app_runtime::cef_runtime(&context.config().identifier));
+  }
 
   let log_file_target = runtime_environment::current()
     .e2e()
@@ -475,6 +475,9 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       commands::squads_overlay::get_squads_overlay_status,
       commands::squads_overlay::get_squads_swappable_skins,
       commands::squads_overlay::get_squads_launch_only,
+      commands::skin_bench::start_skin_bench,
+      commands::skin_bench::stop_skin_bench,
+      commands::skin_bench::get_skin_bench,
       commands::foundry::foundry_analyze_vpk,
       commands::foundry::foundry_analyze_default_hero,
       commands::foundry::foundry_resolve_mod_vpk,

@@ -157,7 +157,7 @@ enum LogEvent<'a> {
   QueueStarted(i64),
   /// The player cancelled matchmaking, or the GC ended it.
   QueueStopped,
-  /// A GC message about parties or lobby invites, sent by the client or not.
+  /// A GC message about parties, sent by the client or not.
   PartyMessage {
     sent: bool,
     name: &'a str,
@@ -187,8 +187,7 @@ fn classify(line: &str) -> Option<LogEvent<'_>> {
     .expect("invalid regex")
   });
   static PARTY: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\[GCClient\] (Send|Recv) msg \d+ \(k_EMsg(\w*(?:Party|LobbyInvite)\w*)\)")
-      .expect("invalid regex")
+    Regex::new(r"\[GCClient\] (Send|Recv) msg \d+ \(k_EMsg(\w*Party\w*)\)").expect("invalid regex")
   });
 
   // Checked first: a bridge line carries player names, which must never read
@@ -210,7 +209,7 @@ fn classify(line: &str) -> Option<LogEvent<'_>> {
     let (name, _) = rest.split_once('"')?;
     return Some(LogEvent::Map(name));
   }
-  if line.contains("[GCClient]") && (line.contains("Party") || line.contains("LobbyInvite")) {
+  if line.contains("[GCClient]") && line.contains("Party") {
     let capture = PARTY.captures(line)?;
     return Some(LogEvent::PartyMessage {
       sent: &capture[1] == "Send",
@@ -395,8 +394,7 @@ pub fn status(game_path: &Path) -> LiveMatchStatus {
 
   let since = crate::game_session::running_since();
   let written = crate::game_session::current_run_log(&path);
-  let now_ms = Local::now().timestamp_millis();
-  let Some(phase) = phase(&path, since, written, now_ms) else {
+  let Some((phase, now_ms)) = phase(&path, since, written) else {
     return LiveMatchStatus {
       console_log_available: true,
       ..LiveMatchStatus::default()
@@ -418,12 +416,8 @@ pub fn status(game_path: &Path) -> LiveMatchStatus {
   }
 }
 
-fn phase(
-  path: &Path,
-  game_since: Option<SystemTime>,
-  written: bool,
-  now_ms: i64,
-) -> Option<LivePhase> {
+/// The phase, latched at the returned clock sample, which its state must use.
+fn phase(path: &Path, game_since: Option<SystemTime>, written: bool) -> Option<(LivePhase, i64)> {
   use std::io::{Read, Seek, SeekFrom};
 
   let mut state = STATE.lock().ok()?;
@@ -443,9 +437,10 @@ fn phase(
     };
   }
   state.written = written;
-  state.phase.matchmaking.hold_if_ahead(now_ms);
+  let now_ms = Local::now().timestamp_millis();
+  state.phase.matchmaking.latch_ready(now_ms);
   if len == state.offset {
-    return Some(state.phase.clone());
+    return Some((state.phase.clone(), now_ms));
   }
 
   let mut file = std::fs::File::open(path).ok()?;
@@ -455,7 +450,7 @@ fn phase(
 
   // Stop at the last complete line so a half-written one is re-read next time.
   let Some(end) = buf.iter().rposition(|byte| *byte == b'\n') else {
-    return Some(state.phase.clone());
+    return Some((state.phase.clone(), now_ms));
   };
   let chunk = String::from_utf8_lossy(&buf[..=end]).into_owned();
 
@@ -479,8 +474,9 @@ fn phase(
   {
     state.phase = fold_phase(&chunk, previous);
   }
-  state.phase.matchmaking.hold_if_ahead(now_ms);
-  Some(state.phase.clone())
+  let now_ms = Local::now().timestamp_millis();
+  state.phase.matchmaking.latch_ready(now_ms);
+  Some((state.phase.clone(), now_ms))
 }
 
 #[cfg(test)]

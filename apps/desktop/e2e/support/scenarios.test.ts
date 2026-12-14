@@ -66,7 +66,9 @@ describe("scenario selection", () => {
     const gate = jobs["check-types"];
     expect(gate.name).toBe("Type Check");
     expect(gate.needs).toEqual(["static-checks", "desktop-critical"]);
-    expect(gate.if).toBe("always()");
+    expect(gate.if).toBe(
+      "always() && (github.event_name != 'push' || !cancelled())",
+    );
     expect(jobs["desktop-critical"].needs).toBe("static-checks");
     expect(jobs["desktop-critical"].if).toBe(
       "needs.static-checks.outputs.desktop == 'true'",
@@ -115,7 +117,7 @@ describe("scenario selection", () => {
 
   it("registers every case with explicit phases and capability requirements", () => {
     const ids = selectScenarios("all");
-    expect(ids).toHaveLength(windows ? 196 : 186);
+    expect(ids).toHaveLength(windows ? 197 : 187);
     expect(ids).toContain("downloads-segmented-range-error");
     // Some of these specs don't dispatch on their case ID, so a rename
     // wouldn't fail them.
@@ -181,6 +183,7 @@ describe("scenario selection", () => {
       "perf-import-paste",
     ]);
     expect(selectScenarios("diagnostics")).toEqual([
+      "api-status-degraded",
       "network-diagnostics",
       "network-diagnostics-internet-down",
     ]);

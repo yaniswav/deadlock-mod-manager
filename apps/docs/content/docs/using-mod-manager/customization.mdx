@@ -42,7 +42,7 @@ You can also change skins from **Stats → Live** or [your main heroes in Squads
 
 The manager adds the selected skins to copies of the starting map and the hideout map in your addons folder. It leaves the original maps alone and waits for Deadlock to release any file it has open. The hideout may update after your next match.
 
-**Pause while matchmaking** is on by default. It removes the temporary copies from the start of matchmaking until you return to the hideout. It also pauses while someone else leads your party or the manager can't read the console log. If the log is off, enable **Automatically add -condebug when needed** under **Settings → Launch Options**, or add `-condebug` in Steam, then restart Deadlock.
+**Pause while matchmaking** is on by default. It removes the temporary copies from the start of matchmaking, or a few seconds after you click **Ready** in a party, until you return to the hideout. Custom games you start yourself keep them. It also pauses while the manager can't read the console log. If the log is off, enable **Automatically add -condebug when needed** under **Settings → Launch Options**, or add `-condebug` in Steam, then restart Deadlock.
 
 When Deadlock closes, the manager removes the temporary copies and installs your picks in the active profile. Switching profiles or turning off **Change skins between matches** discards pending picks. If a file is still in use when the manager closes, reopen the manager after closing Deadlock so it can finish cleanup before your next launch.
 
@@ -56,11 +56,19 @@ With next-match skins enabled, turn on **Update in-game portraits** under **Sett
 
 The matchmaking pause doesn't unload a HUD mod. Before ranked, turn off **Change skins between matches** and restart Deadlock to play without these changes.
 
+## Modding
+
+On Windows, open **Modding → Live test** and choose the hero skin VPK your tools rebuild. Testing uses [next-match skins](#next-match-skins). Read the warning before enabling it.
+
+Use **Launch modded**, select **Start live test**, then pick your hero in a custom match. Export your edits to the same VPK during the match. Wait for **Last updated** to change, then return to the hideout to see your edits. **Stop live test** stops watching the file.
+
+To permanently replace files, open **Modding → Swap a mod file**. Select a mod enabled in the active profile and choose one replacement VPK for each installed file. Close Deadlock, select **Review changes**, then check both lists before choosing **Replace files**.
+
 ## Mod Foundry
 
 ![Foundry editor with stock Abrams loaded, asset list, and Paint, Cards, and Sounds tabs](/assets/v2-foundry-editor.webp)
 
-Foundry edits hero skins and exports the result as a VPK. Enable **Mod Foundry** under **Settings → Experimental** if its navigation entry is hidden.
+Open **Modding → Mod Foundry** to edit hero skins and export a VPK. If the tab is hidden, enable **Mod Foundry** under **Settings → Experimental**.
 
 ![Foundry import dialog with Default, My Mods, and Local file tabs](/assets/v2-foundry-import.webp)
 

@@ -45,7 +45,7 @@
     "presetName": "Preset name",
     "savePreset": "Save",
     "deletePreset": "Delete preset {{name}}",
-    "presetHint": "Keep your usual locations one click away.",
+    "presetHint": "Save your current selection as a preset.",
     "playedPreset": "Where I play",
     "playedPresetHint": "Block every location you had no matches on in the last {{months}} months",
     "recentMatches_one": "{{count}} match",
@@ -102,10 +102,10 @@
     "description": "Browse mods from GameBanana and sources you add yourself.",
     "add": "Add source",
     "addTitle": "Add a mod source",
-    "addDescription": "Paste a source descriptor URL. Review its name and network origins before adding it.",
+    "addDescription": "Paste the mod source link. Check its name and the websites it can contact before adding it.",
     "descriptorUrl": "Descriptor URL",
     "preview": "Preview source",
-    "acceptOrigins": "This source can contact these origins for catalog data, downloads, and images:",
+    "acceptOrigins": "This source can use the following websites for mod listings, downloads and images:",
     "builtIn": "Built-in",
     "synced": "Synced",
     "disabled": "Disabled",
@@ -117,7 +117,7 @@
     "more": "More options for {{name}}",
     "remove": "Remove source",
     "removeTitle": "Remove {{name}}?",
-    "removeDescription": "Installed and downloaded mods stay in your library with their source details. This source will stop browsing and checking for updates. You can add it again later.",
+    "removeDescription": "Your installed and downloaded mods stay in your library with their source details. DMM stops showing this catalog and checking it for updates. You can add the source again later.",
     "authorExample": "Publish your own source",
     "selectSource": "Mod source",
     "switcherLabel": "Source",
@@ -262,7 +262,6 @@
     "addMods": "Add local mod",
     "downloads": "Downloads",
     "settings": "Settings",
-    "developer": "Developer",
     "whatsNew": "What's New",
     "needHelp": "Need Help ?",
     "collapseMenu": "Collapse menu",
@@ -278,8 +277,8 @@
     "new": "New",
     "maps": "Maps",
     "servers": "Server Browser",
-    "multiplayer": "Custom Servers",
-    "general": "General",
+    "play": "Play",
+    "gameSetup": "Game Setup",
     "mods": "Mods",
     "modSources": "Mod Sources",
     "companion": "Companion"
@@ -322,7 +321,7 @@
         },
         "turnOff": {
           "title": "Undo anytime",
-          "body": "Turn off puts back every value it replaced. Your configs stay saved."
+          "body": "Turning off the config restores your previous settings and keeps any video changes you made in game. Your config stays saved."
         },
         "updates": {
           "title": "Survives game updates",
@@ -888,7 +887,7 @@
       "turnOff": "Turn off",
       "turnOffConfirm": {
         "title": "Turn off {{name}}?",
-        "body": "The mod manager removes the lines it added to gameinfo.gi and puts back the values they replaced, in video.txt too. Your configs and tweaks stay saved."
+        "body": "DMM removes the config from gameinfo.gi and restores previous video settings except those you changed in game. Your configs and tweaks stay saved."
       }
     },
     "activeStatus": {
@@ -1259,7 +1258,7 @@
       "editPool": "Edit pool",
       "poolTitle": "Shuffle pool",
       "poolCount": "{{count}} of {{total}}",
-      "poolHint": "Each launch wears one of these at random. You find out which in game.",
+      "poolHint": "Each time you launch Deadlock, your hero wears a random skin from this pool.",
       "poolNeedsMore": "Pick at least 2 to shuffle {{hero}}.",
       "poolOff": "Turn on the skin randomizer at the top to use this pool.",
       "selectAll": "Select all",
@@ -1291,7 +1290,7 @@
       "allTime": "All time",
       "about": "About stats filters",
       "reset": "Reset",
-      "hint": "Standard ranked and unranked matches only. History widgets, hero and item performance, and their global comparisons use these filters. With an end date but no start, item stats and global comparisons cover the 30 days before the end. Squad and widgets with their own API queries keep their own scope.",
+      "hint": "These filters apply to standard ranked and unranked matches in History, hero stats, item stats and global comparisons. If you select only an end date, item stats and global comparisons use the preceding 30 days. Squad and some charts use separate filters.",
       "squad": "Squad uses its own available match history. Match mode and date filters do not apply here."
     },
     "tabs": {
@@ -3093,7 +3092,7 @@
     },
     "primary": "Primary",
     "picker": {
-      "subtitle": "Pick a skin to recolor, re-card and re-sound, then export it as a new VPK.",
+      "subtitle": "Edit a hero skin’s colors, card art, or sounds.",
       "sourceLabel": "Skin source",
       "sources": {
         "installed": "Installed skins",
@@ -3187,6 +3186,85 @@
       },
       "openMyMods": "Open in My Mods",
       "keepEditing": "Keep editing"
+    }
+  },
+  "modding": {
+    "title": "Modding",
+    "watching": "Live test running",
+    "open": "Open in Modding",
+    "export": "Open export in Live test",
+    "manage": "Manage live test",
+    "start": "Start live test",
+    "failed": "Couldn’t copy this build. The previous copy is still in use. Save the VPK again to retry.",
+    "details": "Technical details",
+    "install": "Enable this mod in the current profile before replacing its files.",
+    "scope_one": "Replace the VPK for {{name}} in {{profile}}.",
+    "scope_other": "Replace all {{count}} VPK files for {{name}} in {{profile}}.",
+    "chooseNew": "Choose new files",
+    "current": "Installed files",
+    "incoming": "Replacement files",
+    "permanent": "This permanently replaces the installed files in this profile.",
+    "close": "Close Deadlock to replace files.",
+    "review": "Review changes",
+    "replace": "Replace files",
+    "invalid": "Choose .vpk files with different names.",
+    "pickFailed": "Couldn't open the file picker. Try again.",
+    "build": "Selected skin",
+    "drop": "Drop your exported skin here",
+    "hint": "Test skin edits without restarting Deadlock.",
+    "follow": "Watching for changes",
+    "folder": "Open folder",
+    "modFolder": "Open mod folder",
+    "folderFailed": "Couldn't open the folder. Check the file path.",
+    "change": "Change files",
+    "clearFiles": "Clear file selection",
+    "choose": "Choose replacement files",
+    "original": "Choose the original VPK with the file picker. A dropped copy won’t receive your edits.",
+    "single": "Choose one hero skin VPK for Live test.",
+    "history": "Recent builds",
+    "rejected": "Rebuild skipped",
+    "copied": "Build {{revision}} copied",
+    "target": "Selected mod",
+    "library": "Choose a mod",
+    "vpkCount_one": "{{count}} VPK",
+    "vpkCount_other": "{{count}} VPKs",
+    "inactive": "No active files",
+    "map": "Map",
+    "audio": "Audio",
+    "clear": "Clear search",
+    "emptyLibrary": "Your library is empty.",
+    "search": "Search mods or heroes",
+    "changeMod": "Change mod",
+    "empty": "No mods match your search.",
+    "updateHint": "Replace a mod’s VPK files in the active profile.",
+    "test": "Live test",
+    "updateTab": "Swap a mod file",
+    "sourceHint": "Choose the .vpk file your editor creates, such as mcginnis.vpk. Live test watches that file and uses a copy, leaving your installed mods unchanged.",
+    "preview": "How to test your skin",
+    "launch": "Launch modded",
+    "launchHint": "Once the hideout loads, click Start live test here.",
+    "customMatch": "Enter a custom match",
+    "matchHint": "Pick your hero to see the skin. Export edits to the same VPK during the match.",
+    "hideout": "Return to the hideout",
+    "hideoutHint": "Wait for “Last updated” to change, then head back to see your edits.",
+    "firstLoad": "If Deadlock is closed, click Launch modded.",
+    "changeSkin": "Change VPK",
+    "revision": "Build {{revision}}",
+    "updated": "Last updated {{time}}"
+  },
+  "skinBench": {
+    "needsNextMatch": "Turn on “Change skins between matches” to start a live test.",
+    "turnOnNextMatch": "Turn it on",
+    "choose": "Choose a VPK",
+    "replaces": "Starting this live test stops the one for {{file}}.",
+    "noHero": "This VPK has no recognizable hero model. Choose a hero skin VPK.",
+    "stop": "Stop live test",
+    "startFailed": "Couldn’t start the live test",
+    "stopFailed": "Couldn’t stop the live test",
+    "sandbox": {
+      "ready": "Pick your hero in a custom match to preview the skin.",
+      "waiting": "Leave the sandbox, then enter it again to see this build.",
+      "failed": "Couldn’t update the sandbox. Save the VPK again to retry."
     }
   },
   "servers": {
@@ -4426,7 +4504,7 @@
         "gameNotRunning": "New skins wait until the game is running",
         "tooLarge": "New skins wait until the game closes: together they're over 512 MB",
         "lowDiskSpace": "New skins wait for free disk space. Free some space on the drive the game or this app is on",
-        "matchmaking": "New skins wait until you're back in the hideout: the matchmaking pause holds them"
+        "matchmaking": "New skins wait until you're back in the hideout: Pause while matchmaking is holding them"
       },
       "skipped": {
         "not-in-catalog": "Left {{name}}'s {{hero}} skin off: not in the catalog",
@@ -4724,7 +4802,7 @@
         "title": "Update in-game portraits",
         "description": "The app builds Hero Skin Portraits from the game's current HUD at launch. Disabling or deleting the mod turns this option off.",
         "modDescription": "Updates hero portraits in the top bar and kill feed when skins change between matches. The app removes this mod after the game closes.",
-        "outdated": "Hero Skin Portraits is off for this launch because the game's HUD layout is incompatible. You can still change skins between matches.",
+        "outdated": "Hero Skin Portraits is off for this launch because it doesn't support this version of Deadlock yet. You can still change skins between matches.",
         "unchecked": "The app couldn't check the game's HUD, so Hero Skin Portraits is off for this launch. You can still change skins between matches.",
         "overridden": "Hero Skin Portraits is inactive because {{mods}} changes the HUD."
       },
@@ -4779,13 +4857,13 @@
         },
         "steps": {
           "eyebrow": "HOW IT WORKS",
-          "title": "Three things happen. You only choose what you share and what you accept.",
+          "title": "Choose which skins to share and whose skins to use.",
           "mainsTitle": "You pick your main heroes",
-          "mainsBody": "Friends get the skin you wear on each one. Every other hero stays private.",
+          "mainsBody": "Pick main heroes to share only their skins. With sharing on and no heroes selected, you share all eligible active skins.",
           "shared": "Shared",
           "private": "Private",
           "downloadTitle": "Your squad gets them",
-          "downloadBody": "Each friend's app downloads your skins from GameBanana. Skins travel as mod names, never files.",
+          "downloadBody": "Friends download your skins directly from GameBanana. DMM shares the mod IDs and your file selections.",
           "downloadInitial": "M",
           "downloadWhere": "On Mina's PC",
           "downloadWhat": "Getting your Monochrome Haze",
@@ -4804,7 +4882,7 @@
         }
       },
       "setup": {
-        "subtitle": "Signed in as {{name}}. One last thing before your squad gets going.",
+        "subtitle": "Signed in as {{name}}. Choose your sharing settings.",
         "title": "How should your squad handle skins?",
         "share": {
           "title": "Share my skins with my squad",
@@ -4980,7 +5058,7 @@
       "exceptions": {
         "title": "Exceptions",
         "manage": "Manage",
-        "dialogDescription": "Lasting choices about friends' skins, each with the way back.",
+        "dialogDescription": "Review or undo your choices for friends' skins.",
         "none": "None yet. Heroes that keep your skin, skins you never wear and friends set to Off show up here.",
         "kept_one": "{{count}} hero keeps your skin",
         "kept_other": "{{count}} heroes keep your skin",
@@ -5023,7 +5101,11 @@
         "sharedTiming": "Hero Skins settings control when your picks and the skins you accept from friends take effect.",
         "guard": {
           "title": "Pause while matchmaking (recommended)",
-          "description": "Pause from queueing until you return to the hideout, while someone else leads your party, or when the console log is unavailable. You can still swap in private games you host."
+          "description": "Pause from queueing, or from clicking Ready in a party, until you return to the hideout, and while the console log is unavailable. You can still swap in custom games you start."
+        },
+        "nativeCards": {
+          "title": "Update Select Hero and loading screen art (can crash)",
+          "description": "Skin changes also show on Select Hero and the loading screen. This art changes at most matches, and each change can crash Deadlock. The risk lasts until you restart the game, even after you turn this off."
         },
         "nativeCards": {
           "title": "Hero cards in menus (risky)",
@@ -5032,15 +5114,14 @@
         "iconHud": {
           "title": "Update in-game portraits",
           "description": "Update the top bar and kill feed when skins change. The app builds Hero Skin Portraits from the game's current HUD at your next modded launch. Disabling or deleting the mod turns this off.",
-          "ranked": "The portrait HUD stays loaded until you restart Deadlock, even while swaps are paused. Before ranked, turn it off and restart the game."
+          "ranked": "Hero Skin Portraits stays active even when skin changes are paused. Turn it off and restart Deadlock before playing ranked."
         },
         "status": {
           "gameClosed": "Starts working when you launch the game.",
           "waiting": "Choose a skin on the Hero Skins page for your next match.",
           "applied": "{{heroes}}: ready from your next match",
           "appliedHideoutLater": "{{heroes}}: ready from your next match, and in the hideout after it.",
-          "paused": "Paused while you're ready or in matchmaking.",
-          "pausedMember": "Works when you host the lobby. As a party member, it waits until you leave the party.",
+          "paused": "Paused while you're ready in a party or in matchmaking.",
           "pausedNoLog": "Swaps paused. Enable -condebug in Launch Options and restart Deadlock.",
           "turnOn": "Open Launch Options",
           "failed": "Couldn't get your next match ready. Try again in a moment.",
@@ -5167,7 +5248,7 @@
         },
         "incompatible": {
           "title": "{{host}} runs a different version",
-          "body": "This app and the server don't speak the same version. Update the app, or ask whoever runs the server to update it."
+          "body": "The app and server use different versions. Update DMM or ask the server owner to update the server."
         },
         "waiting": {
           "body": "Finish in your browser, then come back here.",
@@ -5231,7 +5312,7 @@
         },
         "failed": {
           "title": "Couldn't load your squad yet",
-          "builtIn": "Nothing is saved from before, so there's nothing to show. Try again in a moment.",
+          "builtIn": "No saved squad data is available. Try again in a moment.",
           "own": "Nothing is saved from before, so there's nothing to show. Try again in a moment, and check that {{host}} is the right address."
         },
         "notFound": {
@@ -5383,7 +5464,7 @@
         },
         "risk": {
           "title": "Changing skins between matches is experimental",
-          "description": "Valve can check game files, so your account could be penalized. Swaps have only been tested in private matches. By default they pause during matchmaking.",
+          "description": "Valve can check game files, so your account could be penalized. Swaps have only been tested in private matches. By default they pause during matchmaking and custom games someone else in your party starts.",
           "notNow": "Not now",
           "turnOn": "Turn on anyway"
         },
@@ -5428,6 +5509,12 @@
     "inHideout": "In the hideout",
     "nextLater": "Saved",
     "installed": "Installed",
+    "bench": {
+      "build": "Test build {{file}}",
+      "stopped": "Test build",
+      "holds": "Your live test overrides {{hero}}’s skin until you stop it in Modding.",
+      "problem": "This build didn't go into the next map."
+    },
     "unavailable": {
       "chooseVersion_one": "This skin needs a version picked before you can wear it.",
       "chooseVersion_other": "This skin comes in {{count}} versions. Choose one to wear it.",
@@ -5446,16 +5533,17 @@
       "ready": "Ready: shows from your next match.",
       "readyHideoutLater": "Ready: shows from your next match, and back in the hideout after your next match.",
       "inMatch": "Waiting: you're in a match. It applies once you're back in the hideout.",
-      "paused": "Paused while you are ready or in matchmaking. It applies once you're back in the hideout.",
+      "paused": "Paused while you're ready in a party or in matchmaking. It applies once you're back in the hideout.",
       "pausedNoLog": "Paused: the game's console log is off, so the app can't tell when a match is starting. Turn on -condebug in Settings, then restart the game.",
       "waitsForClose": "This one can't change between matches. It goes on when you close the game.",
       "failed": "Couldn't get your next match ready. Try again in a moment.",
       "live": "Showing in game now.",
       "keeps": "Kept after you close the game.",
       "iconsNextLaunch": "Most hero portraits update after a match. Some icons, like the in-match top bar, update the next time you start the game.",
-      "whenShown": "Model and voice: from your next match · Some icons: next time you start the game",
+      "whenShown": "Your model and voice change next match. Some icons update when you restart Deadlock.",
       "withIconHud": "Model, voice and most portraits (including the top bar and kill feed) update from your next match. The loading screen and Select Hero art keep your launch skin.",
-      "withIconHudAndCards": "Model, voice and most portraits (including the top bar, kill feed, loading screen and Select Hero art) switch to your pick."
+      "withIconHudAndCards": "Model, voice, most portraits, the loading screen and Select Hero art update from your next match.",
+      "withCards": "Model, voice, the loading screen and Select Hero art update from your next match. Some icons update the next time you start the game."
     },
     "launchOnly": {
       "kept": "Until you restart the game, your launch skin keeps its {{families}}.",
@@ -5546,7 +5634,7 @@
     "remoteInstall": "Remote Install",
     "remoteInstallDescription": "Queue mods on GameBanana from any device, like your phone, and they download and install here automatically.",
     "skinSync": "Squads",
-    "skinSyncDescription": "Share skins with your friends in squads. Everything about squads is on the Squads page.",
+    "skinSyncDescription": "Manage skin sharing and invitations on the Squads page.",
     "skinSyncOpenSquads": "Open Squads",
     "showWhenInGame": "Show friends when I'm playing",
     "showWhenInGameDescription": "Your squads see a controller badge while your game is running. Off: you only appear as online.",
@@ -5772,8 +5860,6 @@
     "placeholderCommand": "+r_aspectratio 2.7",
     "formatCommandHint": "Format: +cvar value (leading + is optional)",
     "information": "Information",
-    "developerMode": "Developer Mode",
-    "developerModeDescription": "Enable developer mode to access advanced tools and debugging features",
     "experimental": "Experimental",
     "features": "Features",
     "ingestTool": {
@@ -6167,7 +6253,7 @@
       },
       "squads": {
         "title": "Squads",
-        "description": "Sign in to a sync server you or a friend runs, to share skins with friends later. Only sign-in works for now."
+        "description": "Share skins and recommend mods to friends using your DMM account or a private Squads server."
       }
     }
   },
@@ -6462,6 +6548,23 @@
       "reddit": "Join r/DeadlockModManager",
       "github": "View the source on GitHub"
     }
+  },
+  "nightlyAdvisory": {
+    "title": "This nightly is unstable",
+    "description": "We're reworking core parts of the app. Until the next release, nightly builds may crash or break mod installs.",
+    "installed": "Installed",
+    "recommended": "Recommended",
+    "installedNightly": "{{version}} nightly, built {{date}}",
+    "recommendedStable": "{{version}} stable",
+    "switchNote": "Switching downloads stable {{version}} and restarts the app. Your settings, profiles, and downloaded mods are kept.",
+    "acknowledge": "I understand and want to stay on nightly.",
+    "keepNightly": "Keep using nightly",
+    "switchToStable": "Switch to stable {{version}}",
+    "checking": "Checking for stable {{version}}...",
+    "downloading": "Downloading {{progress}}%",
+    "noStableRelease": "No stable release is available for this installation yet. Your update channel is now Stable.",
+    "badge": "Unstable",
+    "badgeLabel": "This nightly is unstable. Show details."
   },
   "branding": {
     "nightlyBuild": "Nightly",
@@ -7214,6 +7317,10 @@
             "caption": "Changing skins between matches in Hero Skins"
           },
           {
+            "image": "/whats-new/2.4.0-modding.webp",
+            "caption": "Live test on the Modding page"
+          },
+          {
             "image": "/whats-new/2.4.0-1-party-tab.webp",
             "caption": "Party tab in Stats"
           },
@@ -7231,8 +7338,11 @@
           }
         ],
         "features": [
-          "✨ Swap hero skins between matches in Hero Skins without restarting Deadlock. This is experimental, so read the warning before turning it on",
+          "✨ Swap hero skins between matches in Hero Skins without restarting Deadlock, and in a party until you click Ready. This is experimental, so read the warning before turning it on",
           "✨ Try experimental Squads: share skins and main heroes with friends, see their skins in matches you play together, and recommend mods to each other",
+          "✨ The new Modding page has Live test, which shows your skin edits in game without restarting Deadlock. It can also replace an installed mod's VPK files with your new build",
+          "✨ Optionally show your next-match skin on Select Hero and the loading screen. Changing this art can crash Deadlock, so it stays off unless you turn it on",
+          "✨ When a nightly build is flagged as unstable, nightly users get a warning and can switch back to stable, keeping their settings, profiles and downloaded mods",
           "✨ macOS support on Apple Silicon through CrossOver, Highball or Whisky",
           "✨ Pick a browser builder by URL or from the community directory, with separate 1-click permissions for each site",
           "✨ Add several VPKs as one custom mod and toggle its parts in Manage files. The Add mod dialog detects category, cover and map name",
@@ -7245,7 +7355,7 @@
           "✨ The Party tab in Stats rates every lineup your party can get in queue",
           "✨ Filter Mods, Sounds, Maps and WiPs by category and subcategory alongside the hero filter",
           "✨ Watch YouTube and Vimeo videos from GameBanana on mod pages. Videos on NSFW mods follow your blur setting",
-          "✨ Block Deadlock matchmaking servers in the server picker, with recent match counts and a Where I play preset",
+          "✨ Block relay locations in Server Picker to influence matchmaking. See where you've played recently or use the Where I play preset",
           "✨ Library groups can turn on one random mod each time you launch",
           "✨ Remove hero parts like hats or capes in the Mod Foundry",
           "✨ 3D previews handle animated materials, particle effects and cloth-heavy skins better. Switch to the original model to compare",
@@ -7272,9 +7382,9 @@
           "📦 Load-order changes skip redrawing unchanged mods. Queued changes skip redundant saves",
           "📦 Startup loads only your current language. Smaller theme images reduce installer and update downloads",
           "📦 GameBanana catalog and mod data use less bandwidth, and conflict icons load smaller covers",
-          "📦 Match sync makes fewer requests to deadlock-api, returns to untried matches sooner and skips your matches that already have salts, saving daily quota for missing ones",
+          "📦 Match sync skips matches that already have the data it needs, leaving more of the daily request limit for missing matches",
           "📦 The Foundry frees old texture previews after each edit",
-          "📦 Full compatibility rechecks check two mods at once",
+          "📦 Full compatibility checks now process two mods at a time",
           "🔧 Fixed freezes and runaway memory on Linux, and running out of memory when the skin randomizer runs at launch",
           "🔧 Compatibility fixes stay working after game or app updates, mod changes and closing the game. Fixes prepared while a mod is disabled load when you enable it",
           "🔧 Mods enabled during a compatibility check no longer get stuck at Needs an update",
@@ -7311,7 +7421,9 @@
           "🔧 The Foundry keeps your edits when reverting a file fails",
           "🔧 Saved compatibility reviews reset when a mod's archive changes",
           "🔧 Fixed wrong or missing map names on the Custom Maps tab, and crosshair previews for heroes without a custom gap",
-          "🔧 Steam accounts are detected when local.vdf uses lowercase keys"
+          "🔧 Steam accounts are detected when local.vdf uses lowercase keys",
+          "🔧 Fixed the Linux CEF build crashing at startup after a hostname change",
+          "📥 A failed or interrupted copy no longer leaves half-copied VPKs in the game folder"
         ]
       },
       "2.3.0": {
@@ -8763,7 +8875,7 @@
   },
   "debug": {
     "title": "Debug",
-    "description": "Debug tools and utilities for development and troubleshooting.",
+    "description": "Check your active profile and troubleshoot links to the app.",
     "clearModsState": "Clear Mods State",
     "clearModsStateDescription": "Resets the mod list without deleting mod files or their ownership manifest. Restart the app to restore recorded mods.",
     "wipeCatalog": "Wipe local catalog",
@@ -8772,30 +8884,51 @@
     "confirmWipeCatalogAction": "Wipe catalog",
     "catalogWiped": "Local catalog wiped",
     "wipeCatalogFailed": "Couldn't wipe the local catalog",
-    "confirmClearModsState": "Are you sure you want to clear the mods state? This will remove all mods from the application but will NOT delete them from your game folder. You can re-scan your mods folder to restore them.",
-    "modsStateCleared": "Mods state cleared",
-    "triggerOnboarding": "Trigger Onboarding",
-    "resetTelemetryConsent": "Reset Telemetry Consent",
-    "triggerMatchSyncConsent": "Trigger Match Data Consent",
-    "simulateMatchSyncNewInstall": "Match Data: Simulate New Install",
-    "simulateMatchSyncUpdate": "Match Data: Simulate Update",
-    "resetWhatsNew": "Reset What's New"
+    "confirmClearModsState": "Clear the mod list?",
+    "modsStateCleared": "Mod list cleared",
+    "triggerOnboarding": "Show onboarding",
+    "resetTelemetryConsent": "Reset telemetry consent",
+    "triggerMatchSyncConsent": "Show consent prompt",
+    "simulateMatchSyncNewInstall": "Simulate new install",
+    "simulateMatchSyncUpdate": "Simulate update",
+    "resetWhatsNew": "Reset What’s New",
+    "previewNightlyAdvisory": "Preview nightly warning",
+    "files": "Mod files",
+    "links": "Deep links",
+    "tools": "Developer tools",
+    "healthy": "No file issues found",
+    "profile": "{{enabled}} of {{total}} mods enabled in {{name}}",
+    "capacity": "Addon folder capacity",
+    "capacityHint": "Each addon folder is a shard. Deadlock loads up to {{count}} VPKs from each one.",
+    "noFolders": "No addon folders found for this profile.",
+    "listed": "Listed",
+    "missing": "Missing",
+    "unused": "Unused",
+    "resyncTitle": "Resync mod files for {{name}}?",
+    "resyncBody": "This reorganizes addon files if needed and rewrites this profile’s search paths in gameinfo.gi. Close Deadlock first.",
+    "protocols": "Link registration",
+    "protocolHint": "These links open the mod manager. Registration checks are available on Windows.",
+    "registered": "Registered",
+    "windowsOnly": "Windows only",
+    "devBuild": "Development build",
+    "releaseBuild": "Release build",
+    "prompts": "App prompts",
+    "sample": "Test notification",
+    "toast": "Show notification",
+    "matchSync": "Match data",
+    "syncOn": "Sync on",
+    "syncOff": "Sync off",
+    "consentGiven": "Consent granted",
+    "consentMissing": "Waiting for consent",
+    "inspect": "Inspect local mod data",
+    "reset": "Reset local data"
   },
   "developer": {
-    "title": "Developer Tools",
-    "description": "Inspect mod shards and their game search paths.",
     "shards": {
-      "navLabel": "Shards",
-      "title": "Shard status",
-      "description": "The engine loads at most 99 addon files per directory, so a profile's enabled VPKs are spread across sibling citadel/addonsN folders. Sharding works only when the disk layout, the profile manifest and the gameinfo.gi search paths all agree.",
-      "statSharding": "Sharding",
       "statShardsInUse": "Shards in use",
       "statEnabledVpks": "Enabled VPKs",
-      "statCapacity": "Per-shard limit",
       "statGameinfo": "gameinfo.gi",
       "statMigration": "Migration",
-      "active": "Active",
-      "singleShard": "Single shard",
       "inSync": "In sync",
       "outOfSync": "Out of sync",
       "pending": "Pending",
@@ -8804,9 +8937,6 @@
       "defaultProfile": "(default)",
       "issuesFound_one": "{{count}} problem found",
       "issuesFound_other": "{{count}} problems found",
-      "noIssues": "Disk layout, manifest and gameinfo.gi all agree.",
-      "shardTableTitle": "Shard directories",
-      "shardTableDescription": "Only shards that exist or hold files are listed.",
       "colShard": "Shard",
       "colEnabled": "Enabled VPKs",
       "colManifest": "Manifest mods",
@@ -8814,7 +8944,6 @@
       "colDirectory": "Directory",
       "outOfRange": "Out of range",
       "searchPathsTitle": "Search paths",
-      "searchPathsDescription": "Every shard holding enabled VPKs needs its own Game line, or the engine never looks there.",
       "expected": "Expected for this profile",
       "inGameinfoFile": "Currently in gameinfo.gi",
       "noGameinfoPaths": "No addon search paths are written between the mod manager markers.",
@@ -9051,16 +9180,9 @@
     "noUpdateAvailable": "No update available",
     "checkUpdateError": "Failed to check for updates",
     "vpkReplacement": {
-      "title": "Replace VPK files",
-      "description": "Replace mod files for quick iteration during development",
-      "dragAndDrop": "Drag and drop VPK files here",
-      "selectFiles": "Select Files",
-      "currentFiles": "Current VPK Files",
-      "replaceAll": "Replace All Files",
-      "selectToReplace": "Select {{count}} file(s) to replace",
       "success": "VPK files replaced",
       "error": "Failed to replace VPK files",
-      "countMismatch": "Expected {{expected}} file(s), got {{actual}}"
+      "countMismatch": "Select one VPK per installed file. You selected {{actual}} of {{expected}}."
     },
     "changelog": {
       "title": "Changelog",
@@ -10067,7 +10189,7 @@
     },
     "minimalMode": {
       "title": "Keep only mod management",
-      "body": "Switch DMM to minimal mode and keep only mod management, like the good ol' v0.10.0. Your features come back when you switch it off."
+      "body": "Minimal DMM turns off optional features and keeps mod management available. Turn it off to restore your previous choices."
     },
     "settingsSearch": {
       "title": "Search every setting",
@@ -10165,10 +10287,10 @@
     "effectDiagnostics_one": "{{count}} preview limitation",
     "effectDiagnostics_other": "{{count}} preview limitations",
     "particleIssues": {
-      "unsupported": "An authored operation is unsupported. Try isolating another emitter.",
+      "unsupported": "The preview can't display part of this effect. Try another emitter.",
       "blocked": "This emitter needs unsupported geometry or inputs and is hidden.",
       "approximation": "This part of the effect uses a preview approximation.",
-      "unsupported-input": "An authored input is unavailable. Use preview overrides to inspect it.",
+      "unsupported-input": "This effect needs an input the preview can't provide. Try setting the input manually.",
       "invalid-definition": "This effect definition could not be read. Try another effect.",
       "system-limit": "The effect exceeds the preview budget; some emitters are hidden.",
       "missing-texture": "A required texture could not be loaded. Check that the mod and game assets are available.",
@@ -10380,7 +10502,7 @@
       "notUsed": "Your friends' skins show in your game once Squads use your DMM account.",
       "otherServer": "Squads use your own sync server. Switch to your DMM account to share skins with these friends instead.",
       "use": "Use my DMM account for Squads",
-      "howItWorks": "A friend's skins go on once you play in the same match, from the next match on. This needs the Live bridge from Stats → Live.",
+      "howItWorks": "After you play together, your friend's skins can appear starting with your next match. Enable the Live Scoreboard Bridge in Stats → Live.",
       "open": "Open Squads",
       "switchTitle": "Use your DMM account instead of your own server?"
     },

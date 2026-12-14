@@ -1,3 +1,4 @@
+import { useSkinBench } from "@/lib/squads/skin-bench";
 import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Dialog, DialogTrigger } from "@deadlock-mods/ui/components/dialog";
 import { Separator } from "@deadlock-mods/ui/components/separator";
@@ -16,7 +17,6 @@ import {
 import {
   BugBeetleIcon,
   ChartLineUpIcon,
-  CodeIcon,
   CrosshairIcon,
   DownloadIcon,
   FlagIcon,
@@ -82,7 +82,7 @@ type SidebarItem = {
   /** An external plugin's own glyph tile instead of an icon. */
   pluginTile?: Pick<ExternalPluginSummary, "icon" | "accent">;
   className?: string;
-  group: string;
+  group: GroupId;
   /** Shows a "New" badge until the user opens the page. */
   isNew?: boolean;
   hintId?: FeatureHintId;
@@ -95,20 +95,35 @@ type SidebarItem = {
 };
 
 const GROUP_ORDER = [
-  "general",
+  "home",
   "mods",
-  "multiplayer",
   "customization",
+  "play",
+  "gameSetup",
   "plugins",
-  "developer",
+  "app",
 ] as const;
 
 type GroupId = (typeof GROUP_ORDER)[number];
 
-const getSidebarItems = (
-  t: (key: string) => string,
-  developerMode: boolean,
-): SidebarItem[] => {
+const ModdingLabel = () => {
+  const { t } = useTranslation();
+  const watching = useSkinBench((s) => s.bench !== null);
+  return (
+    <span className='flex items-center gap-2'>
+      {t("modding.title")}
+      {watching && (
+        <span
+          role='img'
+          aria-label={t("modding.watching")}
+          className='size-2 rounded-full bg-current'
+        />
+      )}
+    </span>
+  );
+};
+
+const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
   return [
     {
       id: "dashboard",
@@ -116,39 +131,7 @@ const getSidebarItems = (
       tooltipLabel: t("navigation.dashboard"),
       url: "/",
       icon: HouseIcon,
-      group: "general",
-    },
-    {
-      id: "companion",
-      title: () => <span>{t("navigation.companion")}</span>,
-      tooltipLabel: t("navigation.companion"),
-      url: "/companion",
-      icon: GameControllerIcon,
-      group: "general",
-      isNew: true,
-    },
-    {
-      id: "downloads",
-      title: ({ downloads }) => (
-        <div className='flex w-full items-center justify-between'>
-          <span>{t("navigation.downloads")}</span>
-          {downloads !== undefined && downloads > 0 && (
-            <Badge className='px-1 py-0.1 text-xs'>{downloads}</Badge>
-          )}
-        </div>
-      ),
-      tooltipLabel: t("navigation.downloads"),
-      url: "/downloads",
-      icon: DownloadIcon,
-      group: "general",
-    },
-    {
-      id: "settings",
-      title: () => <span>{t("navigation.settings")}</span>,
-      tooltipLabel: t("navigation.settings"),
-      url: "/settings",
-      icon: GearIcon,
-      group: "general",
+      group: "home",
     },
     {
       id: "my-mods",
@@ -178,6 +161,21 @@ const getSidebarItems = (
       group: "mods",
     },
     {
+      id: "downloads",
+      title: ({ downloads }) => (
+        <div className='flex w-full items-center justify-between'>
+          <span>{t("navigation.downloads")}</span>
+          {downloads !== undefined && downloads > 0 && (
+            <Badge className='px-1 py-0.1 text-xs'>{downloads}</Badge>
+          )}
+        </div>
+      ),
+      tooltipLabel: t("navigation.downloads"),
+      url: "/downloads",
+      icon: DownloadIcon,
+      group: "mods",
+    },
+    {
       id: "mod-sources",
       title: () => <span>{t("navigation.modSources")}</span>,
       tooltipLabel: t("navigation.modSources"),
@@ -203,7 +201,7 @@ const getSidebarItems = (
       tooltipLabel: t("navigation.servers"),
       url: "/servers",
       icon: HardDrivesIcon,
-      group: "multiplayer",
+      group: "play",
     },
     {
       id: "crosshairs",
@@ -229,16 +227,14 @@ const getSidebarItems = (
       tooltipLabel: t("navigation.squads"),
       url: "/squads",
       icon: UsersThreeIcon,
-      group: "customization",
+      group: "play",
       experimental: "squads",
     },
     {
       id: "foundry",
-      feature: "foundry",
-      hintId: "foundry",
-      title: () => <span>{t("navigation.foundry")}</span>,
-      tooltipLabel: t("navigation.foundry"),
-      url: "/foundry",
+      title: () => <ModdingLabel />,
+      tooltipLabel: t("modding.title"),
+      url: "/modding",
       icon: HammerIcon,
       group: "customization",
       isNew: true,
@@ -251,7 +247,7 @@ const getSidebarItems = (
       tooltipLabel: t("navigation.performance"),
       url: "/performance",
       icon: GaugeIcon,
-      group: "customization",
+      group: "gameSetup",
       isNew: true,
     },
     {
@@ -262,7 +258,7 @@ const getSidebarItems = (
       tooltipLabel: t("serverPicker.title"),
       url: "/server-picker",
       icon: GlobeHemisphereWestIcon,
-      group: "customization",
+      group: "gameSetup",
       isNew: true,
     },
     {
@@ -272,22 +268,27 @@ const getSidebarItems = (
       tooltipLabel: t("navigation.stats"),
       url: "/stats",
       icon: ChartLineUpIcon,
-      group: "customization",
+      group: "play",
       isNew: true,
       activeOnChildren: true,
     },
-    ...(developerMode
-      ? [
-          {
-            id: "developer",
-            title: () => <span>{t("navigation.developer")}</span>,
-            tooltipLabel: t("navigation.developer"),
-            url: "/developer",
-            icon: CodeIcon,
-            group: "developer" as const,
-          },
-        ]
-      : []),
+    {
+      id: "companion",
+      title: () => <span>{t("navigation.companion")}</span>,
+      tooltipLabel: t("navigation.companion"),
+      url: "/companion",
+      icon: GameControllerIcon,
+      group: "play",
+      isNew: true,
+    },
+    {
+      id: "settings",
+      title: () => <span>{t("navigation.settings")}</span>,
+      tooltipLabel: t("navigation.settings"),
+      url: "/settings",
+      icon: GearIcon,
+      group: "app",
+    },
     ...(import.meta.env.DEV
       ? [
           {
@@ -296,8 +297,8 @@ const getSidebarItems = (
             tooltipLabel: t("debug.title"),
             url: "/debug",
             icon: BugBeetleIcon,
-            group: "developer" as const,
-          },
+            group: "app",
+          } satisfies SidebarItem,
         ]
       : []),
     {
@@ -306,7 +307,7 @@ const getSidebarItems = (
       tooltipLabel: t("help.documentation"),
       external: "https://docs.deadlockmods.app/",
       icon: QuestionIcon,
-      group: "developer",
+      group: "app",
     },
     {
       id: "experimental",
@@ -314,7 +315,7 @@ const getSidebarItems = (
       tooltipLabel: t("settings.experimental"),
       url: "/settings/experimental",
       icon: FlagIcon,
-      group: "developer",
+      group: "app",
     },
   ];
 };
@@ -392,7 +393,8 @@ const SidebarItemComponent = ({
 
   const titleProps = {
     isActive: item.url
-      ? location.pathname === item.url ||
+      ? (item.url === "/modding" && location.pathname === "/foundry") ||
+        location.pathname === item.url ||
         (item.activeOnChildren === true &&
           location.pathname.startsWith(`${item.url}/`))
       : false,
@@ -466,7 +468,6 @@ export const AppSidebar = () => {
       state.perfHistory.length > 0 ||
       Object.keys(state.perfUserConfigs).length > 0,
   );
-  const developerMode = usePersistedStore((state) => state.developerMode);
   const SidebarContentExtra = useThemeOverride("sidebarContentExtra");
   const SidebarFooterExtra = useThemeOverride("sidebarFooterExtra");
   const enabledExperimental = usePersistedStore(
@@ -487,7 +488,7 @@ export const AppSidebar = () => {
   const pluginItems: SidebarItem[] = [
     ...(externalPlugins.data ?? [])
       .filter((plugin) => plugin.hasUi)
-      .map((plugin) => {
+      .map((plugin): SidebarItem => {
         const dot = pluginAttentionColor(plugin);
         return {
           id: `external-plugin:${plugin.id}`,
@@ -520,7 +521,7 @@ export const AppSidebar = () => {
   ];
 
   const allItems = [
-    ...getSidebarItems(t, developerMode),
+    ...getSidebarItems(t),
     ...(isPluginsEnabled ? pluginItems : []),
   ].filter(
     (item) =>
@@ -543,13 +544,14 @@ export const AppSidebar = () => {
   ]);
 
   const groupLabels = {
-    general: t("navigation.general", "General"),
-    mods: t("navigation.mods", "Mods"),
-    multiplayer: t("navigation.multiplayer"),
+    home: null,
+    mods: t("navigation.mods"),
     customization: t("navigation.customization"),
+    play: t("navigation.play"),
+    gameSetup: t("navigation.gameSetup"),
     plugins: t("navigation.plugins"),
-    developer: t("navigation.developer", "Developer"),
-  } satisfies Record<GroupId, string>;
+    app: null,
+  } satisfies Record<GroupId, string | null>;
 
   return (
     <Sidebar
@@ -562,21 +564,20 @@ export const AppSidebar = () => {
       <SidebarContent className='group-data-[collapsible=icon]:[scrollbar-color:auto] group-data-[collapsible=icon]:[scrollbar-width:auto]'>
         {GROUP_ORDER.map((group) => {
           const groupItems = allItems.filter((item) => item.group === group);
+          const label = groupLabels[group];
           if (groupItems.length === 0) return null;
           return (
             <SidebarGroup
-              className={
-                group === "developer" ? "mt-auto shrink-0" : "shrink-0"
-              }
+              className={group === "app" ? "mt-auto shrink-0" : "shrink-0"}
               key={group}>
-              {group === "developer" ? (
+              {group === "app" ? (
                 <>
                   {SidebarFooterExtra ? <SidebarFooterExtra /> : null}
                   {SidebarContentExtra ? <SidebarContentExtra /> : null}
                 </>
               ) : null}
               {group !== GROUP_ORDER[0] ? <CollapsedSeparator /> : null}
-              <SidebarGroupLabel>{groupLabels[group]}</SidebarGroupLabel>
+              {label ? <SidebarGroupLabel>{label}</SidebarGroupLabel> : null}
               <SidebarGroupContent>
                 <SidebarMenu>
                   {groupItems.map((item) => {

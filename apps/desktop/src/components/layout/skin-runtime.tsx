@@ -13,6 +13,7 @@ import {
 import { receptionCycle } from "@/lib/squads/reception-cycle";
 import { clearChosenTrees } from "@/lib/squads/squad-skin-tree";
 import { useMatchmakingGuard } from "@/lib/squads/use-matchmaking-guard";
+import { useSkinBenchEvents } from "@/lib/squads/use-skin-bench-events";
 import { type State, usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
 
@@ -36,6 +37,7 @@ const RECEPTION_INPUTS = [
   "hotSwapEnabled",
   "hotSwapMatchmakingGuard",
   "squadsIconHud",
+  "squadsNativeCards",
   "ownSkinPicks",
   "keepOwnSkinHeroes",
 ] as const satisfies readonly (keyof State)[];
@@ -53,6 +55,7 @@ export const SkinRuntime = () => {
   });
 
   useMatchmakingGuard(gameRunning === true);
+  useSkinBenchEvents();
 
   useEffect(() => {
     latestSwap.current = swap;
@@ -90,8 +93,14 @@ export const SkinRuntime = () => {
         void requestReception("change");
         return;
       }
-      // A cycle's own swaps would otherwise schedule the next cycle.
-      if (isReceptionRunning()) return;
+      // A cycle's own swaps would otherwise schedule the next cycle. No cycle
+      // writes the hero cards option, so its toggle still queues the next one.
+      if (
+        isReceptionRunning() &&
+        state.squadsNativeCards === previous.squadsNativeCards
+      ) {
+        return;
+      }
       if (RECEPTION_INPUTS.some((key) => state[key] !== previous[key])) {
         receiveSoon();
       }

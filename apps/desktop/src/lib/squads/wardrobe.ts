@@ -4,6 +4,7 @@ import type { SquadsSkinSource } from "@/types/generated/SquadsSkinSource";
 import type { LocalMod, ModFileTree } from "@/types/mods";
 import type { HotSwapStatus, OverlayPicks } from "./hot-swap";
 import type { MatchmakingPause } from "./matchmaking-guard";
+import { SKIN_BENCH_ID } from "./skin-bench";
 
 export type WardrobeSkin = Pick<
   LocalMod,
@@ -144,6 +145,37 @@ export const wardrobeHeroState = (
 };
 
 /**
+ * A hero's cards with the skin test bench's build as a card of its own. A
+ * running bench's build is the pick of its hero, over the user's pick; a
+ * stopped one's stays worn until the game loads a map without it.
+ */
+export const wardrobeHeroLook = ({
+  hero,
+  skinIds,
+  installedIds,
+  sources,
+  pick,
+  benchRuns,
+  loaded,
+  shown,
+}: {
+  hero: string;
+  skinIds: readonly string[];
+  installedIds: readonly string[];
+  sources: ReadonlyMap<string, OwnSkinSource> | undefined;
+  pick: string | null | undefined;
+  benchRuns: boolean;
+  loaded: readonly SquadsOverlayMap[];
+  shown: OverlayPicks;
+}): WardrobeHeroState => {
+  const next = benchRuns ? SKIN_BENCH_ID : pick;
+  const worn = loadedLook(hero, next, loaded, shown);
+  const ids =
+    benchRuns || worn === SKIN_BENCH_ID ? [...skinIds, SKIN_BENCH_ID] : skinIds;
+  return wardrobeHeroState(ids, installedIds, sources, next, worn);
+};
+
+/**
  * What a pick does: with the game closed it goes on right away; while the game
  * runs it shows from the next match, or not at all with the option off.
  * The swap itself still refuses while the game runs, whatever the mode said.
@@ -235,14 +267,18 @@ export const pickIconsKey = (
   kind: PickStatus["kind"],
   iconHudLoaded: boolean,
   nativeCards: boolean,
-) =>
-  iconHudLoaded
-    ? nativeCards
+) => {
+  const cardsFollow = nativeCards && ON_THE_WAY.has(kind);
+  if (iconHudLoaded) {
+    return cardsFollow
       ? "wardrobe.status.withIconHudAndCards"
-      : "wardrobe.status.withIconHud"
-    : ON_THE_WAY.has(kind)
-      ? "wardrobe.status.whenShown"
-      : "wardrobe.status.iconsNextLaunch";
+      : "wardrobe.status.withIconHud";
+  }
+  if (cardsFollow) return "wardrobe.status.withCards";
+  return ON_THE_WAY.has(kind)
+    ? "wardrobe.status.whenShown"
+    : "wardrobe.status.iconsNextLaunch";
+};
 
 /** Whether a pick made with the game closed is what the hero now wears. */
 export const pickWornStatus = (

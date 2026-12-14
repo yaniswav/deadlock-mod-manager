@@ -50,12 +50,11 @@ pub(super) struct MatchmakingTracker {
 const READY_GRACE_MS: i64 = 8_000;
 
 impl MatchmakingTracker {
-  /// The state at `now_ms`. A stamp ahead of it, as across a clock change,
-  /// holds at once.
+  /// The state at `now_ms`, after [`Self::latch_ready`] at the same clock.
   pub(super) fn state(&self, now_ms: i64) -> MatchmakingState {
     let ready = self
       .ready_at
-      .is_some_and(|at| !(0..READY_GRACE_MS).contains(&now_ms.saturating_sub(at)));
+      .is_some_and(|at| now_ms.saturating_sub(at) >= READY_GRACE_MS);
     if ready || self.stage != Stage::Off {
       MatchmakingState::Active
     } else {
@@ -63,10 +62,13 @@ impl MatchmakingTracker {
     }
   }
 
-  /// A Ready stamped ahead of `now_ms`, as across a clock change, keeps
-  /// holding once the clock catches up instead of opening a grace then.
-  pub(super) fn hold_if_ahead(&mut self, now_ms: i64) {
-    if self.ready_at.is_some_and(|at| at > now_ms) {
+  /// Keeps holding a Ready whose grace is over, or that is stamped ahead of
+  /// `now_ms`, so a clock change cannot open a grace again.
+  pub(super) fn latch_ready(&mut self, now_ms: i64) {
+    if self
+      .ready_at
+      .is_some_and(|at| !(0..READY_GRACE_MS).contains(&now_ms.saturating_sub(at)))
+    {
       self.ready_at = Some(i64::MIN);
     }
   }
@@ -83,16 +85,18 @@ impl MatchmakingTracker {
     }
   }
 
-  /// The GC message `name` (without `k_EMsg`), which the client sent or, when
-  /// `sent` is false, received, at the line's stamp `at`.
+  /// The party GC message `name`, without `k_EMsg`.
   pub(super) fn party_message(&mut self, sent: bool, name: &str, at: Option<i64>) {
     match (sent, name) {
-      (_, "ClientToGCPartyLeave" | "GCLeaveParty" | "GCKickFromParty") => self.ready_at = None,
+      // A private start that led nowhere does not cover the next party's match.
+      (_, "ClientToGCPartyLeave" | "GCLeaveParty" | "GCKickFromParty") => {
+        self.ready_at = None;
+        self.own_match_start = false;
+      }
       // The line does not say ready or not, and a mode change can reset Ready
       // before the player sends it again, so any send holds until the match
-      // is over: taking Ready back is not seen. The first send since the last
-      // clear starts the grace, so readying again never reopens it. A stamp
-      // that does not parse holds at once.
+      // is over: taking Ready back is not seen. A stamp that does not parse
+      // holds at once.
       (true, "ClientToGCPartySetReadyState") => {
         self.ready_at.get_or_insert(at.unwrap_or(i64::MIN));
       }
@@ -138,7 +142,6 @@ mod tests {
   use crate::live_bridge::protocol::line_time_ms;
   use crate::live_match::{LivePhase, fold_phase};
 
-  /// Long after every line of these tests.
   const LATER: i64 = i64::MAX;
 
   const CREATED: &str = "08/02 12:03:37 Lobby 174072581626958477 for Match 96996563 created";
@@ -336,57 +339,43 @@ mod tests {
 ";
 
   #[test]
-  fn a_party_member_changes_skins_until_ready() {
-    let joined = fold_phase(&format!("{HIDEOUT_MAP}\n{JOIN}\n"), LivePhase::default());
-    assert_eq!(joined.matchmaking.state(LATER), MatchmakingState::Idle);
-    assert_eq!(
-      fold_phase(READY, joined).matchmaking.state(LATER),
-      MatchmakingState::Active
-    );
-  }
-
-  #[test]
   fn ready_holds_only_once_its_grace_passes_without_a_start() {
     let ready = fold_phase(READY, LivePhase::default()).matchmaking;
     let at = line_time_ms(READY).expect("stamped line");
-    assert_eq!(ready.state(at + 2_000), MatchmakingState::Idle);
     assert_eq!(ready.state(at + READY_GRACE_MS - 1), MatchmakingState::Idle);
     assert_eq!(ready.state(at + READY_GRACE_MS), MatchmakingState::Active);
   }
 
   #[test]
-  fn ready_without_a_stamp_or_stamped_ahead_holds_at_once() {
+  fn ready_without_a_stamp_holds_at_once() {
     let unstamped = "[GCClient] Send msg 9142 (k_EMsgClientToGCPartySetReadyState), 36 bytes";
     let ready = fold_phase(unstamped, LivePhase::default()).matchmaking;
     assert_eq!(ready.state(0), MatchmakingState::Active);
-    let at = line_time_ms(READY).expect("stamped line");
-    let ahead = fold_phase(READY, LivePhase::default()).matchmaking;
-    assert_eq!(ahead.state(at - 1_000), MatchmakingState::Active);
   }
 
   #[test]
-  fn a_ready_stamped_ahead_keeps_holding_once_the_clock_catches_up() {
+  fn a_latched_ready_keeps_holding_across_a_clock_change() {
     let at = line_time_ms(READY).expect("stamped line");
     let mut ahead = fold_phase(READY, LivePhase::default()).matchmaking;
-    ahead.hold_if_ahead(at - 1_000);
+    ahead.latch_ready(at - 1_000);
     for now in [at, at + 2_000, at + READY_GRACE_MS] {
       assert_eq!(ahead.state(now), MatchmakingState::Active, "{now}");
     }
-    // A stamp already behind the clock keeps its grace.
+    let mut expired = fold_phase(READY, LivePhase::default()).matchmaking;
+    expired.latch_ready(at + READY_GRACE_MS + 1_000);
+    assert_eq!(expired.state(at + 2_000), MatchmakingState::Active);
+    // A stamp still in its grace keeps it.
     let mut behind = fold_phase(READY, LivePhase::default()).matchmaking;
-    behind.hold_if_ahead(at + 1_000);
+    behind.latch_ready(at + 1_000);
     assert_eq!(behind.state(at + 2_000), MatchmakingState::Idle);
   }
 
   #[test]
   fn readying_again_after_a_reset_still_holds_the_guard() {
-    assert_eq!(guard_after(READY_TWICE), MatchmakingState::Active);
-    // The second send must not restart the 8 s grace.
+    // Within the second send's grace, but long past the first's.
     let ready_twice = fold_phase(READY_TWICE, LivePhase::default());
-    for stamp in ["12/07 16:28:52 x", "12/07 16:28:59 x"] {
-      let now = line_time_ms(stamp).expect("stamp");
-      assert_eq!(ready_twice.matchmaking.state(now), MatchmakingState::Active);
-    }
+    let now = line_time_ms("12/07 16:28:52 x").expect("stamp");
+    assert_eq!(ready_twice.matchmaking.state(now), MatchmakingState::Active);
   }
 
   #[test]
@@ -426,6 +415,18 @@ mod tests {
         );
       }
     }
+  }
+
+  #[test]
+  fn a_private_start_before_leaving_still_releases_the_next_party_match() {
+    let start = gc("Send", "ClientToGCPartyStartMatch");
+    let leave = gc("Send", "ClientToGCPartyLeave");
+    assert_eq!(
+      guard_after(&format!(
+        "{start}{leave}{READY}\n{CREATED}\n{HIDEOUT_MAP}\n"
+      )),
+      MatchmakingState::Idle
+    );
   }
 
   #[test]
