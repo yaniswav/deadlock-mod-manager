@@ -1,7 +1,6 @@
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useContext } from "react";
 import { useActiveProfileFolder } from "@/hooks/use-mod-health";
-import { useNSFWBlur } from "@/hooks/use-nsfw-blur";
 import type { DeadlockHero } from "@/lib/deadlock-api";
 import {
   defaultHeroRenderOptions,
@@ -10,13 +9,16 @@ import {
 import {
   heroPortrait,
   heroRenderSkin,
+  lookRenderSkin,
   type RitualHeroLook,
   type RitualStory,
+  shownLooks,
 } from "@/lib/ritual/story";
 import { SkinModelWarmup } from "@/components/wardrobe/skin-look-preview";
+import { useLaunchProgress } from "@/lib/launch-progress";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import { LookRenderWarmups, useHeroDecoding } from "./look-render";
+import { LookRenderWarmups, useRendersPaused } from "./look-render";
 import {
   RitualClockContext,
   RitualFormatContext,
@@ -34,31 +36,38 @@ const useHeroRender = (
   choice: RitualHeroLook | null,
 ) => {
   const profileFolder = useActiveProfileFolder();
-  const heroDecoding = useHeroDecoding();
+  const paused = useRendersPaused();
   const skin =
     choice === null ? undefined : heroRenderSkin(choice, wornSkin(story, hero));
   const worn = useQuery({
     ...skinRenderOptions(skin ?? null, profileFolder),
-    enabled: !heroDecoding,
+    enabled: !paused,
   });
   const base = useQuery({
     ...defaultHeroRenderOptions(hero.name),
-    enabled: skin === null && !heroDecoding,
+    enabled: skin === null && !paused,
   });
   if (skin === undefined) return null;
   return (skin ? worn.data : base.data) ?? null;
 };
 
-/** Renders the story's heroes as chosen before a save pictures them; one that fails keeps its portrait. */
+/**
+ * Renders the story's heroes as chosen, and the dressing room's mirrors,
+ * before a save pictures them; one that fails keeps its card.
+ */
 export const prepareHeroRenders = (
   client: QueryClient,
   story: RitualStory,
   heroes: DeadlockHero[],
   choice: RitualHeroLook,
+  enabled3d: boolean,
   profileFolder: string | null,
-) =>
-  Promise.all(
-    heroes.map((hero) => {
+) => {
+  // During a launch the save keeps the card fallbacks, as `useRendersPaused` does on screen.
+  if (useLaunchProgress.getState().inFlight !== null)
+    return Promise.resolve([]);
+  return Promise.all([
+    ...heroes.map((hero) => {
       const skin = heroRenderSkin(choice, wornSkin(story, hero));
       if (skin === undefined) return null;
       const render = skin
@@ -66,7 +75,17 @@ export const prepareHeroRenders = (
         : client.ensureQueryData(defaultHeroRenderOptions(hero.name));
       return render.catch(() => null);
     }),
-  );
+    ...shownLooks(story).map((look) => {
+      const skin = lookRenderSkin(look, enabled3d);
+      return (
+        skin &&
+        client
+          .ensureQueryData(skinRenderOptions(skin, profileFolder))
+          .catch(() => null)
+      );
+    }),
+  ]);
+};
 
 /** The model only turns on its own, so clicks reach the story and turn the page. */
 export const ModelLayer = ({
@@ -119,7 +138,7 @@ export const HeroPortrait = ({
 /**
  * Whether the hero turns live in 3D on this page, and in which skin: not in
  * exports or on a phone page, which show the chosen still render, and on the
- * in-app stage never in a blurred NSFW skin.
+ * in-app stage never in an NSFW skin.
  */
 export const useHeroModel = (
   story: RitualStory,
@@ -132,15 +151,7 @@ export const useHeroModel = (
   const tall = useContext(RitualFormatContext) === "tall";
   const enabled3d = usePersistedStore((state) => state.foundry3dPreviewEnabled);
   const choice = useContext(RitualHeroLookContext);
-  const worn = wornSkin(story, hero);
-  const { shouldBlur, nsfwSettings } = useNSFWBlur(worn);
-  const blurred = shouldBlur && !nsfwSettings.disableBlur;
-  const skin =
-    choice === null
-      ? blurred
-        ? undefined
-        : worn
-      : heroRenderSkin(choice, worn);
+  const skin = heroRenderSkin(choice ?? "worn", wornSkin(story, hero));
   return {
     worn: skin ?? null,
     show3d:

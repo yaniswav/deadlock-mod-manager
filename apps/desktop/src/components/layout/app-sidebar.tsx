@@ -33,6 +33,7 @@ import {
   PackageIcon,
   PuzzlePieceIcon,
   QuestionIcon,
+  SparkleIcon,
   TShirtIcon,
   UsersThreeIcon,
 } from "@phosphor-icons/react";
@@ -282,6 +283,17 @@ const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
       isNew: true,
     },
     {
+      id: "ritual",
+      feature: "stats",
+      title: () => <span>{t("navigation.ritual")}</span>,
+      tooltipLabel: t("navigation.ritual"),
+      url: "/ritual",
+      icon: SparkleIcon,
+      group: "play",
+      isNew: true,
+      className: "ritual-spotlight",
+    },
+    {
       id: "settings",
       title: () => <span>{t("navigation.settings")}</span>,
       tooltipLabel: t("navigation.settings"),
@@ -434,6 +446,7 @@ const SidebarItemComponent = ({
     <SidebarMenuButton
       asChild
       className={item.className}
+      data-new={showNewBadge || undefined}
       isActive={titleProps.isActive}
       tooltip={item.tooltipLabel}>
       <Link to={item.url ?? "/"}>

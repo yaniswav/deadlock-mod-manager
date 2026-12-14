@@ -180,6 +180,14 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
               <Route
                 element={
                   <FeatureRouteGate feature='stats'>
+                    <Ritual />
+                  </FeatureRouteGate>
+                }
+                path='/ritual'
+              />
+              <Route
+                element={
+                  <FeatureRouteGate feature='stats'>
                     <Stats />
                   </FeatureRouteGate>
                 }
