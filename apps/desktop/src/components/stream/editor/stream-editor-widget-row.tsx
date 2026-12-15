@@ -1,0 +1,137 @@
+import { Button } from "@deadlock-mods/ui/components/button";
+import { Switch } from "@deadlock-mods/ui/components/switch";
+import { cn } from "@deadlock-mods/ui/lib/utils";
+import { CopyIcon } from "@phosphor-icons/react";
+import { useTranslation } from "react-i18next";
+import { OBS_WIDGET_SOURCES } from "@/lib/obs/obs-scenes";
+import { usePersistedStore } from "@/lib/store";
+import {
+  OVERLAY_WIDGET_FLAG,
+  WIDGET_SCALE,
+  WIDGET_SOURCE_SIZES,
+} from "@/lib/stream-overlay/constants";
+import { DEFAULT_OVERLAY_LAYOUTS } from "@/lib/stream-overlay/layout-defaults";
+import { obsDropUrl } from "@/lib/stream-overlay/overlay-url";
+import type {
+  OverlayLayout,
+  OverlayWidgetId,
+} from "@/lib/stream-overlay/types";
+import { StreamEditorSlider } from "./stream-editor-slider";
+import { StreamObsDragHandle } from "./stream-obs-drag-handle";
+
+type StreamEditorWidgetRowProps = {
+  widget: OverlayWidgetId;
+  layout: OverlayLayout;
+  selected: boolean;
+  onSelect: (widget: OverlayWidgetId | null) => void;
+  /** Null while the overlay is off, or a copy is still running. */
+  onCopyLink: ((widget: OverlayWidgetId) => void) | null;
+  /** The widget's own link, null while the overlay is off. */
+  widgetUrl: string | null;
+};
+
+export const StreamEditorWidgetRow = ({
+  widget,
+  layout,
+  selected,
+  onSelect,
+  onCopyLink,
+  widgetUrl,
+}: StreamEditorWidgetRowProps) => {
+  const { t } = useTranslation();
+  const flag = OVERLAY_WIDGET_FLAG[widget];
+  const name = t(`streamOverlay.widgets.${flag}.title`);
+  const visible = usePersistedStore(
+    (state) => state.streamOverlayWidgets[flag],
+  );
+  const setVisible = usePersistedStore((state) => state.setStreamOverlayWidget);
+  const placement = usePersistedStore(
+    (state) => state.streamOverlayLayouts[layout][widget],
+  );
+  const setPlacement = usePersistedStore((state) => state.setWidgetPlacement);
+
+  return (
+    <li
+      className={cn(
+        "rounded-md border px-3 py-2",
+        selected ? "border-primary/60 bg-muted/50" : "border-transparent",
+      )}>
+      <div className='flex items-center gap-3'>
+        <button
+          aria-pressed={selected}
+          className='flex min-w-0 flex-1 items-baseline gap-2 text-left'
+          onClick={() => onSelect(selected ? null : widget)}
+          type='button'>
+          <span
+            className={cn(
+              "truncate font-medium text-sm",
+              !visible && "text-muted-foreground",
+            )}>
+            {name}
+          </span>
+          <span className='shrink-0 whitespace-nowrap text-muted-foreground text-xs tabular-nums'>
+            {t("streamOverlay.editor.sourceSize", WIDGET_SOURCE_SIZES[widget])}
+          </span>
+        </button>
+        <Switch
+          aria-label={t("streamOverlay.editor.show", { widget: name })}
+          checked={visible}
+          onCheckedChange={(on) => setVisible(flag, on)}
+        />
+      </div>
+      <div className='mt-2 flex flex-wrap items-center gap-2'>
+        <Button
+          aria-label={t("streamOverlay.editor.copyLinkFor", { widget: name })}
+          disabled={!onCopyLink}
+          icon={<CopyIcon />}
+          onClick={() => onCopyLink?.(widget)}
+          size='sm'
+          variant='outline'>
+          {t("streamOverlay.editor.copyLink")}
+        </Button>
+        {widgetUrl && (
+          <StreamObsDragHandle
+            // Set-up's own name, so set-up and reload find this source too.
+            url={obsDropUrl(
+              widgetUrl,
+              OBS_WIDGET_SOURCES[widget],
+              WIDGET_SOURCE_SIZES[widget],
+            )}
+            widgetName={name}
+          />
+        )}
+      </div>
+      {selected && (
+        <div className='mt-3 flex items-end gap-3'>
+          <StreamEditorSlider
+            label={t("streamOverlay.editor.scale")}
+            max={WIDGET_SCALE.max * 100}
+            min={WIDGET_SCALE.min * 100}
+            onChange={(percent) =>
+              setPlacement(layout, widget, {
+                ...placement,
+                scale: percent / 100,
+              })
+            }
+            step={WIDGET_SCALE.step * 100}
+            value={Math.round(placement.scale * 100)}
+            valueLabel={t("streamOverlay.editor.percent", {
+              value: Math.round(placement.scale * 100),
+            })}
+          />
+          <Button
+            onClick={() =>
+              setPlacement(layout, widget, {
+                ...DEFAULT_OVERLAY_LAYOUTS[layout][widget],
+                scale: placement.scale,
+              })
+            }
+            size='sm'
+            variant='ghost'>
+            {t("streamOverlay.editor.resetPosition")}
+          </Button>
+        </div>
+      )}
+    </li>
+  );
+};

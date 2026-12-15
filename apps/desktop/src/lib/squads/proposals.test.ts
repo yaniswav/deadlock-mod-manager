@@ -148,6 +148,16 @@ describe("squad offers", () => {
     expect(announced(first)).toEqual(["h1"]);
   });
 
+  it("closes the toast of an offer the cycle stops making, and keeps the ones it still makes", () => {
+    const kept = draft("hana", "h1");
+    const dropped = draft("ivan", "h2");
+    listProposals([kept, dropped]);
+    listProposals([kept]);
+
+    expect(dismissedToasts).toEqual([proposalOf(dropped).id]);
+    expect(proposalOf(kept).listed).toBe(true);
+  });
+
   it("keeps an answer while the offer is unlisted, as through a profile switch and back", () => {
     const offer = draft("finn", "h1");
     offerAndAccept(offer);

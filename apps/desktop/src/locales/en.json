@@ -270,6 +270,7 @@
     "crosshairs": "Crosshairs",
     "skins": "Hero Skins",
     "squads": "Squads",
+    "stream": "Stream",
     "stats": "Stats",
     "foundry": "Mod Foundry",
     "customization": "Customization",
@@ -6214,6 +6215,10 @@
       "squads": {
         "title": "Squads",
         "description": "Share skins and recommend mods to friends using your DMM account or a private Squads server."
+      },
+      "stream-overlay": {
+        "title": "Stream overlay",
+        "description": "Show your live match, skins, rank and session in OBS, and let Twitch chat vote on your next skin."
       }
     }
   },
@@ -10475,6 +10480,344 @@
       "title": "Remove {{name}}?",
       "description": "You stop seeing each other's skins and status. To be friends again, one of you sends a new request.",
       "action": "Remove friend"
+    }
+  },
+  "streamOverlay": {
+    "title": "Stream Overlay",
+    "subtitle": "Show your match, skins, rank and session on stream with an OBS Browser Source, and let chat vote on your next skin.",
+    "hiddenSkin": "Hidden skin",
+    "startFailed": "The stream overlay could not start. Another app may be using its ports.",
+    "enable": {
+      "title": "Stream overlay",
+      "description": "Serve the overlay page on this computer while DMM runs."
+    },
+    "links": {
+      "title": "OBS Browser Source",
+      "description": "Add a Browser Source in OBS and paste a link. Keep the links private: anyone with one can vote in your polls.",
+      "off": "Turn the overlay on to get its links.",
+      "starting": "Starting the overlay…",
+      "running": "Running on this computer, port {{port}}.",
+      "portWarning": "The usual port was busy, so the overlay uses port {{port}}. Paste the new link into OBS if it changed.",
+      "copyHorizontal": "Copy 1920×1080 link",
+      "copyVertical": "Copy 1080×1920 link",
+      "copied": "Overlay link copied",
+      "copyFailed": "Could not copy the link",
+      "regenerate": "Make new links",
+      "regenerated": "The old links stopped working. Paste a new link into OBS."
+    },
+    "obs": {
+      "title": "OBS",
+      "description": "Connect DMM to OBS to create your Deadlock scenes, with one Browser Source per widget. The password stays in memory until you close DMM.",
+      "port": "Port",
+      "password": "Password",
+      "connect": "Connect",
+      "reconnect": "Reconnect",
+      "status": {
+        "connected": "Connected to OBS.",
+        "auth": "Wrong password. Copy it from OBS > Tools > WebSocket Server Settings > Show Connect Info.",
+        "unreachable": "OBS is not reachable on port {{port}}. Open OBS and turn on Tools > WebSocket Server Settings > Enable WebSocket server; Show Connect Info gives the port and password.",
+        "closed": "OBS closed the connection. Connect again."
+      },
+      "setUp": "Set up scenes",
+      "setUpHint": "Adds the Deadlock scenes and one Browser Source per widget to your current scene collection. Scenes that already exist are left as they are.",
+      "needsOverlay": "Turn the overlay on to set up scenes.",
+      "setUpFailed": "Couldn't set up the scenes. Check that OBS is still open, then try again.",
+      "notReady": "OBS is still loading after 60 s. Look for an open dialog in OBS, or restart OBS, then try again.",
+      "rebuild": "Rebuild",
+      "rebuildTitle": "Rebuild DMM's scenes?",
+      "rebuildBody": "DMM removes and recreates these scenes when its set-up made them: {{scenes}}. Changes you made to them are lost. Other scenes stay as they are.",
+      "rebuildConfirm": "Rebuild",
+      "reload": "Reload OBS sources",
+      "reloaded_one": "Reloaded {{count}} OBS source.",
+      "reloaded_other": "Reloaded {{count}} OBS sources.",
+      "reloadedNone": "No DMM source in OBS yet. Set up scenes first.",
+      "reloadFailed": "Couldn't reload the OBS sources.",
+      "result": {
+        "made": "Created: {{scenes}}.",
+        "existing": "Already there: {{scenes}}.",
+        "switching": "DMM now switches between Deadlock Lobby, Deadlock In game and Deadlock Post-game as you play.",
+        "vertical": {
+          "noCanvasApi": "No TikTok scenes: this OBS can't add scenes to another canvas.",
+          "noVerticalCanvas": "No vertical canvas found, so no TikTok scenes were made.",
+          "canvasIgnored": "No TikTok scenes: OBS put them on the main canvas instead of the vertical one.",
+          "failed": "The TikTok scenes couldn't be made."
+        },
+        "verticalManual": "To add them by hand: in the Vertical Sources dock, + > Browser > Add Existing, then pick DMM live match, DMM skin, DMM next skin, DMM vote and DMM !skin popup. Keep them on the left, above 70% of the height."
+      },
+      "sceneText": {
+        "skinHint": "Type !skin to see the skin I'm wearing",
+        "soonTitle": "Deadlock: starting soon",
+        "brbTitle": "Be right back",
+        "votePitch": "Chat picks my next skin: vote !1 !2 !3 !4 when a vote is open",
+        "verticalSoonTitle": "Deadlock\nstarting soon"
+      }
+    },
+    "twitch": {
+      "title": "Twitch channel",
+      "description": "Chat in this channel can type !skin and vote. The overlay reads chat anonymously.",
+      "placeholder": "your_channel",
+      "invalid": "Use your Twitch login: 3 to 25 letters, digits or underscores.",
+      "test": "Test",
+      "testOk": "Chat found for #{{channel}}.",
+      "testListening": "Type something in your chat to see it arrive here.",
+      "testNotFound": "No chat found for #{{channel}}: check the spelling.",
+      "testUnreachable": "Could not reach Twitch chat. Check your connection."
+    },
+    "tiktok": {
+      "title": "TikTok chat",
+      "description": "Reads your TikTok LIVE chat through TikFinity, a free Windows app: install it, connect it to your TikTok username and keep it open while you are live.",
+      "toggle": "Read TikTok chat",
+      "port": "TikFinity port",
+      "test": "Test",
+      "testOk": "TikFinity is running.",
+      "testListening": "Chat appears here while you are live.",
+      "testNotRunning": "TikFinity is not running on port {{port}}."
+    },
+    "socialStream": {
+      "title": "Social Stream Ninja",
+      "description": "Reads chat from the platforms Social Stream Ninja captures, such as YouTube, Kick or TikTok, so those viewers can vote and use !skin too.",
+      "toggle": "Read chat from Social Stream Ninja",
+      "mode": "Connection",
+      "modeHosted": "socialstream.ninja server",
+      "modeLocal": "Local app server",
+      "hostedNote": "Chat goes through socialstream.ninja's server. In Social Stream, turn on “Send chat messages to API server” (Global settings and tools > Mechanics - Connections & Integrations). Anyone who has your session ID can read and post this chat, so keep it private.",
+      "localNote": "Reads the Social Stream Ninja desktop app on this PC, with no outside server. In the app, turn on File > Enable Local Server, and “Send chat messages to API server” in Global settings and tools > Mechanics - Connections & Integrations.",
+      "otherOverlaysNote": "That setting sends chat through the API server, so your other Social Stream dock and overlay links can stop showing chat: copy them again from Social Stream and replace them in OBS. If one still stays empty, also turn on “also send API-routed chat to normal dock/overlay connections” just below it.",
+      "session": "Session ID",
+      "showSession": "Show session ID",
+      "hideSession": "Hide session ID",
+      "sessionInvalid": "Paste the session ID only: letters, digits, _ and -, up to 80 characters.",
+      "sessionHelp": "Find your session ID in Social Stream's Global settings and tools > Session Options, or after ?session= in its overlay links.",
+      "directNote": "Twitch and TikTok messages from Social Stream are skipped while DMM's own Twitch or TikTok chat is enabled, so nobody votes twice.",
+      "port": "Local server port",
+      "test": "Test",
+      "testHostedOk": "Connected to socialstream.ninja's server.",
+      "testLocalOk": "Social Stream Ninja's local server answers on port {{port}}.",
+      "testListening": "Chat appears here for a minute.",
+      "testNoChat": "No chat yet? Check the session ID, that Social Stream is switched on and that “Send chat messages to API server” is on, then write something in your chat.",
+      "testHostedUnreachable": "Could not reach socialstream.ninja's server.",
+      "testLocalUnreachable": "Nothing answers on port {{port}}. In the Social Stream Ninja app, turn on File > Enable Local Server and check its port."
+    },
+    "widgets": {
+      "title": "Widgets",
+      "live": {
+        "title": "Live match",
+        "description": "Hero, kills, deaths, assists, souls, level, clock and team soul lead."
+      },
+      "skin": {
+        "title": "Current skin",
+        "description": "The skin your hero wears."
+      },
+      "nextSkin": {
+        "title": "Next skin",
+        "description": "The skin your hero wears from the next match."
+      },
+      "rank": {
+        "title": "Rank",
+        "description": "Your rank badge."
+      },
+      "session": {
+        "title": "Session",
+        "description": "Wins, losses and rank change since the overlay started."
+      },
+      "chatSkin": {
+        "title": "!skin in chat",
+        "description": "Chat types !skin to see the skin you wear."
+      },
+      "vote": {
+        "title": "Skin votes",
+        "description": "Shows a running vote and counts chat's votes."
+      },
+      "scenes": {
+        "title": "Scene switching",
+        "description": "Switches OBS scenes as you queue, load in, play and finish."
+      }
+    },
+    "scenes": {
+      "title": "OBS scenes",
+      "description": "The scene to switch to in each phase. Leave a name empty to stay on the current scene.",
+      "menu": "Menu",
+      "queue": "Queue",
+      "loading": "Loading",
+      "match": "Match",
+      "postgame": "After the match"
+    },
+    "vote": {
+      "title": "Chat skin vote",
+      "description": "Chat picks your hero's skin for the next match.",
+      "hero": "Hero",
+      "duration": "Duration",
+      "seconds": "{{count}} s",
+      "options": "Choose 2 to 4 skins",
+      "start": "Start vote",
+      "cancel": "Cancel vote",
+      "running": "Chat is voting on {{hero}}'s next skin until {{time}}.",
+      "noHeroes": "No hero has two skins chat can choose from yet.",
+      "needsOverlay": "To start a vote, turn the overlay on, enter your Twitch channel or turn on TikTok chat or Social Stream Ninja, and turn on Skin votes.",
+      "appliesNextMatch": "The winner goes on from your next match, so the game must be running with next-match skins on.",
+      "won": "Chat picked {{name}} for {{hero}}.",
+      "wonWithProblem": "Chat picked {{name}} for {{hero}}. {{problem}}",
+      "noVotes": "The skin vote ended without votes.",
+      "rejected": {
+        "expired": "The vote result came too late, so nothing changed.",
+        "badOption": "The vote result did not match the vote, so nothing changed.",
+        "notNextMatch": "Chat's pick was not put on. Start the game with next-match skins on, then vote again.",
+        "notASkin": "Chat's pick is no longer one of that hero's skins, so nothing changed.",
+        "unavailable": "Chat's pick cannot go on from the next match, so nothing changed."
+      }
+    },
+    "autoVote": {
+      "title": "Automatic votes",
+      "description": "Starts a skin vote for the hero you just played when a match ends; the winner is worn next time you play that hero.",
+      "toggle": "Start votes automatically",
+      "options": "Skins per vote",
+      "mode": "Which hero",
+      "modePredicted": "Guess from what I play",
+      "modeList": "Only these heroes",
+      "heroes": "Heroes chat votes for",
+      "predicted": "Next vote: {{hero}}, the hero you just played or play most.",
+      "noPrediction": "Play a match with the overlay on, or link a stats account, so DMM can guess your hero.",
+      "skins": "Skins chat can vote for",
+      "skinsHint": "All are allowed until you untick some. NSFW skins are never offered.",
+      "started": "Auto vote started for {{hero}}"
+    },
+    "suggestions": {
+      "title": "Chat suggestions",
+      "description": "Viewers type !suggest followed by a GameBanana link or mod id. Only hero skins that are not NSFW get in, one per viewer every 10 minutes. Approving downloads the skin without installing it, and your votes can then offer it.",
+      "autoApprove": "Approve automatically",
+      "autoApproveDescription": "Downloads suggestions that pass the checks, up to 10 in the list at once. Votes leave these skins out until you approve them. Mods with several files or no listed size still wait for you.",
+      "empty": "No suggestions yet.",
+      "by": "{{hero}} · suggested by {{name}} on {{platform}}",
+      "platform": {
+        "twitch": "Twitch",
+        "tiktok": "TikTok",
+        "socialStream": "Social Stream"
+      },
+      "approve": "Approve",
+      "dismiss": "Dismiss",
+      "clear": "Clear finished",
+      "status": {
+        "downloading": "Downloading",
+        "ready": "Downloaded",
+        "unreviewed": "Downloaded, not reviewed",
+        "rejected": "Dismissed",
+        "failed": "Download failed"
+      },
+      "chooseFile": "This mod has several files: pick one on its page.",
+      "noLongerAllowed": "This mod no longer passes the checks, so it was dismissed.",
+      "noLongerAllowedDownloaded": "This mod no longer passes the checks. Votes keep leaving it out; delete it in My Mods.",
+      "approveFailed": "Could not reach the mod catalog. Try again."
+    },
+    "editor": {
+      "title": "Overlay editor",
+      "description": "Click a widget to select it, drag it to move it, and scroll over it or press + and − to resize it. Each widget keeps its place when others are hidden or empty, so leave room for a longer vote. OBS follows your changes live, so the links stay the same.",
+      "layout": "Canvas",
+      "horizontal": "16:9",
+      "vertical": "9:16",
+      "frame": "Overlay editor",
+      "off": "Turn the overlay on to edit it here.",
+      "widgetsTitle": "Widgets",
+      "show": "Show {{widget}}",
+      "copyLink": "Copy link",
+      "dragToObs": "Drag into OBS",
+      "dragToObsFor": "Drag {{widget}} into OBS",
+      "dragToObsHint": "Drag this onto OBS's preview to add the widget as a Browser Source with the right name and size. It does not work while OBS runs as administrator.",
+      "copyLinkFor": "Copy link for {{widget}} alone",
+      "sourceSize": "Source {{width}} × {{height}}",
+      "sizesNote": "Each link shows one widget, fitted to the Browser Source's width. The sizes are suggestions.",
+      "scale": "Size",
+      "percent": "{{value}}%",
+      "px": "{{value}} px",
+      "resetPosition": "Reset position",
+      "resetLayout": "Reset {{layout}} layout",
+      "themeTitle": "Theme",
+      "accent": "Accent",
+      "panel": "Panel",
+      "text": "Text",
+      "hex": "Hex",
+      "eyedropper": "Pick a color from the screen",
+      "panelOpacity": "Panel opacity",
+      "radius": "Corner radius",
+      "fontScale": "Text size",
+      "font": "Font",
+      "fonts": {
+        "sans": "Sans",
+        "serif": "Serif",
+        "mono": "Mono"
+      },
+      "animations": "Animations",
+      "animationsDescription": "Widgets slide in when they appear.",
+      "resetTheme": "Reset theme"
+    },
+    "ready": {
+      "title": "Ready to stream",
+      "overlay": {
+        "ok": "The overlay is running",
+        "warn": "The overlay is off",
+        "hint": "Turn on Stream overlay below.",
+        "hintNotRunning": "It didn't start yet. If it stays off, turn Stream overlay off and on again."
+      },
+      "twitch": {
+        "ok": "Twitch channel is set",
+        "warn": "No Twitch channel",
+        "hint": "Enter your channel below so chat can vote."
+      },
+      "tiktok": {
+        "ok": "TikTok chat via TikFinity",
+        "hint": "Keep TikFinity open while you are live, and test it below."
+      },
+      "socialStream": {
+        "ok": "Chat via Social Stream Ninja",
+        "warn": "Social Stream Ninja has no session ID",
+        "hint": "Add your session ID below.",
+        "hintOk": "Keep Social Stream running with “Send chat messages to API server” on, and test it below."
+      },
+      "bridge": {
+        "ok": "Live Scoreboard Bridge is up to date",
+        "checking": "Checking the Live Scoreboard Bridge",
+        "warn": "Live Scoreboard Bridge isn't ready",
+        "hint": {
+          "notInstalled": "Install it from Stats → Live.",
+          "outdated": "It rebuilds from your game files when Deadlock closes.",
+          "incompatible": "This game version broke it. Turn it off in My Mods until DMM is updated, or the top bar may not show correctly.",
+          "failed": "DMM couldn't check it. Open Stats → Live to see its state."
+        }
+      },
+      "nextMatchSkins": {
+        "ok": "Next-match skins are on",
+        "warn": "Next-match skins are off",
+        "info": "Next-match skins are Windows only",
+        "hint": "Vote winners wait for your next launch. Turn on changing skins between matches in Hero Skins settings.",
+        "hintInfo": "Vote winners wait for your next launch."
+      },
+      "nsfw": {
+        "ok": "No NSFW skin is on",
+        "warn_one": "{{count}} NSFW skin is on",
+        "warn_other": "{{count}} NSFW skins are on",
+        "hint": "Disable them under Stream safe below."
+      },
+      "obs": {
+        "ok": "OBS is connected",
+        "warn": "OBS isn't connected",
+        "hint": "Connect again in the OBS card below."
+      }
+    },
+    "safe": {
+      "title": "Stream safe",
+      "toggle": "Stream-safe mode",
+      "description": "While the overlay is on, friends' NSFW skins are never applied and DMM lists the NSFW skins you have on, because the game shows them on stream. A friend's NSFW skin already on while the game runs comes off once the game closes.",
+      "empty": "No NSFW skin is on.",
+      "row": "{{hero}}: NSFW skin",
+      "rowNoHero": "NSFW mod",
+      "blocksSquads": "Stream-safe mode holds them back while the stream overlay is on.",
+      "disable": "Disable",
+      "disableAll": "Disable all"
+    },
+    "notes": {
+      "title": "Before you go live",
+      "bridge": "The live match and skin widgets need the Live Scoreboard Bridge from Stats → Live, and the game started with -condebug.",
+      "obsPermission": "Scene switching needs the Browser Source's page permissions set to Advanced access in OBS.",
+      "local": "The overlay only listens on this computer."
     }
   }
 }

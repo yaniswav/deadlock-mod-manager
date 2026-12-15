@@ -1,0 +1,1391 @@
+// ---------------------------------------------------------------------------
+// DEFAULT_LAYOUTS / DEFAULT_THEME: the v1 look, used whenever a snapshot has no
+// layouts or theme. Keep in sync with DMM's copy in
+// apps/desktop/src/lib/stream-overlay/layout-defaults.ts.
+// x/y: the widget's top-left corner in % of the stage; scale: 0.5..2.5. These
+// are the v1 rail positions measured with the demo snapshot (16:9: status on
+// the left, skins and vote on the right; 9:16: both on the left, clear of the
+// right-hand buttons and bottom captions of vertical apps).
+const DEFAULT_LAYOUTS = {
+  horizontal: {
+    rank: { x: 1.88, y: 13.89, scale: 1 },
+    session: { x: 13.13, y: 13.89, scale: 1 },
+    live: { x: 1.88, y: 24.48, scale: 1 },
+    skin: { x: 75.21, y: 13.89, scale: 1 },
+    nextSkin: { x: 75.21, y: 25.43, scale: 1 },
+    vote: { x: 75.21, y: 36.97, scale: 1 },
+    skinPopup: { x: 1.88, y: 44.27, scale: 1 },
+  },
+  vertical: {
+    rank: { x: 3.7, y: 6.25, scale: 1 },
+    session: { x: 32.96, y: 6.25, scale: 1 },
+    live: { x: 3.7, y: 12.21, scale: 1 },
+    skin: { x: 3.7, y: 51.82, scale: 1 },
+    nextSkin: { x: 3.7, y: 58.32, scale: 1 },
+    vote: { x: 3.7, y: 64.81, scale: 1 },
+    skinPopup: { x: 3.7, y: 23.34, scale: 1 },
+  },
+};
+const DEFAULT_THEME = {
+  accent: "#e8d6a8",
+  panel: "#110f0c",
+  panelOpacity: 82,
+  text: "#f4ede0",
+  radius: 6,
+  fontScale: 1,
+  font: "sans",
+  animations: true,
+};
+// ---------------------------------------------------------------------------
+
+const STAGE_SIZE = { horizontal: [1920, 1080], vertical: [1080, 1920] };
+const LAYOUTS = ["horizontal", "vertical"];
+const WIDGET_IDS = [
+  "rank",
+  "session",
+  "live",
+  "skin",
+  "nextSkin",
+  "vote",
+  "skinPopup",
+];
+const SCALE_MIN = 0.5;
+const SCALE_MAX = 2.5;
+const SCALE_STEP = 0.05;
+const SCALE_KEYS = new Map([
+  ["+", SCALE_STEP],
+  ["=", SCALE_STEP],
+  ["-", -SCALE_STEP],
+  ["_", -SCALE_STEP],
+]);
+const GRID_STEP = 0.5;
+const PLACE_THROTTLE_MS = 100;
+const DRAG_THRESHOLD_PX = 3;
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+const FONT_STACKS = new Map([
+  [
+    "sans",
+    {
+      display:
+        '"Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif',
+      body: '"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif',
+    },
+  ],
+  [
+    "serif",
+    {
+      display: 'Georgia, "Iowan Old Style", "Times New Roman", serif',
+      body: 'Georgia, "Iowan Old Style", "Times New Roman", serif',
+    },
+  ],
+  [
+    "mono",
+    {
+      display: '"Cascadia Mono", Consolas, "SF Mono", ui-monospace, monospace',
+      body: '"Cascadia Mono", Consolas, "SF Mono", ui-monospace, monospace',
+    },
+  ],
+]);
+const OBS_GAMMA = 2.2;
+const TICK_MS = 250;
+const MAX_BACKOFF_MS = 30000;
+const POPUP_MS = 8000;
+const POPUP_COOLDOWN_MS = 20000;
+const POPUP_LEAVE_MS = 240;
+const VOTE_LINGER_MS = 15000;
+const VOTE_URGENT_MS = 10000;
+const MAX_VOTE_OPTIONS = 4;
+const DEMO_VOTE_MS = 75000;
+const DEMO_VOTE_WEIGHTS = [0.3, 0.8, 1];
+const OBS_CONTROL_ADVANCED = 4;
+const TWITCH_IRC_URL = "wss://irc-ws.chat.twitch.tv:443";
+const TWITCH_CHANNEL = /^[a-z0-9_]{3,25}$/;
+const IRC_PRIVMSG = /^:([^!\s]+)!\S+ PRIVMSG #\S+ :(.*)$/;
+const IRC_JOINED = /^:\S+ JOIN #/;
+// TikFinity's local Event API; the host is fixed, only the port is the user's.
+const TIKFINITY_URL = "ws://127.0.0.1:";
+const PORT_MIN = 1024;
+const PORT_MAX = 65535;
+// Social Stream Ninja's relays; the path joins the session's chat channel (4).
+// Hosts are fixed: only the session and the local port are the user's.
+const SOCIAL_STREAM_HOSTED_URL = "wss://io.socialstream.ninja/join/";
+const SOCIAL_STREAM_LOCAL_URL = "ws://127.0.0.1:";
+// Social Stream Ninja joins "abc-def" as "abc_def".
+const SOCIAL_STREAM_SESSION = /^[A-Za-z0-9_-]{1,80}$/;
+// Keep in step with DMM's social-stream-message.ts.
+const HTML_TAG = /<[^<>]*>/g;
+const HTML_ENTITY = /&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi;
+const NAMED_ENTITIES = new Map([
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["apos", "'"],
+  ["nbsp", " "],
+]);
+const MAX_CODE_POINT = 0x10ffff;
+const CHAT_APP_MIN_BACKOFF_MS = 2000;
+const MAX_CHAT_CHARS = 500;
+const MAX_NAME_CHARS = 100;
+const VOTE_COMMAND = /^!([1-4])$/;
+// Chat clients append these so that a repeated "!1" passes the duplicate
+// filter; they must not break a vote.
+const INVISIBLE_CHARS = /[\u034F\u200B\u{E0000}]/gu;
+const SCENE_PHASES = new Set(["menu", "queue", "loading", "match", "postgame"]);
+
+const params = new URLSearchParams(window.location.search);
+const token = params.get("t") ?? "";
+// The DMM editor: demo content, placed and themed by the parent frame only.
+const editMode = params.get("edit") === "1";
+const demo = editMode || params.get("demo") === "1";
+const scenesAllowed = params.get("scenes") === "1";
+// One Browser Source per widget: only that widget, at the top-left, fit to the width.
+const soloWidget =
+  !editMode && WIDGET_IDS.includes(params.get("widget"))
+    ? params.get("widget")
+    : null;
+let layout = params.get("layout") === "vertical" ? "vertical" : "horizontal";
+
+const stage = byId("stage");
+const ui = collectUi();
+
+let layouts = sanitizeLayouts(null);
+let theme = sanitizeTheme(null);
+let appliedTheme = "";
+let stageScale = 1;
+let editFlags = null;
+let selected = null;
+let drag = null;
+const placeQueue = { widget: null, timer: 0, sentAt: 0 };
+let snapshot = null;
+let publishFrame = applyFrame;
+let voteSession = null;
+const postedVoteIds = new Set();
+let lastPhase = null;
+let warnedControlLevel = false;
+let popupShownAt = Number.NEGATIVE_INFINITY;
+let popupHideAt = 0;
+let eventsAttempts = 0;
+// Chat sockets; target is the Twitch channel, the TikFinity port or the
+// Social Stream Ninja URL.
+const chat = { target: null, socket: null, attempts: 0, retryTimer: 0 };
+const tiktok = { target: null, socket: null, attempts: 0, retryTimer: 0 };
+const socialStream = { target: null, socket: null, attempts: 0, retryTimer: 0 };
+
+function byId(id) {
+  const element = document.getElementById(id);
+  if (element === null) throw new Error(`Overlay markup is missing #${id}`);
+  return element;
+}
+
+function field(root, name) {
+  const element = root.querySelector(`[data-field="${name}"]`);
+  if (element === null) throw new Error(`Overlay markup is missing ${name}`);
+  return element;
+}
+
+function skinCard(id) {
+  const root = byId(id);
+  root.append(byId("skin-card").content.cloneNode(true));
+  return {
+    root,
+    image: field(root, "image"),
+    label: field(root, "label"),
+    name: field(root, "name"),
+    author: field(root, "author"),
+  };
+}
+
+function voteRow(index) {
+  const root = byId(`vote-option-${index}`);
+  return {
+    root,
+    image: field(root, "image"),
+    label: field(root, "label"),
+    count: field(root, "count"),
+    fill: field(root, "fill"),
+  };
+}
+
+function slot(id) {
+  const element = stage.querySelector(`.slot[data-widget="${id}"]`);
+  if (element === null) throw new Error(`Overlay markup is missing slot ${id}`);
+  return element;
+}
+
+function collectUi() {
+  return {
+    slots: new Map(WIDGET_IDS.map((id) => [id, slot(id)])),
+    rank: byId("rank"),
+    rankArt: byId("rank-art"),
+    rankLabel: byId("rank-label"),
+    session: byId("session"),
+    sessionTime: byId("session-time"),
+    sessionWins: byId("session-wins"),
+    sessionLosses: byId("session-losses"),
+    sessionDelta: byId("session-delta"),
+    live: byId("live"),
+    liveHero: byId("live-hero"),
+    liveLevel: byId("live-level"),
+    liveClock: byId("live-clock"),
+    liveKills: byId("live-kills"),
+    liveDeaths: byId("live-deaths"),
+    liveAssists: byId("live-assists"),
+    liveSouls: byId("live-souls"),
+    liveLeadRow: byId("live-lead-row"),
+    liveLead: byId("live-lead"),
+    skin: skinCard("skin"),
+    nextSkin: skinCard("next-skin"),
+    popup: skinCard("popup"),
+    vote: byId("vote"),
+    voteTitle: byId("vote-title"),
+    voteClock: byId("vote-clock"),
+    voteHint: byId("vote-hint"),
+    voteRows: [0, 1, 2, 3].map(voteRow),
+  };
+}
+
+function setText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+function setOptionalText(element, text) {
+  element.hidden = text === null;
+  if (text !== null) setText(element, text);
+}
+
+function imageSource(url) {
+  try {
+    const parsed = new URL(url);
+    const isImageData =
+      parsed.protocol === "data:" && parsed.pathname.startsWith("image/");
+    return parsed.protocol === "https:" || isImageData ? parsed.href : "";
+  } catch {
+    return "";
+  }
+}
+
+function wireImage(img) {
+  img.referrerPolicy = "no-referrer";
+  img.addEventListener("load", () => {
+    img.hidden = false;
+  });
+  img.addEventListener("error", () => {
+    img.hidden = true;
+  });
+}
+
+// Only a changed source resets the image, so that frequent snapshots never
+// reload or flicker it.
+function setImage(img, url) {
+  const src = imageSource(url);
+  if (img.dataset.src === src) return;
+  img.dataset.src = src;
+  img.hidden = true;
+  if (src === "") img.removeAttribute("src");
+  else img.src = src;
+}
+
+function formatCount(value) {
+  return Number.isFinite(value) ? String(value) : "–";
+}
+
+function formatSouls(value) {
+  if (!Number.isFinite(value)) return "–";
+  return value >= 1000 ? `${(value / 1000).toFixed(1)}k` : String(value);
+}
+
+function formatClock(totalSeconds) {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function formatDuration(ms) {
+  const minutes = Math.max(0, Math.floor(ms / 60000));
+  const hours = Math.floor(minutes / 60);
+  if (hours === 0) return `${minutes}m`;
+  return `${hours}h ${String(minutes % 60).padStart(2, "0")}m`;
+}
+
+function formatSigned(value) {
+  if (value > 0) return `+${value}`;
+  if (value < 0) return `−${Math.abs(value)}`;
+  return "±0";
+}
+
+function trend(value) {
+  if (value > 0) return "up";
+  if (value < 0) return "down";
+  return "flat";
+}
+
+function isVote(vote) {
+  return (
+    vote !== null &&
+    vote !== undefined &&
+    Array.isArray(vote.options) &&
+    Number.isFinite(vote.endsAt)
+  );
+}
+
+// Realm-independent: editor messages are structured clones.
+function isRecord(value) {
+  return Object.prototype.toString.call(value) === "[object Object]";
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function numberIn(value, min, max, fallback) {
+  return Number.isFinite(value) ? clamp(value, min, max) : fallback;
+}
+
+function colorOr(value, fallback) {
+  const color = String(value);
+  return HEX_COLOR.test(color) ? color : fallback;
+}
+
+function flagOf(widget) {
+  return widget === "skinPopup" ? "chatSkin" : widget;
+}
+
+function sanitizePlacement(value, fallback) {
+  if (!isRecord(value)) return { ...fallback };
+  const { x, y, scale } = value;
+  if (![x, y, scale].every(Number.isFinite)) return { ...fallback };
+  return {
+    x: clamp(x, 0, 100),
+    y: clamp(y, 0, 100),
+    scale: clamp(scale, SCALE_MIN, SCALE_MAX),
+  };
+}
+
+// Always fresh objects, so that the editor can move a widget in place.
+function sanitizeLayouts(value) {
+  return Object.fromEntries(
+    LAYOUTS.map((name) => {
+      const given = isRecord(value) && isRecord(value[name]) ? value[name] : {};
+      const placements = WIDGET_IDS.map((id) => [
+        id,
+        sanitizePlacement(given[id], DEFAULT_LAYOUTS[name][id]),
+      ]);
+      return [name, Object.fromEntries(placements)];
+    }),
+  );
+}
+
+function sanitizeTheme(value) {
+  const given = isRecord(value) ? value : {};
+  return {
+    accent: colorOr(given.accent, DEFAULT_THEME.accent),
+    panel: colorOr(given.panel, DEFAULT_THEME.panel),
+    panelOpacity: numberIn(
+      given.panelOpacity,
+      0,
+      100,
+      DEFAULT_THEME.panelOpacity,
+    ),
+    text: colorOr(given.text, DEFAULT_THEME.text),
+    radius: numberIn(given.radius, 0, 24, DEFAULT_THEME.radius),
+    fontScale: numberIn(given.fontScale, 0.8, 1.4, DEFAULT_THEME.fontScale),
+    font: FONT_STACKS.has(given.font) ? given.font : DEFAULT_THEME.font,
+    animations: [true, false].includes(given.animations)
+      ? given.animations
+      : DEFAULT_THEME.animations,
+  };
+}
+
+function rgb(hex) {
+  return [1, 3, 5].map((start) =>
+    Number.parseInt(hex.slice(start, start + 2), 16),
+  );
+}
+
+// OBS blends browser sources in linear light, where a dark panel lets about
+// twice as much of a bright backdrop through as the same alpha does in a
+// browser; this alpha looks in OBS like the chosen one in DMM's preview.
+// shortcut: exact for dark panels only, a light panel comes out more opaque
+// than chosen; derive it from the panel color if light themes matter.
+function shownOpacity(percent) {
+  const alpha = percent / 100;
+  return window.obsstudio ? 1 - (1 - alpha) ** OBS_GAMMA : alpha;
+}
+
+// Only validated values reach CSS: hex colors, clamped numbers, known fonts.
+function applyTheme() {
+  const key = JSON.stringify(theme);
+  if (key === appliedTheme) return;
+  appliedTheme = key;
+  const accent = rgb(theme.accent);
+  const brightAccent =
+    0.299 * accent[0] + 0.587 * accent[1] + 0.114 * accent[2] > 128;
+  const fonts = FONT_STACKS.get(theme.font);
+  const opacity = shownOpacity(theme.panelOpacity).toFixed(3);
+  const root = document.documentElement;
+  const vars = [
+    ["--accent-rgb", accent.join(", ")],
+    ["--text-rgb", rgb(theme.text).join(", ")],
+    ["--panel", `rgba(${rgb(theme.panel).join(", ")}, ${opacity})`],
+    ["--on-accent", brightAccent ? "#1b170f" : "#f8f4ec"],
+    ["--radius", `${theme.radius}px`],
+    ["--font-scale", String(theme.fontScale)],
+    ["--display", fonts.display],
+    ["--body", fonts.body],
+  ];
+  for (const [name, value] of vars) root.style.setProperty(name, value);
+  root.dataset.animations = theme.animations ? "on" : "off";
+}
+
+// Each widget sits at its own place; a solo widget stays at the stage's
+// top-left, unscaled, and fitStage zooms the stage onto it.
+function placeWidgets() {
+  for (const [id, element] of ui.slots) {
+    if (soloWidget !== null) {
+      element.hidden = id !== soloWidget;
+      continue;
+    }
+    const { x, y, scale } = layouts[layout][id];
+    element.style.left = `${x}%`;
+    element.style.top = `${y}%`;
+    element.style.transform = `scale(${scale})`;
+    if (!editMode) continue;
+    element.classList.toggle(
+      "is-off",
+      editFlags !== null && editFlags[flagOf(id)] !== true,
+    );
+    element.classList.toggle("is-selected", id === selected);
+  }
+}
+
+// The editor shows every widget, whatever its flag.
+function flagOn(flag) {
+  return editMode || snapshot?.widgets[flag] === true;
+}
+
+// A widget page only runs the chat logic of its own widget, so that one vote
+// is never counted and posted by several Browser Sources.
+function wants(widget) {
+  return soloWidget === null || soloWidget === widget;
+}
+
+function widgetData(key) {
+  if (snapshot === null || !flagOn(key)) return null;
+  return snapshot[key] ?? null;
+}
+
+function parseJson(data) {
+  try {
+    return JSON.parse(data);
+  } catch {
+    return null;
+  }
+}
+
+function parseSnapshot(data) {
+  const value = parseJson(data);
+  return value?.v === 1 && value.widgets && value.scenes ? value : null;
+}
+
+function applySnapshot(next) {
+  snapshot = next;
+  if (next !== null) {
+    if (wants("vote")) syncVoteSession(next.vote);
+    syncScene(next);
+    if (!editMode) {
+      layouts = sanitizeLayouts(next.layouts);
+      theme = sanitizeTheme(next.theme);
+      applyTheme();
+      placeWidgets();
+    }
+  }
+  syncChat();
+  renderWidgets();
+}
+
+function renderWidgets() {
+  renderRank(widgetData("rank"));
+  renderSession(widgetData("session"));
+  renderLive(widgetData("live"));
+  renderSkin(ui.skin, widgetData("skin"), "Wearing");
+  renderNextSkin(widgetData("nextSkin"));
+  renderVote();
+  if (editMode) renderSkin(ui.popup, popupSkin(), "Current skin");
+  else if (popupSkin() === null) hidePopup();
+}
+
+function renderRank(rank) {
+  ui.rank.hidden = rank === null;
+  if (rank === null) return;
+  setText(ui.rankLabel, String(rank.label));
+  setImage(ui.rankArt, rank.image);
+}
+
+function renderSession(session) {
+  ui.session.hidden = session === null;
+  if (session === null) return;
+  setText(ui.sessionWins, formatCount(session.wins));
+  setText(ui.sessionLosses, formatCount(session.losses));
+  const delta = session.rankDelta;
+  setOptionalText(
+    ui.sessionDelta,
+    Number.isFinite(delta) ? `Rank ${formatSigned(delta)}` : null,
+  );
+  ui.sessionDelta.dataset.trend = trend(delta);
+  renderSessionTime();
+}
+
+function renderSessionTime() {
+  const since = snapshot?.session?.since;
+  setText(
+    ui.sessionTime,
+    Number.isFinite(since) ? formatDuration(Date.now() - since) : "",
+  );
+}
+
+function renderLive(live) {
+  ui.live.hidden = live === null;
+  if (live === null) return;
+  setText(ui.liveHero, String(live.heroName ?? "In match"));
+  setOptionalText(
+    ui.liveLevel,
+    Number.isFinite(live.level) ? `Lv ${live.level}` : null,
+  );
+  setOptionalText(
+    ui.liveClock,
+    Number.isFinite(live.clockSeconds) ? formatClock(live.clockSeconds) : null,
+  );
+  setText(ui.liveKills, formatCount(live.kills));
+  setText(ui.liveDeaths, formatCount(live.deaths));
+  setText(ui.liveAssists, formatCount(live.assists));
+  setText(ui.liveSouls, formatSouls(live.souls));
+  const hasTeamSouls =
+    Number.isFinite(live.teamSouls) && Number.isFinite(live.enemySouls);
+  renderSoulLead(hasTeamSouls ? live.teamSouls - live.enemySouls : null);
+}
+
+function renderSoulLead(lead) {
+  ui.liveLeadRow.hidden = !Number.isFinite(lead);
+  if (!Number.isFinite(lead)) return;
+  const sign = lead > 0 ? "+" : "−";
+  setText(
+    ui.liveLead,
+    lead === 0 ? "Even" : `${sign}${formatSouls(Math.abs(lead))}`,
+  );
+  ui.liveLead.dataset.trend = trend(lead);
+}
+
+function fillSkinCard(card, skin, label) {
+  const heroName = skin.heroName ? ` · ${skin.heroName}` : "";
+  setText(card.label, `${label}${heroName}`);
+  setText(
+    card.name,
+    skin.nsfw ? "Hidden skin" : String(skin.name ?? "Default look"),
+  );
+  setOptionalText(
+    card.author,
+    !skin.nsfw && skin.author ? `by ${skin.author}` : null,
+  );
+  setImage(card.image, skin.nsfw ? null : skin.image);
+}
+
+function renderSkin(card, skin, label) {
+  card.root.hidden = skin === null;
+  if (skin !== null) fillSkinCard(card, skin, label);
+}
+
+function renderNextSkin(skin) {
+  const label = skin?.timing === "hideout" ? "Next in hideout" : "Next match";
+  renderSkin(ui.nextSkin, skin, label);
+}
+
+function popupSkin() {
+  return flagOn("chatSkin") ? (snapshot?.skin ?? null) : null;
+}
+
+function showSkinPopup() {
+  const skin = popupSkin();
+  const now = Date.now();
+  if (skin === null || now - popupShownAt < POPUP_COOLDOWN_MS) return;
+  popupShownAt = now;
+  popupHideAt = now + POPUP_MS;
+  fillSkinCard(ui.popup, skin, "Current skin");
+  ui.popup.root.classList.remove("is-leaving");
+  ui.popup.root.hidden = false;
+}
+
+function hidePopup() {
+  const root = ui.popup.root;
+  if (root.hidden || root.classList.contains("is-leaving")) return;
+  root.classList.add("is-leaving");
+  window.setTimeout(() => {
+    if (!root.classList.contains("is-leaving")) return;
+    root.classList.remove("is-leaving");
+    root.hidden = true;
+  }, POPUP_LEAVE_MS);
+}
+
+function tallies(session) {
+  const counts = Array.from({ length: session.optionCount }, () => 0);
+  for (const option of session.ballots.values()) counts[option] += 1;
+  return counts;
+}
+
+function leadingOption(counts) {
+  return counts.reduce(
+    (best, count, index) => (count > counts[best] ? index : best),
+    0,
+  );
+}
+
+// A vote that vanishes before it ends was cancelled. One that vanishes after
+// its end still reports, because the app may drop it as the timer fires, and
+// stays drawn until the linger runs out: the app closes it on this page's own
+// result.
+function syncVoteSession(vote) {
+  const nextId = isVote(vote) ? vote.id : null;
+  if (voteSession !== null && voteSession.id !== nextId) {
+    finishVoteIfDue();
+    if (nextId !== null || Date.now() < voteSession.endsAt) voteSession = null;
+  }
+  if (nextId === null) return;
+  if (voteSession === null) {
+    voteSession = {
+      id: nextId,
+      endsAt: vote.endsAt,
+      optionCount: Math.min(vote.options.length, MAX_VOTE_OPTIONS),
+      ballots: new Map(),
+      finished: false,
+    };
+  }
+  voteSession.endsAt = vote.endsAt;
+  voteSession.heroName = vote.heroName;
+  voteSession.options = vote.options;
+}
+
+function castVote(user, option) {
+  const session = voteSession;
+  if (session === null || !flagOn("vote")) return;
+  if (session.finished || Date.now() >= session.endsAt) return;
+  if (option >= session.optionCount) return;
+  session.ballots.set(user, option);
+  renderVote();
+}
+
+function finishVoteIfDue() {
+  const session = voteSession;
+  if (session === null || session.finished || Date.now() < session.endsAt) {
+    return;
+  }
+  session.finished = true;
+  const counts = tallies(session);
+  if (demo || counts.every((count) => count === 0)) return;
+  if (postedVoteIds.has(session.id)) return;
+  postedVoteIds.add(session.id);
+  postVote(session.id, leadingOption(counts), counts);
+}
+
+async function postVote(voteId, option, counts) {
+  try {
+    const response = await fetch("/api/vote", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-overlay-token": token,
+      },
+      body: JSON.stringify({ voteId, option, tallies: counts }),
+    });
+    if (!response.ok) {
+      console.warn(`[overlay] Vote result rejected (${response.status})`);
+    }
+  } catch (error) {
+    console.warn("[overlay] Could not send the vote result", error);
+  }
+}
+
+// Drawn from the session, not the snapshot, which loses the vote as soon as
+// the app closes it.
+function renderVote() {
+  const session = voteSession;
+  const now = Date.now();
+  const visible =
+    session !== null &&
+    flagOn("vote") &&
+    (editMode || now < session.endsAt + VOTE_LINGER_MS);
+  ui.vote.hidden = !visible;
+  if (!visible) return;
+
+  const open = now < session.endsAt;
+  const counts = tallies(session);
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  const winner = !open && total > 0 ? leadingOption(counts) : -1;
+  setText(ui.voteTitle, `Next ${session.heroName ?? "hero"} skin`);
+  ui.voteRows.forEach((row, index) => {
+    const option = index < session.optionCount ? session.options[index] : null;
+    renderVoteRow(row, option, counts[index] ?? 0, total, index === winner);
+  });
+  setText(
+    ui.voteClock,
+    open ? formatClock(Math.ceil((session.endsAt - now) / 1000)) : "Closed",
+  );
+  ui.voteClock.dataset.urgent = String(
+    open && session.endsAt - now <= VOTE_URGENT_MS,
+  );
+  setText(ui.voteHint, voteHint(open, total, session.optionCount));
+}
+
+function voteHint(open, total, optionCount) {
+  const votes = `${total} ${total === 1 ? "vote" : "votes"}`;
+  if (open) return `Type !1 to !${optionCount} in chat · ${votes}`;
+  return total > 0 ? votes : "No votes";
+}
+
+function renderVoteRow(row, option, count, total, isWinner) {
+  row.root.hidden = option === null || option === undefined;
+  if (row.root.hidden) return;
+  setText(row.label, String(option.label));
+  setImage(row.image, option.image);
+  setText(row.count, String(count));
+  row.fill.style.width = `${total > 0 ? (count / total) * 100 : 0}%`;
+  row.root.classList.toggle("is-winner", isWinner);
+}
+
+function syncScene(next) {
+  const previous = lastPhase;
+  lastPhase = next.phase;
+  if (previous === null || previous === next.phase) return;
+  if (demo || !scenesAllowed || next.widgets.scenes !== true) return;
+  if (!SCENE_PHASES.has(next.phase)) return;
+  const scene = next.scenes[next.phase];
+  if (scene) switchScene(String(scene));
+}
+
+// setCurrentScene only works with the Browser Source page permission
+// "Advanced access to OBS" (control level 4).
+function switchScene(scene) {
+  const obs = window.obsstudio;
+  if (typeof obs?.getControlLevel !== "function") return;
+  obs.getControlLevel((level) => {
+    if (level >= OBS_CONTROL_ADVANCED) {
+      obs.setCurrentScene(scene);
+    } else if (!warnedControlLevel) {
+      warnedControlLevel = true;
+      console.warn(
+        "[overlay] Scene switching needs the Browser Source page permission 'Advanced access to OBS'",
+      );
+    }
+  });
+}
+
+function backoff(attempt) {
+  return Math.min(MAX_BACKOFF_MS, 1000 * 2 ** attempt) + Math.random() * 1000;
+}
+
+// The same gate for every chat platform.
+function readsChat() {
+  if (demo || snapshot === null) return false;
+  const { widgets } = snapshot;
+  return (
+    (wants("skinPopup") && widgets.chatSkin === true) ||
+    (wants("vote") && widgets.vote === true)
+  );
+}
+
+function wantedChannel() {
+  if (!readsChat()) return null;
+  const { twitchChannel } = snapshot;
+  return TWITCH_CHANNEL.test(twitchChannel ?? "") ? twitchChannel : null;
+}
+
+function wantedTikTokPort() {
+  const port =
+    readsChat() && isRecord(snapshot.tiktok) ? snapshot.tiktok.port : null;
+  return isPort(port) ? port : null;
+}
+
+function wantedSocialStreamUrl() {
+  const target =
+    readsChat() && isRecord(snapshot.socialStream)
+      ? snapshot.socialStream
+      : null;
+  const raw = target?.session;
+  if (!isText(raw) || !SOCIAL_STREAM_SESSION.test(raw)) return null;
+  const session = raw.replaceAll("-", "_");
+  if (target.mode === "hosted") {
+    return `${SOCIAL_STREAM_HOSTED_URL}${session}/4`;
+  }
+  return target.mode === "local" && isPort(target.port)
+    ? `${SOCIAL_STREAM_LOCAL_URL}${target.port}/join/${session}/4`
+    : null;
+}
+
+function isPort(port) {
+  return Number.isInteger(port) && port >= PORT_MIN && port <= PORT_MAX;
+}
+
+function syncChat() {
+  syncSocket(chat, wantedChannel(), openChat);
+  syncSocket(tiktok, wantedTikTokPort(), openTikTok);
+  syncSocket(socialStream, wantedSocialStreamUrl(), openSocialStream);
+}
+
+// Opens, swaps or closes a chat socket when its target changes.
+function syncSocket(connection, target, open) {
+  if (target === connection.target) return;
+  closeSocket(connection);
+  connection.target = target;
+  connection.attempts = 0;
+  if (target !== null) open();
+}
+
+function closeSocket(connection) {
+  window.clearTimeout(connection.retryTimer);
+  const socket = connection.socket;
+  connection.socket = null;
+  socket?.close();
+}
+
+function retrySocket(connection, open, delay) {
+  connection.socket = null;
+  connection.attempts += 1;
+  connection.retryTimer = window.setTimeout(open, delay);
+}
+
+// Handlers check chat.socket so that a replaced socket can never reconnect or
+// count votes.
+function openChat() {
+  const socket = new WebSocket(TWITCH_IRC_URL);
+  const channel = chat.target;
+  chat.socket = socket;
+  socket.addEventListener("open", () => {
+    const nick = `justinfan${10000 + Math.floor(Math.random() * 90000)}`;
+    socket.send("PASS SCHMOOPIIE");
+    socket.send(`NICK ${nick}`);
+    socket.send(`JOIN #${channel}`);
+  });
+  socket.addEventListener("message", (event) => {
+    if (chat.socket === socket) readIrc(socket, String(event.data));
+  });
+  socket.addEventListener("close", () => {
+    if (chat.socket === socket) {
+      retrySocket(chat, openChat, backoff(chat.attempts));
+    }
+  });
+}
+
+// Listens only: nothing is ever sent to TikFinity. It is a desktop app that may
+// start after the overlay, so a refused connection retries every 2 s to 30 s.
+function openTikTok() {
+  const socket = new WebSocket(`${TIKFINITY_URL}${tiktok.target}/`);
+  tiktok.socket = socket;
+  socket.addEventListener("message", (event) => {
+    if (tiktok.socket === socket) readTikFinity(event.data);
+  });
+  socket.addEventListener("close", () => {
+    if (tiktok.socket !== socket) return;
+    const delay = CHAT_APP_MIN_BACKOFF_MS * 2 ** tiktok.attempts;
+    retrySocket(tiktok, openTikTok, Math.min(MAX_BACKOFF_MS, delay));
+  });
+}
+
+// TikFinity's event format is undocumented: a chat event carries its fields in
+// `data` when that is an object, else at the top level; anything else is
+// ignored.
+function readTikFinity(data) {
+  // A binary frame stringifies to "[object …]", which does not parse.
+  const message = parseJson(data);
+  if (!isRecord(message)) return;
+  // Any event proves TikFinity answers; a bare open may be another program.
+  tiktok.attempts = 0;
+  if (message.event !== "chat") return;
+  const fields = isRecord(message.data) ? message.data : message;
+  const user = [fields.uniqueId, fields.userId, fields.nickname].find(
+    (name) => isText(name) && name.length <= MAX_NAME_CHARS,
+  );
+  if (!isText(fields.comment) || user === undefined) return;
+  const text = fields.comment.trim();
+  if (text.length <= MAX_CHAT_CHARS) onChatMessage(`tiktok:${user}`, text);
+}
+
+// Listens only: the URL is the join, so nothing is ever sent. The hosted relay
+// drops a quiet socket after about two minutes, so an open resets the delay.
+// shortcut: a relay that accepts and then closes at once is retried every 2 s;
+// time how long the socket stayed open if that ever floods it.
+function openSocialStream() {
+  const socket = new WebSocket(socialStream.target);
+  socialStream.socket = socket;
+  socket.addEventListener("open", () => {
+    if (socialStream.socket === socket) socialStream.attempts = 0;
+  });
+  socket.addEventListener("message", (event) => {
+    if (socialStream.socket === socket) readSocialStream(event.data);
+  });
+  socket.addEventListener("close", () => {
+    if (socialStream.socket !== socket) return;
+    const delay = CHAT_APP_MIN_BACKOFF_MS * 2 ** socialStream.attempts;
+    retrySocket(
+      socialStream,
+      openSocialStream,
+      Math.min(MAX_BACKOFF_MS, delay),
+    );
+  });
+}
+
+// Channel 4 also carries alerts, deletions and commands, told apart by their
+// keys. Anyone who knows the session can post there, so every row is checked.
+function readSocialStream(data) {
+  const message = parseJson(data);
+  if (!isRecord(message)) return;
+  const row = isRecord(message.overlayNinja) ? message.overlayNinja : message;
+  if ("delete" in row || "action" in row || row.event || row.private === true) {
+    return;
+  }
+  const { type, chatmessage } = row;
+  if (!isText(type) || type.length > MAX_NAME_CHARS || !isText(chatmessage)) {
+    return;
+  }
+  const source = type.toLowerCase();
+  if (source === "captions" || readDirectly(source)) return;
+  // Some platforms send a numeric user id.
+  const userid = Number.isFinite(row.userid) ? String(row.userid) : row.userid;
+  const viewer = [userid, row.chatname].find(
+    (name) => isText(name) && name.length <= MAX_NAME_CHARS,
+  );
+  if (viewer === undefined) return;
+  const text = (
+    row.textonly === true ? chatmessage : plainText(chatmessage)
+  ).trim();
+  if (text !== "" && text.length <= MAX_CHAT_CHARS) {
+    onChatMessage(`${source}:${viewer}`.toLowerCase(), text);
+  }
+}
+
+// This page already reads these chats itself: a viewer must not vote twice.
+function readDirectly(source) {
+  return (
+    (source === "twitch" && chat.target !== null) ||
+    (source === "tiktok" && tiktok.target !== null)
+  );
+}
+
+// Emote and link markup removed and entities decoded once; never parsed as HTML.
+function plainText(html) {
+  return html.replace(HTML_TAG, "").replace(HTML_ENTITY, decodeEntity);
+}
+
+function decodeEntity(entity, ref) {
+  if (!ref.startsWith("#")) return NAMED_ENTITIES.get(ref) ?? entity;
+  const code =
+    ref[1] === "x" || ref[1] === "X"
+      ? Number.parseInt(ref.slice(2), 16)
+      : Number(ref.slice(1));
+  return code <= MAX_CODE_POINT ? String.fromCodePoint(code) : entity;
+}
+
+function isText(value) {
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Chat frames are untyped JSON, parsed here at the boundary.
+  return typeof value === "string" && value !== "";
+}
+
+function readIrc(socket, data) {
+  for (const line of data.split("\r\n")) {
+    if (line.startsWith("PING")) {
+      socket.send(`PONG${line.slice(4)}`);
+    } else if (line.startsWith(":tmi.twitch.tv RECONNECT")) {
+      socket.close();
+    } else if (IRC_JOINED.test(line)) {
+      chat.attempts = 0;
+    } else {
+      const message = IRC_PRIVMSG.exec(line);
+      if (message !== null) onChatMessage(`twitch:${message[1]}`, message[2]);
+    }
+  }
+}
+
+function onChatMessage(user, text) {
+  const command = text.replace(INVISIBLE_CHARS, "").trim().toLowerCase();
+  if (command === "!skin") {
+    showSkinPopup();
+    return;
+  }
+  const pick = VOTE_COMMAND.exec(command);
+  if (pick !== null) castVote(user, Number(pick[1]) - 1);
+}
+
+function applyFrame(data) {
+  applySnapshot(parseSnapshot(data));
+}
+
+function connectEvents() {
+  const source = new EventSource(`/api/events?t=${encodeURIComponent(token)}`);
+  source.addEventListener("message", (event) => {
+    eventsAttempts = 0;
+    publishFrame(event.data);
+  });
+  // EventSource retries network errors itself, but never after a 401 or a
+  // non-stream response, so a closed one is recreated with backoff.
+  source.addEventListener("error", () => {
+    publishFrame("null");
+    if (source.readyState !== EventSource.CLOSED) return;
+    window.setTimeout(connectEvents, backoff(eventsAttempts));
+    eventsAttempts += 1;
+  });
+}
+
+// A browser keeps about six connections per host, and OBS Browser Sources can
+// share one pool: with a stream per widget source, the seventh never loads and
+// vote posts stall. So one page, elected with a lock, streams for every page
+// with the same token and relays each frame; when it closes, the next waiting
+// page takes the lock and streams.
+// BroadcastChannel has no target origin: it only reaches this origin.
+function relay(channel, message) {
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin
+  channel.postMessage(message);
+}
+
+function startFeed() {
+  if (window.BroadcastChannel === undefined || navigator.locks === undefined) {
+    connectEvents();
+    return;
+  }
+  const name = `dmm-overlay-${token}`;
+  const channel = new window.BroadcastChannel(name);
+  let lastFrame = null;
+  channel.addEventListener("message", (event) => {
+    const message = event.data;
+    if (!isRecord(message)) return;
+    if (message.hello === true && lastFrame !== null) {
+      relay(channel, { frame: lastFrame });
+    } else if (message.frame !== undefined) {
+      applyFrame(message.frame);
+    }
+  });
+  navigator.locks.request(name, () => {
+    publishFrame = (data) => {
+      lastFrame = data;
+      relay(channel, { frame: data });
+      applyFrame(data);
+    };
+    connectEvents();
+    // Held until the page closes.
+    return new Promise(() => {});
+  });
+  relay(channel, { hello: true });
+}
+
+function tick() {
+  finishVoteIfDue();
+  renderVote();
+  renderSessionTime();
+  if (!editMode && !ui.popup.root.hidden && Date.now() >= popupHideAt) {
+    hidePopup();
+  }
+}
+
+// Layout size, unaffected by the slot's own scale.
+function widgetSize(id) {
+  const element = ui.slots.get(id);
+  return [element.offsetWidth, element.offsetHeight];
+}
+
+function fitStage() {
+  const [width, height] = STAGE_SIZE[layout];
+  stageScale =
+    soloWidget === null
+      ? Math.min(window.innerWidth / width, window.innerHeight / height)
+      : window.innerWidth / Math.max(1, widgetSize(soloWidget)[0]);
+  stage.style.transform = `scale(${stageScale})`;
+  // Keeps the editor's outlines and tags one screen pixel thick at any zoom.
+  document.documentElement.style.setProperty(
+    "--edit-px",
+    `${1 / stageScale}px`,
+  );
+}
+
+// The highest x and y that keep the scaled widget inside the stage.
+function keepInside(placement, [width, height]) {
+  const [stageWidth, stageHeight] = STAGE_SIZE[layout];
+  const limit = (length, stageLength) =>
+    Math.max(0, 100 - ((length * placement.scale) / stageLength) * 100);
+  const fit = (value, max) => Math.round(clamp(value, 0, max) * 100) / 100;
+  return {
+    x: fit(placement.x, limit(width, stageWidth)),
+    y: fit(placement.y, limit(height, stageHeight)),
+    scale: placement.scale,
+  };
+}
+
+function snapToGrid(value) {
+  return Math.round(value / GRID_STEP) * GRID_STEP;
+}
+
+// The editor page carries no secrets, so any parent may read what it posts.
+function postToEditor(message) {
+  window.parent.postMessage(message, "*");
+}
+
+function onEditorMessage(event) {
+  if (event.source !== window.parent) return;
+  const config = event.data;
+  if (!isRecord(config) || config.type !== "dmm-overlay-config") return;
+  if (!LAYOUTS.includes(config.layout)) return;
+  if (![config.layouts, config.theme, config.widgets].every(isRecord)) return;
+  // The widget being moved keeps its local place: the parent echoes older ones.
+  const busy = drag?.widget ?? placeQueue.widget;
+  const kept = busy === null ? null : layouts[layout][busy];
+  layouts = sanitizeLayouts(config.layouts);
+  if (kept !== null && config.layout === layout) layouts[layout][busy] = kept;
+  theme = sanitizeTheme(config.theme);
+  editFlags = Object.fromEntries(
+    WIDGET_IDS.map(flagOf).map((flag) => [flag, config.widgets[flag] === true]),
+  );
+  selected = WIDGET_IDS.includes(config.selected) ? config.selected : null;
+  if (config.layout !== layout) {
+    layout = config.layout;
+    stage.dataset.layout = layout;
+    fitStage();
+  }
+  applyTheme();
+  placeWidgets();
+}
+
+function select(widget) {
+  selected = widget;
+  placeWidgets();
+  postToEditor({ type: "dmm-overlay-select", widget });
+}
+
+function movePlacement(widget, placement) {
+  layouts[layout][widget] = placement;
+  placeWidgets();
+  queuePlacement(widget);
+}
+
+// At most one place message per PLACE_THROTTLE_MS; the latest one always goes.
+function queuePlacement(widget) {
+  if (placeQueue.widget !== null && placeQueue.widget !== widget) {
+    flushPlacement();
+  }
+  placeQueue.widget = widget;
+  const wait = PLACE_THROTTLE_MS - (Date.now() - placeQueue.sentAt);
+  if (wait <= 0) flushPlacement();
+  else if (placeQueue.timer === 0) {
+    placeQueue.timer = window.setTimeout(flushPlacement, wait);
+  }
+}
+
+function flushPlacement() {
+  window.clearTimeout(placeQueue.timer);
+  placeQueue.timer = 0;
+  const widget = placeQueue.widget;
+  if (widget === null) return;
+  placeQueue.widget = null;
+  placeQueue.sentAt = Date.now();
+  const placement = { ...layouts[layout][widget] };
+  postToEditor({ type: "dmm-overlay-place", layout, widget, placement });
+}
+
+function onEditPointerDown(event) {
+  if (event.button !== 0) return;
+  const element = event.target.closest(".slot");
+  const widget = element === null ? null : element.dataset.widget;
+  select(widget);
+  if (widget === null) return;
+  event.preventDefault();
+  element.setPointerCapture(event.pointerId);
+  element.classList.add("is-dragging");
+  drag = {
+    widget,
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    origin: layouts[layout][widget],
+    size: widgetSize(widget),
+    moving: false,
+  };
+}
+
+function onEditPointerMove(event) {
+  if (drag === null || event.pointerId !== drag.pointerId) return;
+  const distance = Math.hypot(
+    event.clientX - drag.startX,
+    event.clientY - drag.startY,
+  );
+  // A click with a jittery hand selects without snapping the widget.
+  if (!drag.moving && distance < DRAG_THRESHOLD_PX) return;
+  drag.moving = true;
+  const [stageWidth, stageHeight] = STAGE_SIZE[layout];
+  const dx = (event.clientX - drag.startX) / stageScale / stageWidth;
+  const dy = (event.clientY - drag.startY) / stageScale / stageHeight;
+  const moved = {
+    x: snapToGrid(drag.origin.x + dx * 100),
+    y: snapToGrid(drag.origin.y + dy * 100),
+    scale: drag.origin.scale,
+  };
+  movePlacement(drag.widget, keepInside(moved, drag.size));
+}
+
+function onEditPointerUp(event) {
+  if (drag === null || event.pointerId !== drag.pointerId) return;
+  ui.slots.get(drag.widget).classList.remove("is-dragging");
+  drag = null;
+  flushPlacement();
+}
+
+function rescale(step) {
+  if (selected === null) return;
+  const current = layouts[layout][selected];
+  const scale = clamp(
+    Math.round((current.scale + step) * 100) / 100,
+    SCALE_MIN,
+    SCALE_MAX,
+  );
+  if (scale === current.scale) return;
+  movePlacement(
+    selected,
+    keepInside({ ...current, scale }, widgetSize(selected)),
+  );
+}
+
+// Only over the selected widget: elsewhere the wheel scrolls DMM's page.
+function onEditWheel(event) {
+  const slot = event.target.closest?.(".slot");
+  if (selected === null || event.deltaY === 0) return;
+  if (slot?.dataset.widget !== selected) return;
+  event.preventDefault();
+  rescale(event.deltaY < 0 ? SCALE_STEP : -SCALE_STEP);
+}
+
+function onEditKey(event) {
+  const step = SCALE_KEYS.get(event.key);
+  if (step === undefined || selected === null) return;
+  event.preventDefault();
+  rescale(step);
+}
+
+function startEditor() {
+  stage.dataset.edit = "";
+  window.addEventListener("message", onEditorMessage);
+  window.addEventListener("pointerdown", onEditPointerDown);
+  window.addEventListener("pointermove", onEditPointerMove);
+  window.addEventListener("pointerup", onEditPointerUp);
+  window.addEventListener("pointercancel", onEditPointerUp);
+  window.addEventListener("wheel", onEditWheel, { passive: false });
+  window.addEventListener("keydown", onEditKey);
+}
+
+function demoArt(base, accent) {
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100">` +
+    `<rect width="160" height="100" fill="${base}"/>` +
+    `<circle cx="112" cy="34" r="44" fill="${accent}" opacity=".5"/>` +
+    `<path d="M0 100 58 46 110 100Z" fill="${accent}" opacity=".3"/></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+function demoSnapshot(now) {
+  const worn = demoArt("#3b2a17", "#e8d6a8");
+  const bloom = demoArt("#1d2433", "#9fb4e0");
+  const ashen = demoArt("#2b2522", "#c98b6b");
+  const brass = demoArt("#23291f", "#c7c07a");
+  return {
+    v: 1,
+    phase: "match",
+    widgets: {
+      live: true,
+      skin: true,
+      nextSkin: true,
+      rank: true,
+      session: true,
+      chatSkin: true,
+      vote: true,
+      scenes: false,
+    },
+    twitchChannel: null,
+    live: {
+      heroName: "Haze",
+      kills: 7,
+      deaths: 2,
+      assists: 11,
+      souls: 18450,
+      level: 21,
+      clockSeconds: 1421,
+      teamSouls: 96300,
+      enemySouls: 93100,
+    },
+    skin: {
+      heroName: "Haze",
+      name: "Gilded Requiem",
+      author: "Demo Author",
+      image: worn,
+      url: null,
+      nsfw: false,
+    },
+    nextSkin: {
+      heroName: "Haze",
+      name: "Midnight Bloom",
+      author: "Sample Modder",
+      image: bloom,
+      url: null,
+      nsfw: false,
+      timing: "nextMatch",
+    },
+    rank: { label: "Arcanist 3", image: null },
+    session: { wins: 3, losses: 1, rankDelta: 2, since: now - 8040000 },
+    vote: {
+      id: "demo",
+      heroName: "Haze",
+      endsAt: now + DEMO_VOTE_MS,
+      options: [
+        { label: "Midnight Bloom", image: bloom },
+        { label: "Ashen Veil", image: ashen },
+        { label: "Brass Tide", image: brass },
+      ],
+    },
+    scenes: { menu: "", queue: "", loading: "", match: "", postgame: "" },
+  };
+}
+
+// Demo chatter goes through the real chat handler so that the preview shows
+// the vote and popup code paths, not a mock of them.
+function demoChatter() {
+  const now = Date.now();
+  const vote = snapshot.vote;
+  if (now > vote.endsAt + VOTE_LINGER_MS) {
+    const endsAt = now + DEMO_VOTE_MS;
+    applySnapshot({
+      ...snapshot,
+      vote: { ...vote, id: `demo-${now}`, endsAt },
+    });
+    return;
+  }
+  const roll = Math.random();
+  const option = DEMO_VOTE_WEIGHTS.findIndex((weight) => roll < weight);
+  onChatMessage(`viewer${Math.floor(Math.random() * 60)}`, `!${option + 1}`);
+  if (roll < 0.04) onChatMessage("viewer0", "!skin");
+}
+
+function startDemo() {
+  applySnapshot(demoSnapshot(Date.now()));
+  window.setTimeout(() => onChatMessage("viewer0", "!skin"), 1500);
+  window.setInterval(demoChatter, 900);
+}
+
+for (const img of document.querySelectorAll("img")) wireImage(img);
+stage.dataset.layout = layout;
+applyTheme();
+placeWidgets();
+fitStage();
+window.addEventListener("resize", fitStage);
+window.setInterval(tick, TICK_MS);
+if (editMode) startEditor();
+
+if (demo) {
+  startDemo();
+} else if (token === "") {
+  console.warn(
+    "[overlay] The URL has no token; copy it again from Deadlock Mod Manager",
+  );
+} else {
+  startFeed();
+}

@@ -1,0 +1,33 @@
+import { nextMatchSkinsOn } from "@/lib/next-match-skins";
+import { usePersistedStore } from "@/lib/store";
+import { twitchChannelOf } from "./channel";
+import { socialStreamTargetOf } from "./social-stream-settings";
+import { useLiveHero } from "./use-live-hero";
+import { useStreamOverlayStatus } from "./use-stream-overlay-status";
+
+/** Whether a chat vote may open now; manual and automatic votes share it. */
+export const useVoteReady = () => {
+  const enabled = usePersistedStore((state) => state.streamOverlayEnabled);
+  const chatSet = usePersistedStore(
+    (state) =>
+      twitchChannelOf(state.twitchChannel) !== null ||
+      state.streamTikTok.enabled ||
+      socialStreamTargetOf(state.streamSocialStream) !== null,
+  );
+  const voteWidget = usePersistedStore(
+    (state) => state.streamOverlayWidgets.vote,
+  );
+  const { data: status } = useStreamOverlayStatus();
+  const { gameRunning } = useLiveHero();
+  // The same check the result goes through, so chat never votes for nothing.
+  const picksApply = usePersistedStore(
+    (state) => nextMatchSkinsOn(state) && !state.isSwitching,
+  );
+  const overlayReady = enabled && !!status && voteWidget && chatSet;
+  return {
+    /** The overlay runs with a chat source and the vote widget on. */
+    overlayReady,
+    /** And the game runs with next-match skins on, so the winner can go on. */
+    ready: overlayReady && gameRunning && picksApply,
+  };
+};

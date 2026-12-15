@@ -47,6 +47,7 @@ mod squads;
 mod staged_files;
 mod state_file;
 mod steam_user;
+mod stream_overlay;
 mod sync;
 #[cfg_attr(target_os = "linux", path = "tray_linux.rs")]
 mod tray;
@@ -561,6 +562,10 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       builder_sites::take_builder_launches,
       commands::forge::configure_forge_bridge,
       commands::forge::finish_forge_install,
+      commands::stream_overlay::start_stream_overlay,
+      commands::stream_overlay::stop_stream_overlay,
+      commands::stream_overlay::get_stream_overlay_status,
+      commands::stream_overlay::publish_stream_overlay_state,
       commands::staged_files::place_staged_file,
       commands::source_install::take_pending_source_installs,
       commands::source_install::resolve_source_install,

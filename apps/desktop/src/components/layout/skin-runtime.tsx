@@ -33,6 +33,8 @@ const RECEPTION_INPUTS = [
   "onlyWhenOnline",
   "nsfwSettings",
   "allowNsfwFromSquads",
+  "streamOverlayEnabled",
+  "streamSafeMode",
   "downloadInBackground",
   "hotSwapEnabled",
   "hotSwapMatchmakingGuard",

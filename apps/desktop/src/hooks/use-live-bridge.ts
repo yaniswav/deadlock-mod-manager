@@ -133,6 +133,7 @@ export const useLiveBridge = () => {
     inLibrary,
     // `null` until the bridge has been checked, so prompts never flash.
     status: status.data ?? null,
+    statusFailed: status.isError,
     isUpdating: useIsMutating({ mutationKey: UPDATE_KEY }) > 0,
     install,
     update,

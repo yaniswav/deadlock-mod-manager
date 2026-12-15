@@ -15,6 +15,7 @@ import {
   SidebarMenuItem,
 } from "@deadlock-mods/ui/components/sidebar";
 import {
+  BroadcastIcon,
   BugBeetleIcon,
   ChartLineUpIcon,
   CrosshairIcon,
@@ -228,6 +229,15 @@ const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
       icon: UsersThreeIcon,
       group: "play",
       experimental: "squads",
+    },
+    {
+      id: "stream",
+      title: () => <span>{t("navigation.stream")}</span>,
+      tooltipLabel: t("navigation.stream"),
+      url: "/stream",
+      icon: BroadcastIcon,
+      group: "play",
+      experimental: "stream-overlay",
     },
     {
       id: "foundry",

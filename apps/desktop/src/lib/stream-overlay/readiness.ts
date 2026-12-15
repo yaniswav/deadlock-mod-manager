@@ -1,0 +1,83 @@
+import { resolveLocalModHero } from "@/lib/mods/hero-resolution";
+import type { BridgeStatus } from "@/types/generated/BridgeStatus";
+import { type LocalMod, ModStatus } from "@/types/mods";
+
+type NsfwSkinMod = Pick<
+  LocalMod,
+  "name" | "hero" | "status" | "isNSFW" | "detectedHero" | "heroOverride"
+>;
+
+/** `hero` is null when DMM can't tell the mod's hero: it still shows on stream. */
+export type NsfwSkin<T> = { hero: string | null; mod: T };
+
+/** Enabled NSFW mods by hero, the ones with no known hero last: what the game can show on stream. */
+export const installedNsfwSkins = <T extends NsfwSkinMod>(
+  mods: readonly T[],
+): NsfwSkin<T>[] =>
+  mods
+    .filter((mod) => mod.status === ModStatus.Installed && mod.isNSFW)
+    .map((mod) => ({ hero: resolveLocalModHero(mod).hero || null, mod }))
+    .sort((a, b) =>
+      a.hero === null || b.hero === null
+        ? Number(a.hero === null) - Number(b.hero === null)
+        : a.hero.localeCompare(b.hero),
+    );
+
+type StreamReadyId =
+  | "overlay"
+  | "twitch"
+  | "tiktok"
+  | "socialStream"
+  | "bridge"
+  | "nextMatchSkins"
+  | "nsfw"
+  | "obs";
+
+export type StreamReadyRow = {
+  id: StreamReadyId;
+  /** "checking" only while the bridge status is still unknown; "info" where next-match skins can't run. */
+  state: "ok" | "warn" | "checking" | "info";
+};
+
+export type StreamReadyInput = {
+  overlayRunning: boolean;
+  twitchChannelSet: boolean;
+  tiktokEnabled: boolean;
+  socialStreamEnabled: boolean;
+  /** On with a session ID DMM can join. */
+  socialStreamReady: boolean;
+  bridge: BridgeStatus | null;
+  bridgeCheckFailed: boolean;
+  nextMatchSkinsSupported: boolean;
+  nextMatchSkinsOn: boolean;
+  streamSafeMode: boolean;
+  nsfwSkinsOn: number;
+  /** Null until the streamer tries to connect to OBS this session. */
+  obsConnected: boolean | null;
+};
+
+const row = (id: StreamReadyId, ok: boolean): StreamReadyRow => ({
+  id,
+  state: ok ? "ok" : "warn",
+});
+
+const bridgeRow = (input: StreamReadyInput): StreamReadyRow => {
+  if (input.bridge !== null) return row("bridge", input.bridge === "current");
+  return { id: "bridge", state: input.bridgeCheckFailed ? "warn" : "checking" };
+};
+
+export const streamReadyRows = (input: StreamReadyInput): StreamReadyRow[] => [
+  row("overlay", input.overlayRunning),
+  row("twitch", input.twitchChannelSet),
+  // DMM can't see TikFinity until the streamer tests it, so this row only reminds.
+  ...(input.tiktokEnabled ? [row("tiktok", true)] : []),
+  ...(input.socialStreamEnabled
+    ? [row("socialStream", input.socialStreamReady)]
+    : []),
+  ...(input.obsConnected === null ? [] : [row("obs", input.obsConnected)]),
+  bridgeRow(input),
+  input.nextMatchSkinsSupported
+    ? row("nextMatchSkins", input.nextMatchSkinsOn)
+    : { id: "nextMatchSkins", state: "info" },
+  ...(input.streamSafeMode ? [row("nsfw", input.nsfwSkinsOn === 0)] : []),
+];

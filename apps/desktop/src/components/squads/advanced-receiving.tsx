@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
+import { selectStreamSafeBlocksNsfw } from "@/lib/store/slices/squads";
 import { AdvancedExceptions } from "./advanced-exceptions";
 import { AdvancedGroup } from "./advanced-group";
 import { AdvancedReception } from "./advanced-reception";
@@ -15,6 +16,7 @@ export const AdvancedReceiving = () => {
   const setAllowNsfw = usePersistedStore(
     (state) => state.setAllowNsfwFromSquads,
   );
+  const streamSafeBlocks = usePersistedStore(selectStreamSafeBlocksNsfw);
 
   return (
     <AdvancedGroup
@@ -31,7 +33,11 @@ export const AdvancedReceiving = () => {
       />
       <AdvancedSwitchRow
         checked={allowNsfw}
-        description={t("squads.settings.allowNsfw.description")}
+        description={
+          allowNsfw && streamSafeBlocks
+            ? `${t("squads.settings.allowNsfw.description")} ${t("streamOverlay.safe.blocksSquads")}`
+            : t("squads.settings.allowNsfw.description")
+        }
         id='toggle-allow-nsfw-from-squads'
         onCheckedChange={setAllowNsfw}
         snugDescription

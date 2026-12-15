@@ -22,7 +22,11 @@ const TONE_CLASS = {
   busy: "animate-spin text-muted-foreground",
 } satisfies Record<ReadyTone, string>;
 
-export const SquadsReadyCardCheck = ({ check }: { check: ReadyCheck }) => {
+export const SquadsReadyCardCheck = ({
+  check,
+}: {
+  check: Omit<ReadyCheck, "id">;
+}) => {
   const Icon = TONE_ICON[check.tone];
 
   return (
@@ -39,7 +43,9 @@ export const SquadsReadyCardCheck = ({ check }: { check: ReadyCheck }) => {
         <p className='font-semibold text-[13px] leading-[17px]'>
           {check.title}
         </p>
-        <p className='text-muted-foreground text-xs'>{check.detail}</p>
+        {check.detail && (
+          <p className='text-muted-foreground text-xs'>{check.detail}</p>
+        )}
         {check.action && (
           <Button
             className='h-auto self-start py-1 font-semibold text-[13px] leading-[17px]'

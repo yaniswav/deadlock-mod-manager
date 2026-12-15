@@ -20,6 +20,7 @@ type CatalogMod = {
 
 type PicksState = {
   allowNsfwFromSquads: boolean;
+  experimentalFeatures: { "stream-overlay": boolean };
   nsfwSettings: {
     hideNSFW: boolean;
     rememberPerItemOverrides: boolean;
@@ -201,6 +202,7 @@ beforeAll(async () => {
 beforeEach(() => {
   state = {
     allowNsfwFromSquads: false,
+    experimentalFeatures: { "stream-overlay": false },
     nsfwSettings: {
       hideNSFW: false,
       rememberPerItemOverrides: false,

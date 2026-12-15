@@ -1,0 +1,548 @@
+/* Hex and rgba only: OBS ships an older Chromium (CEF) that may predate oklch.
+   overlay.js overrides the theme variables (the first block) from the snapshot. */
+:root {
+  --accent-rgb: 232, 214, 168;
+  --text-rgb: 244, 237, 224;
+  --panel: rgba(17, 15, 12, 0.82);
+  --on-accent: #1b170f;
+  --radius: 6px;
+  --font-scale: 1;
+  --edit-px: 1px;
+  --cream: rgb(var(--accent-rgb));
+  --cream-soft: rgba(var(--accent-rgb), 0.7);
+  --cream-wash: rgba(var(--accent-rgb), 0.12);
+  --ink: rgb(var(--text-rgb));
+  --muted: rgba(var(--text-rgb), 0.75);
+  --edge: rgba(var(--accent-rgb), 0.18);
+  --up: #a9d98f;
+  --down: #f08f7f;
+  --text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8), 0 0 10px rgba(0, 0, 0, 0.35);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --display: "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+  --body:
+    "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+body {
+  color: var(--ink);
+  font: 400 calc(18px * var(--font-scale)) / 1.3 var(--body);
+  text-shadow: var(--text-shadow);
+  -webkit-font-smoothing: antialiased;
+}
+
+p,
+h2,
+dl,
+dd,
+ol {
+  margin: 0;
+}
+
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+.stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: 0 0;
+}
+
+.stage[data-layout="vertical"] {
+  width: 1080px;
+  height: 1920px;
+}
+
+/* overlay.js places each slot (left/top in % of the stage, transform scale);
+   the widget inside keeps its own entrance animation, whose fill would
+   otherwise override that transform. Widths are the v1 rail widths. */
+.slot {
+  --enter-from: translateX(-16px);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 420px;
+  transform-origin: 0 0;
+}
+
+.slot[data-widget="rank"],
+.slot[data-widget="session"] {
+  width: 204px;
+}
+
+.slot[data-widget="skin"],
+.slot[data-widget="nextSkin"],
+.slot[data-widget="vote"] {
+  --enter-from: translateX(16px);
+  width: 440px;
+}
+
+.stage[data-layout="vertical"] .slot {
+  --enter-from: translateY(12px);
+  width: 620px;
+}
+
+.stage[data-layout="vertical"] .slot[data-widget="rank"],
+.stage[data-layout="vertical"] .slot[data-widget="session"] {
+  width: 304px;
+}
+
+.stage[data-layout="vertical"] .slot[data-widget="skinPopup"] {
+  width: 460px;
+}
+
+.stage[data-edit] {
+  user-select: none;
+}
+
+.stage[data-edit] .slot {
+  cursor: grab;
+  touch-action: none;
+}
+
+.stage[data-edit] .slot:hover {
+  outline: calc(2 * var(--edit-px)) dashed rgba(var(--accent-rgb), 0.7);
+  outline-offset: calc(3 * var(--edit-px));
+}
+
+.stage[data-edit] .slot.is-selected {
+  z-index: 1;
+  outline: calc(2 * var(--edit-px)) solid var(--cream);
+  outline-offset: calc(3 * var(--edit-px));
+}
+
+.stage[data-edit] .slot.is-dragging {
+  cursor: grabbing;
+}
+
+/* A filter, not opacity, which the entrance animation fill would override. */
+.slot.is-off > .widget {
+  filter: opacity(0.4);
+}
+
+.slot.is-off::after {
+  content: "Hidden";
+  position: absolute;
+  top: calc(8 * var(--edit-px));
+  right: calc(8 * var(--edit-px));
+  padding: calc(4 * var(--edit-px)) calc(6 * var(--edit-px));
+  border-radius: calc(3 * var(--edit-px));
+  background: var(--cream);
+  color: var(--on-accent);
+  font: 700 calc(11 * var(--edit-px)) / 1 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: none;
+}
+
+.panel {
+  padding: 14px 16px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+}
+
+.widget {
+  animation: enter 460ms var(--ease-out) both;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: var(--enter-from);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.eyebrow,
+dt {
+  font: 600 calc(13px * var(--font-scale)) / 1.2 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cream-soft);
+}
+
+dt {
+  font-size: calc(12px * var(--font-scale));
+  color: var(--muted);
+}
+
+.title {
+  font: 600 calc(26px * var(--font-scale)) / 1.1 var(--display);
+  letter-spacing: 0.01em;
+}
+
+.clock,
+.record,
+.vote-count,
+.kda dd,
+.live-foot dd {
+  font-family: var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.clock {
+  font-size: calc(22px * var(--font-scale));
+  font-weight: 600;
+  color: var(--cream);
+}
+
+.clock[data-urgent="true"] {
+  color: var(--down);
+}
+
+.chip {
+  padding: 5px 8px 4px;
+  border-radius: 3px;
+  background: var(--cream-wash);
+  color: var(--cream);
+  font: 600 calc(14px * var(--font-scale)) / 1 var(--display);
+  letter-spacing: 0.06em;
+  text-shadow: none;
+}
+
+[data-trend="up"] {
+  color: var(--up);
+}
+
+[data-trend="down"] {
+  color: var(--down);
+}
+
+[data-trend="flat"] {
+  color: var(--muted);
+}
+
+/* As tall as the session panel, which it stretched to match in v1. */
+.rank {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: calc(38px + 64.4px * var(--font-scale));
+}
+
+.rank-art {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+}
+
+.rank-label {
+  margin-top: 3px;
+  font: 600 calc(22px * var(--font-scale)) / 1.1 var(--display);
+}
+
+.session {
+  display: grid;
+  gap: 4px;
+}
+
+.session-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.record {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  font-size: calc(28px * var(--font-scale));
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.record small {
+  margin-left: 3px;
+  font-size: calc(14px * var(--font-scale));
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.delta {
+  font: 600 calc(15px * var(--font-scale)) / 1.2 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.live {
+  display: grid;
+  gap: 12px;
+}
+
+.live-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.live-head .title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.kda {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--cream-wash);
+  border-bottom: 1px solid var(--cream-wash);
+}
+
+.kda dd {
+  font-size: calc(40px * var(--font-scale));
+  font-weight: 600;
+  line-height: 1.05;
+}
+
+.live-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.live-foot dd {
+  font-size: calc(22px * var(--font-scale));
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.live-lead {
+  text-align: right;
+}
+
+.art {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 3 / 2;
+  border-radius: 4px;
+  background: var(--cream-wash);
+}
+
+/* Placeholder mark for a missing, failed or hidden image; a loaded image covers it. */
+.art::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22%;
+  aspect-ratio: 1;
+  border: 2px solid rgba(var(--accent-rgb), 0.28);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px 10px 10px;
+}
+
+.card-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.card-name {
+  display: -webkit-box;
+  overflow: hidden;
+  font: 600 calc(24px * var(--font-scale)) / 1.15 var(--display);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.card-author {
+  overflow: hidden;
+  font-size: calc(16px * var(--font-scale));
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+
+.card-next .eyebrow {
+  color: var(--cream);
+}
+
+.card-popup {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  border-color: rgba(var(--accent-rgb), 0.34);
+  animation-name: pop;
+}
+
+.card-popup .art {
+  aspect-ratio: 16 / 9;
+}
+
+.card-popup .card-name {
+  font-size: calc(30px * var(--font-scale));
+}
+
+.card-popup.is-leaving {
+  animation: leave 240ms ease-in both;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.vote {
+  display: grid;
+  gap: 12px;
+}
+
+.vote-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.vote-options {
+  display: grid;
+  gap: 6px;
+}
+
+.vote-row {
+  display: grid;
+  grid-template-columns: auto 64px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 6px;
+  padding: 6px 8px;
+  border-radius: 4px;
+}
+
+.vote-row.is-winner {
+  background: var(--cream-wash);
+}
+
+.vote-key {
+  min-width: 34px;
+  padding: 5px 7px 4px;
+  border-radius: 3px;
+  background: var(--cream);
+  color: var(--on-accent);
+  font: 700 calc(15px * var(--font-scale)) / 1 var(--display);
+  text-align: center;
+  text-shadow: none;
+}
+
+.vote-art {
+  aspect-ratio: 16 / 10;
+}
+
+.vote-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.vote-row.is-winner .vote-label {
+  color: var(--cream);
+  font-weight: 600;
+}
+
+.vote-count {
+  min-width: 2ch;
+  font-size: calc(22px * var(--font-scale));
+  font-weight: 600;
+  text-align: right;
+}
+
+.vote-bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(var(--accent-rgb), 0.1);
+}
+
+.vote-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--cream);
+  transition: width 500ms var(--ease-out);
+}
+
+.hint {
+  font-size: calc(15px * var(--font-scale));
+  color: var(--muted);
+}
+
+:root[data-animations="off"] .widget,
+:root[data-animations="off"] .card-popup.is-leaving {
+  animation: none;
+}
+
+:root[data-animations="off"] .vote-fill {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .widget,
+  .card-popup.is-leaving {
+    animation: none;
+  }
+
+  .vote-fill {
+    transition: none;
+  }
+}

@@ -22,6 +22,7 @@ const storeState: Pick<
     "cloud-backup": false,
     plugins: false,
     squads: true,
+    "stream-overlay": false,
   },
 };
 

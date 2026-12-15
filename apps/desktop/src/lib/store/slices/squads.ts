@@ -6,6 +6,8 @@ import {
   pruneMainPriorities,
 } from "@/lib/squads/main-priorities";
 import { type ProvenanceRecord, sameRecord } from "@/lib/squads/provenance";
+import type { StreamOverlaySettingsState } from "./stream-overlay";
+import type { UIState } from "./ui";
 
 const RECEPTION_MODES = ["ignore", "ask", "auto"] as const;
 export type ReceptionMode = (typeof RECEPTION_MODES)[number];
@@ -134,12 +136,29 @@ export const selectReceptionAnswered = (
   (state.memberReception[memberReceptionKey(squadId, steamId)] !== undefined ||
     !state.askOnlySquads.includes(squadId));
 
-/** Squad skins need the app to show NSFW and the user to have opted in for squads. */
+type StreamSafeInputs = Pick<
+  StreamOverlaySettingsState,
+  "streamOverlayEnabled" | "streamSafeMode"
+> & {
+  experimentalFeatures: Pick<UIState["experimentalFeatures"], "stream-overlay">;
+};
+
+/** Stream-safe mode holds squad NSFW skins back only while the overlay can run, because the game shows them on stream. */
+export const selectStreamSafeBlocksNsfw = (state: StreamSafeInputs): boolean =>
+  state.experimentalFeatures["stream-overlay"] &&
+  state.streamOverlayEnabled &&
+  state.streamSafeMode;
+
+/** Squad skins need the app to show NSFW, the user to have opted in for squads, and stream-safe mode not to block them. */
 export const selectAllowNsfwFromSquads = (
-  state: Pick<SquadsState, "allowNsfwFromSquads"> & {
-    nsfwSettings: Pick<NSFWSettings, "hideNSFW">;
-  },
-): boolean => state.allowNsfwFromSquads && !state.nsfwSettings.hideNSFW;
+  state: Pick<SquadsState, "allowNsfwFromSquads"> &
+    StreamSafeInputs & {
+      nsfwSettings: Pick<NSFWSettings, "hideNSFW">;
+    },
+): boolean =>
+  state.allowNsfwFromSquads &&
+  !state.nsfwSettings.hideNSFW &&
+  !selectStreamSafeBlocksNsfw(state);
 
 /**
  * Consent given for one server operator: neither sharing, NSFW consent,

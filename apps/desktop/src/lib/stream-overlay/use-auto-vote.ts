@@ -1,0 +1,159 @@
+import { toast } from "@deadlock-mods/ui/components/sonner";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { createLogger } from "@/lib/logger";
+import { groupModsByHero } from "@/lib/mods/hero-mods";
+import { usePersistedStore } from "@/lib/store";
+import {
+  autoVoteHeroes,
+  matchEnded,
+  NO_PLAYED_MATCH,
+  type PlayedMatch,
+  phaseSettleDelay,
+  pickRandom,
+  planAutoVote,
+  predictedHero,
+  trackPlayedMatch,
+} from "./auto-vote";
+import { overlayPhase } from "./phase";
+import {
+  libraryStatuses,
+  preferSuggestion,
+  readySuggestionIds,
+  unreviewedSuggestionIds,
+} from "./suggestion-rules";
+import type { OverlayPhase } from "./types";
+import { useHeroTally } from "./use-hero-tally";
+import { useLiveHero } from "./use-live-hero";
+import { useVoteReady } from "./use-vote-ready";
+import { openVote } from "./vote";
+import { voteCandidates } from "./vote-candidates";
+import { useStreamVote } from "./vote-store";
+
+const logger = createLogger("stream-overlay");
+
+const NO_HIDDEN: ReadonlySet<string> = new Set();
+
+/** The phase, holding "match" while the lobby is briefly gone mid-match. */
+const useSettledPhase = (next: OverlayPhase) => {
+  const [settled, setSettled] = useState(next);
+  const latest = useRef(next);
+  useEffect(() => {
+    latest.current = next;
+  }, [next]);
+  const delay = phaseSettleDelay(settled, next);
+  if (delay === 0 && settled !== next) setSettled(next);
+  // Keyed on the delay alone, so menu <-> queue during the hold doesn't restart it.
+  useEffect(() => {
+    if (delay === 0) return;
+    const timer = setTimeout(() => setSettled(latest.current), delay);
+    return () => clearTimeout(timer);
+  }, [delay]);
+  return delay === 0 ? next : settled;
+};
+
+/**
+ * Tallies the hero of each finished match and, with auto votes on, opens a
+ * skin vote for it the way the manual Start vote does.
+ */
+export const useAutoVote = () => {
+  const { t } = useTranslation();
+  const { status, gameRunning, heroKey } = useLiveHero();
+  const livePhase = overlayPhase(status, gameRunning);
+  const phase = useSettledPhase(livePhase);
+  const { ready } = useVoteReady();
+  const tally = useHeroTally();
+  const prevLivePhase = useRef<OverlayPhase>(livePhase);
+  const prevPhase = useRef<OverlayPhase>(phase);
+  const played = useRef<PlayedMatch>(NO_PLAYED_MATCH);
+  const countedMatch = useRef<string | null>(null);
+  const votedMatch = useRef<string | null>(null);
+  // shortcut: list-mode rotation restarts each app session; persist it if streamers ask.
+  const votedHero = useRef<string | null>(null);
+
+  useEffect(() => {
+    played.current = trackPlayedMatch(played.current, {
+      prev: prevLivePhase.current,
+      phase: livePhase,
+      lobbyId: status?.current?.lobbyId,
+      heroKey,
+      now: Date.now(),
+    });
+    prevLivePhase.current = livePhase;
+  }, [livePhase, heroKey, status]);
+
+  useEffect(() => {
+    const prev = prevPhase.current;
+    prevPhase.current = phase;
+    if (!matchEnded(prev, phase)) return;
+
+    const at = Date.now();
+    const { hero, matchId, startedAt } = played.current;
+    // Without a lobby id, the start time tells this match from the next one.
+    const matchKey = matchId ?? `started:${startedAt ?? at}`;
+    const store = usePersistedStore.getState();
+    if (hero && countedMatch.current !== matchKey) {
+      countedMatch.current = matchKey;
+      store.recordStreamHeroPlayed(hero, at);
+    }
+
+    const settings = store.streamAutoVote;
+    if (!settings.enabled) return;
+    const groups = groupModsByHero(store.localMods, {
+      includeExtras: false,
+      hidden: NO_HIDDEN,
+    });
+    const plan = planAutoVote(prev, phase, {
+      matchKey,
+      lastAutoVoteMatchKey: votedMatch.current,
+      heroes: autoVoteHeroes({
+        mode: settings.heroMode,
+        list: settings.heroes,
+        predicted: predictedHero(hero, tally, at),
+        lastVoted: votedHero.current,
+      }),
+      voteOpen: useStreamVote.getState().vote !== null,
+      ready,
+      candidates: voteCandidates(store.localMods),
+      approved: store.streamVoteSkins,
+      unreviewed: unreviewedSuggestionIds(store.streamSuggestions),
+      wornRemoteId: (key) => {
+        const pick = store.ownSkinPicks.find(
+          (entry) =>
+            entry.profileId === store.activeProfileId && entry.heroKey === key,
+        );
+        return pick
+          ? pick.remoteId
+          : (groups.get(key)?.activeSkins[0]?.remoteId ?? null);
+      },
+      options: settings.options,
+      pick: preferSuggestion(
+        readySuggestionIds(
+          store.streamSuggestions,
+          libraryStatuses(store.localMods),
+        ),
+        pickRandom,
+      ),
+    });
+    if (!plan) {
+      logger.debug("No automatic vote for this match");
+      return;
+    }
+
+    votedMatch.current = matchKey;
+    votedHero.current = plan.heroKey;
+    useStreamVote.setState({
+      vote: openVote({
+        id: crypto.randomUUID(),
+        heroKey: plan.heroKey,
+        remoteIds: plan.remoteIds,
+        durationS: settings.durationS,
+        now: at,
+      }),
+    });
+    logger
+      .withMetadata({ hero: plan.heroKey, options: plan.remoteIds.length })
+      .info("Automatic vote started");
+    toast.info(t("streamOverlay.autoVote.started", { hero: plan.heroKey }));
+  }, [phase, ready, tally, t]);
+};

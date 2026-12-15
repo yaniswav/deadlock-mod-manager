@@ -1,0 +1,102 @@
+import { Button } from "@deadlock-mods/ui/components/button";
+import { toast } from "@deadlock-mods/ui/components/sonner";
+import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router";
+import { usePersistedStore } from "@/lib/store";
+import type {
+  StreamSuggestion,
+  SuggestionStatus,
+} from "@/lib/stream-overlay/suggestion-rules";
+import { useApproveSuggestion } from "@/lib/stream-overlay/use-approve-suggestion";
+
+type StreamSuggestionRowProps = {
+  suggestion: StreamSuggestion;
+  status: SuggestionStatus;
+};
+
+export const StreamSuggestionRow = ({
+  suggestion,
+  status,
+}: StreamSuggestionRowProps) => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const approve = useApproveSuggestion();
+  const setStatus = usePersistedStore(
+    (state) => state.setStreamSuggestionStatus,
+  );
+  const { remoteId } = suggestion;
+
+  const onApprove = () =>
+    approve.mutate(
+      { remoteId, auto: false },
+      {
+        onSuccess: (result) => {
+          if (result === "chooseFile") {
+            toast.info(t("streamOverlay.suggestions.chooseFile"));
+            navigate(`/mods/${remoteId}`);
+          } else if (result !== "queued" && result !== "inLibrary") {
+            toast.warning(
+              status === "unreviewed"
+                ? t("streamOverlay.suggestions.noLongerAllowedDownloaded")
+                : t("streamOverlay.suggestions.noLongerAllowed"),
+            );
+          }
+        },
+        onError: () =>
+          toast.error(t("streamOverlay.suggestions.approveFailed")),
+      },
+    );
+
+  const approveButton = (
+    <Button isLoading={approve.isPending} onClick={onApprove} size='sm'>
+      {t("streamOverlay.suggestions.approve")}
+    </Button>
+  );
+
+  return (
+    <li className='flex items-center gap-3 px-3 py-2 text-sm'>
+      {/* Only while pending: the catalog may flag the mod after its lookup. */}
+      {status === "pending" && suggestion.image ? (
+        <img
+          alt=''
+          className='size-12 shrink-0 rounded object-cover'
+          src={suggestion.image}
+        />
+      ) : (
+        <div className='size-12 shrink-0 rounded bg-muted' />
+      )}
+      <div className='min-w-0 flex-1'>
+        <p className='truncate font-medium'>{suggestion.name}</p>
+        <p className='truncate text-muted-foreground text-xs'>
+          {t("streamOverlay.suggestions.by", {
+            hero: suggestion.hero,
+            name: suggestion.by,
+            platform: t(
+              `streamOverlay.suggestions.platform.${suggestion.platform}`,
+            ),
+          })}
+        </p>
+      </div>
+      {status === "pending" ? (
+        <div className='flex shrink-0 gap-2'>
+          {approveButton}
+          <Button
+            disabled={approve.isPending}
+            onClick={() => setStatus(remoteId, "rejected")}
+            size='sm'
+            variant='outline'>
+            {t("streamOverlay.suggestions.dismiss")}
+          </Button>
+        </div>
+      ) : (
+        <div className='flex shrink-0 items-center gap-2'>
+          <span className='text-muted-foreground text-xs'>
+            {t(`streamOverlay.suggestions.status.${status}`)}
+          </span>
+          {/* No Dismiss: Clear would drop the entry that keeps this download out of votes. */}
+          {status === "unreviewed" && approveButton}
+        </div>
+      )}
+    </li>
+  );
+};

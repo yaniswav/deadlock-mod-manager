@@ -54,5 +54,6 @@ pub mod squads_hud;
 pub mod squads_overlay;
 pub mod staged_files;
 pub mod steam_user;
+pub mod stream_overlay;
 pub mod sync;
 pub mod vpk;

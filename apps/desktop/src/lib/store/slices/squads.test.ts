@@ -103,6 +103,30 @@ describe("sync server slice", () => {
         selectAllowNsfwFromSquads({
           allowNsfwFromSquads,
           nsfwSettings: { hideNSFW },
+          experimentalFeatures: { "stream-overlay": true },
+          streamOverlayEnabled: false,
+          streamSafeMode: true,
+        }),
+      ).toBe(allowed);
+    },
+  );
+
+  it.each([
+    [true, false, false, true],
+    [true, false, true, true],
+    [true, true, false, true],
+    [true, true, true, false],
+    [false, true, true, true],
+  ])(
+    "with the stream-overlay flag %p, the overlay on %p and stream-safe mode %p, squad NSFW is allowed %p",
+    (flag, streamOverlayEnabled, streamSafeMode, allowed) => {
+      expect(
+        selectAllowNsfwFromSquads({
+          allowNsfwFromSquads: true,
+          nsfwSettings: { hideNSFW: false },
+          experimentalFeatures: { "stream-overlay": flag },
+          streamOverlayEnabled,
+          streamSafeMode,
         }),
       ).toBe(allowed);
     },

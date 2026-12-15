@@ -1,0 +1,125 @@
+import type {
+  OverlayFont,
+  OverlayLayout,
+  OverlayScenePhase,
+  OverlayScenes,
+  OverlayWidget,
+  OverlayWidgetId,
+  OverlayWidgets,
+  StreamTikTok,
+  WidgetSourceSize,
+} from "./types";
+
+export const DEFAULT_OVERLAY_WIDGETS: OverlayWidgets = {
+  live: true,
+  skin: true,
+  nextSkin: true,
+  rank: true,
+  session: true,
+  chatSkin: true,
+  vote: true,
+  scenes: false,
+};
+
+export const DEFAULT_OVERLAY_SCENES: OverlayScenes = {
+  menu: "",
+  queue: "",
+  loading: "",
+  match: "",
+  postgame: "",
+};
+
+export const TIKFINITY_PORT = { min: 1024, max: 65_535 };
+
+export const DEFAULT_STREAM_TIKTOK: StreamTikTok = {
+  enabled: false,
+  port: 21_213,
+};
+
+export const OVERLAY_WIDGET_KEYS: readonly OverlayWidget[] = [
+  "live",
+  "skin",
+  "nextSkin",
+  "rank",
+  "session",
+  "chatSkin",
+  "vote",
+  "scenes",
+];
+
+export const OVERLAY_WIDGET_IDS = [
+  "rank",
+  "session",
+  "live",
+  "skin",
+  "nextSkin",
+  "vote",
+  "skinPopup",
+] as const satisfies readonly OverlayWidgetId[];
+
+/** The visibility flag each widget follows. */
+export const OVERLAY_WIDGET_FLAG = {
+  rank: "rank",
+  session: "session",
+  live: "live",
+  skin: "skin",
+  nextSkin: "nextSkin",
+  vote: "vote",
+  skinPopup: "chatSkin",
+} satisfies Record<OverlayWidgetId, OverlayWidget>;
+
+/**
+ * Suggestions only: a widget on its own fits the source's width, so the
+ * heights leave room for its tallest content.
+ */
+export const WIDGET_SOURCE_SIZES = {
+  rank: { width: 440, height: 240 },
+  session: { width: 440, height: 240 },
+  live: { width: 640, height: 340 },
+  skin: { width: 660, height: 200 },
+  nextSkin: { width: 660, height: 200 },
+  vote: { width: 600, height: 560 },
+  skinPopup: { width: 560, height: 520 },
+} satisfies Record<OverlayWidgetId, WidgetSourceSize>;
+
+export const OVERLAY_LAYOUTS = [
+  "horizontal",
+  "vertical",
+] as const satisfies readonly OverlayLayout[];
+
+export const OVERLAY_CANVAS = {
+  horizontal: { width: 1920, height: 1080 },
+  vertical: { width: 1080, height: 1920 },
+} satisfies Record<OverlayLayout, WidgetSourceSize>;
+
+export const OVERLAY_FONTS = [
+  "sans",
+  "serif",
+  "mono",
+] as const satisfies readonly OverlayFont[];
+
+export const WIDGET_SCALE = { min: 0.5, max: 2.5, step: 0.05 };
+export const THEME_PANEL_OPACITY = { min: 0, max: 100, step: 1 };
+export const THEME_RADIUS = { min: 0, max: 24, step: 1 };
+export const THEME_FONT_SCALE = { min: 0.8, max: 1.4, step: 0.05 };
+
+export const OVERLAY_SCENE_PHASES: readonly OverlayScenePhase[] = [
+  "menu",
+  "queue",
+  "loading",
+  "match",
+  "postgame",
+];
+
+export const STREAM_OVERLAY_VOTE_EVENT = "stream-overlay-vote";
+export const STREAM_OVERLAY_STATUS_KEY = ["stream-overlay-status"];
+
+export const VOTE_MIN_OPTIONS = 2;
+export const VOTE_MAX_OPTIONS = 4;
+export const VOTE_DURATIONS_S: readonly number[] = [60, 90, 120];
+export const DEFAULT_VOTE_DURATION_S = 60;
+/** The page posts once the timer ends; chat and loopback latency land after it. */
+export const VOTE_GRACE_MS = 10_000;
+
+export const PUBLISH_THROTTLE_MS = 500;
+export const SESSION_REFRESH_MS = 5 * 60_000;

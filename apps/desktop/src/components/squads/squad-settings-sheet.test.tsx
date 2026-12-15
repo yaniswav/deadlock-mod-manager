@@ -25,6 +25,7 @@ const state = {
   setOnlyWhenOnline: write("onlyWhenOnline"),
   allowNsfwFromSquads: false,
   setAllowNsfwFromSquads: write("allowNsfwFromSquads"),
+  experimentalFeatures: { "stream-overlay": false },
   launchMissingSkins: "ask",
   setLaunchMissingSkins: write("launchMissingSkins"),
   downloadInBackground: true,

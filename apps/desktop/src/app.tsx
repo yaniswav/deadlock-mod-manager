@@ -48,6 +48,8 @@ import { useSourceInstall } from "./hooks/use-source-install";
 import { NativeSourceLinkHandler } from "./components/mod-sources/native-source-link-handler";
 import { SquadsRuntime } from "./components/layout/squads-runtime";
 import { SkinRuntime } from "./components/layout/skin-runtime";
+import { StreamRuntime } from "./components/layout/stream-runtime";
+import { useExperimentalFeature } from "./hooks/use-experimental-feature";
 import { Layout } from "./layout";
 import { queryClient } from "./lib/client";
 import { downloadManager } from "./lib/download/manager";
@@ -94,6 +96,10 @@ const App = ({ runtime, storage }: AppProps) => {
   // Outside SquadsRuntime, so a link that arrives while Squads is off is dropped.
   useSyncJoinLinks();
   const { skins, squads } = useSkinRuntimes();
+  const streamOverlayFlag = useExperimentalFeature("stream-overlay");
+  const streamOverlayEnabled = usePersistedStore(
+    (state) => state.streamOverlayEnabled,
+  );
   useIngestToolInit(integrations?.ingestion !== "disabled");
   const { t } = useTranslation();
   const hasReportedStorageFailure = useRef(false);
@@ -243,6 +249,9 @@ const App = ({ runtime, storage }: AppProps) => {
                           <DeepLinkListener />
                           {skins && <SkinRuntime />}
                           {squads && <SquadsRuntime />}
+                          {streamOverlayFlag && streamOverlayEnabled && (
+                            <StreamRuntime />
+                          )}
                           <NativeSourceLinkHandler />
                           <RemoteInstallPairDialog />
                           <FilePermissionsRenderer />

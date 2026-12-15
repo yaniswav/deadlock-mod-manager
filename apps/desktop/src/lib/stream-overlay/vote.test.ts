@@ -1,0 +1,75 @@
+import { describe, expect, it } from "bun:test";
+import { acceptVoteResult, openVote, voteClosesAt } from "./vote";
+
+const vote = openVote({
+  id: "vote-1",
+  heroKey: "Abrams",
+  remoteIds: ["111", "222", "333"],
+  durationS: 60,
+  now: 1_000,
+});
+const ok = { now: 30_000, nextMatchOn: true, isSkin: () => true };
+
+describe("openVote", () => {
+  it("ends after the chosen duration", () => {
+    expect(vote.endsAt).toBe(61_000);
+    expect(voteClosesAt(vote)).toBe(71_000);
+  });
+});
+
+describe("acceptVoteResult", () => {
+  it("applies the option's skin", () => {
+    expect(acceptVoteResult(vote, { voteId: "vote-1", option: 1 }, ok)).toEqual(
+      { kind: "apply", remoteId: "222" },
+    );
+  });
+
+  it("ignores results for no open vote or another vote", () => {
+    expect(acceptVoteResult(null, { voteId: "vote-1", option: 0 }, ok)).toEqual(
+      { kind: "ignore" },
+    );
+    expect(acceptVoteResult(vote, { voteId: "vote-0", option: 0 }, ok)).toEqual(
+      { kind: "ignore" },
+    );
+  });
+
+  it("accepts a late result only within the grace period", () => {
+    const result = { voteId: "vote-1", option: 0 };
+    expect(acceptVoteResult(vote, result, { ...ok, now: 71_000 }).kind).toBe(
+      "apply",
+    );
+    expect(acceptVoteResult(vote, result, { ...ok, now: 71_001 })).toEqual({
+      kind: "reject",
+      reason: "expired",
+    });
+  });
+
+  it("rejects an option outside the vote", () => {
+    for (const option of [-1, 3, 1.5, Number.NaN]) {
+      expect(acceptVoteResult(vote, { voteId: "vote-1", option }, ok)).toEqual({
+        kind: "reject",
+        reason: "badOption",
+      });
+    }
+  });
+
+  it("never applies outside next-match mode", () => {
+    expect(
+      acceptVoteResult(
+        vote,
+        { voteId: "vote-1", option: 0 },
+        { ...ok, nextMatchOn: false },
+      ),
+    ).toEqual({ kind: "reject", reason: "notNextMatch" });
+  });
+
+  it("rejects a skin that no longer belongs to the hero", () => {
+    expect(
+      acceptVoteResult(
+        vote,
+        { voteId: "vote-1", option: 2 },
+        { ...ok, isSkin: (remoteId) => remoteId !== "333" },
+      ),
+    ).toEqual({ kind: "reject", reason: "notASkin" });
+  });
+});

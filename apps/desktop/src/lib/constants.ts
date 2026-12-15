@@ -133,6 +133,7 @@ export const EXPERIMENTAL_FEATURES = [
   "cloud-backup",
   "plugins",
   "squads",
+  "stream-overlay",
 ] as const;
 
 // Features outside mod management that users can turn off from Settings to

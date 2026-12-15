@@ -69,6 +69,9 @@ export const listProposals = (
   drafts: readonly ProposalDraft[],
 ): SquadProposal[] => {
   const announce: SquadProposal[] = [];
+  const listedBefore = [...useSquadProposals.getState().proposals.values()]
+    .filter((proposal) => proposal.listed)
+    .map((proposal) => proposal.id);
   update((proposals) => {
     for (const [id, proposal] of proposals) {
       if (proposal.listed) proposals.set(id, { ...proposal, listed: false });
@@ -101,6 +104,11 @@ export const listProposals = (
       if (status === undefined) announce.push(proposal);
     }
   });
+  // A dropped offer's toast goes too: it names the mod and shows its image, as for an NSFW skin stream-safe mode now blocks.
+  const { proposals } = useSquadProposals.getState();
+  for (const id of listedBefore) {
+    if (!proposals.get(id)?.listed) toast.dismiss(id);
+  }
   return announce;
 };
 

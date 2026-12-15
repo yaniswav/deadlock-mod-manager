@@ -75,6 +75,7 @@ const DEFAULT_EXPERIMENTAL_FEATURES = {
   "cloud-backup": true,
   plugins: false,
   squads: false,
+  "stream-overlay": false,
 } satisfies Record<ExperimentalFeature, boolean>;
 
 const DEFAULT_FEATURES = {

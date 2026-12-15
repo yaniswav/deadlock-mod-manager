@@ -1,0 +1,168 @@
+import { describe, expect, it } from "bun:test";
+import { ModStatus } from "@/types/mods";
+import {
+  installedNsfwSkins,
+  type StreamReadyInput,
+  streamReadyRows,
+} from "./readiness";
+
+const mod = (
+  remoteId: string,
+  overrides: Partial<{
+    hero: string | null;
+    status: ModStatus;
+    isNSFW: boolean;
+    heroOverride: string | null;
+  }> = {},
+) => ({
+  remoteId,
+  name: "Untitled",
+  hero: "Haze",
+  status: ModStatus.Installed,
+  isNSFW: true,
+  detectedHero: null,
+  ...overrides,
+});
+
+describe("installedNsfwSkins", () => {
+  it("lists enabled NSFW mods by hero, the ones with no known hero last", () => {
+    const skins = installedNsfwSkins([
+      mod("vindicta", { hero: "Vindicta" }),
+      mod("safe", { isNSFW: false }),
+      mod("off", { status: ModStatus.Downloaded }),
+      mod("no-hero", { hero: null }),
+      mod("haze"),
+      mod("manual", { hero: null, heroOverride: "Bebop" }),
+    ]);
+    expect(skins.map((skin) => `${skin.hero}:${skin.mod.remoteId}`)).toEqual([
+      "Bebop:manual",
+      "Haze:haze",
+      "Vindicta:vindicta",
+      "null:no-hero",
+    ]);
+  });
+});
+
+const states = (input: StreamReadyInput) =>
+  streamReadyRows(input).map(({ id, state }) => `${id}:${state}`);
+
+describe("streamReadyRows", () => {
+  const ready: StreamReadyInput = {
+    overlayRunning: true,
+    twitchChannelSet: true,
+    tiktokEnabled: false,
+    socialStreamEnabled: false,
+    socialStreamReady: false,
+    bridge: "current",
+    bridgeCheckFailed: false,
+    nextMatchSkinsSupported: true,
+    nextMatchSkinsOn: true,
+    streamSafeMode: true,
+    nsfwSkinsOn: 0,
+    obsConnected: null,
+  };
+
+  it("is all ok when everything is set up", () => {
+    expect(states(ready)).toEqual([
+      "overlay:ok",
+      "twitch:ok",
+      "bridge:ok",
+      "nextMatchSkins:ok",
+      "nsfw:ok",
+    ]);
+  });
+
+  it("warns for each missing piece", () => {
+    expect(
+      states({
+        overlayRunning: false,
+        twitchChannelSet: false,
+        tiktokEnabled: false,
+        socialStreamEnabled: false,
+        socialStreamReady: false,
+        bridge: "notInstalled",
+        bridgeCheckFailed: false,
+        nextMatchSkinsSupported: true,
+        nextMatchSkinsOn: false,
+        streamSafeMode: true,
+        nsfwSkinsOn: 2,
+        obsConnected: null,
+      }),
+    ).toEqual([
+      "overlay:warn",
+      "twitch:warn",
+      "bridge:warn",
+      "nextMatchSkins:warn",
+      "nsfw:warn",
+    ]);
+  });
+
+  it("only counts a current bridge as ready, and waits on an unknown one", () => {
+    expect(states({ ...ready, bridge: "outdated" })).toContain("bridge:warn");
+    expect(states({ ...ready, bridge: "incompatible" })).toContain(
+      "bridge:warn",
+    );
+    expect(states({ ...ready, bridge: null })).toContain("bridge:checking");
+    expect(
+      states({ ...ready, bridge: null, bridgeCheckFailed: true }),
+    ).toContain("bridge:warn");
+  });
+
+  it("only informs about next-match skins where they can't run", () => {
+    expect(
+      states({
+        ...ready,
+        nextMatchSkinsSupported: false,
+        nextMatchSkinsOn: false,
+      }),
+    ).toContain("nextMatchSkins:info");
+  });
+
+  it("lists TikTok chat after Twitch while it is on", () => {
+    expect(states({ ...ready, tiktokEnabled: true })).toEqual([
+      "overlay:ok",
+      "twitch:ok",
+      "tiktok:ok",
+      "bridge:ok",
+      "nextMatchSkins:ok",
+      "nsfw:ok",
+    ]);
+  });
+
+  it("lists Social Stream Ninja after TikTok while it is on, warning without a session", () => {
+    expect(
+      states({
+        ...ready,
+        tiktokEnabled: true,
+        socialStreamEnabled: true,
+        socialStreamReady: true,
+      }),
+    ).toEqual([
+      "overlay:ok",
+      "twitch:ok",
+      "tiktok:ok",
+      "socialStream:ok",
+      "bridge:ok",
+      "nextMatchSkins:ok",
+      "nsfw:ok",
+    ]);
+    expect(states({ ...ready, socialStreamEnabled: true })).toContain(
+      "socialStream:warn",
+    );
+  });
+
+  it("drops the NSFW row when stream-safe mode is off", () => {
+    expect(
+      states({ ...ready, streamSafeMode: false, nsfwSkinsOn: 3 }),
+    ).not.toContain("nsfw:warn");
+    expect(streamReadyRows({ ...ready, streamSafeMode: false })).toHaveLength(
+      4,
+    );
+  });
+
+  it("lists OBS only once the streamer tried to connect", () => {
+    expect(states(ready).some((s) => s.startsWith("obs:"))).toBe(false);
+    expect(states({ ...ready, obsConnected: true })).toContain("obs:ok");
+    expect(states({ ...ready, obsConnected: false })).toContain("obs:warn");
+  });
+});

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Deadlock Mod Manager stream overlay</title>
+    <link rel="stylesheet" href="/overlay.css" />
+    <script type="module" src="/overlay.js"></script>
+  </head>
+  <body>
+    <main id="stage" class="stage" data-layout="horizontal">
+      <div class="slot" data-widget="rank">
+        <section id="rank" class="widget panel rank" hidden>
+          <img
+            id="rank-art"
+            class="rank-art"
+            alt=""
+            referrerpolicy="no-referrer"
+            decoding="async"
+            hidden />
+          <div>
+            <p class="eyebrow">Rank</p>
+            <p id="rank-label" class="rank-label"></p>
+          </div>
+        </section>
+      </div>
+      <div class="slot" data-widget="session">
+        <section id="session" class="widget panel session" hidden>
+          <p class="eyebrow session-head">
+            <span>Session</span>
+            <span id="session-time"></span>
+          </p>
+          <p class="record">
+            <span><span id="session-wins"></span><small>W</small></span>
+            <span><span id="session-losses"></span><small>L</small></span>
+          </p>
+          <p id="session-delta" class="delta" hidden></p>
+        </section>
+      </div>
+
+      <div class="slot" data-widget="live">
+        <section id="live" class="widget panel live" hidden>
+          <header class="live-head">
+            <h2 id="live-hero" class="title"></h2>
+            <span id="live-level" class="chip" hidden></span>
+            <span id="live-clock" class="clock" hidden></span>
+          </header>
+          <dl class="kda">
+            <div>
+              <dt>Kills</dt>
+              <dd id="live-kills"></dd>
+            </div>
+            <div>
+              <dt>Deaths</dt>
+              <dd id="live-deaths"></dd>
+            </div>
+            <div>
+              <dt>Assists</dt>
+              <dd id="live-assists"></dd>
+            </div>
+          </dl>
+          <dl class="live-foot">
+            <div>
+              <dt>Souls</dt>
+              <dd id="live-souls"></dd>
+            </div>
+            <div id="live-lead-row" class="live-lead" hidden>
+              <dt>Team lead</dt>
+              <dd id="live-lead"></dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+
+      <div class="slot" data-widget="skin">
+        <section id="skin" class="widget panel card" hidden></section>
+      </div>
+      <div class="slot" data-widget="nextSkin">
+        <section
+          id="next-skin"
+          class="widget panel card card-next"
+          hidden></section>
+      </div>
+
+      <div class="slot" data-widget="vote">
+        <section id="vote" class="widget panel vote" hidden>
+          <header class="vote-head">
+            <div>
+              <p class="eyebrow">Chat vote</p>
+              <h2 id="vote-title" class="title"></h2>
+            </div>
+            <span id="vote-clock" class="clock"></span>
+          </header>
+          <ol class="vote-options">
+            <li id="vote-option-0" class="vote-row" hidden>
+              <span class="vote-key">!1</span>
+              <span class="art vote-art">
+                <img
+                  data-field="image"
+                  alt=""
+                  referrerpolicy="no-referrer"
+                  decoding="async"
+                  hidden />
+              </span>
+              <span class="vote-label" data-field="label"></span>
+              <span class="vote-count" data-field="count"></span>
+              <span class="vote-bar"
+                ><span class="vote-fill" data-field="fill"></span
+              ></span>
+            </li>
+            <li id="vote-option-1" class="vote-row" hidden>
+              <span class="vote-key">!2</span>
+              <span class="art vote-art">
+                <img
+                  data-field="image"
+                  alt=""
+                  referrerpolicy="no-referrer"
+                  decoding="async"
+                  hidden />
+              </span>
+              <span class="vote-label" data-field="label"></span>
+              <span class="vote-count" data-field="count"></span>
+              <span class="vote-bar"
+                ><span class="vote-fill" data-field="fill"></span
+              ></span>
+            </li>
+            <li id="vote-option-2" class="vote-row" hidden>
+              <span class="vote-key">!3</span>
+              <span class="art vote-art">
+                <img
+                  data-field="image"
+                  alt=""
+                  referrerpolicy="no-referrer"
+                  decoding="async"
+                  hidden />
+              </span>
+              <span class="vote-label" data-field="label"></span>
+              <span class="vote-count" data-field="count"></span>
+              <span class="vote-bar"
+                ><span class="vote-fill" data-field="fill"></span
+              ></span>
+            </li>
+            <li id="vote-option-3" class="vote-row" hidden>
+              <span class="vote-key">!4</span>
+              <span class="art vote-art">
+                <img
+                  data-field="image"
+                  alt=""
+                  referrerpolicy="no-referrer"
+                  decoding="async"
+                  hidden />
+              </span>
+              <span class="vote-label" data-field="label"></span>
+              <span class="vote-count" data-field="count"></span>
+              <span class="vote-bar"
+                ><span class="vote-fill" data-field="fill"></span
+              ></span>
+            </li>
+          </ol>
+          <p id="vote-hint" class="hint"></p>
+        </section>
+      </div>
+
+      <div class="slot" data-widget="skinPopup">
+        <section
+          id="popup"
+          class="widget panel card card-popup"
+          hidden></section>
+      </div>
+    </main>
+
+    <template id="skin-card">
+      <div class="art card-art">
+        <img
+          data-field="image"
+          alt=""
+          referrerpolicy="no-referrer"
+          decoding="async"
+          hidden />
+      </div>
+      <div class="card-text">
+        <p class="eyebrow" data-field="label"></p>
+        <p class="card-name" data-field="name"></p>
+        <p class="card-author" data-field="author" hidden></p>
+      </div>
+    </template>
+  </body>
+</html>

@@ -102,6 +102,7 @@ const experimental = (squads: boolean) => ({
   "performance-configs": false,
   plugins: false,
   squads,
+  "stream-overlay": false,
 });
 
 describe("squad downloads", () => {

@@ -1,0 +1,86 @@
+import { Button } from "@deadlock-mods/ui/components/button";
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
+import { useTranslation } from "react-i18next";
+import { usePersistedStore } from "@/lib/store";
+import { OVERLAY_WIDGET_IDS } from "@/lib/stream-overlay/constants";
+import { overlayUrl } from "@/lib/stream-overlay/overlay-url";
+import type {
+  OverlayLayout,
+  OverlayWidgetId,
+  RunningOverlay,
+} from "@/lib/stream-overlay/types";
+import { useCopyOverlayLink } from "@/lib/stream-overlay/use-copy-overlay-link";
+import { StreamEditorWidgetRow } from "./stream-editor-widget-row";
+
+type StreamEditorWidgetListProps = {
+  running: RunningOverlay | null;
+  layout: OverlayLayout;
+  selected: OverlayWidgetId | null;
+  onSelect: (widget: OverlayWidgetId | null) => void;
+};
+
+export const StreamEditorWidgetList = ({
+  running,
+  layout,
+  selected,
+  onSelect,
+}: StreamEditorWidgetListProps) => {
+  const { t } = useTranslation();
+  const resetLayout = usePersistedStore(
+    (state) => state.resetStreamOverlayLayout,
+  );
+  const scenesOn = usePersistedStore(
+    (state) => state.streamOverlayWidgets.scenes,
+  );
+  const copy = useCopyOverlayLink();
+  // The !skin popup source sits in every game scene, so it is the one that switches scenes.
+  const widgetUrl = (widget: OverlayWidgetId) =>
+    running
+      ? overlayUrl(running.status.port, running.token, layout, {
+          widget,
+          scenes: widget === "skinPopup" && scenesOn,
+        })
+      : null;
+  const copyLink =
+    running && !copy.isPending
+      ? (widget: OverlayWidgetId) =>
+          copy.mutate(
+            overlayUrl(running.status.port, running.token, layout, { widget }),
+          )
+      : null;
+
+  return (
+    <div className='space-y-2'>
+      <div className='flex items-center justify-between gap-2'>
+        <h3 className='font-semibold text-sm'>
+          {t("streamOverlay.editor.widgetsTitle")}
+        </h3>
+        <Button
+          icon={<ArrowCounterClockwiseIcon />}
+          onClick={() => resetLayout(layout)}
+          size='sm'
+          variant='ghost'>
+          {t("streamOverlay.editor.resetLayout", {
+            layout: t(`streamOverlay.editor.${layout}`),
+          })}
+        </Button>
+      </div>
+      <ul className='grid gap-1 md:grid-cols-2 2xl:grid-cols-1'>
+        {OVERLAY_WIDGET_IDS.map((widget) => (
+          <StreamEditorWidgetRow
+            key={widget}
+            layout={layout}
+            onCopyLink={copyLink}
+            onSelect={onSelect}
+            selected={selected === widget}
+            widget={widget}
+            widgetUrl={widgetUrl(widget)}
+          />
+        ))}
+      </ul>
+      <p className='text-muted-foreground text-xs'>
+        {t("streamOverlay.editor.sizesNote")}
+      </p>
+    </div>
+  );
+};

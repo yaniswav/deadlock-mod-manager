@@ -1,0 +1,142 @@
+import type { StateCreator } from "zustand";
+import { tikFinityPortOf } from "@/lib/stream-overlay/channel";
+import {
+  DEFAULT_OVERLAY_SCENES,
+  DEFAULT_OVERLAY_WIDGETS,
+  DEFAULT_STREAM_TIKTOK,
+} from "@/lib/stream-overlay/constants";
+import {
+  DEFAULT_OVERLAY_LAYOUTS,
+  DEFAULT_OVERLAY_THEME,
+} from "@/lib/stream-overlay/layout-defaults";
+import { clampPlacement, clampTheme } from "@/lib/stream-overlay/overlay-style";
+import { generateOverlayToken } from "@/lib/stream-overlay/token";
+import type {
+  OverlayLayout,
+  OverlayLayouts,
+  OverlayScenePhase,
+  OverlayScenes,
+  OverlayTheme,
+  OverlayWidget,
+  OverlayWidgetId,
+  OverlayWidgets,
+  StreamTikTok,
+  WidgetPlacement,
+} from "@/lib/stream-overlay/types";
+
+export type StreamOverlaySettingsState = {
+  streamOverlayEnabled: boolean;
+  /** Goes into the OBS URL; regenerating it cuts off every page using the old one. */
+  streamOverlayToken: string | null;
+  twitchChannel: string;
+  streamTikTok: StreamTikTok;
+  streamOverlayWidgets: OverlayWidgets;
+  streamOverlayScenes: OverlayScenes;
+  streamOverlayLayouts: OverlayLayouts;
+  streamOverlayTheme: OverlayTheme;
+  /** While the overlay is on, keeps friends' NSFW skins off the game the stream shows. */
+  streamSafeMode: boolean;
+  setStreamOverlayEnabled: (enabled: boolean) => void;
+  regenerateStreamOverlayToken: () => void;
+  setTwitchChannel: (channel: string) => void;
+  setStreamTikTok: (settings: Partial<StreamTikTok>) => void;
+  setStreamOverlayWidget: (widget: OverlayWidget, enabled: boolean) => void;
+  setStreamOverlayScene: (phase: OverlayScenePhase, scene: string) => void;
+  setWidgetPlacement: (
+    layout: OverlayLayout,
+    widget: OverlayWidgetId,
+    placement: WidgetPlacement,
+  ) => void;
+  setStreamOverlayTheme: (theme: Partial<OverlayTheme>) => void;
+  resetStreamOverlayLayout: (layout: OverlayLayout) => void;
+  resetStreamOverlayTheme: () => void;
+  setStreamSafeMode: (enabled: boolean) => void;
+};
+
+export const streamOverlayDeepMergeKeys = [
+  "streamTikTok",
+  "streamOverlayWidgets",
+  "streamOverlayScenes",
+  "streamOverlayLayouts",
+  "streamOverlayTheme",
+] as const satisfies readonly (keyof StreamOverlaySettingsState)[];
+
+export const createStreamOverlaySlice: StateCreator<
+  StreamOverlaySettingsState,
+  [],
+  [],
+  StreamOverlaySettingsState
+> = (set) => ({
+  streamOverlayEnabled: false,
+  streamOverlayToken: null,
+  twitchChannel: "",
+  streamTikTok: DEFAULT_STREAM_TIKTOK,
+  streamOverlayWidgets: DEFAULT_OVERLAY_WIDGETS,
+  streamOverlayScenes: DEFAULT_OVERLAY_SCENES,
+  streamOverlayLayouts: DEFAULT_OVERLAY_LAYOUTS,
+  streamOverlayTheme: DEFAULT_OVERLAY_THEME,
+  streamSafeMode: true,
+
+  setStreamOverlayEnabled: (enabled) =>
+    set((state) => ({
+      streamOverlayEnabled: enabled,
+      streamOverlayToken:
+        state.streamOverlayToken ?? (enabled ? generateOverlayToken() : null),
+    })),
+
+  regenerateStreamOverlayToken: () =>
+    set({ streamOverlayToken: generateOverlayToken() }),
+
+  setTwitchChannel: (channel) => set({ twitchChannel: channel }),
+
+  setStreamTikTok: (settings) =>
+    set((state) => {
+      const { enabled, port } = { ...state.streamTikTok, ...settings };
+      return { streamTikTok: { enabled, port: tikFinityPortOf(port) } };
+    }),
+
+  setStreamOverlayWidget: (widget, enabled) =>
+    set((state) => ({
+      streamOverlayWidgets: {
+        ...state.streamOverlayWidgets,
+        [widget]: enabled,
+      },
+    })),
+
+  setStreamOverlayScene: (phase, scene) =>
+    set((state) => ({
+      streamOverlayScenes: { ...state.streamOverlayScenes, [phase]: scene },
+    })),
+
+  setWidgetPlacement: (layout, widget, placement) =>
+    set((state) => {
+      const placements = state.streamOverlayLayouts[layout];
+      return {
+        streamOverlayLayouts: {
+          ...state.streamOverlayLayouts,
+          [layout]: {
+            ...placements,
+            [widget]: clampPlacement(placement, placements[widget]),
+          },
+        },
+      };
+    }),
+
+  setStreamOverlayTheme: (theme) =>
+    set((state) => ({
+      streamOverlayTheme: clampTheme({ ...state.streamOverlayTheme, ...theme }),
+    })),
+
+  resetStreamOverlayLayout: (layout) =>
+    set((state) => ({
+      streamOverlayLayouts: {
+        ...state.streamOverlayLayouts,
+        [layout]: DEFAULT_OVERLAY_LAYOUTS[layout],
+      },
+    })),
+
+  resetStreamOverlayTheme: () =>
+    set({ streamOverlayTheme: DEFAULT_OVERLAY_THEME }),
+
+  setStreamSafeMode: (enabled) => set({ streamSafeMode: enabled }),
+});

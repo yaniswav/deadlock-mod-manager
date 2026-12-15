@@ -94,6 +94,25 @@ import {
   squadsDeepMergeKeys,
   type SquadsState,
 } from "./slices/squads";
+import {
+  createStreamAutoVoteSlice,
+  streamAutoVoteDeepMergeKeys,
+  type StreamAutoVoteState,
+} from "./slices/stream-auto-vote";
+import {
+  createStreamOverlaySlice,
+  streamOverlayDeepMergeKeys,
+  type StreamOverlaySettingsState,
+} from "./slices/stream-overlay";
+import {
+  createStreamSocialStreamSlice,
+  type StreamSocialStreamState,
+  streamSocialStreamDeepMergeKeys,
+} from "./slices/stream-social-stream";
+import {
+  createStreamSuggestionsSlice,
+  type StreamSuggestionsState,
+} from "./slices/stream-suggestions";
 import { createUISlice, uiDeepMergeKeys, type UIState } from "./slices/ui";
 import stateStorage from "./storage";
 
@@ -115,7 +134,11 @@ export type State = ModsState &
   BisectState &
   CloudBackupsState &
   NextMatchSkinsState &
-  SquadsState;
+  SquadsState &
+  StreamOverlaySettingsState &
+  StreamAutoVoteState &
+  StreamSocialStreamState &
+  StreamSuggestionsState;
 
 const allDeepMergeKeys = new Set<string>([
   ...modsDeepMergeKeys,
@@ -135,6 +158,9 @@ const allDeepMergeKeys = new Set<string>([
   ...bisectDeepMergeKeys,
   ...cloudBackupsDeepMergeKeys,
   ...squadsDeepMergeKeys,
+  ...streamOverlayDeepMergeKeys,
+  ...streamAutoVoteDeepMergeKeys,
+  ...streamSocialStreamDeepMergeKeys,
 ]);
 
 const persistMerge = buildPersistMerge(allDeepMergeKeys);
@@ -163,6 +189,10 @@ const createPersistedStore = (storage: StateStorage) => {
         ...createCloudBackupsSlice(...a),
         ...createNextMatchSkinsSlice(...a),
         ...createSquadsSlice(...a),
+        ...createStreamOverlaySlice(...a),
+        ...createStreamAutoVoteSlice(...a),
+        ...createStreamSocialStreamSlice(...a),
+        ...createStreamSuggestionsSlice(...a),
       }),
       {
         name: "local-config",

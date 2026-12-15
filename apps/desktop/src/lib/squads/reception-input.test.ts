@@ -538,6 +538,9 @@ describe("NSFW friend skins", () => {
       allowNsfw: selectAllowNsfwFromSquads({
         allowNsfwFromSquads: settings.allowNsfwFromSquads,
         nsfwSettings: { hideNSFW: settings.hideNSFW },
+        experimentalFeatures: { "stream-overlay": false },
+        streamOverlayEnabled: false,
+        streamSafeMode: true,
       }),
       gameRunning: false,
       launching: false,

@@ -1,0 +1,21 @@
+import { normalizeHero } from "@deadlock-mods/shared";
+import { useQuery } from "@tanstack/react-query";
+import { liveMatchOptions } from "@/hooks/use-live-match";
+import { useGameRunning } from "@/hooks/use-mod-health";
+import { liveBoard } from "@/lib/stats/live-view";
+
+/** The live match as the Stats page reads it, and the hero the local player is on. */
+export const useLiveHero = () => {
+  const gameRunning = useGameRunning();
+  const { data: status } = useQuery(liveMatchOptions(gameRunning));
+  const { board } = liveBoard(status, gameRunning, Date.now());
+  // Between matches the last board still names the hero the player is on.
+  const lastBoard = gameRunning ? status?.scoreboard : null;
+  const me = (board ?? lastBoard)?.friendly.find((player) => player.isLocal);
+  return {
+    gameRunning,
+    status,
+    board,
+    heroKey: normalizeHero(me?.heroName),
+  };
+};
