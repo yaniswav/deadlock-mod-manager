@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { acceptVoteResult, openVote, voteClosesAt, withChampion } from "./vote";
+import {
+  acceptVoteResult,
+  openVote,
+  restoreVote,
+  voteClosesAt,
+  withChampion,
+} from "./vote";
 
 const vote = openVote({
   id: "vote-1",
@@ -112,5 +118,25 @@ describe("acceptVoteResult", () => {
         { ...ok, isSkin: (remoteId) => remoteId !== "333" },
       ),
     ).toEqual({ kind: "reject", reason: "notASkin" });
+  });
+});
+
+describe("restoreVote", () => {
+  it("brings back a vote the app restarted during, with time for the page's late result", () => {
+    const restored = restoreVote(vote, 62_000);
+    expect(restored?.id).toBe("vote-1");
+    if (!restored) throw new Error("expected a restored vote");
+    expect(voteClosesAt(restored)).toBeGreaterThan(voteClosesAt(vote));
+    expect(
+      acceptVoteResult(
+        restored,
+        { voteId: "vote-1", option: 1 },
+        { ...ok, now: 100_000 },
+      ),
+    ).toEqual({ kind: "apply", remoteId: "222" });
+  });
+
+  it("drops a vote no result can still reach", () => {
+    expect(restoreVote(vote, 10 * 60_000)).toBeNull();
   });
 });

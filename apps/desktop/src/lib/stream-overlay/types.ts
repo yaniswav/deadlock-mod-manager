@@ -257,6 +257,8 @@ export type OpenVote = {
   endsAt: number;
   /** `remoteIds[0]` is the current skin; its win changes nothing. */
   champion: boolean;
+  /** Brought back after an app restart; its result may come late. */
+  restored?: boolean;
 };
 
 export type VoteDecision =

@@ -1,4 +1,4 @@
-import { VOTE_GRACE_MS } from "./constants";
+import { VOTE_GRACE_MS, VOTE_RECOVERY_MS } from "./constants";
 import type { OpenVote, VoteDecision } from "./types";
 
 export const openVote = ({
@@ -40,7 +40,18 @@ export const challengers = (vote: OpenVote) =>
   vote.champion ? vote.remoteIds.slice(1) : vote.remoteIds;
 
 /** Past this, no result can still arrive for the vote. */
-export const voteClosesAt = (vote: OpenVote) => vote.endsAt + VOTE_GRACE_MS;
+export const voteClosesAt = (vote: OpenVote) =>
+  vote.endsAt + (vote.restored ? VOTE_RECOVERY_MS : VOTE_GRACE_MS);
+
+/**
+ * A vote saved before the app restarted, or null once no result can reach it.
+ * The page keeps counting and retries its result while the app is down, so a
+ * restored vote waits longer for it.
+ */
+export const restoreVote = (saved: OpenVote, now: number): OpenVote | null => {
+  const restored = { ...saved, restored: true };
+  return now < voteClosesAt(restored) ? restored : null;
+};
 
 /**
  * What to do with a result the overlay page posted. A result for no open vote

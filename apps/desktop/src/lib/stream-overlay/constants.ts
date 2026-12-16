@@ -135,6 +135,8 @@ export const VOTE_MIN_OPTIONS = 2;
 export const VOTE_MAX_OPTIONS = 4;
 /** The page posts once the timer ends; chat and loopback latency land after it. */
 export const VOTE_GRACE_MS = 10_000;
+/** How long after its end a vote restored after an app restart still takes its result. */
+export const VOTE_RECOVERY_MS = 3 * 60_000;
 
 export const PUBLISH_THROTTLE_MS = 500;
 export const SESSION_REFRESH_MS = 5 * 60_000;
