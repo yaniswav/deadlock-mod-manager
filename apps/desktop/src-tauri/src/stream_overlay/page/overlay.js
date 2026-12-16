@@ -141,6 +141,8 @@ const token = params.get("t") ?? "";
 const editMode = params.get("edit") === "1";
 const demo = editMode || params.get("demo") === "1";
 const scenesAllowed = params.get("scenes") === "1";
+// DMM's animated background: no widgets, no feed, so it never counts votes.
+const backdrop = !editMode && params.get("backdrop") === "1";
 // One Browser Source per widget: only that widget, at the top-left, fit to the width.
 const soloWidget =
   !editMode && WIDGET_IDS.includes(params.get("widget"))
@@ -163,10 +165,21 @@ let snapshot = null;
 let publishFrame = applyFrame;
 let voteSession = null;
 const postedVoteIds = new Set();
+// Test events from the app: sample content shown over the real frame until
+// `until`. Each one-shot (the popup) fires once per test id, so a replayed
+// frame never repeats it.
+const TEST_VOTE_PREFIX = "test-";
+const MATCH_TESTS = new Set(["match", "kill", "assist", "death"]);
+const firedTests = new Set();
+let lastReal = null;
+let testUntil = 0;
 let lastPhase = null;
 let warnedControlLevel = false;
 let popupShownAt = Number.NEGATIVE_INFINITY;
 let popupHideAt = 0;
+// The popup shows chat's pick once per pick id; the snapshot keeps it all match.
+const shownChatPicks = new Set();
+let popupHoldsChatPick = false;
 let eventsAttempts = 0;
 // Covers EventSource's own reconnect; a new connection gets the current frame
 // at once, which clears it.
@@ -522,10 +535,60 @@ function parseSnapshot(data) {
   return value?.v === 1 && value.widgets && value.scenes ? value : null;
 }
 
+function activeTest(next) {
+  const test = next?.test;
+  if (demo || editMode || !isRecord(test) || !test.id) return null;
+  return Number.isFinite(test.until) && Date.now() < test.until
+    ? { ...test, id: String(test.id) }
+    : null;
+}
+
+// The sample covers only what the test is about; scenes still follow the real phase.
+function withTest(next) {
+  const test = activeTest(next);
+  testUntil = test === null ? 0 : test.until;
+  if (test === null) return next;
+  const sample = demoSnapshot(Date.now());
+  const shown = { ...next };
+  if (MATCH_TESTS.has(test.kind)) {
+    const live = { ...sample.live };
+    if (test.kind === "kill") live.kills += 1;
+    if (test.kind === "assist") live.assists += 1;
+    if (test.kind === "death") live.deaths += 1;
+    shown.live = live;
+    shown.skin = next.skin ?? sample.skin;
+    shown.nextSkin = next.nextSkin ?? sample.nextSkin;
+  }
+  if (test.kind === "vote" && next.vote == null) {
+    shown.vote = {
+      ...sample.vote,
+      id: `${TEST_VOTE_PREFIX}${test.id}`,
+      endsAt: test.until,
+    };
+  }
+  if (test.kind === "skin") shown.skin = next.skin ?? sample.skin;
+  return shown;
+}
+
+function isTestVote(session) {
+  return session !== null && String(session.id).startsWith(TEST_VOTE_PREFIX);
+}
+
+// Sample chat for a test vote; the page never posts its result.
+function testChatter() {
+  if (!isTestVote(voteSession) || Math.random() > 0.3) return;
+  const roll = Math.random();
+  const option = DEMO_VOTE_WEIGHTS.findIndex((weight) => roll < weight);
+  castVote(`viewer${Math.floor(Math.random() * 60)}`, option);
+}
+
 function applySnapshot(next) {
-  snapshot = next;
-  if (next !== null) {
-    if (wants("vote")) syncVoteSession(next.vote);
+  lastReal = next;
+  if (next === null) testUntil = 0;
+  const shown = next === null ? null : withTest(next);
+  snapshot = shown;
+  if (shown !== null) {
+    if (wants("vote")) syncVoteSession(shown.vote);
     syncScene(next);
     if (!editMode) {
       layouts = sanitizeLayouts(next.layouts);
@@ -536,6 +599,13 @@ function applySnapshot(next) {
   }
   syncChat();
   renderWidgets();
+  showChatPick();
+  const test = activeTest(next);
+  if (test?.kind === "skin" && !firedTests.has(test.id)) {
+    firedTests.add(test.id);
+    popupShownAt = Number.NEGATIVE_INFINITY;
+    showSkinPopup();
+  }
 }
 
 function renderWidgets() {
@@ -546,7 +616,7 @@ function renderWidgets() {
   renderNextSkin(widgetData("nextSkin"));
   renderVote();
   if (editMode) renderSkin(ui.popup, popupSkin(), "Current skin");
-  else if (popupSkin() === null) hidePopup();
+  else if (popupSkin() === null && !popupHoldsChatPick) hidePopup();
 }
 
 function renderRank(rank) {
@@ -642,15 +712,32 @@ function showSkinPopup() {
   const skin = popupSkin();
   const now = Date.now();
   if (skin === null || now - popupShownAt < POPUP_COOLDOWN_MS) return;
+  openPopup(skin, "Current skin", false);
+}
+
+function openPopup(skin, label, chatPick) {
+  const now = Date.now();
   popupShownAt = now;
   popupHideAt = now + POPUP_MS;
-  fillSkinCard(ui.popup, skin, "Current skin");
+  popupHoldsChatPick = chatPick;
+  fillSkinCard(ui.popup, skin, label);
   ui.popup.root.classList.remove("is-leaving");
   ui.popup.root.hidden = false;
 }
 
+// Bypasses the !skin cooldown: the app sends a pick once per vote.
+function showChatPick() {
+  const pick = snapshot?.chatPick;
+  if (editMode || !flagOn("chatSkin") || !isRecord(pick) || pick.nsfw) return;
+  const id = String(pick.id);
+  if (shownChatPicks.has(id)) return;
+  shownChatPicks.add(id);
+  openPopup(pick, "Chat's pick", true);
+}
+
 function hidePopup() {
   const root = ui.popup.root;
+  popupHoldsChatPick = false;
   if (root.hidden || root.classList.contains("is-leaving")) return;
   root.classList.add("is-leaving");
   window.setTimeout(() => {
@@ -696,6 +783,7 @@ function syncVoteSession(vote) {
   voteSession.endsAt = vote.endsAt;
   voteSession.heroName = vote.heroName;
   voteSession.options = vote.options;
+  voteSession.champion = vote.champion === true;
 }
 
 function castVote(user, option) {
@@ -713,7 +801,7 @@ const PROGRESS_EVERY_MS = 1000;
 let progressTimer = 0;
 
 function queueVoteProgress() {
-  if (demo || progressTimer) return;
+  if (demo || progressTimer || isTestVote(voteSession)) return;
   progressTimer = window.setTimeout(() => {
     progressTimer = 0;
     const session = voteSession;
@@ -730,7 +818,9 @@ function finishVoteIfDue() {
   }
   session.finished = true;
   const counts = tallies(session);
-  if (demo || counts.every((count) => count === 0)) return;
+  if (demo || isTestVote(session) || counts.every((count) => count === 0)) {
+    return;
+  }
   if (postedVoteIds.has(session.id)) return;
   postedVoteIds.add(session.id);
   postVote(session.id, leadingOption(counts), counts);
@@ -770,10 +860,22 @@ function renderVote() {
   const counts = tallies(session);
   const total = counts.reduce((sum, count) => sum + count, 0);
   const winner = !open && total > 0 ? leadingOption(counts) : -1;
-  setText(ui.voteTitle, `Next ${session.heroName ?? "hero"} skin`);
+  const hero = session.heroName ?? "hero";
+  setText(
+    ui.voteTitle,
+    session.champion ? `${hero}: keep or swap?` : `Next ${hero} skin`,
+  );
   ui.voteRows.forEach((row, index) => {
     const option = index < session.optionCount ? session.options[index] : null;
-    renderVoteRow(row, option, counts[index] ?? 0, total, index === winner);
+    const crowned = session.champion && index === 0;
+    renderVoteRow(
+      row,
+      option,
+      counts[index] ?? 0,
+      total,
+      index === winner,
+      crowned,
+    );
   });
   setText(
     ui.voteClock,
@@ -783,19 +885,23 @@ function renderVote() {
   ui.voteClock.dataset.urgent = String(
     open && session.endsAt - now <= VOTE_URGENT_MS,
   );
-  setText(ui.voteHint, voteHint(open, total, session.optionCount));
+  setText(
+    ui.voteHint,
+    voteHint(open, total, session.optionCount, session.champion),
+  );
 }
 
-function voteHint(open, total, optionCount) {
+function voteHint(open, total, optionCount, champion) {
   const votes = `${total} ${total === 1 ? "vote" : "votes"}`;
-  if (open) return `Type !1 to !${optionCount} in chat (${votes})`;
+  const ties = champion ? ". Ties keep" : "";
+  if (open) return `Type !1 to !${optionCount} in chat (${votes})${ties}`;
   return total > 0 ? votes : "No votes";
 }
 
-function renderVoteRow(row, option, count, total, isWinner) {
+function renderVoteRow(row, option, count, total, isWinner, crowned) {
   row.root.hidden = option === null || option === undefined;
   if (row.root.hidden) return;
-  setText(row.label, String(option.label));
+  setText(row.label, `${crowned ? "\u265B " : ""}${option.label}`);
   setImage(row.image, option.image);
   setText(row.count, String(count));
   row.fill.style.transform = `scaleX(${total > 0 ? count / total : 0})`;
@@ -1068,8 +1174,16 @@ function applyFrame(data) {
   applySnapshot(parseSnapshot(data));
 }
 
+function countsVotes() {
+  return !demo && wants("vote");
+}
+
 function connectEvents() {
-  const source = new EventSource(`/api/events?t=${encodeURIComponent(token)}`);
+  // Tells the app this page counts chat's votes, so it can warn when none does.
+  const votes = countsVotes() ? "&votes=1" : "";
+  const source = new EventSource(
+    `/api/events?t=${encodeURIComponent(token)}${votes}`,
+  );
   source.addEventListener("message", (event) => {
     eventsAttempts = 0;
     window.clearTimeout(feedStaleTimer);
@@ -1107,7 +1221,13 @@ function relay(channel, message) {
 }
 
 function startFeed() {
-  if (window.BroadcastChannel === undefined || navigator.locks === undefined) {
+  // A page that counts votes keeps its own feed, so the app sees it open even
+  // when another OBS page holds the shared one.
+  if (
+    countsVotes() ||
+    window.BroadcastChannel === undefined ||
+    navigator.locks === undefined
+  ) {
     connectEvents();
     return;
   }
@@ -1137,6 +1257,10 @@ function startFeed() {
 }
 
 function tick() {
+  if (testUntil !== 0) {
+    if (Date.now() >= testUntil) applySnapshot(lastReal);
+    else testChatter();
+  }
   finishVoteIfDue();
   renderVote();
   renderSessionTime();
@@ -1399,8 +1523,9 @@ function demoSnapshot(now) {
       id: "demo",
       heroName: "Haze",
       endsAt: now + DEMO_VOTE_MS,
+      champion: true,
       options: [
-        { label: "Midnight Bloom", image: bloom },
+        { label: "Gilded Requiem", image: worn },
         { label: "Ashen Veil", image: ashen },
         { label: "Brass Tide", image: brass },
       ],
@@ -1434,21 +1559,469 @@ function startDemo() {
   window.setInterval(demoChatter, 900);
 }
 
-for (const img of document.querySelectorAll("img")) wireImage(img);
-stage.dataset.layout = layout;
-applyTheme();
-placeWidgets();
-fitStage();
-window.addEventListener("resize", fitStage);
-window.setInterval(tick, TICK_MS);
-if (editMode) startEditor();
+const BACKDROP_PATTERNS = new Set(["night-street", "palace", "rays", "plain"]);
+const BACKDROP_MOTIONS = new Set(["still", "calm", "lively"]);
+// keep in sync with TIKTOK_GAME_TOP and DEFAULT_OVERLAY_BACKDROP
+// (src/lib/stream-overlay/): the snapshot carries the real values, this only
+// draws the first frame.
+const DEFAULT_BACKDROP = {
+  pattern: "night-street",
+  color: null,
+  frame: true,
+  motion: "still",
+  gameTop: 22,
+};
+// The scenes are drawn on a 1080-wide canvas; the game is a full-width 16:9 band.
+const BD_WIDTH = 1080;
+const BD_BAND = (BD_WIDTH * 9) / 16;
+// The background never sees a vote before the first snapshot: undefined until then.
+let backdropVoteId;
+let backdropShown = DEFAULT_BACKDROP;
+let backdropDrawn = "";
 
-if (demo) {
-  startDemo();
-} else if (token === "") {
-  console.warn(
-    "[overlay] The URL has no token; copy it again from Deadlock Mod Manager",
+function sanitizeBackdrop(value) {
+  const given = isRecord(value) ? value : {};
+  return {
+    pattern: BACKDROP_PATTERNS.has(given.pattern)
+      ? given.pattern
+      : DEFAULT_BACKDROP.pattern,
+    color: given.color === null ? null : colorOr(given.color, null),
+    frame: given.frame !== false,
+    motion: BACKDROP_MOTIONS.has(given.motion)
+      ? given.motion
+      : DEFAULT_BACKDROP.motion,
+    gameTop: numberIn(given.gameTop, 0, 60, DEFAULT_BACKDROP.gameTop),
+  };
+}
+
+// Flat SVG shapes; every color comes from a class in overlay.css, so the
+// accent (--bd-rgb) changes without a redraw.
+const bdRect = (x, y, w, h, cls) =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" class="${cls}"/>`;
+const bdCircle = (cx, cy, r, cls) =>
+  `<circle cx="${cx}" cy="${cy}" r="${r}" class="${cls}"/>`;
+const bdPath = (d, cls) => `<path d="${d}" class="${cls}"/>`;
+
+// A neon tube as three flat strokes, no blur: the encoder keeps hard edges.
+function bdNeon(d, w = 1) {
+  const core = Math.max(6, 6 * w);
+  const glow = Math.max(core + 6, 11 * w);
+  const halo = Math.max(glow + 10, 22 * w);
+  const tube = [
+    ["bd-n-halo", halo],
+    ["bd-n-glow", glow],
+    ["bd-n-core", core],
+  ]
+    .map(
+      ([cls, width]) =>
+        `<path d="${d}" class="${cls}" stroke-width="${width}"/>`,
+    )
+    .join("");
+  // Each sign flickers on its own beat; the path length is a stable offset.
+  return `<g class="bd-neon" style="animation-delay: -${d.length % 13}s">${tube}</g>`;
+}
+
+const bdBulb = (cx, cy, r) =>
+  bdCircle(cx, cy, r * 1.6, "bd-bulb-halo") + bdCircle(cx, cy, r, "bd-bulb");
+
+// A marquee row: every third bulb shares a phase group, so a chase animates
+// three groups rather than each bulb.
+function bdBulbs(x0, x1, y, step, r = 8) {
+  const phases = ["", "", ""];
+  let i = 0;
+  for (let x = x0; x <= x1; x += step) phases[i++ % 3] += bdBulb(x, y, r);
+  return phases
+    .map((s, k) => `<g class="bd-chase bd-chase-${k}">${s}</g>`)
+    .join("");
+}
+
+// A crescent: the outer circle less an offset inner one, as one path.
+function bdCrescent(cx, cy, r) {
+  const [dx, dy, r2] = [r * 0.45, -r * 0.3, r * 0.86];
+  const d = Math.hypot(dx, dy);
+  const a = (r * r - r2 * r2 + d * d) / (2 * d);
+  const h = Math.sqrt(r * r - a * a);
+  const [px, py] = [cx + (a * dx) / d, cy + (a * dy) / d];
+  const [ox, oy] = [(-dy * h) / d, (dx * h) / d];
+  const [t1x, t1y, t2x, t2y] = [px + ox, py + oy, px - ox, py - oy];
+  return `M${t1x} ${t1y} A${r} ${r} 0 1 1 ${t2x} ${t2y} A${r2} ${r2} 0 0 0 ${t1x} ${t1y} Z`;
+}
+
+// The rails above and below the game: a solid accent fascia touches the
+// game, a flat bracket caps each end at the canvas edge.
+function bdRails(top, bottom, rail, decorate) {
+  let s = "";
+  for (const [y, dir] of [
+    [top - rail, -1],
+    [bottom, 1],
+  ]) {
+    s += bdRect(0, y, BD_WIDTH, rail, "bd-rail");
+    s += decorate(dir < 0 ? y + rail / 2 - 5 : y + rail / 2 + 5);
+    s += bdRect(0, dir < 0 ? y + rail - 9 : y, BD_WIDTH, 9, "bd-fascia");
+    for (const x of [0, BD_WIDTH - 14]) {
+      s += bdRect(x, y - 6, 14, rail + 12, "bd-cap");
+      s += bdRect(x + 4, y, 6, rail, "bd-rail");
+    }
+  }
+  return `<g class="bd-frame">${s}</g>`;
+}
+
+// The vote pulse: the rails flare in the accent and the fascia burns cream.
+// Drawn over the rails, the only strip the widgets never cover; drawn even
+// without the frame.
+const bdGlow = (top, bottom, rail) =>
+  `<g class="bd-glow">${[top - rail, bottom]
+    .map((y) => bdRect(0, y, BD_WIDTH, rail, "bd-glow-band"))
+    .join(
+      "",
+    )}${bdRect(0, top - 9, BD_WIDTH, 9, "bd-cream")}${bdRect(0, bottom, BD_WIDTH, 9, "bd-cream")}</g>`;
+
+// Arched shop window: lit glass with a sunrise fan of thick mullions.
+function bdArch(x0, x1, top, bottom, tall) {
+  const r = (x1 - x0) / 2;
+  const cx = x0 + r;
+  const spring = top + r;
+  const glass = `M${x0} ${bottom} V${spring} A${r} ${r} 0 0 1 ${x1} ${spring} V${bottom} Z`;
+  let fan = `M${x0} ${spring} H${x1} M${cx} ${spring} V${bottom}`;
+  for (const angle of [-60, -30, 0, 30, 60]) {
+    const t = ((angle - 90) * Math.PI) / 180;
+    fan += ` M${cx} ${spring} L${cx + Math.cos(t) * r} ${spring + Math.sin(t) * r}`;
+  }
+  return (
+    bdPath(glass, tall ? "bd-glass-hi" : "bd-glass") +
+    bdPath(fan, "bd-mullion") +
+    bdPath(glass, "bd-casing")
   );
-} else {
-  startFeed();
+}
+
+// An enamel blade sign in the margin beside a widget; its marks sit in the
+// 40px the widget leaves clear.
+function bdBlade(y0, y1) {
+  return (
+    `<rect x="-6" y="${y0}" width="66" height="${y1 - y0}" rx="6" class="bd-enamel"/>` +
+    `<rect x="-6" y="${y0}" width="66" height="${y1 - y0}" rx="6" class="bd-enamel-rim"/>` +
+    bdPath(bdCrescent(20, y0 + 38, 14), "bd-cream") +
+    bdNeon(`M20 ${y0 + 76} V${y1 - 44}`, 0.6) +
+    bdCircle(20, y1 - 24, 7, "bd-cream")
+  );
+}
+
+// The house mark: a lozenge pierced by a bar, a lamp hung beneath it.
+const bdLozenge = (cx, cy, h) =>
+  bdNeon(
+    `M${cx} ${cy - h} L${cx + h * 0.62} ${cy} L${cx} ${cy + h} L${cx - h * 0.62} ${cy} Z M${cx} ${cy - h * 1.5} V${cy + h * 1.5}`,
+  ) + bdCircle(cx, cy + h * 1.85, h * 0.2, "bd-cream");
+
+// A shop lantern on its chain, the flame lit in cream.
+const bdLantern = (cx, cy) =>
+  bdPath(`M${cx} ${cy - 120} V${cy - 58}`, "bd-chain") +
+  bdNeon(
+    `M${cx - 20} ${cy - 44} L${cx} ${cy - 60} L${cx + 20} ${cy - 44} Z M${cx - 22} ${cy - 44} H${cx + 22} L${cx + 30} ${cy} L${cx + 22} ${cy + 44} H${cx - 22} L${cx - 30} ${cy} Z`,
+    0.8,
+  ) +
+  `<ellipse cx="${cx}" cy="${cy}" rx="9" ry="17" class="bd-cream"/>`;
+
+// Long flat fog lobes, wider than the canvas so the drift never shows an edge.
+function bdFog(y, lobes, cls) {
+  let s = "";
+  lobes.forEach(([x, r], i) => {
+    s += `<ellipse cx="${x}" cy="${y + (i % 2) * 14}" rx="${r * (1.5 + (i % 3) * 0.3)}" ry="${r * 0.62}"/>`;
+  });
+  return `<g class="${cls}">${s}<rect x="-120" y="${y}" width="${BD_WIDTH + 240}" height="2000"/></g>`;
+}
+
+// Night street: a moonlit tower crown over the top widget, a deco shop front
+// with lit arches under the bottom one, marquee bulbs on the rails.
+function drawNightStreet(height, top, bottom) {
+  const b = bottom;
+  return [
+    bdRect(0, 0, BD_WIDTH, height, "bd-ns-sky"),
+    bdRect(0, 0, BD_WIDTH, 64, "bd-ns-sky-top"),
+    bdPath(bdCrescent(470, 82, 52), "bd-moon"),
+    bdPath(
+      `M600 ${top} V150 H622 V118 H646 V88 H668 V40 H692 V88 H714 V118 H738 V150 H760 V${top} Z`,
+      "bd-ns-tower",
+    ),
+    bdNeon("M624 150 L680 50 L736 150 M646 150 L680 90 L714 150", 0.8),
+    bdRect(676, 6, 8, 34, "bd-cream"),
+    bdBlade(168, top - 46),
+    bdRect(1046, 156, 34, top - 190, "bd-ns-tower"),
+    [176, 224, 272, 320, 368]
+      .filter((y) => y < top - 50)
+      .map((y) => bdBulb(1061, y, 8))
+      .join(""),
+    bdRect(0, b, BD_WIDTH, 330, "bd-ns-tower"),
+    bdBlade(b + 46, b + 286),
+    bdRect(0, b + 326, BD_WIDTH, height, "bd-ns-wall"),
+    bdRect(0, b + 310, BD_WIDTH, 82, "bd-ns-ledge"),
+    // Footlights stop short of TikTok's buttons (x 978 to 1062).
+    bdBulbs(27, 945, b + 351, 54, 9),
+    bdArch(40, 280, b + 430, b + 790, false),
+    bdArch(320, 560, b + 430, b + 790, false),
+    bdArch(610, 950, b + 380, b + 790, true),
+    bdLantern(440, b + 600),
+    bdCircle(780, b + 590, 92, "bd-ns-backing"),
+    bdLozenge(780, b + 580, 50),
+    bdFog(
+      b + 700,
+      [
+        [-20, 70],
+        [90, 95],
+        [210, 70],
+        [330, 100],
+        [470, 80],
+        [600, 105],
+        [740, 75],
+        [860, 100],
+        [990, 85],
+        [1100, 70],
+      ],
+      "bd-fog bd-fog-a",
+    ),
+    bdFog(
+      b + 800,
+      [
+        [30, 60],
+        [150, 80],
+        [290, 55],
+        [420, 85],
+        [560, 60],
+        [690, 80],
+        [830, 60],
+        [960, 85],
+        [1080, 60],
+      ],
+      "bd-fog bd-fog-b",
+    ),
+    bdRails(top, bottom, 34, (y) => bdBulbs(27, BD_WIDTH, y, 54)),
+    bdGlow(top, bottom, 34),
+  ].join("");
+}
+
+// A stone mass: fixed face, accent cap and lit left edge, shaded right edge.
+function bdMass(x, y, w, h, face, { cap = 10, lit = true } = {}) {
+  let s = bdRect(x, y, w, h, face);
+  if (lit) s += bdRect(x, y, 8, h, "bd-edge");
+  s += bdRect(x + w - 8, y, 8, h, "bd-pa-shade");
+  if (cap) s += bdRect(x, y, w, cap, "bd-edge");
+  return s;
+}
+
+// Palace: a stepped crown and canopy over the top widget, proscenium piers
+// down both margins, a lit stage with a stepped doorway under the bottom one.
+function drawPalace(height, top, bottom) {
+  const b = bottom;
+  const tower = [
+    [200, 168, "bd-pa-stone-1"],
+    [146, 112, "bd-pa-stone-2"],
+    [94, 62, "bd-pa-stone-3"],
+    [44, 0, "bd-pa-stone-4"],
+  ];
+  const piers = (from) => {
+    let s = "";
+    for (const flip of [false, true]) {
+      for (const [w, y, face] of tower) {
+        const y0 = Math.max(y, from);
+        s += bdMass(flip ? BD_WIDTH - w : 0, y0, w, height - y0, face, {
+          cap: y0 === y ? 10 : 0,
+          lit: !flip,
+        });
+      }
+      s += bdRect(
+        flip ? BD_WIDTH - 32 : 14,
+        Math.max(40, from),
+        18,
+        height,
+        "bd-pa-flute",
+      );
+    }
+    return s;
+  };
+  let stage = bdMass(200, b + 310, 680, height, "bd-pa-stone-3");
+  stage += bdRect(220, b + 326, 640, 40, "bd-pa-recess");
+  stage += bdBulbs(256, 824, b + 346, 56, 9);
+  stage += bdMass(140, b + 390, 800, height, "bd-pa-stone-2");
+  stage += bdMass(70, b + 480, 940, height, "bd-pa-stone-1");
+  // The footlights' wash on the steps, in falling bands rather than a gradient.
+  stage += `<g class="bd-pa-wash">${[
+    [220, b + 366, 640, 24, 0.34],
+    [140, b + 390, 800, 40, 0.2],
+    [140, b + 430, 800, 50, 0.1],
+  ]
+    .map(
+      ([x, y, w, h, a]) =>
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill-opacity="${a}"/>`,
+    )
+    .join("")}</g>`;
+  // The doorway sits under TikTok's comments: close tones, no accent.
+  [
+    [330, 570, 420, "bd-pa-door-1"],
+    [380, 630, 320, "bd-pa-door-2"],
+    [430, 690, 220, "bd-pa-door-1"],
+    [480, 750, 120, "bd-pa-door-2"],
+  ].forEach(([x, y, w, face]) => {
+    stage += bdRect(x, b + y, w, height, face);
+    stage += bdRect(x, b + y, w, 6, "bd-pa-door-cap");
+  });
+  let crown = "";
+  for (const [x, y, w, face] of [
+    [380, 82, 320, "bd-pa-stone-2"],
+    [440, 46, 200, "bd-pa-stone-3"],
+    [500, 14, 80, "bd-pa-stone-4"],
+  ]) {
+    crown += bdMass(x, y, w, 160 - y, face);
+  }
+  crown += bdRect(230, 112, 620, 48, "bd-pa-recess");
+  crown += bdRect(230, 112, 620, 8, "bd-edge");
+  crown += bdBulbs(270, 810, 138, 54, 9);
+  const blocks = (y) => {
+    let s = "";
+    for (let x = 30; x < BD_WIDTH; x += 120)
+      s += bdRect(x, y - 5, 60, 10, "bd-block");
+    return s;
+  };
+  return [
+    bdRect(0, 0, BD_WIDTH, height, "bd-pa-sky"),
+    crown,
+    piers(0),
+    stage,
+    // Whole pixel: a fractional start blends a visible seam row.
+    piers(Math.round(b + 310)),
+    bdRect(0, top, BD_WIDTH, BD_BAND, "bd-pa-well"),
+    bdRails(top, bottom, 28, blocks),
+    bdGlow(top, bottom, 28),
+  ].join("");
+}
+
+// Plain shows the page's own background, so its glow layer shows through.
+function drawPlain(_height, top, bottom) {
+  return bdRails(top, bottom, 22, () => "") + bdGlow(top, bottom, 22);
+}
+
+// Rays: the sunburst is an HTML layer under the SVG (see bdLayers); the SVG
+// only adds the frame and the vote pulse.
+function drawRays(_height, top, bottom) {
+  return bdRails(top, bottom, 22, () => "") + bdGlow(top, bottom, 22);
+}
+
+const BACKDROP_SCENES = {
+  "night-street": drawNightStreet,
+  palace: drawPalace,
+  rays: drawRays,
+  plain: drawPlain,
+};
+
+// A square layer centred on the band that still covers the farthest corner
+// when it turns, in vw so it follows the canvas (1080 units = 100vw).
+function bdLayer(cls, height, top, reach) {
+  const cy = top + BD_BAND / 2;
+  const r = reach ?? Math.hypot(BD_WIDTH / 2, Math.max(cy, height - cy)) + 8;
+  const vw = (n) => `${((n * 100) / BD_WIDTH).toFixed(3)}vw`;
+  return `<div class="${cls}" style="left:${vw(BD_WIDTH / 2 - r)};top:${vw(cy - r)};width:${vw(2 * r)};height:${vw(2 * r)}"></div>`;
+}
+
+// The layers that move as one compositor texture: the rays turn, the plain glow breathes.
+const BACKDROP_LAYERS = {
+  rays: (height, top) => bdLayer("bd-rays", height, top),
+  plain: (height, top) => bdLayer("bd-halo", height, top, 760),
+};
+
+// Redraws only when the scene or the canvas changes: a redraw restarts the
+// fog drift and would cut a running pulse.
+function drawBackdrop() {
+  const art = document.querySelector(".backdrop-art");
+  const { pattern, gameTop } = backdropShown;
+  const height = Math.round(
+    (BD_WIDTH * window.innerHeight) / Math.max(1, window.innerWidth),
+  );
+  const key = `${pattern} ${gameTop} ${height}`;
+  if (!art || key === backdropDrawn) return;
+  backdropDrawn = key;
+  const top = (gameTop / 100) * height;
+  art.innerHTML = `${BACKDROP_LAYERS[pattern]?.(height, top) ?? ""}<svg viewBox="0 0 ${BD_WIDTH} ${height}" preserveAspectRatio="none">${BACKDROP_SCENES[pattern](height, top, top + BD_BAND)}</svg>`;
+}
+
+function applyBackdrop(backdrop) {
+  const body = document.body;
+  backdropShown = backdrop;
+  body.classList.toggle("backdrop-no-frame", !backdrop.frame);
+  // Motion is CSS only: switching it never redraws the scene.
+  body.dataset.bdMotion = backdrop.motion;
+  body.style.setProperty(
+    "--bd-rgb",
+    rgb(backdrop.color ?? theme.accent).join(", "),
+  );
+  drawBackdrop();
+}
+
+// One pulse of the band when a vote opens; a snapshot that only updates the
+// same vote, or the vote already open at connect, does not pulse.
+function pulseOnNewVote(vote) {
+  const id = isRecord(vote) && typeof vote.id === "string" ? vote.id : null;
+  const first = backdropVoteId === undefined;
+  if (id === backdropVoteId) return;
+  backdropVoteId = id;
+  if (first || id === null || !theme.animations) return;
+  const art = document.querySelector(".backdrop-art");
+  art.classList.remove("is-pulsing");
+  // Reading layout restarts the animation when a pulse is still running.
+  void art.offsetWidth;
+  art.classList.add("is-pulsing");
+}
+
+function startBackdrop() {
+  stage.hidden = true;
+  document.body.classList.add("backdrop");
+  const art = document.createElement("div");
+  art.className = "backdrop-art";
+  art.setAttribute("aria-hidden", "true");
+  art.addEventListener("animationend", (event) => {
+    if (event.animationName === "backdrop-pulse") {
+      art.classList.remove("is-pulsing");
+    }
+  });
+  document.body.append(art);
+  window.addEventListener("resize", drawBackdrop);
+  applyBackdrop(DEFAULT_BACKDROP);
+  if (token === "") return;
+  // Reads only the theme, the background and whether a vote is open: this page never joins chat or votes.
+  // shortcut: relies on EventSource's own retry; a 401 after a token change needs a source reload.
+  const source = new EventSource(`/api/events?t=${encodeURIComponent(token)}`);
+  source.addEventListener("message", (event) => {
+    let next = null;
+    try {
+      next = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (!isRecord(next)) return;
+    theme = sanitizeTheme(next.theme);
+    applyTheme();
+    applyBackdrop(sanitizeBackdrop(next.backdrop));
+    pulseOnNewVote(next.vote);
+  });
+}
+
+if (backdrop) startBackdrop();
+else startOverlay();
+
+function startOverlay() {
+  for (const img of document.querySelectorAll("img")) wireImage(img);
+  stage.dataset.layout = layout;
+  applyTheme();
+  placeWidgets();
+  fitStage();
+  window.addEventListener("resize", fitStage);
+  window.setInterval(tick, TICK_MS);
+  if (editMode) startEditor();
+
+  if (demo) {
+    startDemo();
+  } else if (token === "") {
+    console.warn(
+      "[overlay] The URL has no token; copy it again from Deadlock Mod Manager",
+    );
+  } else {
+    startFeed();
+  }
 }

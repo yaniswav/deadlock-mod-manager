@@ -551,3 +551,359 @@ dt {
     transition: none;
   }
 }
+
+/* DMM's TikTok background (?backdrop=1): one inline SVG scene built by
+   overlay.js around the game band. Flat fills and plain rgba only. The vote
+   pulse always plays; everything else moves only with a Calm or Lively
+   motion (data-bd-motion), and only by transform or opacity. */
+body.backdrop {
+  --bd-rgb: var(--accent-rgb);
+  --bd-pace: 1;
+  overflow: hidden;
+  background: #110e0a;
+}
+
+.backdrop-art,
+.backdrop-art svg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.backdrop-art path,
+.backdrop-art rect {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+body.backdrop-no-frame .bd-frame {
+  display: none;
+}
+
+/* Shared: neon, bulbs, the frame. Neon cores are cream; the accent glows. */
+.bd-n-halo,
+.bd-n-glow,
+.bd-n-core,
+.bd-mullion,
+.bd-casing,
+.bd-chain,
+.bd-enamel-rim {
+  fill: none;
+}
+
+.bd-n-halo {
+  stroke: rgba(var(--bd-rgb), 0.18);
+}
+
+.bd-n-glow {
+  stroke: rgba(var(--bd-rgb), 0.6);
+}
+
+.bd-n-core {
+  stroke: #f6ecd2;
+}
+
+.bd-cream,
+.bd-bulb {
+  fill: #f6ecd2;
+}
+
+.bd-bulb-halo {
+  fill: rgba(var(--bd-rgb), 0.6);
+}
+
+.bd-fascia,
+.bd-cap,
+.bd-edge,
+.bd-block {
+  fill: rgb(var(--bd-rgb));
+}
+
+.bd-rail {
+  fill: #040408;
+}
+
+.bd-glow-band {
+  fill: rgba(var(--bd-rgb), 0.7);
+}
+
+.bd-glow {
+  opacity: 0;
+}
+
+.backdrop-art.is-pulsing .bd-glow {
+  animation: backdrop-pulse 1.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Night street. */
+.bd-ns-sky {
+  fill: #0b0c1a;
+}
+
+.bd-ns-sky-top {
+  fill: #070812;
+}
+
+.bd-moon {
+  fill: #e3d6b4;
+}
+
+.bd-ns-tower {
+  fill: #05060f;
+}
+
+.bd-ns-wall {
+  fill: #090a17;
+}
+
+.bd-ns-ledge {
+  fill: #030409;
+}
+
+.bd-ns-backing {
+  fill: #160b1c;
+}
+
+.bd-glass {
+  fill: #2e1a33;
+}
+
+.bd-glass-hi {
+  fill: #45203f;
+}
+
+.bd-mullion {
+  stroke: #07070f;
+  stroke-width: 12;
+}
+
+.bd-casing {
+  stroke: #04040b;
+  stroke-width: 16;
+}
+
+.bd-chain {
+  stroke: #2a2a3c;
+  stroke-width: 5;
+}
+
+.bd-enamel {
+  fill: #4a1418;
+}
+
+.bd-enamel-rim {
+  stroke: #cdb994;
+  stroke-width: 5;
+}
+
+.bd-fog-a {
+  fill: #2a3442;
+  opacity: 0.85;
+}
+
+.bd-fog-b {
+  fill: #2d2038;
+}
+
+/* Palace: fixed warm stone faces; the accent only on edges, bulbs and fascia. */
+.bd-pa-sky {
+  fill: #140e0a;
+}
+
+.bd-pa-stone-1 {
+  fill: #382a1e;
+}
+
+.bd-pa-stone-2 {
+  fill: #453424;
+}
+
+.bd-pa-stone-3 {
+  fill: #54402c;
+}
+
+.bd-pa-stone-4 {
+  fill: #634b33;
+}
+
+.bd-pa-shade,
+.bd-pa-flute {
+  fill: #0e0a07;
+}
+
+.bd-pa-recess {
+  fill: #0b0806;
+}
+
+.bd-pa-door-1 {
+  fill: #3a2c20;
+}
+
+.bd-pa-door-2 {
+  fill: #32261b;
+}
+
+.bd-pa-door-cap {
+  fill: #4c3a2a;
+}
+
+.bd-pa-well {
+  fill: #0a0806;
+}
+
+.bd-pa-wash {
+  fill: rgb(var(--bd-rgb));
+  opacity: 0;
+}
+
+/* Rays: fewer, wider, soft-edged rays than a classic sunburst, so the
+   encoder sees slow gradients instead of hard moving edges. */
+.bd-rays,
+.bd-halo {
+  position: absolute;
+}
+
+.bd-rays {
+  background:
+    radial-gradient(
+      closest-side,
+      rgba(17, 14, 10, 0) 36%,
+      rgba(17, 14, 10, 0.88) 100%
+    ),
+    repeating-conic-gradient(
+      rgba(var(--bd-rgb), 0) 0deg,
+      rgba(var(--bd-rgb), 0.3) 4deg 9deg,
+      rgba(var(--bd-rgb), 0) 13deg 18deg
+    );
+}
+
+.bd-halo {
+  background: radial-gradient(
+    closest-side,
+    rgba(var(--bd-rgb), 0.3),
+    rgba(var(--bd-rgb), 0)
+  );
+  opacity: 0;
+}
+
+/* Motion. Lively runs the same loops faster. */
+body.backdrop[data-bd-motion="lively"] {
+  --bd-pace: 0.4;
+}
+
+body.backdrop:not([data-bd-motion="still"]) .bd-rays {
+  animation: backdrop-spin calc(240s * var(--bd-pace)) linear infinite;
+  will-change: transform;
+}
+
+body.backdrop:not([data-bd-motion="still"]) .bd-halo {
+  animation: backdrop-breathe calc(7s * var(--bd-pace)) ease-in-out infinite
+    alternate;
+}
+
+body.backdrop:not([data-bd-motion="still"]) .bd-pa-wash {
+  animation: backdrop-breathe calc(7s * var(--bd-pace)) ease-in-out infinite
+    alternate;
+}
+
+body.backdrop:not([data-bd-motion="still"]) .bd-chase {
+  animation: backdrop-chase calc(3s * var(--bd-pace)) linear infinite;
+}
+
+body.backdrop:not([data-bd-motion="still"]) .bd-chase-1 {
+  animation-delay: calc(-2s * var(--bd-pace));
+}
+
+body.backdrop:not([data-bd-motion="still"]) .bd-chase-2 {
+  animation-delay: calc(-1s * var(--bd-pace));
+}
+
+body.backdrop:not([data-bd-motion="still"]) .bd-neon {
+  animation: backdrop-flicker calc(14s * var(--bd-pace)) linear infinite;
+}
+
+body.backdrop:not([data-bd-motion="still"]) .bd-fog {
+  animation: backdrop-drift calc(90s * var(--bd-pace)) ease-in-out infinite
+    alternate;
+}
+
+body.backdrop:not([data-bd-motion="still"]) .bd-fog-b {
+  animation-duration: calc(120s * var(--bd-pace));
+  animation-direction: alternate-reverse;
+}
+
+/* Animations off or reduced motion: nothing moves, the vote pulse included. */
+:root[data-animations="off"] body.backdrop .backdrop-art * {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.backdrop .backdrop-art * {
+    animation: none !important;
+  }
+}
+
+@keyframes backdrop-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes backdrop-breathe {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* A marquee: each phase lit for a third of the loop, eased in and out. */
+@keyframes backdrop-chase {
+  0%,
+  26% {
+    opacity: 1;
+  }
+  38%,
+  88% {
+    opacity: 0.3;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Lit almost all the time; two quick dips near the end of the loop. */
+@keyframes backdrop-flicker {
+  0%,
+  90%,
+  92%,
+  95%,
+  100% {
+    opacity: 1;
+  }
+  91% {
+    opacity: 0.35;
+  }
+  93.5% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes backdrop-drift {
+  to {
+    transform: translateX(-60px);
+  }
+}
+
+@keyframes backdrop-pulse {
+  18% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
