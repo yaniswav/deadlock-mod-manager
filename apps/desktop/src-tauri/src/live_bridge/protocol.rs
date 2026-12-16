@@ -90,6 +90,15 @@ pub struct BridgeState {
   reported_at: Option<i64>,
   /// Account ids by name, from the versus screen.
   accounts: HashMap<String, u32>,
+  /// Deaths seen live by name: the top bar's death count only refreshes now
+  /// and then, while its dead flag follows every death.
+  deaths_seen: HashMap<String, DeathsSeen>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct DeathsSeen {
+  dead: bool,
+  count: i32,
 }
 
 impl BridgeState {
@@ -102,6 +111,10 @@ impl BridgeState {
         .iter()
         .map(|player| LiveScoreboardPlayer {
           account_id: self.accounts.get(&player.name).copied(),
+          deaths: match (player.deaths, self.deaths_seen.get(&player.name)) {
+            (Some(shown), Some(seen)) => Some(shown.max(seen.count)),
+            (shown, seen) => shown.or(seen.map(|seen| seen.count)),
+          },
           ..player.clone()
         })
         .collect()
@@ -159,7 +172,16 @@ impl BridgeState {
         reported_at,
       } => {
         let state = state.get_or_insert_with(Self::default);
-        state.slots[report.side.slot()] = report.players.into_iter().map(Into::into).collect();
+        let players: Vec<LiveScoreboardPlayer> =
+          report.players.into_iter().map(Into::into).collect();
+        for player in &players {
+          let seen = state.deaths_seen.entry(player.name.clone()).or_default();
+          if player.is_dead && !seen.dead {
+            seen.count += 1;
+          }
+          seen.dead = player.is_dead;
+        }
+        state.slots[report.side.slot()] = players;
         if let Some(seconds) = report.clock.as_deref().and_then(clock_seconds) {
           state.clock_seconds = Some(seconds);
         }
@@ -352,6 +374,39 @@ mod tests {
     ] {
       assert!(BRIDGE_SOURCE.contains(&declaration), "{declaration}");
     }
+  }
+
+  fn report(dead: bool, deaths: i32) -> BridgeLine {
+    let line = format!(
+      r#"12/16 10:30:00 [PanoramaScript] [DMM-LIVE] {{"v":{BRIDGE_VERSION},"side":"friendly","players":[{{"n":"me","me":true,"d":{deaths},"dead":{dead}}}]}}"#
+    );
+    parse_line(&line).expect("a bridge line")
+  }
+
+  fn local_deaths(state: &Option<BridgeState>) -> Option<i32> {
+    let board = state.as_ref().expect("a board").board();
+    board
+      .friendly
+      .iter()
+      .find(|p| p.is_local)
+      .and_then(|p| p.deaths)
+  }
+
+  #[test]
+  fn counts_deaths_as_they_happen_when_the_top_bar_lags() {
+    let mut state = None;
+    for dead in [false, true, true, false, true, false] {
+      BridgeState::apply(&mut state, report(dead, 0));
+    }
+    assert_eq!(local_deaths(&state), Some(2));
+  }
+
+  #[test]
+  fn trusts_the_top_bar_once_it_catches_up() {
+    let mut state = None;
+    BridgeState::apply(&mut state, report(true, 0));
+    BridgeState::apply(&mut state, report(false, 5));
+    assert_eq!(local_deaths(&state), Some(5));
   }
 
   #[test]
