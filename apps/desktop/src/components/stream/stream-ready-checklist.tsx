@@ -18,6 +18,7 @@ import { useObsConnection } from "@/lib/stream-overlay/use-obs-connection";
 import { useRunningOverlay } from "@/lib/stream-overlay/use-running-overlay";
 import type { BridgeStatus } from "@/types/generated/BridgeStatus";
 import { StreamSection } from "./stream-section";
+import { READY_ROW_TARGETS, type StreamSectionTarget } from "./stream-tabs";
 
 const PREFIX = "streamOverlay.ready";
 
@@ -40,7 +41,11 @@ const hintOf = (
   return t(`${PREFIX}.${id}.hint`);
 };
 
-export const StreamReadyChecklist = () => {
+export const StreamReadyChecklist = ({
+  onGoTo,
+}: {
+  onGoTo: (target: StreamSectionTarget) => void;
+}) => {
   const { t } = useTranslation();
   const overlayRunning = useRunningOverlay() !== null;
   const overlayEnabled = usePersistedStore(
@@ -85,22 +90,32 @@ export const StreamReadyChecklist = () => {
   return (
     <StreamSection title={t(`${PREFIX}.title`)}>
       <ul className='flex flex-col gap-3'>
-        {rows.map((row) => (
-          <SquadsReadyCardCheck
-            check={
-              row.state === "checking"
-                ? { tone: "busy", title: t(`${PREFIX}.bridge.checking`) }
-                : {
-                    tone: row.state,
-                    title: t(`${PREFIX}.${row.id}.${row.state}`, {
-                      count: nsfwSkinsOn,
-                    }),
-                    detail: hintOf(t, row, bridge, overlayEnabled),
-                  }
-            }
-            key={row.id}
-          />
-        ))}
+        {rows.map((row) => {
+          const target =
+            row.state === "warn" ? READY_ROW_TARGETS[row.id] : null;
+          return (
+            <SquadsReadyCardCheck
+              check={
+                row.state === "checking"
+                  ? { tone: "busy", title: t(`${PREFIX}.bridge.checking`) }
+                  : {
+                      tone: row.state,
+                      title: t(`${PREFIX}.${row.id}.${row.state}`, {
+                        count: nsfwSkinsOn,
+                      }),
+                      detail: hintOf(t, row, bridge, overlayEnabled),
+                      action: target
+                        ? {
+                            label: t(`${PREFIX}.goTo`),
+                            onClick: () => onGoTo(target),
+                          }
+                        : undefined,
+                    }
+              }
+              key={row.id}
+            />
+          );
+        })}
       </ul>
     </StreamSection>
   );

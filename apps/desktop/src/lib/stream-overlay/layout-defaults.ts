@@ -15,13 +15,13 @@ export const DEFAULT_OVERLAY_LAYOUTS: OverlayLayouts = {
     skinPopup: { x: 1.88, y: 44.27, scale: 1 },
   },
   vertical: {
-    rank: { x: 3.7, y: 6.25, scale: 1 },
-    session: { x: 32.96, y: 6.25, scale: 1 },
-    live: { x: 3.7, y: 12.21, scale: 1 },
-    skin: { x: 3.7, y: 51.82, scale: 1 },
-    nextSkin: { x: 3.7, y: 58.32, scale: 1 },
-    vote: { x: 3.7, y: 64.81, scale: 1 },
-    skinPopup: { x: 3.7, y: 23.34, scale: 1 },
+    rank: { x: 3.7, y: 11, scale: 1.5 },
+    session: { x: 47.6, y: 11, scale: 1.5 },
+    live: { x: 3.7, y: 20, scale: 1.5 },
+    skin: { x: 3.7, y: 36.5, scale: 1.5 },
+    nextSkin: { x: 3.7, y: 46, scale: 1.5 },
+    vote: { x: 3.7, y: 55.8, scale: 1.5 },
+    skinPopup: { x: 3.7, y: 20, scale: 1.5 },
   },
 };
 

@@ -34,8 +34,8 @@ export const StreamSocialStreamTestResult = ({
 
   // An open relay proves nothing about Social Stream Ninja: only chat does.
   return (
-    <div className='space-y-1 text-sm' role='status'>
-      <p>
+    <div className='space-y-1 text-sm'>
+      <p role='status'>
         {local
           ? t(`${PREFIX}.testLocalOk`, { port })
           : t(`${PREFIX}.testHostedOk`)}

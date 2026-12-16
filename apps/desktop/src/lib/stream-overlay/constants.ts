@@ -29,23 +29,19 @@ export const DEFAULT_OVERLAY_SCENES: OverlayScenes = {
   postgame: "",
 };
 
-export const TIKFINITY_PORT = { min: 1024, max: 65_535 };
+/** Ports a chat tool may listen on: whole and unprivileged. */
+export const USER_PORT = { min: 1024, max: 65_535 };
+
+/** The port clamped into USER_PORT; a value that is no number gets the fallback. */
+export const userPortOr = (port: number, fallback: number): number =>
+  Number.isFinite(port)
+    ? Math.min(USER_PORT.max, Math.max(USER_PORT.min, Math.round(port)))
+    : fallback;
 
 export const DEFAULT_STREAM_TIKTOK: StreamTikTok = {
   enabled: false,
   port: 21_213,
 };
-
-export const OVERLAY_WIDGET_KEYS: readonly OverlayWidget[] = [
-  "live",
-  "skin",
-  "nextSkin",
-  "rank",
-  "session",
-  "chatSkin",
-  "vote",
-  "scenes",
-];
 
 export const OVERLAY_WIDGET_IDS = [
   "rank",

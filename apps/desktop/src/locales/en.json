@@ -10485,6 +10485,11 @@
   "streamOverlay": {
     "title": "Stream Overlay",
     "subtitle": "Show your match, skins, rank and session on stream with an OBS Browser Source, and let chat vote on your next skin.",
+    "tabs": {
+      "live": "Live",
+      "setup": "Setup",
+      "look": "Look"
+    },
     "hiddenSkin": "Hidden skin",
     "startFailed": "The stream overlay could not start. Another app may be using its ports.",
     "enable": {
@@ -10503,6 +10508,8 @@
       "copied": "Overlay link copied",
       "copyFailed": "Could not copy the link",
       "regenerate": "Make new links",
+      "regenerateTitle": "Make new overlay links?",
+      "regenerateBody": "Every Browser Source that uses the current links stops working. Paste the new links into OBS, or run Set up scenes again if DMM is connected to OBS.",
       "regenerated": "The old links stopped working. Paste a new link into OBS."
     },
     "obs": {
@@ -10652,10 +10659,15 @@
       "seconds": "{{count}} s",
       "options": "Choose 2 to 4 skins",
       "start": "Start vote",
+      "blocked": {
+        "game": "Start Deadlock to open a vote.",
+        "nextMatch": "Turn on next-match skins so the winner can go on.",
+        "pick": "Pick {{min}} to {{max}} skins."
+      },
       "cancel": "Cancel vote",
-      "running": "Chat is voting on {{hero}}'s next skin until {{time}}.",
+      "running": "Chat is voting on {{hero}}'s next skin, {{left}} left.",
       "noHeroes": "No hero has two skins chat can choose from yet.",
-      "needsOverlay": "To start a vote, turn the overlay on, enter your Twitch channel or turn on TikTok chat or Social Stream Ninja, and turn on Skin votes.",
+      "needsOverlay": "To start a vote, turn the overlay on, enter your Twitch channel or turn on TikTok chat or Social Stream Ninja, and turn on Skin votes in Look.",
       "appliesNextMatch": "The winner goes on from your next match, so the game must be running with next-match skins on.",
       "won": "Chat picked {{name}} for {{hero}}.",
       "wonWithProblem": "Chat picked {{name}} for {{hero}}. {{problem}}",
@@ -10689,7 +10701,7 @@
       "autoApprove": "Approve automatically",
       "autoApproveDescription": "Downloads suggestions that pass the checks, up to 10 in the list at once. Votes leave these skins out until you approve them. Mods with several files or no listed size still wait for you.",
       "empty": "No suggestions yet.",
-      "by": "{{hero}} · suggested by {{name}} on {{platform}}",
+      "by": "{{hero}}, suggested by {{name}} on {{platform}}",
       "platform": {
         "twitch": "Twitch",
         "tiktok": "TikTok",
@@ -10753,26 +10765,27 @@
     },
     "ready": {
       "title": "Ready to stream",
+      "goTo": "Show me",
       "overlay": {
         "ok": "The overlay is running",
         "warn": "The overlay is off",
-        "hint": "Turn on Stream overlay below.",
+        "hint": "Turn on Stream overlay.",
         "hintNotRunning": "It didn't start yet. If it stays off, turn Stream overlay off and on again."
       },
       "twitch": {
         "ok": "Twitch channel is set",
         "warn": "No Twitch channel",
-        "hint": "Enter your channel below so chat can vote."
+        "hint": "Enter your channel so chat can vote."
       },
       "tiktok": {
         "ok": "TikTok chat via TikFinity",
-        "hint": "Keep TikFinity open while you are live, and test it below."
+        "hint": "Keep TikFinity open while you are live, and test it in Setup."
       },
       "socialStream": {
         "ok": "Chat via Social Stream Ninja",
         "warn": "Social Stream Ninja has no session ID",
-        "hint": "Add your session ID below.",
-        "hintOk": "Keep Social Stream running with “Send chat messages to API server” on, and test it below."
+        "hint": "Add your session ID in Setup.",
+        "hintOk": "Keep Social Stream running with “Send chat messages to API server” on, and test it in Setup."
       },
       "bridge": {
         "ok": "Live Scoreboard Bridge is up to date",
@@ -10796,12 +10809,12 @@
         "ok": "No NSFW skin is on",
         "warn_one": "{{count}} NSFW skin is on",
         "warn_other": "{{count}} NSFW skins are on",
-        "hint": "Disable them under Stream safe below."
+        "hint": "Disable them under Stream safe."
       },
       "obs": {
         "ok": "OBS is connected",
         "warn": "OBS isn't connected",
-        "hint": "Connect again in the OBS card below."
+        "hint": "Connect again in the OBS card."
       }
     },
     "safe": {

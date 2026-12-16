@@ -9,11 +9,7 @@ import { socialStreamSessionOf } from "@/lib/stream-overlay/social-stream-settin
 const ID = "stream-overlay-social-stream-session";
 
 /** The session ID, hidden like a password: anyone who has it can read and post this chat. */
-export const StreamSocialStreamSession = ({
-  disabled,
-}: {
-  disabled: boolean;
-}) => {
+export const StreamSocialStreamSession = () => {
   const { t } = useTranslation();
   const session = usePersistedStore(
     (state) => state.streamSocialStream.session,
@@ -46,7 +42,6 @@ export const StreamSocialStreamSession = ({
           aria-invalid={invalid}
           autoComplete='off'
           className='pr-10'
-          disabled={disabled}
           id={ID}
           onBlur={save}
           onChange={(event) => setDraft(event.target.value)}
@@ -63,8 +58,7 @@ export const StreamSocialStreamSession = ({
               ? t("streamOverlay.socialStream.hideSession")
               : t("streamOverlay.socialStream.showSession")
           }
-          className='absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none'
-          disabled={disabled}
+          className='absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground'
           onClick={() => setShown((visible) => !visible)}
           type='button'>
           {shown ? (

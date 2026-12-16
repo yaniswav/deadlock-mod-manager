@@ -117,14 +117,16 @@ export const useAutoVote = () => {
       candidates: voteCandidates(store.localMods),
       approved: store.streamVoteSkins,
       unreviewed: unreviewedSuggestionIds(store.streamSuggestions),
-      wornRemoteId: (key) => {
+      wornRemoteIds: (key) => {
         const pick = store.ownSkinPicks.find(
           (entry) =>
             entry.profileId === store.activeProfileId && entry.heroKey === key,
         );
-        return pick
-          ? pick.remoteId
-          : (groups.get(key)?.activeSkins[0]?.remoteId ?? null);
+        // shortcut: a pick waiting for the next match is not the one worn now;
+        // read heroSkinLooks like the Wearing widget if chat gets offered it.
+        const worn =
+          pick?.remoteId ?? groups.get(key)?.activeSkins[0]?.remoteId;
+        return worn === undefined ? [] : [worn];
       },
       options: settings.options,
       pick: preferSuggestion(

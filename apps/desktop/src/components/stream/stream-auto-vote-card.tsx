@@ -57,7 +57,9 @@ export const StreamAutoVoteCard = () => {
           <Select
             onValueChange={(value) => setAutoVote({ durationS: Number(value) })}
             value={String(settings.durationS)}>
-            <SelectTrigger className='w-32' id='stream-auto-vote-duration'>
+            <SelectTrigger
+              className='w-32 normal-case'
+              id='stream-auto-vote-duration'>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

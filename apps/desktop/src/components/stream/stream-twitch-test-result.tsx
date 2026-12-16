@@ -29,8 +29,8 @@ export const StreamTwitchTestResult = ({
   }
 
   return (
-    <div className='space-y-1 text-sm' role='status'>
-      <p>
+    <div className='space-y-1 text-sm'>
+      <p role='status'>
         {t("streamOverlay.twitch.testOk", { channel })}
         {listening && ` ${t("streamOverlay.twitch.testListening")}`}
       </p>

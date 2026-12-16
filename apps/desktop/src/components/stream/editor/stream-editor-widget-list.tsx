@@ -43,10 +43,10 @@ export const StreamEditorWidgetList = ({
       : null;
   const copyLink =
     running && !copy.isPending
-      ? (widget: OverlayWidgetId) =>
-          copy.mutate(
-            overlayUrl(running.status.port, running.token, layout, { widget }),
-          )
+      ? (widget: OverlayWidgetId) => {
+          const url = widgetUrl(widget);
+          if (url) copy.mutate(url);
+        }
       : null;
 
   return (

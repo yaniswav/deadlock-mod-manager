@@ -27,8 +27,8 @@ export const StreamTikTokTestResult = ({
   }
 
   return (
-    <div className='space-y-1 text-sm' role='status'>
-      <p>
+    <div className='space-y-1 text-sm'>
+      <p role='status'>
         {t("streamOverlay.tiktok.testOk")}
         {listening && ` ${t("streamOverlay.tiktok.testListening")}`}
       </p>

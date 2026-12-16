@@ -42,54 +42,57 @@ export const StreamSocialStreamCard = () => {
         onCheckedChange={(on) => setSocialStream({ enabled: on })}
         title={t(`${PREFIX}.toggle`)}
       />
-      <ToggleGroup
-        aria-label={t(`${PREFIX}.mode`)}
-        className='justify-start'
-        disabled={!enabled}
-        onValueChange={(value) => {
-          if (value === "hosted" || value === "local") {
-            setSocialStream({ mode: value });
-          }
-        }}
-        type='single'
-        value={mode}
-        variant='outline'>
-        <ToggleGroupItem value='hosted'>
-          {t(`${PREFIX}.modeHosted`)}
-        </ToggleGroupItem>
-        <ToggleGroupItem value='local'>
-          {t(`${PREFIX}.modeLocal`)}
-        </ToggleGroupItem>
-      </ToggleGroup>
-      <p className='text-muted-foreground text-sm'>
-        {mode === "hosted"
-          ? t(`${PREFIX}.hostedNote`)
-          : t(`${PREFIX}.localNote`)}{" "}
-        {t(`${PREFIX}.otherOverlaysNote`)}
-      </p>
-      <div className='flex flex-wrap items-end gap-2'>
-        <StreamSocialStreamSession disabled={!enabled} />
-        {mode === "local" && <StreamSocialStreamPort disabled={!enabled} />}
-        <Button
-          disabled={target === null}
-          isLoading={check.isPending}
-          onClick={() => {
-            if (target !== null) check.mutate(target);
-          }}
-          variant='outline'>
-          {t(`${PREFIX}.test`)}
-        </Button>
-      </div>
-      <p className='text-muted-foreground text-xs'>
-        {t(`${PREFIX}.sessionHelp`)} {t(`${PREFIX}.directNote`)}
-      </p>
-      {check.data && check.variables !== undefined && (
-        <StreamSocialStreamTestResult
-          listening={listening}
-          messages={messages}
-          result={check.data}
-          target={check.variables}
-        />
+      {enabled && (
+        <>
+          <ToggleGroup
+            aria-label={t(`${PREFIX}.mode`)}
+            className='justify-start'
+            onValueChange={(value) => {
+              if (value === "hosted" || value === "local") {
+                setSocialStream({ mode: value });
+              }
+            }}
+            type='single'
+            value={mode}
+            variant='outline'>
+            <ToggleGroupItem value='hosted'>
+              {t(`${PREFIX}.modeHosted`)}
+            </ToggleGroupItem>
+            <ToggleGroupItem value='local'>
+              {t(`${PREFIX}.modeLocal`)}
+            </ToggleGroupItem>
+          </ToggleGroup>
+          <p className='text-muted-foreground text-sm'>
+            {mode === "hosted"
+              ? t(`${PREFIX}.hostedNote`)
+              : t(`${PREFIX}.localNote`)}{" "}
+            {t(`${PREFIX}.otherOverlaysNote`)}
+          </p>
+          <div className='flex flex-wrap items-end gap-2'>
+            <StreamSocialStreamSession />
+            {mode === "local" && <StreamSocialStreamPort />}
+            <Button
+              disabled={target === null}
+              isLoading={check.isPending}
+              onClick={() => {
+                if (target !== null) check.mutate(target);
+              }}
+              variant='outline'>
+              {t(`${PREFIX}.test`)}
+            </Button>
+          </div>
+          <p className='text-muted-foreground text-xs'>
+            {t(`${PREFIX}.sessionHelp`)} {t(`${PREFIX}.directNote`)}
+          </p>
+          {check.data && check.variables !== undefined && (
+            <StreamSocialStreamTestResult
+              listening={listening}
+              messages={messages}
+              result={check.data}
+              target={check.variables}
+            />
+          )}
+        </>
       )}
     </StreamSection>
   );

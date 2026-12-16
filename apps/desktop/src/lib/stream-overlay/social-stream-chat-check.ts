@@ -41,7 +41,7 @@ export const socialStreamProtocol = ({
     const chat = socialStreamChatOf(data);
     if (chat === null || isReadDirectly(chat.source, direct)) return;
     check.chat(
-      labelled ? `${chat.user} · ${chat.source}` : chat.user,
+      labelled ? `${chat.user} (${chat.source})` : chat.user,
       chat.text,
       isChatCommand(chat.text),
       chat.viewerId,

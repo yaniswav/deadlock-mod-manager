@@ -30,7 +30,7 @@ const context = (
   ]),
   approved: {},
   unreviewed: new Set(),
-  wornRemoteId: () => null,
+  wornRemoteIds: () => [],
   options: 3,
   pick: (count, ids) => ids.slice(0, count),
   ...overrides,
@@ -133,7 +133,7 @@ describe("planAutoVote", () => {
   });
 
   it("needs two skins left to vote on", () => {
-    const worn = context({ heroes: ["Mina"], wornRemoteId: () => "5" });
+    const worn = context({ heroes: ["Mina"], wornRemoteIds: () => ["5"] });
     expect(planAutoVote("match", "postgame", worn)).toBeNull();
     const unknown = context({ heroes: ["Wraith"] });
     expect(planAutoVote("match", "postgame", unknown)).toBeNull();
@@ -152,9 +152,20 @@ describe("planAutoVote", () => {
     const plan = planAutoVote(
       "match",
       "postgame",
-      context({ wornRemoteId: (hero) => (hero === "Haze" ? "2" : null) }),
+      context({ wornRemoteIds: (hero) => (hero === "Haze" ? ["2"] : []) }),
     );
     expect(plan?.remoteIds).toEqual(["1", "3", "4"]);
+  });
+
+  it("leaves out a pick waiting for the next match as well as the worn skin", () => {
+    const plan = planAutoVote(
+      "match",
+      "postgame",
+      context({
+        wornRemoteIds: (hero) => (hero === "Haze" ? ["2", "3"] : []),
+      }),
+    );
+    expect(plan?.remoteIds).toEqual(["1", "4"]);
   });
 
   it("offers only the streamer's approved skins", () => {

@@ -1,4 +1,3 @@
-import { Checkbox } from "@deadlock-mods/ui/components/checkbox";
 import { Label } from "@deadlock-mods/ui/components/label";
 import {
   Select,
@@ -13,6 +12,7 @@ import { usePersistedStore } from "@/lib/store";
 import { VOTE_MIN_OPTIONS } from "@/lib/stream-overlay/constants";
 import { unreviewedSuggestionIds } from "@/lib/stream-overlay/suggestion-rules";
 import type { LocalMod } from "@/types/mods";
+import { StreamSkinCheckbox } from "./stream-skin-checkbox";
 
 type StreamAutoVoteSkinsProps = {
   /** `voteCandidates`: clean skins only, so no thumbnail here is NSFW. */
@@ -84,29 +84,15 @@ export const StreamAutoVoteSkins = ({
       <div className='grid gap-2 sm:grid-cols-2'>
         {skins.map((mod) => {
           const checked = allowed.includes(mod.remoteId);
-          const id = `stream-auto-vote-skin-${mod.remoteId}`;
-          const image = mod.thumbnailUrl || mod.images[0];
           return (
-            <div className='flex items-center gap-2' key={mod.remoteId}>
-              <Checkbox
-                checked={checked}
-                disabled={checked && allowed.length <= VOTE_MIN_OPTIONS}
-                id={id}
-                onCheckedChange={(state) =>
-                  toggle(mod.remoteId, state === true)
-                }
-              />
-              {image && (
-                <img
-                  alt=''
-                  className='h-8 w-12 shrink-0 rounded object-cover'
-                  src={image}
-                />
-              )}
-              <Label className='truncate font-normal' htmlFor={id}>
-                {mod.name}
-              </Label>
-            </div>
+            <StreamSkinCheckbox
+              checked={checked}
+              disabled={checked && allowed.length <= VOTE_MIN_OPTIONS}
+              idPrefix='stream-auto-vote-skin'
+              key={mod.remoteId}
+              mod={mod}
+              onCheckedChange={(on) => toggle(mod.remoteId, on)}
+            />
           );
         })}
       </div>

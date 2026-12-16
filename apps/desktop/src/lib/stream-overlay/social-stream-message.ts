@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseJsonOrNull } from "@/lib/parse-json";
 
 const MAX_TEXT_LENGTH = 500;
 const MAX_NAME_LENGTH = 100;
@@ -63,14 +64,6 @@ export type SocialStreamChat = {
 /** Which chats DMM already reads itself, so that their viewers never count twice. */
 export type DirectChats = { twitch: boolean; tiktok: boolean };
 
-const parseJson = (data: string) => {
-  try {
-    return JSON.parse(data);
-  } catch {
-    return null;
-  }
-};
-
 const decodeEntity = (entity: string, ref: string) => {
   if (!ref.startsWith("#")) return NAMED_ENTITIES.get(ref) ?? entity;
   const code =
@@ -86,7 +79,7 @@ export const plainChatText = (html: string) =>
 
 /** A chat row from Social Stream Ninja's relay; null for anything else. */
 export const socialStreamChatOf = (data: string): SocialStreamChat | null => {
-  const outer = frame.safeParse(parseJson(data));
+  const outer = frame.safeParse(parseJsonOrNull(data));
   if (!outer.success) return null;
   const parsed = chatRow.safeParse(outer.data.overlayNinja ?? outer.data);
   if (!parsed.success || parsed.data.private) return null;

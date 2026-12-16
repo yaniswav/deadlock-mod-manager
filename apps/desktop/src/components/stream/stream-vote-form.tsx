@@ -1,5 +1,4 @@
 import { Button } from "@deadlock-mods/ui/components/button";
-import { Checkbox } from "@deadlock-mods/ui/components/checkbox";
 import { Label } from "@deadlock-mods/ui/components/label";
 import {
   Select,
@@ -21,21 +20,23 @@ import {
   libraryStatuses,
   readySuggestionIds,
 } from "@/lib/stream-overlay/suggestion-rules";
+import type { useVoteReady } from "@/lib/stream-overlay/use-vote-ready";
 import { openVote } from "@/lib/stream-overlay/vote";
+import { voteBlocker } from "@/lib/stream-overlay/vote-blocker";
 import { voteCandidates } from "@/lib/stream-overlay/vote-candidates";
 import { useStreamVote } from "@/lib/stream-overlay/vote-store";
+import { StreamSkinCheckbox } from "./stream-skin-checkbox";
 
 type StreamVoteFormProps = {
-  /**
-   * The overlay runs with a channel and the vote widget on, and the game runs
-   * with next-match skins on, so the winner can go on.
-   */
-  ready: boolean;
+  voteReady: ReturnType<typeof useVoteReady>;
   /** The hero the player is on, offered first. */
   liveHero: string | null;
 };
 
-export const StreamVoteForm = ({ ready, liveHero }: StreamVoteFormProps) => {
+export const StreamVoteForm = ({
+  voteReady,
+  liveHero,
+}: StreamVoteFormProps) => {
   const { t } = useTranslation();
   const localMods = usePersistedStore((state) => state.localMods);
   const candidates = useMemo(() => voteCandidates(localMods), [localMods]);
@@ -65,11 +66,9 @@ export const StreamVoteForm = ({ ready, liveHero }: StreamVoteFormProps) => {
   const picked = selected.filter((id) =>
     skins.some((mod) => mod.remoteId === id),
   );
+  const blocker = voteBlocker({ ...voteReady, picked: picked.length });
   const canStart =
-    ready &&
-    hero !== null &&
-    picked.length >= VOTE_MIN_OPTIONS &&
-    picked.length <= VOTE_MAX_OPTIONS;
+    blocker === null && hero !== null && picked.length <= VOTE_MAX_OPTIONS;
 
   if (!hero) {
     return (
@@ -125,7 +124,9 @@ export const StreamVoteForm = ({ ready, liveHero }: StreamVoteFormProps) => {
           <Select
             onValueChange={(value) => setDuration(Number(value))}
             value={String(duration)}>
-            <SelectTrigger className='w-32' id='stream-vote-duration'>
+            <SelectTrigger
+              className='w-32 normal-case'
+              id='stream-vote-duration'>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -138,33 +139,37 @@ export const StreamVoteForm = ({ ready, liveHero }: StreamVoteFormProps) => {
           </Select>
         </div>
       </div>
-      <fieldset className='space-y-2'>
-        <legend className='font-medium text-sm'>
+      <fieldset className='grid gap-2 sm:grid-cols-2'>
+        <legend className='mb-2 font-medium text-sm'>
           {t("streamOverlay.vote.options")}
         </legend>
         {skins.map((mod) => {
           const checked = picked.includes(mod.remoteId);
-          const id = `stream-vote-skin-${mod.remoteId}`;
           return (
-            <div className='flex items-center gap-2' key={mod.remoteId}>
-              <Checkbox
-                checked={checked}
-                disabled={!checked && picked.length >= VOTE_MAX_OPTIONS}
-                id={id}
-                onCheckedChange={(state) =>
-                  toggle(mod.remoteId, state === true)
-                }
-              />
-              <Label className='font-normal' htmlFor={id}>
-                {mod.name}
-              </Label>
-            </div>
+            <StreamSkinCheckbox
+              checked={checked}
+              disabled={!checked && picked.length >= VOTE_MAX_OPTIONS}
+              idPrefix='stream-vote-skin'
+              key={mod.remoteId}
+              mod={mod}
+              onCheckedChange={(on) => toggle(mod.remoteId, on)}
+            />
           );
         })}
       </fieldset>
-      <Button disabled={!canStart} onClick={start}>
-        {t("streamOverlay.vote.start")}
-      </Button>
+      <div className='flex flex-wrap items-center gap-3'>
+        <Button disabled={!canStart} onClick={start}>
+          {t("streamOverlay.vote.start")}
+        </Button>
+        {blocker !== null && blocker !== "overlay" && (
+          <p className='text-muted-foreground text-sm'>
+            {t(`streamOverlay.vote.blocked.${blocker}`, {
+              min: VOTE_MIN_OPTIONS,
+              max: VOTE_MAX_OPTIONS,
+            })}
+          </p>
+        )}
+      </div>
     </div>
   );
 };

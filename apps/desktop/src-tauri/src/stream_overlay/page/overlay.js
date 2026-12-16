@@ -4,8 +4,10 @@
 // apps/desktop/src/lib/stream-overlay/layout-defaults.ts.
 // x/y: the widget's top-left corner in % of the stage; scale: 0.5..2.5. These
 // are the v1 rail positions measured with the demo snapshot (16:9: status on
-// the left, skins and vote on the right; 9:16: both on the left, clear of the
-// right-hand buttons and bottom captions of vertical apps).
+// the left, skins and vote on the right; 9:16: one column at 1.5x so it reads
+// on a phone, below the top badges and clear of the right-hand buttons).
+// shortcut: the 9:16 bounds come from memory of TikTok LIVE, not a capture;
+// re-measure on a private live.
 const DEFAULT_LAYOUTS = {
   horizontal: {
     rank: { x: 1.88, y: 13.89, scale: 1 },
@@ -17,13 +19,13 @@ const DEFAULT_LAYOUTS = {
     skinPopup: { x: 1.88, y: 44.27, scale: 1 },
   },
   vertical: {
-    rank: { x: 3.7, y: 6.25, scale: 1 },
-    session: { x: 32.96, y: 6.25, scale: 1 },
-    live: { x: 3.7, y: 12.21, scale: 1 },
-    skin: { x: 3.7, y: 51.82, scale: 1 },
-    nextSkin: { x: 3.7, y: 58.32, scale: 1 },
-    vote: { x: 3.7, y: 64.81, scale: 1 },
-    skinPopup: { x: 3.7, y: 23.34, scale: 1 },
+    rank: { x: 3.7, y: 11, scale: 1.5 },
+    session: { x: 47.6, y: 11, scale: 1.5 },
+    live: { x: 3.7, y: 20, scale: 1.5 },
+    skin: { x: 3.7, y: 36.5, scale: 1.5 },
+    nextSkin: { x: 3.7, y: 46, scale: 1.5 },
+    vote: { x: 3.7, y: 55.8, scale: 1.5 },
+    skinPopup: { x: 3.7, y: 20, scale: 1.5 },
   },
 };
 const DEFAULT_THEME = {
@@ -166,6 +168,10 @@ let warnedControlLevel = false;
 let popupShownAt = Number.NEGATIVE_INFINITY;
 let popupHideAt = 0;
 let eventsAttempts = 0;
+// Covers EventSource's own reconnect; a new connection gets the current frame
+// at once, which clears it.
+const FEED_GRACE_MS = 8000;
+let feedStaleTimer = null;
 // Chat sockets; target is the Twitch channel, the TikFinity port or the
 // Social Stream Ninja URL.
 const chat = { target: null, socket: null, attempts: 0, retryTimer: 0 };
@@ -412,6 +418,31 @@ function shownOpacity(percent) {
   return window.obsstudio ? 1 - (1 - alpha) ** OBS_GAMMA : alpha;
 }
 
+// WCAG relative luminance and contrast ratio of [r, g, b] colors.
+function luminance(color) {
+  const [r, g, b] = color.map((channel) => {
+    const c = channel / 255;
+    return c <= 0.039_28 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a, b) {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+// The accent as text: moved toward the text color until it reads on the panel.
+function readableAccent(accent, text, panel) {
+  for (let step = 0; step <= 10; step += 1) {
+    const mixed = accent.map((channel, index) =>
+      Math.round(channel + (text[index] - channel) * (step / 10)),
+    );
+    if (contrast(mixed, panel) >= 4.5) return mixed;
+  }
+  return text;
+}
+
 // Only validated values reach CSS: hex colors, clamped numbers, known fonts.
 function applyTheme() {
   const key = JSON.stringify(theme);
@@ -425,6 +456,10 @@ function applyTheme() {
   const root = document.documentElement;
   const vars = [
     ["--accent-rgb", accent.join(", ")],
+    [
+      "--accent-text-rgb",
+      readableAccent(accent, rgb(theme.text), rgb(theme.panel)).join(", "),
+    ],
     ["--text-rgb", rgb(theme.text).join(", ")],
     ["--panel", `rgba(${rgb(theme.panel).join(", ")}, ${opacity})`],
     ["--on-accent", brightAccent ? "#1b170f" : "#f8f4ec"],
@@ -576,7 +611,7 @@ function renderSoulLead(lead) {
 }
 
 function fillSkinCard(card, skin, label) {
-  const heroName = skin.heroName ? ` · ${skin.heroName}` : "";
+  const heroName = skin.heroName ? `: ${skin.heroName}` : "";
   setText(card.label, `${label}${heroName}`);
   setText(
     card.name,
@@ -728,6 +763,7 @@ function renderVote() {
     ui.voteClock,
     open ? formatClock(Math.ceil((session.endsAt - now) / 1000)) : "Closed",
   );
+  ui.vote.classList.toggle("is-decided", winner !== -1);
   ui.voteClock.dataset.urgent = String(
     open && session.endsAt - now <= VOTE_URGENT_MS,
   );
@@ -736,7 +772,7 @@ function renderVote() {
 
 function voteHint(open, total, optionCount) {
   const votes = `${total} ${total === 1 ? "vote" : "votes"}`;
-  if (open) return `Type !1 to !${optionCount} in chat · ${votes}`;
+  if (open) return `Type !1 to !${optionCount} in chat (${votes})`;
   return total > 0 ? votes : "No votes";
 }
 
@@ -746,7 +782,7 @@ function renderVoteRow(row, option, count, total, isWinner) {
   setText(row.label, String(option.label));
   setImage(row.image, option.image);
   setText(row.count, String(count));
-  row.fill.style.width = `${total > 0 ? (count / total) * 100 : 0}%`;
+  row.fill.style.transform = `scaleX(${total > 0 ? count / total : 0})`;
   row.root.classList.toggle("is-winner", isWinner);
 }
 
@@ -1020,13 +1056,24 @@ function connectEvents() {
   const source = new EventSource(`/api/events?t=${encodeURIComponent(token)}`);
   source.addEventListener("message", (event) => {
     eventsAttempts = 0;
+    window.clearTimeout(feedStaleTimer);
+    feedStaleTimer = null;
     publishFrame(event.data);
   });
   // EventSource retries network errors itself, but never after a 401 or a
-  // non-stream response, so a closed one is recreated with backoff.
+  // non-stream response, so a closed one is recreated with backoff. While it
+  // retries, the last frame stays on stream through a short blip.
   source.addEventListener("error", () => {
+    if (source.readyState !== EventSource.CLOSED) {
+      feedStaleTimer ??= window.setTimeout(() => {
+        feedStaleTimer = null;
+        publishFrame("null");
+      }, FEED_GRACE_MS);
+      return;
+    }
+    window.clearTimeout(feedStaleTimer);
+    feedStaleTimer = null;
     publishFrame("null");
-    if (source.readyState !== EventSource.CLOSED) return;
     window.setTimeout(connectEvents, backoff(eventsAttempts));
     eventsAttempts += 1;
   });

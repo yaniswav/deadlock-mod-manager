@@ -1,3 +1,5 @@
+import { userPortOr } from "./constants";
+
 export type SocialStreamMode = "hosted" | "local";
 
 export type StreamSocialStream = {
@@ -11,8 +13,6 @@ export type StreamSocialStream = {
 
 /** What the overlay page and the checks connect with. */
 export type SocialStreamTarget = Omit<StreamSocialStream, "enabled">;
-
-export const SOCIAL_STREAM_PORT = { min: 1024, max: 65_535 };
 
 export const DEFAULT_STREAM_SOCIAL_STREAM: StreamSocialStream = {
   enabled: false,
@@ -34,14 +34,8 @@ export const socialStreamSessionOf = (input: string): string | null => {
   return SESSION.test(session) ? session.replaceAll("-", "_") : null;
 };
 
-/** A whole, unprivileged port; a value that is no number gets the app's default. */
 export const socialStreamPortOf = (port: number): number =>
-  Number.isFinite(port)
-    ? Math.min(
-        SOCIAL_STREAM_PORT.max,
-        Math.max(SOCIAL_STREAM_PORT.min, Math.round(port)),
-      )
-    : DEFAULT_STREAM_SOCIAL_STREAM.port;
+  userPortOr(port, DEFAULT_STREAM_SOCIAL_STREAM.port);
 
 /** The saved mode, or null when the persisted store holds anything else, as the overlay page treats it. */
 export const socialStreamModeOf = (mode: string): SocialStreamMode | null =>

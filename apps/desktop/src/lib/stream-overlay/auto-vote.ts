@@ -173,7 +173,8 @@ export type AutoVoteContext = {
   approved: Readonly<Record<string, readonly string[]>>;
   /** Chat suggestions downloaded without the streamer looking; never offered. */
   unreviewed: ReadonlySet<string>;
-  wornRemoteId: (hero: string) => string | null;
+  /** The skin the hero wears now and any pick waiting for the next match. */
+  wornRemoteIds: (hero: string) => readonly string[];
   options: number;
   pick: (count: number, remoteIds: readonly string[]) => string[];
 };
@@ -188,12 +189,12 @@ export const planAutoVote = (
   if (ctx.matchKey === ctx.lastAutoVoteMatchKey) return null;
   for (const heroKey of ctx.heroes) {
     const approved = ctx.approved[heroKey] ?? [];
-    const worn = ctx.wornRemoteId(heroKey);
+    const worn = ctx.wornRemoteIds(heroKey);
     const pool = (ctx.candidates.get(heroKey) ?? [])
       .map((skin) => skin.remoteId)
       .filter(
         (remoteId) =>
-          remoteId !== worn &&
+          !worn.includes(remoteId) &&
           !ctx.unreviewed.has(remoteId) &&
           (approved.length === 0 || approved.includes(remoteId)),
       );

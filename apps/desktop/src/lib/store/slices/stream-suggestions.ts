@@ -2,7 +2,7 @@ import type { StateCreator } from "zustand";
 import {
   libraryStatuses,
   type StreamSuggestion,
-  suggestionDenial,
+  queueDenial,
 } from "@/lib/stream-overlay/suggestion-rules";
 import type { LocalMod } from "@/types/mods";
 
@@ -33,15 +33,13 @@ export const createStreamSuggestionsSlice: StateCreator<
 
   addStreamSuggestion: (suggestion) =>
     set((state) =>
-      suggestionDenial(
+      queueDenial(
         {
           queue: state.streamSuggestions,
           library: libraryStatuses(state.localMods),
           inFlight: new Set(),
-          lastByViewer: new Map(),
-          lastLookupAt: null,
         },
-        { viewerKey: "", remoteId: suggestion.remoteId, now: suggestion.at },
+        suggestion.remoteId,
       ) === null
         ? { streamSuggestions: [...state.streamSuggestions, suggestion] }
         : {},

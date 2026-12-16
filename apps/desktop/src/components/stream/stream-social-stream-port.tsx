@@ -3,9 +3,9 @@ import { Label } from "@deadlock-mods/ui/components/label";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
-import { SOCIAL_STREAM_PORT } from "@/lib/stream-overlay/social-stream-settings";
+import { USER_PORT } from "@/lib/stream-overlay/constants";
 
-export const StreamSocialStreamPort = ({ disabled }: { disabled: boolean }) => {
+export const StreamSocialStreamPort = () => {
   const { t } = useTranslation();
   const port = usePersistedStore((state) => state.streamSocialStream.port);
   const setSocialStream = usePersistedStore(
@@ -30,10 +30,9 @@ export const StreamSocialStreamPort = ({ disabled }: { disabled: boolean }) => {
       </Label>
       <Input
         className='w-28'
-        disabled={disabled}
         id='stream-overlay-social-stream-port'
-        max={SOCIAL_STREAM_PORT.max}
-        min={SOCIAL_STREAM_PORT.min}
+        max={USER_PORT.max}
+        min={USER_PORT.min}
         onBlur={save}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {

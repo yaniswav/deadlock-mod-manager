@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SettingToggleRow } from "@/components/settings/setting-row";
 import { usePersistedStore } from "@/lib/store";
-import { TIKFINITY_PORT } from "@/lib/stream-overlay/constants";
+import { USER_PORT } from "@/lib/stream-overlay/constants";
 import { checkTikFinity } from "@/lib/stream-overlay/tikfinity-chat-check";
 import { useChatCheck } from "@/lib/stream-overlay/use-chat-check";
 import { StreamSection } from "./stream-section";
@@ -50,8 +50,8 @@ export const StreamTikTokChat = () => {
             className='w-28'
             disabled={!enabled}
             id='stream-overlay-tiktok-port'
-            max={TIKFINITY_PORT.max}
-            min={TIKFINITY_PORT.min}
+            max={USER_PORT.max}
+            min={USER_PORT.min}
             onBlur={savePort}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {

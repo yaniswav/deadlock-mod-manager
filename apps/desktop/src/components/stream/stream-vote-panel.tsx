@@ -9,7 +9,7 @@ import { StreamVoteForm } from "./stream-vote-form";
 export const StreamVotePanel = () => {
   const { t } = useTranslation();
   const vote = useStreamVote((state) => state.vote);
-  const { overlayReady, ready } = useVoteReady();
+  const voteReady = useVoteReady();
   const predicted = usePredictedHero();
 
   return (
@@ -20,12 +20,12 @@ export const StreamVotePanel = () => {
         <StreamOpenVote vote={vote} />
       ) : (
         <>
-          {!overlayReady && (
+          {!voteReady.overlayReady && (
             <p className='text-muted-foreground text-sm'>
               {t("streamOverlay.vote.needsOverlay")}
             </p>
           )}
-          <StreamVoteForm liveHero={predicted} ready={ready} />
+          <StreamVoteForm liveHero={predicted} voteReady={voteReady} />
         </>
       )}
       <p className='text-muted-foreground text-sm'>

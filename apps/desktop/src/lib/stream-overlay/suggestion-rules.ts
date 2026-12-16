@@ -179,25 +179,38 @@ export type SuggestionIntake = {
  * up. A mod already known costs the viewer nothing; only a lookup starts the
  * 10 minutes.
  */
-export const suggestionDenial = (
-  { queue, library, inFlight, lastByViewer, lastLookupAt }: SuggestionIntake,
+/** Whether the queue can take this mod: not already known, and not full. */
+export const queueDenial = (
   {
-    viewerKey,
-    remoteId,
-    now,
-  }: { viewerKey: string; remoteId: string; now: number },
-): "known" | "full" | "cooldown" | "busy" | null => {
+    queue,
+    library,
+    inFlight,
+  }: Pick<SuggestionIntake, "queue" | "library" | "inFlight">,
+  remoteId: string,
+): "known" | "full" | null => {
   if (
     inFlight.has(remoteId) ||
     library.has(remoteId) ||
     queue.some((item) => item.remoteId === remoteId)
   )
     return "known";
-  if (
-    openSuggestionCount(queue, library) + inFlight.size >=
+  return openSuggestionCount(queue, library) + inFlight.size >=
     MAX_OPEN_SUGGESTIONS
-  )
-    return "full";
+    ? "full"
+    : null;
+};
+
+export const suggestionDenial = (
+  intake: SuggestionIntake,
+  {
+    viewerKey,
+    remoteId,
+    now,
+  }: { viewerKey: string; remoteId: string; now: number },
+): "known" | "full" | "cooldown" | "busy" | null => {
+  const { lastByViewer, lastLookupAt } = intake;
+  const queued = queueDenial(intake, remoteId);
+  if (queued !== null) return queued;
   const last = lastByViewer.get(viewerKey);
   if (last !== undefined && now - last < SUGGESTION_COOLDOWN_MS)
     return "cooldown";

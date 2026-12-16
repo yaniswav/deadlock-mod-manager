@@ -68,7 +68,10 @@ const bridgeRow = (input: StreamReadyInput): StreamReadyRow => {
 
 export const streamReadyRows = (input: StreamReadyInput): StreamReadyRow[] => [
   row("overlay", input.overlayRunning),
-  row("twitch", input.twitchChannelSet),
+  ...(input.twitchChannelSet ||
+  !(input.tiktokEnabled || input.socialStreamEnabled)
+    ? [row("twitch", input.twitchChannelSet)]
+    : []),
   // DMM can't see TikFinity until the streamer tests it, so this row only reminds.
   ...(input.tiktokEnabled ? [row("tiktok", true)] : []),
   ...(input.socialStreamEnabled

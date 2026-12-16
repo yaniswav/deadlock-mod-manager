@@ -2,15 +2,18 @@ import { Button } from "@deadlock-mods/ui/components/button";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { ArrowsClockwiseIcon, CopyIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
+import { useConfirm } from "@/components/providers/alert-dialog";
 import { usePersistedStore } from "@/lib/store";
 import { overlayUrl } from "@/lib/stream-overlay/overlay-url";
 import { useCopyOverlayLink } from "@/lib/stream-overlay/use-copy-overlay-link";
+import { useOverlayStartFailed } from "@/lib/stream-overlay/use-overlay-server";
 import { useRunningOverlay } from "@/lib/stream-overlay/use-running-overlay";
 import { StreamSection } from "./stream-section";
 
 /** Copy buttons only: the links carry the token, so they never show on screen. */
 export const StreamOverlayLinks = () => {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const enabled = usePersistedStore((state) => state.streamOverlayEnabled);
   const scenes = usePersistedStore(
     (state) => state.streamOverlayWidgets.scenes,
@@ -20,6 +23,20 @@ export const StreamOverlayLinks = () => {
   );
   const copy = useCopyOverlayLink();
   const running = useRunningOverlay();
+  const startFailed = useOverlayStartFailed((state) => state.failed);
+
+  const makeNewLinks = async () => {
+    const confirmed = await confirm({
+      title: t("streamOverlay.links.regenerateTitle"),
+      body: t("streamOverlay.links.regenerateBody"),
+      actionButton: t("streamOverlay.links.regenerate"),
+      cancelButton: t("common.cancel"),
+      tone: "destructive",
+    });
+    if (!confirmed) return;
+    regenerate();
+    toast.info(t("streamOverlay.links.regenerated"));
+  };
 
   return (
     <StreamSection
@@ -30,8 +47,17 @@ export const StreamOverlayLinks = () => {
           {t("streamOverlay.links.off")}
         </p>
       ) : !running ? (
-        <p className='text-muted-foreground text-sm'>
-          {t("streamOverlay.links.starting")}
+        <p
+          className={
+            startFailed
+              ? "text-destructive text-sm"
+              : "text-muted-foreground text-sm"
+          }>
+          {t(
+            startFailed
+              ? "streamOverlay.startFailed"
+              : "streamOverlay.links.starting",
+          )}
         </p>
       ) : (
         <>
@@ -74,10 +100,7 @@ export const StreamOverlayLinks = () => {
             </Button>
             <Button
               icon={<ArrowsClockwiseIcon className='size-4' />}
-              onClick={() => {
-                regenerate();
-                toast.info(t("streamOverlay.links.regenerated"));
-              }}
+              onClick={makeNewLinks}
               variant='ghost'>
               {t("streamOverlay.links.regenerate")}
             </Button>

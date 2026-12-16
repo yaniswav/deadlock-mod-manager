@@ -2,7 +2,7 @@ import { Button } from "@deadlock-mods/ui/components/button";
 import { Checkbox } from "@deadlock-mods/ui/components/checkbox";
 import { Input } from "@deadlock-mods/ui/components/input";
 import { Label } from "@deadlock-mods/ui/components/label";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
 import {
@@ -21,19 +21,10 @@ export const StreamObsCard = () => {
   const password = useObsConnection((state) => state.password);
   const status = useObsConnection((state) => state.status);
   const connect = useConnectObs();
-  const { mutate } = connect;
   const saved = usePersistedStore((state) => state.streamObsSaved);
   const setSaved = usePersistedStore((state) => state.setStreamObsSaved);
   // The port saves on blur or connect, so a half-typed number never sticks.
   const [draft, setDraft] = useState<string | null>(null);
-
-  // Connects once with what was remembered; the status check also stops a second run.
-  useEffect(() => {
-    const remembered = usePersistedStore.getState().streamObsSaved;
-    if (!remembered || useObsConnection.getState().status !== "idle") return;
-    useObsConnection.setState({ ...remembered, status: "connecting" });
-    mutate();
-  }, [mutate]);
 
   const savePort = () => {
     const value = Number(draft);

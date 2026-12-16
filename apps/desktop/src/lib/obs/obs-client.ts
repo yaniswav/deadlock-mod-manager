@@ -5,6 +5,7 @@ import {
 import { z } from "zod";
 import { browserDeps } from "@/lib/stream-overlay/chat-check";
 import { type ObsAuthChallenge, obsAuthentication } from "./obs-auth";
+import { parseJsonOrNull } from "@/lib/parse-json";
 
 export const OBS_DEFAULT_PORT = 4455;
 /** Request status: OBS is still loading a scene collection. */
@@ -106,14 +107,6 @@ export type ObsClient = {
   close: () => void;
 };
 
-const parseJson = (data: string) => {
-  try {
-    return JSON.parse(data);
-  } catch {
-    return null;
-  }
-};
-
 /**
  * obs-websocket v5 on loopback, without events. Resolves once OBS identified
  * the session; `onClose` fires when an identified session drops.
@@ -191,7 +184,7 @@ export const connectObs = (
 
     const socket = connect(`ws://127.0.0.1:${port}/`, {
       onMessage: (data) => {
-        const parsed = obsMessage.safeParse(parseJson(data));
+        const parsed = obsMessage.safeParse(parseJsonOrNull(data));
         if (!parsed.success) return;
         const message = parsed.data;
         if (message.op === 0) {

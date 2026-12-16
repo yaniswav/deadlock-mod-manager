@@ -58,9 +58,9 @@ describe("checkSocialStream", () => {
     expect(
       check.messages.map(({ user, text, command }) => [user, text, command]),
     ).toEqual([
-      ["Fixture Viewer · twitch", "!3", true],
-      ["Fixture Viewer · youtube", "!SKIN", true],
-      ["Fixture Viewer · kick", "hello", false],
+      ["Fixture Viewer (twitch)", "!3", true],
+      ["Fixture Viewer (youtube)", "!SKIN", true],
+      ["Fixture Viewer (kick)", "hello", false],
     ]);
   });
 

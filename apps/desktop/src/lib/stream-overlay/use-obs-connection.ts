@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { create } from "zustand";
 import { createLogger } from "@/lib/logger";
 import {
@@ -65,3 +66,15 @@ export const useConnectObs = () =>
     },
     meta: { skipGlobalErrorHandler: true },
   });
+
+/** Connects once with the remembered port and password when the Stream page opens. */
+export const useRememberedObsConnect = () => {
+  const { mutate } = useConnectObs();
+  // The status check also stops a second run.
+  useEffect(() => {
+    const remembered = usePersistedStore.getState().streamObsSaved;
+    if (!remembered || useObsConnection.getState().status !== "idle") return;
+    useObsConnection.setState({ ...remembered, status: "connecting" });
+    mutate();
+  }, [mutate]);
+};

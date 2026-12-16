@@ -1,5 +1,7 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { useTranslation } from "react-i18next";
+import { useNow } from "@/hooks/use-now";
+import { formatClock } from "@/lib/stats/format";
 import type { OpenVote } from "@/lib/stream-overlay/types";
 import { useStreamVote } from "@/lib/stream-overlay/vote-store";
 
@@ -9,12 +11,13 @@ type StreamOpenVoteProps = {
 
 export const StreamOpenVote = ({ vote }: StreamOpenVoteProps) => {
   const { t } = useTranslation();
+  const now = useNow();
   return (
     <div className='flex flex-wrap items-center justify-between gap-3'>
-      <p className='text-sm'>
+      <p aria-live='off' className='text-sm tabular-nums'>
         {t("streamOverlay.vote.running", {
           hero: vote.heroKey,
-          time: new Date(vote.endsAt).toLocaleTimeString(),
+          left: formatClock(Math.max(0, (vote.endsAt - now) / 1000)),
         })}
       </p>
       <Button

@@ -1,6 +1,7 @@
 import { Input } from "@deadlock-mods/ui/components/input";
 import { Label } from "@deadlock-mods/ui/components/label";
 import { useTranslation } from "react-i18next";
+import { SettingToggleRow } from "@/components/settings/setting-row";
 import { usePersistedStore } from "@/lib/store";
 import { OVERLAY_SCENE_PHASES } from "@/lib/stream-overlay/constants";
 import { StreamSection } from "./stream-section";
@@ -12,11 +13,20 @@ export const StreamSceneNames = () => {
   const switching = usePersistedStore(
     (state) => state.streamOverlayWidgets.scenes,
   );
+  const setWidget = usePersistedStore((state) => state.setStreamOverlayWidget);
 
   return (
     <StreamSection
       description={t("streamOverlay.scenes.description")}
       title={t("streamOverlay.scenes.title")}>
+      <SettingToggleRow
+        checked={switching}
+        compact
+        description={t("streamOverlay.widgets.scenes.description")}
+        id='stream-overlay-widget-scenes'
+        onCheckedChange={(enabled) => setWidget("scenes", enabled)}
+        title={t("streamOverlay.widgets.scenes.title")}
+      />
       <div className='grid gap-3 md:grid-cols-2'>
         {OVERLAY_SCENE_PHASES.map((phase) => (
           <div className='space-y-1.5' key={phase}>

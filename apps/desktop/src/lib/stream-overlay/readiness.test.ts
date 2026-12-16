@@ -151,6 +151,17 @@ describe("streamReadyRows", () => {
     );
   });
 
+  it("leaves the Twitch row out when another chat source is on and no channel is set", () => {
+    const noTwitch = { ...ready, twitchChannelSet: false };
+    expect(states({ ...noTwitch, tiktokEnabled: true })).not.toContain(
+      "twitch:warn",
+    );
+    expect(states({ ...noTwitch, socialStreamEnabled: true })).not.toContain(
+      "twitch:warn",
+    );
+    expect(states({ ...ready, tiktokEnabled: true })).toContain("twitch:ok");
+  });
+
   it("drops the NSFW row when stream-safe mode is off", () => {
     expect(
       states({ ...ready, streamSafeMode: false, nsfwSkinsOn: 3 }),

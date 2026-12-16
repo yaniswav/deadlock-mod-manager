@@ -9,6 +9,7 @@ import {
   isChatCommand,
   runChatCheck,
 } from "./chat-check";
+import { parseJsonOrNull } from "@/lib/parse-json";
 
 const MAX_COMMENT_LENGTH = 500;
 const MAX_NAME_LENGTH = 100;
@@ -38,16 +39,8 @@ type TikFinityChat = { user: string; text: string };
 /** `viewerId` prefers TikTok's handle, then its numeric id, over the nickname anyone can copy. */
 type TikFinityViewerChat = TikFinityChat & { viewerId: string };
 
-const parseJson = (data: string) => {
-  try {
-    return JSON.parse(data);
-  } catch {
-    return null;
-  }
-};
-
 const tikFinityViewerChatOf = (data: string): TikFinityViewerChat | null => {
-  const event = chatEvent.safeParse(parseJson(data));
+  const event = chatEvent.safeParse(parseJsonOrNull(data));
   if (!event.success) return null;
   const parsed = chatFields.safeParse(event.data.data ?? event.data);
   if (!parsed.success) return null;

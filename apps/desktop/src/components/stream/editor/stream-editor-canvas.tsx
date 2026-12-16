@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { useElementWidth } from "@/hooks/use-element-width";
+import { usePersistedStore } from "@/lib/store";
 import { OVERLAY_CANVAS } from "@/lib/stream-overlay/constants";
+import { useOverlayStartFailed } from "@/lib/stream-overlay/use-overlay-server";
 import type {
   OverlayLayout,
   OverlayWidgetId,
@@ -27,6 +29,13 @@ export const StreamEditorCanvas = ({
   const { t } = useTranslation();
   const { ref, width } = useElementWidth();
   const canvas = OVERLAY_CANVAS[layout];
+  const enabled = usePersistedStore((state) => state.streamOverlayEnabled);
+  const startFailed = useOverlayStartFailed((state) => state.failed);
+  const notRunning = !enabled
+    ? "streamOverlay.editor.off"
+    : startFailed
+      ? "streamOverlay.startFailed"
+      : "streamOverlay.links.starting";
   const scale = Math.min(
     width / canvas.width,
     MAX_FRAME_HEIGHT / canvas.height,
@@ -44,7 +53,7 @@ export const StreamEditorCanvas = ({
         />
       ) : (
         <p className='rounded-md border p-4 text-muted-foreground text-sm'>
-          {t("streamOverlay.editor.off")}
+          {t(notRunning)}
         </p>
       )}
     </div>

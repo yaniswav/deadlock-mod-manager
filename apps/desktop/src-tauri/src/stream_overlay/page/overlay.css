@@ -11,6 +11,10 @@
   --cream: rgb(var(--accent-rgb));
   --cream-soft: rgba(var(--accent-rgb), 0.7);
   --cream-wash: rgba(var(--accent-rgb), 0.12);
+  /* The accent used as text, lifted toward --text-rgb when it is too dark. */
+  --accent-text-rgb: var(--accent-rgb);
+  --cream-text: rgb(var(--accent-text-rgb));
+  --cream-text-soft: rgba(var(--accent-text-rgb), 0.7);
   --ink: rgb(var(--text-rgb));
   --muted: rgba(var(--text-rgb), 0.75);
   --edge: rgba(var(--accent-rgb), 0.18);
@@ -186,7 +190,7 @@ dt {
   font: 600 calc(13px * var(--font-scale)) / 1.2 var(--display);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--cream-soft);
+  color: var(--cream-text-soft);
 }
 
 dt {
@@ -211,7 +215,7 @@ dt {
 .clock {
   font-size: calc(22px * var(--font-scale));
   font-weight: 600;
-  color: var(--cream);
+  color: var(--cream-text);
 }
 
 .clock[data-urgent="true"] {
@@ -222,10 +226,9 @@ dt {
   padding: 5px 8px 4px;
   border-radius: 3px;
   background: var(--cream-wash);
-  color: var(--cream);
+  color: var(--cream-text);
   font: 600 calc(14px * var(--font-scale)) / 1 var(--display);
   letter-spacing: 0.06em;
-  text-shadow: none;
 }
 
 [data-trend="up"] {
@@ -400,10 +403,6 @@ dt {
   color: var(--muted);
 }
 
-.card-next .eyebrow {
-  color: var(--cream);
-}
-
 .card-popup {
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
@@ -494,8 +493,12 @@ dt {
   text-overflow: ellipsis;
 }
 
+.vote.is-decided .vote-row:not(.is-winner) {
+  opacity: 0.45;
+}
+
 .vote-row.is-winner .vote-label {
-  color: var(--cream);
+  color: var(--cream-text);
   font-weight: 600;
 }
 
@@ -516,10 +519,12 @@ dt {
 
 .vote-fill {
   display: block;
-  width: 0;
+  width: 100%;
   height: 100%;
   background: var(--cream);
-  transition: width 500ms var(--ease-out);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 500ms var(--ease-out);
 }
 
 .hint {

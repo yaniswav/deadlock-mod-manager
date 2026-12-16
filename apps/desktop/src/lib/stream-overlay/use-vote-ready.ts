@@ -29,5 +29,8 @@ export const useVoteReady = () => {
     overlayReady,
     /** And the game runs with next-match skins on, so the winner can go on. */
     ready: overlayReady && gameRunning && picksApply,
+    gameRunning,
+    /** Next-match skins are on and no switch is running. */
+    picksApply,
   };
 };
