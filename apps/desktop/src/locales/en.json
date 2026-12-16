@@ -10718,8 +10718,8 @@
       }
     },
     "nextPicks": {
-      "title": "Skins for your next matches",
-      "empty": "No skin picked yet. Chat's winners show up here.",
+      "title": "Waiting for your next match",
+      "empty": "Nothing waiting. Chat's winners wait here until they go on at your next match.",
       "default": "Default look"
     },
     "activity": {

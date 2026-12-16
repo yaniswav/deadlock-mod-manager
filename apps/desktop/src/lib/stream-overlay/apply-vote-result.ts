@@ -8,14 +8,13 @@ import { requestReception } from "@/lib/squads/reception";
 import { isSkinForHero } from "@/lib/squads/skin-for-hero";
 import { pickApplyProblem } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
+import { findLocalMod } from "@/lib/store/selectors";
 import { isGameRunning } from "@/lib/tauri-commands";
 import type { StreamOverlayVote } from "@/types/generated/StreamOverlayVote";
 import { acceptVoteResult } from "./vote";
 import { useStreamVote } from "./vote-store";
-import {
-  logStreamActivity,
-  type StreamActivityRejection,
-} from "./stream-activity";
+import { logStreamActivity } from "./stream-activity";
+import { totalVotes } from "./vote-tallies";
 
 const logger = createLogger("stream-overlay");
 
@@ -51,16 +50,15 @@ export const applyVoteResult = async (
     },
   });
   if (decision.kind === "ignore") return;
-  const rejected = (reason: StreamActivityRejection) =>
+  const rejected = () =>
     logStreamActivity({
       at: Date.now(),
       kind: "voteRejected",
       hero: vote.heroKey,
-      reason,
     });
   if (decision.kind === "reject") {
     toast.warning(t(`streamOverlay.vote.rejected.${decision.reason}`));
-    rejected(decision.reason);
+    rejected();
     return;
   }
 
@@ -71,7 +69,7 @@ export const applyVoteResult = async (
   const source = sources?.get(decision.remoteId);
   if (!source || source.source === "unavailable") {
     toast.warning(t("streamOverlay.vote.rejected.unavailable"));
-    rejected("unavailable");
+    rejected();
     return;
   }
 
@@ -83,9 +81,7 @@ export const applyVoteResult = async (
     remoteId: decision.remoteId,
   });
   await requestReception("change");
-  const mod = latest.localMods.find(
-    (entry) => entry.remoteId === decision.remoteId,
-  );
+  const mod = findLocalMod(latest.localMods, decision.remoteId);
   const won = {
     hero: vote.heroKey,
     name: mod && !mod.isNSFW ? mod.name : t("streamOverlay.hiddenSkin"),
@@ -96,7 +92,7 @@ export const applyVoteResult = async (
     hero: won.hero,
     skin: won.name,
     votes: result.tallies[result.option] ?? 0,
-    total: result.tallies.reduce((sum, count) => sum + count, 0),
+    total: totalVotes(result.tallies),
   });
   const problem = pickApplyProblem(before, useHotSwapStatus.getState().status);
   if (problem) {

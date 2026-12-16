@@ -2,7 +2,7 @@ import { create } from "zustand";
 
 export type VoteTallies = { voteId: string; tallies: readonly number[] };
 
-const total = (tallies: readonly number[]) =>
+export const totalVotes = (tallies: readonly number[]) =>
   tallies.reduce((sum, count) => sum + count, 0);
 
 /** Each overlay page counts chat on its own; the fuller count wins. */
@@ -11,7 +11,7 @@ export const mergeTallies = (
   next: VoteTallies,
 ): VoteTallies =>
   current?.voteId === next.voteId &&
-  total(current.tallies) > total(next.tallies)
+  totalVotes(current.tallies) > totalVotes(next.tallies)
     ? current
     : next;
 

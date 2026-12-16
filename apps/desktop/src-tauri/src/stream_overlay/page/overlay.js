@@ -705,18 +705,19 @@ function castVote(user, option) {
   if (option >= session.optionCount) return;
   session.ballots.set(user, option);
   renderVote();
-  queueVoteProgress(session);
+  queueVoteProgress();
 }
 
 // The app shows the count while chat votes; once a second is plenty.
 const PROGRESS_EVERY_MS = 1000;
 let progressTimer = 0;
 
-function queueVoteProgress(session) {
+function queueVoteProgress() {
   if (demo || progressTimer) return;
   progressTimer = window.setTimeout(() => {
     progressTimer = 0;
-    if (voteSession !== session || session.finished) return;
+    const session = voteSession;
+    if (session === null || session.finished) return;
     const counts = tallies(session);
     postVote(session.id, leadingOption(counts), counts, true);
   }, PROGRESS_EVERY_MS);

@@ -2,12 +2,9 @@ import { useTranslation } from "react-i18next";
 import { useStreamActivity } from "@/lib/stream-overlay/stream-activity";
 import { StreamSection } from "./stream-section";
 
-const timeOf = (at: number) =>
-  new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
 /** This session's votes and suggestions, newest first. */
 export const StreamActivityList = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const log = useStreamActivity((state) => state.log);
 
   return (
@@ -19,9 +16,12 @@ export const StreamActivityList = () => {
       ) : (
         <ol className='space-y-1.5 text-sm'>
           {log.map((entry) => (
-            <li className='flex gap-3' key={`${entry.at}-${entry.kind}`}>
+            <li className='flex gap-3' key={entry.id}>
               <span className='shrink-0 text-muted-foreground tabular-nums'>
-                {timeOf(entry.at)}
+                {new Date(entry.at).toLocaleTimeString(i18n.language, {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
               </span>
               <span className='min-w-0'>
                 {t(

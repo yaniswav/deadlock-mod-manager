@@ -15,7 +15,9 @@ export const StreamVotePanel = () => {
   const voteReady = useVoteReady();
   const predicted = usePredictedHero();
   const autoVote = usePersistedStore((state) => state.streamAutoVote.enabled);
-  const listeners = useOverlayListeners(voteReady.overlayReady);
+  const listeners = useOverlayListeners(
+    voteReady.overlayReady && (vote !== null || autoVote),
+  );
   const nobodyCounts =
     voteReady.overlayReady && listeners === 0 && (vote !== null || autoVote);
 

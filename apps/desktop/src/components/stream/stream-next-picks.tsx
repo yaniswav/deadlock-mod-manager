@@ -1,8 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
+import { findLocalMod } from "@/lib/store/selectors";
 import { StreamSection } from "./stream-section";
 
-/** The skin each hero wears from the next match on, chat's winners included. */
+/** Skins waiting to go on at the next match, chat's winners included; each leaves once applied. */
 export const StreamNextPicks = () => {
   const { t } = useTranslation();
   const profileId = usePersistedStore((state) => state.activeProfileId);
@@ -19,9 +20,7 @@ export const StreamNextPicks = () => {
       ) : (
         <ul className='space-y-1.5 text-sm'>
           {own.map((pick) => {
-            const mod = localMods.find(
-              (entry) => entry.remoteId === pick.remoteId,
-            );
+            const mod = findLocalMod(localMods, pick.remoteId ?? undefined);
             const name =
               pick.remoteId === null
                 ? t("streamOverlay.nextPicks.default")

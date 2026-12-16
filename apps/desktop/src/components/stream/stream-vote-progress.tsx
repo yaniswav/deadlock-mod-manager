@@ -3,9 +3,13 @@ import { useTranslation } from "react-i18next";
 import { useNow } from "@/hooks/use-now";
 import { formatClock } from "@/lib/stats/format";
 import { usePersistedStore } from "@/lib/store";
+import { findLocalMod } from "@/lib/store/selectors";
 import type { OpenVote } from "@/lib/stream-overlay/types";
 import { useStreamVote } from "@/lib/stream-overlay/vote-store";
-import { useStreamVoteTallies } from "@/lib/stream-overlay/vote-tallies";
+import {
+  totalVotes,
+  useStreamVoteTallies,
+} from "@/lib/stream-overlay/vote-tallies";
 
 type StreamVoteProgressProps = {
   vote: OpenVote;
@@ -17,8 +21,9 @@ export const StreamVoteProgress = ({ vote }: StreamVoteProgressProps) => {
   const now = useNow();
   const localMods = usePersistedStore((state) => state.localMods);
   const reported = useStreamVoteTallies((state) => state.current);
-  const tallies = reported?.voteId === vote.id ? reported.tallies : [];
-  const total = tallies.reduce((sum, count) => sum + count, 0);
+  const counted = reported?.voteId === vote.id ? reported : null;
+  const tallies = counted?.tallies ?? [];
+  const total = totalVotes(tallies);
   const open = now < vote.endsAt;
 
   return (
@@ -39,9 +44,9 @@ export const StreamVoteProgress = ({ vote }: StreamVoteProgressProps) => {
       </div>
       <ol className='space-y-2'>
         {vote.remoteIds.map((remoteId, index) => {
-          const mod = localMods.find((entry) => entry.remoteId === remoteId);
-          const image =
-            mod && !mod.isNSFW ? mod.thumbnailUrl || mod.images[0] : null;
+          const mod = findLocalMod(localMods, remoteId);
+          const shown = mod && !mod.isNSFW ? mod : null;
+          const image = shown ? shown.thumbnailUrl || shown.images[0] : null;
           const count = tallies[index] ?? 0;
           const share = total > 0 ? count / total : 0;
           return (
@@ -61,7 +66,7 @@ export const StreamVoteProgress = ({ vote }: StreamVoteProgressProps) => {
               <div className='min-w-0 flex-1 space-y-1'>
                 <div className='flex items-baseline justify-between gap-2 text-sm'>
                   <span className='truncate'>
-                    {mod?.name ?? t("streamOverlay.hiddenSkin")}
+                    {shown?.name ?? t("streamOverlay.hiddenSkin")}
                   </span>
                   <span className='shrink-0 tabular-nums'>{count}</span>
                 </div>
@@ -78,7 +83,7 @@ export const StreamVoteProgress = ({ vote }: StreamVoteProgressProps) => {
       </ol>
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <p className='text-muted-foreground text-xs'>
-          {reported?.voteId === vote.id
+          {counted
             ? t("streamOverlay.vote.total", { count: total })
             : t("streamOverlay.vote.noCountYet")}
         </p>
