@@ -10490,11 +10490,41 @@
       "setup": "Setup",
       "look": "Look"
     },
+    "pills": {
+      "overlay": "Overlay",
+      "chat": "Chat",
+      "obs": "OBS",
+      "game": "Game",
+      "safe": "Stream safe",
+      "aria": "{{pill}}: {{state}}. Open its set-up.",
+      "state": {
+        "ok": "ready",
+        "warn": "needs attention",
+        "busy": "checking",
+        "info": "not checked yet",
+        "off": "off"
+      }
+    },
+    "steps": {
+      "overlay": "Overlay links",
+      "obs": "OBS",
+      "twitch": "Twitch",
+      "tiktok": "TikTok",
+      "socialStream": "Social Stream Ninja",
+      "game": "Game",
+      "gameDescription": "What the game needs so chat's pick goes on.",
+      "scenes": "Scenes",
+      "autoVote": "Automatic votes",
+      "safe": "Stream safe",
+      "notes": "Before you go live"
+    },
+    "live": {
+      "off": "Turn on Stream overlay above to run votes and see chat's suggestions."
+    },
     "hiddenSkin": "Hidden skin",
     "startFailed": "The stream overlay could not start. Another app may be using its ports.",
     "enable": {
-      "title": "Stream overlay",
-      "description": "Serve the overlay page on this computer while DMM runs."
+      "title": "Stream overlay"
     },
     "links": {
       "title": "OBS Browser Source",
@@ -10682,17 +10712,21 @@
     },
     "autoVote": {
       "title": "Automatic votes",
-      "description": "Starts a skin vote for the hero you just played when a match ends; the winner is worn next time you play that hero.",
+      "description": "When a match ends, chat votes on a skin for one of your heroes. Choose which in Setup.",
       "toggle": "Start votes automatically",
+      "setupDescription": "When a match ends, chat votes on a skin for one hero, and the winner goes on the next time you play that hero. Turn votes on or off in Live.",
       "options": "Skins per vote",
-      "mode": "Which hero",
-      "modePredicted": "Guess from what I play",
-      "modeList": "Only these heroes",
-      "heroes": "Heroes chat votes for",
+      "mode": "Which hero chat votes on",
+      "modePredicted": "The hero I just played",
+      "modeList": "Heroes I pick",
+      "modeListHint": "If you just played one of them, the vote is for that hero. Otherwise chat votes on the next hero in your list, taking turns.",
+      "heroes": "Heroes chat can vote on",
+      "heroesEmpty": "Pick at least one hero, or no vote starts.",
       "predicted": "Next vote: {{hero}}, the hero you just played or play most.",
-      "noPrediction": "Play a match with the overlay on, or link a stats account, so DMM can guess your hero.",
-      "skins": "Skins chat can vote for",
-      "skinsHint": "All are allowed until you untick some. NSFW skins are never offered.",
+      "noPrediction": "Play a match with the overlay on, or link a stats account, so DMM knows your hero.",
+      "notEnoughSkins": "{{hero}} needs at least 2 skins that are not NSFW for a vote. Download more, or pick heroes instead.",
+      "skins": "Skins chat can vote for, per hero",
+      "skinsHint": "Untick skins you never want offered. A vote leaves out the skin you wear now and needs at least 2 others, so keep 3 ticked. NSFW skins never appear, and chat suggestions show up here once you approve them.",
       "started": "Auto vote started for {{hero}}"
     },
     "suggestions": {
@@ -10764,8 +10798,6 @@
       "resetTheme": "Reset theme"
     },
     "ready": {
-      "title": "Ready to stream",
-      "goTo": "Show me",
       "overlay": {
         "ok": "The overlay is running",
         "warn": "The overlay is off",
@@ -10779,13 +10811,13 @@
       },
       "tiktok": {
         "ok": "TikTok chat via TikFinity",
-        "hint": "Keep TikFinity open while you are live, and test it in Setup."
+        "hint": "Keep TikFinity open while you are live, and test it with the button below."
       },
       "socialStream": {
         "ok": "Chat via Social Stream Ninja",
         "warn": "Social Stream Ninja has no session ID",
-        "hint": "Add your session ID in Setup.",
-        "hintOk": "Keep Social Stream running with “Send chat messages to API server” on, and test it in Setup."
+        "hint": "Add your session ID below.",
+        "hintOk": "Keep Social Stream running with “Send chat messages to API server” on, and test it with the button below."
       },
       "bridge": {
         "ok": "Live Scoreboard Bridge is up to date",
@@ -10809,7 +10841,7 @@
         "ok": "No NSFW skin is on",
         "warn_one": "{{count}} NSFW skin is on",
         "warn_other": "{{count}} NSFW skins are on",
-        "hint": "Disable them under Stream safe."
+        "hint": "Disable them below."
       },
       "obs": {
         "ok": "OBS is connected",
@@ -10820,7 +10852,8 @@
     "safe": {
       "title": "Stream safe",
       "toggle": "Stream-safe mode",
-      "description": "While the overlay is on, friends' NSFW skins are never applied and DMM lists the NSFW skins you have on, because the game shows them on stream. A friend's NSFW skin already on while the game runs comes off once the game closes.",
+      "setupDescription": "While the overlay is on, friends' NSFW skins are never applied and DMM lists the NSFW skins you have on, because the game shows them on stream. A friend's NSFW skin already on while the game runs comes off once the game closes. Turn it on or off in Live.",
+      "toggleHint": "Holds back friends' NSFW skins while you stream. Your own are listed in Setup.",
       "empty": "No NSFW skin is on.",
       "row": "{{hero}}: NSFW skin",
       "rowNoHero": "NSFW mod",

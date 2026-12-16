@@ -1,0 +1,132 @@
+import { Tabs, TabsContent, TabsList } from "@deadlock-mods/ui/components/tabs";
+import {
+  BroadcastIcon,
+  ChatsCircleIcon,
+  FilmSlateIcon,
+  GameControllerIcon,
+  ListChecksIcon,
+  MonitorPlayIcon,
+  NoteIcon,
+  ShieldCheckIcon,
+  TiktokLogoIcon,
+  TwitchLogoIcon,
+} from "@phosphor-icons/react";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { ReadyToneIcon } from "@/components/squads/ready-tone-icon";
+import { SettingsNavItem } from "@/components/shared/settings-nav";
+import {
+  SETUP_STEPS,
+  type SetupStep,
+  stepRows,
+  stepState,
+  toneOf,
+} from "@/lib/stream-overlay/stream-steps";
+import { StreamAutoVoteCard } from "./stream-auto-vote-card";
+import { StreamNotes } from "./stream-notes";
+import { StreamObsCard } from "./stream-obs-card";
+import { StreamOverlayLinks } from "./stream-overlay-links";
+import { StreamReadyList } from "./stream-ready-list";
+import { StreamSafeMode } from "./stream-safe-mode";
+import { StreamSceneNames } from "./stream-scene-names";
+import { StreamSection } from "./stream-section";
+import { StreamSocialStreamCard } from "./stream-social-stream-card";
+import { StreamTikTokChat } from "./stream-tiktok-chat";
+import { StreamTwitchChannel } from "./stream-twitch-channel";
+import type { useStreamReadyRows } from "./use-stream-ready-rows";
+
+const STEP_ICON = {
+  overlay: BroadcastIcon,
+  obs: MonitorPlayIcon,
+  twitch: TwitchLogoIcon,
+  tiktok: TiktokLogoIcon,
+  socialStream: ChatsCircleIcon,
+  game: GameControllerIcon,
+  scenes: FilmSlateIcon,
+  autoVote: ListChecksIcon,
+  safe: ShieldCheckIcon,
+  notes: NoteIcon,
+} satisfies Record<SetupStep, typeof BroadcastIcon>;
+
+type StreamSetupProps = {
+  step: SetupStep;
+  onStep: (step: SetupStep) => void;
+} & ReturnType<typeof useStreamReadyRows>;
+
+const isSetupStep = (value: string): value is SetupStep =>
+  SETUP_STEPS.some((step) => step === value);
+
+/** One step at a time, listed with its state, the way Settings lays out tabs. */
+export const StreamSetup = ({
+  step,
+  onStep,
+  rows,
+  checkOf,
+}: StreamSetupProps) => {
+  const { t } = useTranslation();
+  const panels = {
+    overlay: <StreamOverlayLinks />,
+    obs: <StreamObsCard />,
+    twitch: <StreamTwitchChannel />,
+    tiktok: <StreamTikTokChat />,
+    socialStream: <StreamSocialStreamCard />,
+    game: (
+      <StreamSection
+        description={t("streamOverlay.steps.gameDescription")}
+        title={t("streamOverlay.steps.game")}>
+        <StreamReadyList checkOf={checkOf} rows={stepRows(rows, "game")} />
+      </StreamSection>
+    ),
+    scenes: <StreamSceneNames />,
+    autoVote: <StreamAutoVoteCard />,
+    safe: <StreamSafeMode />,
+    notes: <StreamNotes />,
+  } satisfies Record<SetupStep, ReactNode>;
+
+  return (
+    <Tabs
+      className='flex min-h-0 flex-1 gap-6'
+      onValueChange={(value) => {
+        if (isSetupStep(value)) onStep(value);
+      }}
+      orientation='vertical'
+      value={step}>
+      <TabsList className='h-fit max-h-full w-52 shrink-0 flex-col [&>*]:shrink-0 items-stretch gap-0.5 overflow-y-auto bg-transparent p-0'>
+        {SETUP_STEPS.map((value) => {
+          const state = stepState(rows, value);
+          const tone = state && toneOf(state);
+          return (
+            <SettingsNavItem
+              icon={STEP_ICON[value]}
+              key={value}
+              label={t(`streamOverlay.steps.${value}`)}
+              status={
+                tone && (
+                  <ReadyToneIcon
+                    className='size-4'
+                    label={t(`streamOverlay.pills.state.${tone}`)}
+                    tone={tone}
+                  />
+                )
+              }
+              value={value}
+            />
+          );
+        })}
+      </TabsList>
+      {SETUP_STEPS.map((value) => (
+        <TabsContent
+          className='mt-0 min-h-0 min-w-0 flex-1 overflow-y-auto pb-2'
+          key={value}
+          value={value}>
+          {value !== "game" && stepState(rows, value) !== null && (
+            <div className='mb-4 rounded-lg border bg-card p-4'>
+              <StreamReadyList checkOf={checkOf} rows={stepRows(rows, value)} />
+            </div>
+          )}
+          {panels[value]}
+        </TabsContent>
+      ))}
+    </Tabs>
+  );
+};

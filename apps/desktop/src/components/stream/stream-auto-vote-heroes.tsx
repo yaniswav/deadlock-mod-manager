@@ -38,7 +38,7 @@ export const StreamAutoVoteHeroes = ({
       value={heroes}>
       {shown.map((hero) => (
         <ToggleGroupItem
-          className='gap-1.5 rounded-full border px-2.5 data-[state=on]:border-primary data-[state=on]:bg-primary/10'
+          className='gap-1.5 rounded-full border px-2.5 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground'
           key={hero}
           value={hero}>
           <HeroIcon hero={hero} />

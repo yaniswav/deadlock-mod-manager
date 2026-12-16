@@ -6,13 +6,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@deadlock-mods/ui/components/select";
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@deadlock-mods/ui/components/toggle-group";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { SettingToggleRow } from "@/components/settings/setting-row";
 import { usePersistedStore } from "@/lib/store";
 import {
   AUTO_VOTE_DURATIONS_S,
@@ -20,7 +15,7 @@ import {
 } from "@/lib/stream-overlay/auto-vote";
 import { usePredictedHero } from "@/lib/stream-overlay/use-hero-tally";
 import { voteCandidates } from "@/lib/stream-overlay/vote-candidates";
-import { StreamAutoVoteHeroes } from "./stream-auto-vote-heroes";
+import { StreamAutoVoteMode } from "./stream-auto-vote-mode";
 import { StreamAutoVoteSkins } from "./stream-auto-vote-skins";
 import { StreamSection } from "./stream-section";
 
@@ -35,19 +30,18 @@ export const StreamAutoVoteCard = () => {
   const setAutoVote = usePersistedStore((state) => state.setStreamAutoVote);
   const localMods = usePersistedStore((state) => state.localMods);
   const candidates = useMemo(() => voteCandidates(localMods), [localMods]);
+  const votable = useMemo(() => [...candidates.keys()], [candidates]);
   const predicted = usePredictedHero();
   const listMode = settings.heroMode === "list";
 
   return (
     <StreamSection
-      description={t("streamOverlay.autoVote.description")}
+      description={t("streamOverlay.autoVote.setupDescription")}
       title={t("streamOverlay.autoVote.title")}>
-      <SettingToggleRow
-        checked={settings.enabled}
-        compact
-        id='stream-auto-vote'
-        onCheckedChange={(on) => setAutoVote({ enabled: on })}
-        title={t("streamOverlay.autoVote.toggle")}
+      <StreamAutoVoteMode predicted={predicted} votable={votable} />
+      <StreamAutoVoteSkins
+        candidates={candidates}
+        defaultHero={listMode ? (settings.heroes[0] ?? predicted) : predicted}
       />
       <div className='flex flex-wrap gap-4'>
         <div className='space-y-1.5'>
@@ -91,37 +85,6 @@ export const StreamAutoVoteCard = () => {
           </Select>
         </div>
       </div>
-      <ToggleGroup
-        aria-label={t("streamOverlay.autoVote.mode")}
-        className='justify-start'
-        onValueChange={(value) => {
-          if (value === "predicted" || value === "list") {
-            setAutoVote({ heroMode: value });
-          }
-        }}
-        type='single'
-        value={settings.heroMode}
-        variant='outline'>
-        <ToggleGroupItem value='predicted'>
-          {t("streamOverlay.autoVote.modePredicted")}
-        </ToggleGroupItem>
-        <ToggleGroupItem value='list'>
-          {t("streamOverlay.autoVote.modeList")}
-        </ToggleGroupItem>
-      </ToggleGroup>
-      {listMode ? (
-        <StreamAutoVoteHeroes votable={[...candidates.keys()]} />
-      ) : (
-        <p className='text-muted-foreground text-sm'>
-          {predicted
-            ? t("streamOverlay.autoVote.predicted", { hero: predicted })
-            : t("streamOverlay.autoVote.noPrediction")}
-        </p>
-      )}
-      <StreamAutoVoteSkins
-        candidates={candidates}
-        defaultHero={listMode ? (settings.heroes[0] ?? predicted) : predicted}
-      />
     </StreamSection>
   );
 };

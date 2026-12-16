@@ -13,12 +13,7 @@ import {
   SelectValue,
 } from "@deadlock-mods/ui/components/select";
 import { toast } from "@deadlock-mods/ui/components/sonner";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@deadlock-mods/ui/components/tabs";
+import { Tabs, TabsContent, TabsList } from "@deadlock-mods/ui/components/tabs";
 import {
   Archive,
   FileCog,
@@ -105,6 +100,10 @@ import { UpdateChannelSelect } from "@/components/settings/update-channel-select
 import VolumeControl from "@/components/settings/volume-control";
 import ErrorBoundary from "@/components/shared/error-boundary";
 import { NetworkDiagnosticsButton } from "@/components/shared/network-diagnostics-dialog";
+import {
+  SettingsNavGroup,
+  SettingsNavItem,
+} from "@/components/shared/settings-nav";
 import PageTitle from "@/components/shared/page-title";
 import { useAnalyticsContext } from "@/contexts/analytics-context";
 import { getCustomSettings } from "@/lib/api-client";
@@ -114,7 +113,6 @@ import { nextMatchSkinsSupported } from "@/lib/next-match-skins";
 import { HOT_SWAP_TOGGLE_ID } from "@/lib/squads/hot-swap-toggle";
 import { usePersistedStore } from "@/lib/store";
 import type { SettingsSearchResult } from "@/lib/settings-search";
-import { cn } from "@/lib/utils";
 import { HintAnchor } from "@/components/feature-hints/hint-anchor";
 import { KeybindSettings } from "@/components/settings/keybinds/keybind-settings";
 import { useRemoteInstallStatus } from "@/hooks/use-remote-install";
@@ -164,47 +162,6 @@ const DangerAction = ({
 const CONDEBUG_LAUNCH_OPTION_ID = "condebug-launch-option";
 const SEARCH_HIGHLIGHT_MS = 1600;
 const THEME_DESCRIPTION_ID = "settings-theme-description";
-
-type SettingsNavItemProps = {
-  value: string;
-  icon: React.ElementType<{ className?: string }>;
-  label: string;
-};
-
-const SettingsNavItem = ({
-  value,
-  icon: Icon,
-  label,
-}: SettingsNavItemProps) => (
-  <TabsTrigger
-    data-settings-tab={value}
-    className={cn(
-      "relative h-10 w-full justify-start gap-3 rounded-md px-3 py-2 font-medium text-sm",
-      "text-muted-foreground transition-colors",
-      "data-[state=inactive]:hover:bg-muted/50 data-[state=inactive]:hover:text-foreground",
-      "data-[state=active]:bg-primary/10 data-[state=active]:text-foreground",
-      "data-[state=active]:before:absolute data-[state=active]:before:left-0 data-[state=active]:before:top-1/2 data-[state=active]:before:h-5 data-[state=active]:before:w-[2px] data-[state=active]:before:-translate-y-1/2 data-[state=active]:before:rounded-r-full data-[state=active]:before:bg-primary",
-    )}
-    value={value}>
-    <Icon className='h-4 w-4 shrink-0' />
-    {label}
-  </TabsTrigger>
-);
-
-const SettingsNavGroup = ({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) => (
-  <div className='flex flex-col gap-0.5'>
-    <p className='px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70'>
-      {label}
-    </p>
-    {children}
-  </div>
-);
 
 type CreditCardProps = {
   title: string;
@@ -494,23 +451,27 @@ const CustomSettings = ({ value }: { value?: string }) => {
             <TabsList className='h-fit w-full flex-col items-stretch gap-1 bg-transparent p-2'>
               <SettingsNavGroup label={t("settings.label.game")}>
                 <SettingsNavItem
+                  data-settings-tab='launch-options'
                   icon={Settings}
                   label={t("settings.launchOptions")}
                   value='launch-options'
                 />
                 {isAutoexecEnabled && (
                   <SettingsNavItem
+                    data-settings-tab='autoexec'
                     icon={FileCog}
                     label={t("settings.autoexec")}
                     value='autoexec'
                   />
                 )}
                 <SettingsNavItem
+                  data-settings-tab='game'
                   icon={GamepadIcon}
                   label={t("settings.game")}
                   value='game'
                 />
                 <SettingsNavItem
+                  data-settings-tab='mods'
                   icon={PackageIcon}
                   label={t("settings.mods")}
                   value='mods'
@@ -519,6 +480,7 @@ const CustomSettings = ({ value }: { value?: string }) => {
 
               <SettingsNavGroup label={t("settings.label.application")}>
                 <SettingsNavItem
+                  data-settings-tab='application'
                   icon={MonitorIcon}
                   label={t("settings.application")}
                   value='application'
@@ -530,6 +492,7 @@ const CustomSettings = ({ value }: { value?: string }) => {
                   side='right'>
                   <div>
                     <SettingsNavItem
+                      data-settings-tab='features'
                       icon={ToggleRight}
                       label={t("settings.features")}
                       value='features'
@@ -537,16 +500,19 @@ const CustomSettings = ({ value }: { value?: string }) => {
                   </div>
                 </HintAnchor>
                 <SettingsNavItem
+                  data-settings-tab='themes'
                   icon={PaletteIcon}
                   label={t("settings.themes")}
                   value='themes'
                 />
                 <SettingsNavItem
+                  data-settings-tab='background'
                   icon={ImageIcon}
                   label={t("settings.background")}
                   value='background'
                 />
                 <SettingsNavItem
+                  data-settings-tab='network'
                   icon={Globe}
                   label={t("settings.network")}
                   value='network'
@@ -558,6 +524,7 @@ const CustomSettings = ({ value }: { value?: string }) => {
                   side='right'>
                   <div>
                     <SettingsNavItem
+                      data-settings-tab='integrations'
                       icon={Blocks}
                       label={t("settings.integrations")}
                       value='integrations'
@@ -565,6 +532,7 @@ const CustomSettings = ({ value }: { value?: string }) => {
                   </div>
                 </HintAnchor>
                 <SettingsNavItem
+                  data-settings-tab='discord'
                   icon={DiscordLogoIcon}
                   label={t("settings.discord")}
                   value='discord'
@@ -573,36 +541,43 @@ const CustomSettings = ({ value }: { value?: string }) => {
 
               <SettingsNavGroup label={t("settings.label.advanced")}>
                 <SettingsNavItem
+                  data-settings-tab='tools'
                   icon={WrenchIcon}
                   label={t("settings.tools")}
                   value='tools'
                 />
                 <SettingsNavItem
+                  data-settings-tab='backups'
                   icon={Archive}
                   label={t("settings.backups")}
                   value='backups'
                 />
                 <SettingsNavItem
+                  data-settings-tab='logging'
                   icon={ScrollTextIcon}
                   label={t("settings.logging")}
                   value='logging'
                 />
                 <SettingsNavItem
+                  data-settings-tab='experimental'
                   icon={FlagIcon}
                   label={t("settings.experimental")}
                   value='experimental'
                 />
                 <SettingsNavItem
+                  data-settings-tab='match-data'
                   icon={Share2Icon}
                   label={t("matchSync.title")}
                   value='match-data'
                 />
                 <SettingsNavItem
+                  data-settings-tab='privacy'
                   icon={ShieldIcon}
                   label={t("settings.privacy")}
                   value='privacy'
                 />
                 <SettingsNavItem
+                  data-settings-tab='about'
                   icon={InfoIcon}
                   label={t("settings.information")}
                   value='about'

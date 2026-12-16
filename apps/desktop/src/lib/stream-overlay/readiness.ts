@@ -11,11 +11,17 @@ type NsfwSkinMod = Pick<
 export type NsfwSkin<T> = { hero: string | null; mod: T };
 
 /** Enabled NSFW mods by hero, the ones with no known hero last: what the game can show on stream. */
+const isNsfwOn = (mod: NsfwSkinMod) =>
+  mod.status === ModStatus.Installed && mod.isNSFW;
+
+export const countNsfwSkinsOn = (mods: readonly NsfwSkinMod[]) =>
+  mods.filter(isNsfwOn).length;
+
 export const installedNsfwSkins = <T extends NsfwSkinMod>(
   mods: readonly T[],
 ): NsfwSkin<T>[] =>
   mods
-    .filter((mod) => mod.status === ModStatus.Installed && mod.isNSFW)
+    .filter(isNsfwOn)
     .map((mod) => ({ hero: resolveLocalModHero(mod).hero || null, mod }))
     .sort((a, b) =>
       a.hero === null || b.hero === null

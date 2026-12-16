@@ -1,0 +1,95 @@
+import type { StreamReadyRow } from "./readiness";
+
+type ReadyId = StreamReadyRow["id"];
+type ReadyState = StreamReadyRow["state"];
+
+export const STREAM_PILLS = ["overlay", "chat", "obs", "game", "safe"] as const;
+export type StreamPill = (typeof STREAM_PILLS)[number];
+
+export const SETUP_STEPS = [
+  "overlay",
+  "obs",
+  "twitch",
+  "tiktok",
+  "socialStream",
+  "game",
+  "scenes",
+  "autoVote",
+  "safe",
+  "notes",
+] as const;
+export type SetupStep = (typeof SETUP_STEPS)[number];
+
+/** The status pill and the Setup step that fix each checklist row. */
+const READY_ROW_PLACES = {
+  overlay: { pill: "overlay", step: "overlay" },
+  twitch: { pill: "chat", step: "twitch" },
+  tiktok: { pill: "chat", step: "tiktok" },
+  socialStream: { pill: "chat", step: "socialStream" },
+  obs: { pill: "obs", step: "obs" },
+  bridge: { pill: "game", step: "game" },
+  nextMatchSkins: { pill: "game", step: "game" },
+  nsfw: { pill: "safe", step: "safe" },
+} as const satisfies Record<ReadyId, { pill: StreamPill; step: SetupStep }>;
+
+/** Where a pill leads when none of its rows apply, such as Stream safe while off. */
+const PILL_DEFAULT_STEP = {
+  overlay: "overlay",
+  chat: "twitch",
+  obs: "obs",
+  game: "game",
+  safe: "safe",
+} as const satisfies Record<StreamPill, SetupStep>;
+
+const SEVERITY = {
+  ok: 0,
+  info: 1,
+  checking: 2,
+  warn: 3,
+} satisfies Record<ReadyState, number>;
+
+const rowsOf = (rows: readonly StreamReadyRow[], pill: StreamPill) =>
+  rows.filter((row) => READY_ROW_PLACES[row.id].pill === pill);
+
+const worstState = (rows: readonly StreamReadyRow[]): ReadyState | null =>
+  rows.reduce<ReadyState | null>(
+    (worst, row) =>
+      worst === null || SEVERITY[row.state] > SEVERITY[worst]
+        ? row.state
+        : worst,
+    null,
+  );
+
+export const pillState = (
+  rows: readonly StreamReadyRow[],
+  pill: StreamPill,
+): ReadyState | null => worstState(rowsOf(rows, pill));
+
+export const stepRows = (rows: readonly StreamReadyRow[], step: SetupStep) =>
+  rows.filter((row) => READY_ROW_PLACES[row.id].step === step);
+
+export const stepState = (
+  rows: readonly StreamReadyRow[],
+  step: SetupStep,
+): ReadyState | null => worstState(stepRows(rows, step));
+
+/** The Squads ready-card tone a state is drawn with. */
+export const toneOf = (
+  state: ReadyState,
+): Exclude<ReadyState, "checking"> | "busy" =>
+  state === "checking" ? "busy" : state;
+
+/** The Setup step a pill opens: where its first warning is fixed. */
+export const pillStep = (
+  rows: readonly StreamReadyRow[],
+  pill: StreamPill,
+): SetupStep => {
+  const own = rowsOf(rows, pill);
+  const row = own.find((entry) => entry.state === "warn") ?? own[0];
+  return row ? READY_ROW_PLACES[row.id].step : PILL_DEFAULT_STEP[pill];
+};
+
+export const firstSetupStep = (rows: readonly StreamReadyRow[]): SetupStep => {
+  const row = rows.find((entry) => entry.state === "warn");
+  return row ? READY_ROW_PLACES[row.id].step : "obs";
+};

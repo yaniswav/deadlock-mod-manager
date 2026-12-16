@@ -1,44 +1,20 @@
 import { Button } from "@deadlock-mods/ui/components/button";
-import {
-  CheckCircleIcon,
-  CircleNotchIcon,
-  InfoIcon,
-  WarningCircleIcon,
-} from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
-import type { ReadyCheck, ReadyTone } from "./squads-ready-card-types";
-
-const TONE_ICON = {
-  ok: CheckCircleIcon,
-  info: InfoIcon,
-  warn: WarningCircleIcon,
-  busy: CircleNotchIcon,
-} satisfies Record<ReadyTone, typeof InfoIcon>;
-
-const TONE_CLASS = {
-  ok: "text-signal-good",
-  info: "text-muted-foreground",
-  warn: "text-signal-fair",
-  busy: "animate-spin text-muted-foreground",
-} satisfies Record<ReadyTone, string>;
+import { ReadyToneIcon } from "./ready-tone-icon";
+import type { ReadyCheck } from "./squads-ready-card-types";
 
 export const SquadsReadyCardCheck = ({
   check,
 }: {
   check: Omit<ReadyCheck, "id">;
 }) => {
-  const Icon = TONE_ICON[check.tone];
-
   return (
     <li
       className={cn(
         "flex gap-2.5",
         check.action ? "items-start" : "items-center",
       )}>
-      <Icon
-        aria-hidden
-        className={cn("size-[18px] shrink-0", TONE_CLASS[check.tone])}
-      />
+      <ReadyToneIcon className='size-[18px]' tone={check.tone} />
       <div className='flex min-w-0 flex-1 flex-col gap-px'>
         <p className='font-semibold text-[13px] leading-[17px]'>
           {check.title}

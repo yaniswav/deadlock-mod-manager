@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FilterTabs } from "@/components/performance/filter-tabs";
 import { OVERLAY_LAYOUTS } from "@/lib/stream-overlay/constants";
@@ -12,7 +12,8 @@ import { StreamEditorCanvas } from "./stream-editor-canvas";
 import { StreamEditorTheme } from "./stream-editor-theme";
 import { StreamEditorWidgetList } from "./stream-editor-widget-list";
 
-export const StreamEditor = () => {
+// Memoised: the Stream page re-renders on every download progress tick.
+export const StreamEditor = memo(() => {
   const { t } = useTranslation();
   const [layout, setLayout] = useState<OverlayLayout>("horizontal");
   const [selected, setSelected] = useState<OverlayWidgetId | null>(null);
@@ -50,4 +51,4 @@ export const StreamEditor = () => {
       </div>
     </StreamSection>
   );
-};
+});

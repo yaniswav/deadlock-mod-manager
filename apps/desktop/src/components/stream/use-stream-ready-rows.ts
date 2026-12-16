@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { SquadsReadyCardCheck } from "@/components/squads/squads-ready-card-check";
+import type { ReadyCheck } from "@/components/squads/squads-ready-card-types";
 import { useLiveBridge } from "@/hooks/use-live-bridge";
 import {
   nextMatchSkinsOn,
@@ -9,7 +9,7 @@ import {
 import { usePersistedStore } from "@/lib/store";
 import { twitchChannelOf } from "@/lib/stream-overlay/channel";
 import {
-  installedNsfwSkins,
+  countNsfwSkinsOn,
   type StreamReadyRow,
   streamReadyRows,
 } from "@/lib/stream-overlay/readiness";
@@ -17,8 +17,6 @@ import { socialStreamTargetOf } from "@/lib/stream-overlay/social-stream-setting
 import { useObsConnection } from "@/lib/stream-overlay/use-obs-connection";
 import { useRunningOverlay } from "@/lib/stream-overlay/use-running-overlay";
 import type { BridgeStatus } from "@/types/generated/BridgeStatus";
-import { StreamSection } from "./stream-section";
-import { READY_ROW_TARGETS, type StreamSectionTarget } from "./stream-tabs";
 
 const PREFIX = "streamOverlay.ready";
 
@@ -41,11 +39,8 @@ const hintOf = (
   return t(`${PREFIX}.${id}.hint`);
 };
 
-export const StreamReadyChecklist = ({
-  onGoTo,
-}: {
-  onGoTo: (target: StreamSectionTarget) => void;
-}) => {
+/** The stream checklist rows, and how each one reads. */
+export const useStreamReadyRows = () => {
   const { t } = useTranslation();
   const overlayRunning = useRunningOverlay() !== null;
   const overlayEnabled = usePersistedStore(
@@ -66,8 +61,8 @@ export const StreamReadyChecklist = ({
   );
   const nextMatchSkins = usePersistedStore(nextMatchSkinsOn);
   const streamSafeMode = usePersistedStore((state) => state.streamSafeMode);
-  const nsfwSkinsOn = usePersistedStore(
-    (state) => installedNsfwSkins(state.localMods).length,
+  const nsfwSkinsOn = usePersistedStore((state) =>
+    countNsfwSkinsOn(state.localMods),
   );
   const obsConnected = useObsConnection((state) =>
     state.status === "idle" ? null : state.status === "connected",
@@ -87,36 +82,14 @@ export const StreamReadyChecklist = ({
     obsConnected,
   });
 
-  return (
-    <StreamSection title={t(`${PREFIX}.title`)}>
-      <ul className='flex flex-col gap-3'>
-        {rows.map((row) => {
-          const target =
-            row.state === "warn" ? READY_ROW_TARGETS[row.id] : null;
-          return (
-            <SquadsReadyCardCheck
-              check={
-                row.state === "checking"
-                  ? { tone: "busy", title: t(`${PREFIX}.bridge.checking`) }
-                  : {
-                      tone: row.state,
-                      title: t(`${PREFIX}.${row.id}.${row.state}`, {
-                        count: nsfwSkinsOn,
-                      }),
-                      detail: hintOf(t, row, bridge, overlayEnabled),
-                      action: target
-                        ? {
-                            label: t(`${PREFIX}.goTo`),
-                            onClick: () => onGoTo(target),
-                          }
-                        : undefined,
-                    }
-              }
-              key={row.id}
-            />
-          );
-        })}
-      </ul>
-    </StreamSection>
-  );
+  const checkOf = (row: StreamReadyRow): Omit<ReadyCheck, "id"> =>
+    row.state === "checking"
+      ? { tone: "busy", title: t(`${PREFIX}.bridge.checking`) }
+      : {
+          tone: row.state,
+          title: t(`${PREFIX}.${row.id}.${row.state}`, { count: nsfwSkinsOn }),
+          detail: hintOf(t, row, bridge, overlayEnabled),
+        };
+
+  return { rows, checkOf };
 };

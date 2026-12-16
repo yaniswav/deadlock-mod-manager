@@ -7,11 +7,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@deadlock-mods/ui/components/select";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
 import {
-  DEFAULT_VOTE_DURATION_S,
   VOTE_DURATIONS_S,
   VOTE_MAX_OPTIONS,
   VOTE_MIN_OPTIONS,
@@ -24,7 +23,10 @@ import type { useVoteReady } from "@/lib/stream-overlay/use-vote-ready";
 import { openVote } from "@/lib/stream-overlay/vote";
 import { voteBlocker } from "@/lib/stream-overlay/vote-blocker";
 import { voteCandidates } from "@/lib/stream-overlay/vote-candidates";
-import { useStreamVote } from "@/lib/stream-overlay/vote-store";
+import {
+  useStreamVote,
+  useStreamVoteDraft,
+} from "@/lib/stream-overlay/vote-store";
 import { StreamSkinCheckbox } from "./stream-skin-checkbox";
 
 type StreamVoteFormProps = {
@@ -47,9 +49,9 @@ export const StreamVoteForm = ({
     () => readySuggestionIds(streamSuggestions, libraryStatuses(localMods)),
     [streamSuggestions, localMods],
   );
-  const [chosenHero, setChosenHero] = useState<string | null>(null);
-  const [selected, setSelected] = useState<readonly string[]>([]);
-  const [duration, setDuration] = useState(DEFAULT_VOTE_DURATION_S);
+  const chosenHero = useStreamVoteDraft((state) => state.hero);
+  const selected = useStreamVoteDraft((state) => state.selected);
+  const duration = useStreamVoteDraft((state) => state.durationS);
 
   const heroes = [...candidates.keys()].sort();
   const hero =
@@ -79,9 +81,11 @@ export const StreamVoteForm = ({
   }
 
   const toggle = (remoteId: string, on: boolean) =>
-    setSelected(
-      on ? [...picked, remoteId] : picked.filter((id) => id !== remoteId),
-    );
+    useStreamVoteDraft.setState({
+      selected: on
+        ? [...picked, remoteId]
+        : picked.filter((id) => id !== remoteId),
+    });
 
   const start = () => {
     if (!canStart) return;
@@ -94,7 +98,7 @@ export const StreamVoteForm = ({
         now: Date.now(),
       }),
     });
-    setSelected([]);
+    useStreamVoteDraft.setState({ hero: null, selected: [] });
   };
 
   return (
@@ -104,7 +108,11 @@ export const StreamVoteForm = ({
           <Label htmlFor='stream-vote-hero'>
             {t("streamOverlay.vote.hero")}
           </Label>
-          <Select onValueChange={setChosenHero} value={hero}>
+          <Select
+            onValueChange={(value) =>
+              useStreamVoteDraft.setState({ hero: value })
+            }
+            value={hero}>
             <SelectTrigger className='w-48' id='stream-vote-hero'>
               <SelectValue />
             </SelectTrigger>
@@ -122,7 +130,9 @@ export const StreamVoteForm = ({
             {t("streamOverlay.vote.duration")}
           </Label>
           <Select
-            onValueChange={(value) => setDuration(Number(value))}
+            onValueChange={(value) =>
+              useStreamVoteDraft.setState({ durationS: Number(value) })
+            }
             value={String(duration)}>
             <SelectTrigger
               className='w-32 normal-case'
