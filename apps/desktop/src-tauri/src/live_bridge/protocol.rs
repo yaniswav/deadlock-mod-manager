@@ -93,12 +93,44 @@ pub struct BridgeState {
   /// Deaths seen live by name: the top bar's death count only refreshes now
   /// and then, while its dead flag follows every death.
   deaths_seen: HashMap<String, DeathsSeen>,
+  /// The same for kills: the top bar's count lags, the kill streak does not.
+  kills_seen: HashMap<String, KillsSeen>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct DeathsSeen {
   dead: bool,
   count: i32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct KillsSeen {
+  shown: Option<i32>,
+  streak: Option<i32>,
+  /// Kills the streak counted that the top bar has not shown yet.
+  pending: i32,
+}
+
+impl KillsSeen {
+  fn update(&mut self, shown: Option<i32>, streak: Option<i32>) {
+    let shown_rise = match (shown, self.shown) {
+      // A drop is a new match.
+      (Some(now), Some(before)) if now < before => {
+        self.pending = 0;
+        0
+      }
+      (Some(now), Some(before)) => now - before,
+      _ => 0,
+    };
+    let streak_rise = match (streak, self.streak) {
+      (Some(now), Some(before)) => (now - before).max(0),
+      _ => 0,
+    };
+    // Net of both, since one report can show the same kill on each.
+    self.pending = (self.pending + streak_rise - shown_rise).max(0);
+    self.shown = shown.or(self.shown);
+    self.streak = streak.or(self.streak);
+  }
 }
 
 impl BridgeState {
@@ -111,6 +143,13 @@ impl BridgeState {
         .iter()
         .map(|player| LiveScoreboardPlayer {
           account_id: self.accounts.get(&player.name).copied(),
+          kills: player.kills.map(|shown| {
+            shown
+              + self
+                .kills_seen
+                .get(&player.name)
+                .map_or(0, |seen| seen.pending)
+          }),
           deaths: match (player.deaths, self.deaths_seen.get(&player.name)) {
             (Some(shown), Some(seen)) => Some(shown.max(seen.count)),
             (shown, seen) => shown.or(seen.map(|seen| seen.count)),
@@ -172,6 +211,15 @@ impl BridgeState {
         reported_at,
       } => {
         let state = state.get_or_insert_with(Self::default);
+        for player in &report.players {
+          if let Some(name) = &player.n {
+            state
+              .kills_seen
+              .entry(name.clone())
+              .or_default()
+              .update(player.k, player.ks);
+          }
+        }
         let players: Vec<LiveScoreboardPlayer> =
           report.players.into_iter().map(Into::into).collect();
         for player in &players {
@@ -263,6 +311,8 @@ struct BridgePlayer {
   s: Option<String>,
   l: Option<i32>,
   k: Option<i32>,
+  /// The local player's kill streak; it counts each kill at once.
+  ks: Option<i32>,
   d: Option<i32>,
   a: Option<i32>,
   o: Option<i32>,
@@ -407,6 +457,66 @@ mod tests {
     BridgeState::apply(&mut state, report(true, 0));
     BridgeState::apply(&mut state, report(false, 5));
     assert_eq!(local_deaths(&state), Some(5));
+  }
+
+  fn kills_report(kills: i32, streak: i32) -> BridgeLine {
+    let line = format!(
+      r#"12/16 10:30:00 [PanoramaScript] [DMM-LIVE] {{"v":{BRIDGE_VERSION},"side":"friendly","players":[{{"n":"me","me":true,"k":{kills},"ks":{streak}}}]}}"#
+    );
+    parse_line(&line).expect("a bridge line")
+  }
+
+  fn local_kills(state: &Option<BridgeState>) -> Option<i32> {
+    let board = state.as_ref().expect("a board").board();
+    board
+      .friendly
+      .iter()
+      .find(|p| p.is_local)
+      .and_then(|p| p.kills)
+  }
+
+  #[test]
+  fn counts_kills_from_the_streak_while_the_top_bar_lags() {
+    // A real match: the top bar's kills refresh in batches, the streak at once.
+    let trace = [
+      ((3, 0), 3),
+      ((3, 1), 4),
+      ((3, 2), 5),
+      ((3, 5), 8),
+      ((3, 0), 8),
+      ((8, 0), 8),
+      ((8, 1), 9),
+      ((8, 0), 9),
+      ((8, 1), 10),
+      ((8, 0), 10),
+      ((8, 1), 11),
+      ((11, 1), 11),
+      ((11, 2), 12),
+    ];
+    let mut state = None;
+    for ((kills, streak), shown) in trace {
+      BridgeState::apply(&mut state, kills_report(kills, streak));
+      assert_eq!(local_kills(&state), Some(shown), "at k={kills} ks={streak}");
+    }
+  }
+
+  #[test]
+  fn counts_a_kill_once_when_the_top_bar_and_the_streak_show_it_together() {
+    let mut state = None;
+    BridgeState::apply(&mut state, kills_report(3, 0));
+    BridgeState::apply(&mut state, kills_report(4, 1));
+    assert_eq!(local_kills(&state), Some(4));
+    BridgeState::apply(&mut state, kills_report(4, 3));
+    BridgeState::apply(&mut state, kills_report(7, 4));
+    assert_eq!(local_kills(&state), Some(7));
+  }
+
+  #[test]
+  fn starts_kills_over_with_a_new_match() {
+    let mut state = None;
+    BridgeState::apply(&mut state, kills_report(17, 7));
+    BridgeState::apply(&mut state, kills_report(0, 0));
+    assert_eq!(local_kills(&state), Some(0));
   }
 
   #[test]
