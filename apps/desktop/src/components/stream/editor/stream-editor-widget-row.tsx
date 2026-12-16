@@ -1,4 +1,11 @@
 import { Button } from "@deadlock-mods/ui/components/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@deadlock-mods/ui/components/select";
 import { Switch } from "@deadlock-mods/ui/components/switch";
 import { cn } from "@deadlock-mods/ui/lib/utils";
 import { CopyIcon } from "@phosphor-icons/react";
@@ -6,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { OBS_WIDGET_SOURCES } from "@/lib/obs/obs-scenes";
 import { usePersistedStore } from "@/lib/store";
 import {
+  OVERLAY_SHOW_WHEN,
   OVERLAY_WIDGET_FLAG,
   WIDGET_SCALE,
   WIDGET_SOURCE_SIZES,
@@ -49,6 +57,12 @@ export const StreamEditorWidgetRow = ({
     (state) => state.streamOverlayLayouts[layout][widget],
   );
   const setPlacement = usePersistedStore((state) => state.setWidgetPlacement);
+  const showWhen = usePersistedStore(
+    (state) => state.streamOverlayShowWhen[widget],
+  );
+  const setShowWhen = usePersistedStore(
+    (state) => state.setStreamOverlayShowWhen,
+  );
 
   return (
     <li
@@ -89,6 +103,25 @@ export const StreamEditorWidgetRow = ({
           variant='outline'>
           {t("streamOverlay.editor.copyLink")}
         </Button>
+        <Select
+          onValueChange={(value) => {
+            const when = OVERLAY_SHOW_WHEN.find((option) => option === value);
+            if (when) setShowWhen(widget, when);
+          }}
+          value={showWhen}>
+          <SelectTrigger
+            aria-label={t("streamOverlay.editor.showWhen", { widget: name })}
+            className='h-8 w-36'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {OVERLAY_SHOW_WHEN.map((option) => (
+              <SelectItem key={option} value={option}>
+                {t(`streamOverlay.editor.showWhenOptions.${option}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {widgetUrl && (
           <StreamObsDragHandle
             // Set-up's own name, so set-up and reload find this source too.

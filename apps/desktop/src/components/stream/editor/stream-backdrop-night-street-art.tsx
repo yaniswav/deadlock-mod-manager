@@ -1,10 +1,10 @@
 const CREAM = "#f6ecd2";
-// Footlights stop short of TikTok's buttons, as on the page.
-const BULBS = Array.from({ length: 18 }, (_, i) => 27 + i * 54);
+// Footlights and arches stay left of TikTok's buttons, as on the page.
+const BULBS = Array.from({ length: 17 }, (_, i) => 27 + i * 54);
 const ARCHES = [
   { x0: 40, x1: 280, top: 430, fill: "#2e1a33" },
   { x0: 320, x1: 560, top: 430, fill: "#2e1a33" },
-  { x0: 610, x1: 950, top: 380, fill: "#45203f" },
+  { x0: 590, x1: 900, top: 380, fill: "#45203f" },
 ];
 
 const archPath = (x0: number, x1: number, top: number, bottom: number) => {
@@ -79,7 +79,7 @@ export const StreamBackdropNightStreetArt = ({
       />
     ))}
     <path
-      d={`M780 ${b + 530} L811 ${b + 580} L780 ${b + 630} L749 ${b + 580} Z`}
+      d={`M745 ${b + 530} L776 ${b + 580} L745 ${b + 630} L714 ${b + 580} Z`}
       fill='none'
       stroke={CREAM}
       strokeWidth={14}

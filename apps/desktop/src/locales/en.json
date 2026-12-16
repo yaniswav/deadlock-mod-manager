@@ -10851,6 +10851,13 @@
       "off": "Turn the overlay on to edit it here.",
       "widgetsTitle": "Widgets",
       "show": "Show {{widget}}",
+      "showWhen": "When to show {{widget}}",
+      "showWhenOptions": {
+        "always": "Always",
+        "inMatch": "In match",
+        "outOfMatch": "Out of match"
+      },
+      "showWhenNote": "In match runs from the loading screen to the end screen. The editor always shows every widget.",
       "copyLink": "Copy link",
       "dragToObs": "Drag into OBS",
       "dragToObsFor": "Drag {{widget}} into OBS",

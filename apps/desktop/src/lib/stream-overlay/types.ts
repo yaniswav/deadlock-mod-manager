@@ -67,6 +67,27 @@ export type OverlayTestKind =
 /** A sample event the page shows over its real content until `until` (epoch ms). */
 export type OverlayTest = { id: string; kind: OverlayTestKind; until: number };
 
+export type OverlayMomentKind =
+  | "death"
+  | "kill"
+  | "assist"
+  | "multiKill"
+  | "matchStart"
+  | "matchEnd";
+
+/** A banner over the live widget until `until` (epoch ms); `count` is the local player's own tally. */
+export type OverlayMoment = {
+  id: string;
+  kind: OverlayMomentKind;
+  until: number;
+  count: number | null;
+};
+
+/** When a widget shows; "inMatch" runs from the loading screen to the end screen. */
+export type OverlayShowWhen = "always" | "inMatch" | "outOfMatch";
+
+export type OverlayShowConditions = Record<OverlayWidgetId, OverlayShowWhen>;
+
 /** A scene the page draws behind the game. */
 export type OverlayBackdropPattern =
   | "night-street"
@@ -190,6 +211,8 @@ export type StreamOverlayState = {
   theme: OverlayTheme;
   backdrop: OverlayBackdropView;
   test: OverlayTest | null;
+  moment: OverlayMoment | null;
+  show: OverlayShowConditions;
 };
 
 /** What DMM posts to the editor frame; it carries no token or player data. */
@@ -241,6 +264,8 @@ export type OverlayInputs = {
   theme: OverlayTheme;
   backdrop: OverlayBackdrop;
   test: OverlayTest | null;
+  moment: OverlayMoment | null;
+  show: OverlayShowConditions;
   twitchChannel: string;
   tiktok: StreamTikTok;
   socialStream: StreamSocialStream;

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useWardrobeCatalog } from "@/components/wardrobe/use-wardrobe-catalog";
 import { usePlayerStats, useRankAssets } from "@/hooks/use-player-stats";
@@ -8,16 +8,42 @@ import { useHotSwapStatus } from "@/lib/squads/hot-swap";
 import { wardrobeMode } from "@/lib/squads/wardrobe";
 import { rankLabel, resolveRank } from "@/lib/stats/api";
 import { usePersistedStore } from "@/lib/store";
+import type { LiveScoreboardPlayer } from "@/types/generated/LiveScoreboardPlayer";
 import type { LocalMod } from "@/types/mods";
 import { buildOverlayState } from "./build-state";
 import { overlayPhase } from "./phase";
 import { sessionSummary } from "./session";
 import { heroSkinLooks } from "./skin-looks";
-import type { OverlayRank, StreamOverlayState } from "./types";
+import type { OverlayPhase, OverlayRank, StreamOverlayState } from "./types";
 import { useLiveHero } from "./use-live-hero";
 import { useRefreshSessionStats } from "./use-refresh-session-stats";
 import { useStreamVote } from "./vote-store";
 import { useStreamTest } from "./use-stream-test";
+import { type MomentTrack, nextMoments } from "./moments";
+import { showStreamMoment, useStreamMoment } from "./use-stream-moment";
+
+/** Shows a banner when the local player's own numbers or the phase change. */
+const useLiveMoments = (
+  phase: OverlayPhase,
+  me: LiveScoreboardPlayer | undefined,
+) => {
+  const track = useRef<MomentTrack | null>(null);
+  const kills = me?.kills ?? null;
+  const deaths = me?.deaths ?? null;
+  const assists = me?.assists ?? null;
+  useEffect(() => {
+    const next = nextMoments(track.current, {
+      phase,
+      kills,
+      deaths,
+      assists,
+      at: Date.now(),
+    });
+    track.current = next.track;
+    const [first] = next.moments;
+    if (first) showStreamMoment(first);
+  }, [phase, kills, deaths, assists]);
+};
 
 let sessionSince: number | null = null;
 /** Session W/L counts from the first time the overlay ran this app session. */
@@ -35,6 +61,8 @@ export const useOverlaySnapshot = (): StreamOverlayState => {
   const theme = usePersistedStore((state) => state.streamOverlayTheme);
   const backdrop = usePersistedStore((state) => state.streamOverlayBackdrop);
   const test = useStreamTest((state) => state.test);
+  const moment = useStreamMoment((state) => state.moment);
+  const show = usePersistedStore((state) => state.streamOverlayShowWhen);
   const twitchChannel = usePersistedStore((state) => state.twitchChannel);
   const tiktok = usePersistedStore((state) => state.streamTikTok);
   const socialStream = usePersistedStore((state) => state.streamSocialStream);
@@ -84,6 +112,12 @@ export const useOverlaySnapshot = (): StreamOverlayState => {
       ? mods.get(chatPick.remoteId)
       : undefined;
 
+  const phase = overlayPhase(status, gameRunning);
+  useLiveMoments(
+    phase,
+    board?.friendly.find((player) => player.isLocal),
+  );
+
   const badge = stats.rank?.badge;
   const label = badge === undefined ? null : rankLabel(badge, rankAssets ?? []);
   const rank: OverlayRank | null = label
@@ -91,7 +125,7 @@ export const useOverlaySnapshot = (): StreamOverlayState => {
     : null;
 
   return buildOverlayState({
-    phase: overlayPhase(status, gameRunning),
+    phase,
     board,
     heroKey,
     worn: worn ?? null,
@@ -109,6 +143,8 @@ export const useOverlaySnapshot = (): StreamOverlayState => {
     theme,
     backdrop,
     test,
+    moment,
+    show,
     twitchChannel,
     tiktok,
     socialStream,

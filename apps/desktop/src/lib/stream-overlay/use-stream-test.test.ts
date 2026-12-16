@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { useStreamMoment } from "./use-stream-moment";
 import { startStreamTest, useStreamTest } from "./use-stream-test";
 
 describe("startStreamTest", () => {
@@ -12,5 +13,14 @@ describe("startStreamTest", () => {
       true,
     );
     expect(useStreamTest.getState().test?.kind).toBe("skin");
+  });
+
+  it("shows the matching moment, so a test renders like the real event", () => {
+    useStreamTest.setState({ test: null });
+    useStreamMoment.setState({ moment: null });
+    expect(startStreamTest("death", { phase: "menu", voteOpen: false })).toBe(
+      true,
+    );
+    expect(useStreamMoment.getState().moment?.kind).toBe("death");
   });
 });

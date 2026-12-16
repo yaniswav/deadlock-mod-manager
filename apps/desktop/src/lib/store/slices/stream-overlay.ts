@@ -2,6 +2,7 @@ import type { StateCreator } from "zustand";
 import { tikFinityPortOf } from "@/lib/stream-overlay/channel";
 import {
   DEFAULT_OVERLAY_SCENES,
+  DEFAULT_OVERLAY_SHOW_WHEN,
   DEFAULT_OVERLAY_WIDGETS,
   DEFAULT_STREAM_TIKTOK,
 } from "@/lib/stream-overlay/constants";
@@ -22,6 +23,8 @@ import type {
   OverlayLayouts,
   OverlayScenePhase,
   OverlayScenes,
+  OverlayShowConditions,
+  OverlayShowWhen,
   OverlayTheme,
   OverlayWidget,
   OverlayWidgetId,
@@ -41,6 +44,8 @@ export type StreamOverlaySettingsState = {
   streamOverlayLayouts: OverlayLayouts;
   streamOverlayTheme: OverlayTheme;
   streamOverlayBackdrop: OverlayBackdrop;
+  /** Per widget, the phases it shows in; not part of the background share code. */
+  streamOverlayShowWhen: OverlayShowConditions;
   /** While the overlay is on, keeps friends' NSFW skins off the game the stream shows. */
   streamSafeMode: boolean;
   setStreamOverlayEnabled: (enabled: boolean) => void;
@@ -59,6 +64,10 @@ export type StreamOverlaySettingsState = {
   resetStreamOverlayTheme: () => void;
   setStreamOverlayBackdrop: (backdrop: Partial<OverlayBackdrop>) => void;
   resetStreamOverlayBackdrop: () => void;
+  setStreamOverlayShowWhen: (
+    widget: OverlayWidgetId,
+    when: OverlayShowWhen,
+  ) => void;
   setStreamSafeMode: (enabled: boolean) => void;
 };
 
@@ -69,6 +78,7 @@ export const streamOverlayDeepMergeKeys = [
   "streamOverlayLayouts",
   "streamOverlayTheme",
   "streamOverlayBackdrop",
+  "streamOverlayShowWhen",
 ] as const satisfies readonly (keyof StreamOverlaySettingsState)[];
 
 export const createStreamOverlaySlice: StateCreator<
@@ -86,6 +96,7 @@ export const createStreamOverlaySlice: StateCreator<
   streamOverlayLayouts: DEFAULT_OVERLAY_LAYOUTS,
   streamOverlayTheme: DEFAULT_OVERLAY_THEME,
   streamOverlayBackdrop: DEFAULT_OVERLAY_BACKDROP,
+  streamOverlayShowWhen: DEFAULT_OVERLAY_SHOW_WHEN,
   streamSafeMode: true,
 
   setStreamOverlayEnabled: (enabled) =>
@@ -159,6 +170,11 @@ export const createStreamOverlaySlice: StateCreator<
 
   resetStreamOverlayBackdrop: () =>
     set({ streamOverlayBackdrop: DEFAULT_OVERLAY_BACKDROP }),
+
+  setStreamOverlayShowWhen: (widget, when) =>
+    set((state) => ({
+      streamOverlayShowWhen: { ...state.streamOverlayShowWhen, [widget]: when },
+    })),
 
   setStreamSafeMode: (enabled) => set({ streamSafeMode: enabled }),
 });

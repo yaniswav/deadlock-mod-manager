@@ -3,6 +3,8 @@ import type {
   OverlayLayout,
   OverlayScenePhase,
   OverlayScenes,
+  OverlayShowConditions,
+  OverlayShowWhen,
   OverlayWidget,
   OverlayWidgetId,
   OverlayWidgets,
@@ -52,6 +54,22 @@ export const OVERLAY_WIDGET_IDS = [
   "vote",
   "skinPopup",
 ] as const satisfies readonly OverlayWidgetId[];
+
+export const OVERLAY_SHOW_WHEN = [
+  "always",
+  "inMatch",
+  "outOfMatch",
+] as const satisfies readonly OverlayShowWhen[];
+
+export const DEFAULT_OVERLAY_SHOW_WHEN: OverlayShowConditions = {
+  rank: "always",
+  session: "always",
+  live: "always",
+  skin: "always",
+  nextSkin: "always",
+  vote: "always",
+  skinPopup: "always",
+};
 
 /** The visibility flag each widget follows. */
 export const OVERLAY_WIDGET_FLAG = {

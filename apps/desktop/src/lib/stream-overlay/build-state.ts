@@ -106,6 +106,8 @@ export const buildOverlayState = ({
   theme,
   backdrop,
   test,
+  moment,
+  show,
   twitchChannel,
   tiktok,
   socialStream,
@@ -152,5 +154,7 @@ export const buildOverlayState = ({
       test && testAllowed(test.kind, { phase, voteOpen: vote !== null })
         ? test
         : null,
+    moment: widgets.live ? moment : null,
+    show,
   };
 };

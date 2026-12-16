@@ -6,6 +6,7 @@ import { buildOverlayState, skinCard } from "./build-state";
 import { twitchChannelOf } from "./channel";
 import {
   DEFAULT_OVERLAY_SCENES,
+  DEFAULT_OVERLAY_SHOW_WHEN,
   DEFAULT_OVERLAY_WIDGETS,
   DEFAULT_STREAM_TIKTOK,
 } from "./constants";
@@ -97,6 +98,8 @@ const inputs = (overrides: Partial<OverlayInputs> = {}): OverlayInputs => ({
   theme: DEFAULT_OVERLAY_THEME,
   backdrop: DEFAULT_OVERLAY_BACKDROP,
   test: null,
+  moment: null,
+  show: DEFAULT_OVERLAY_SHOW_WHEN,
   twitchChannel: "  #Stream_Fixture ",
   tiktok: DEFAULT_STREAM_TIKTOK,
   socialStream: DEFAULT_STREAM_SOCIAL_STREAM,
@@ -245,6 +248,15 @@ describe("buildOverlayState", () => {
       test,
     );
     expect(buildOverlayState(inputs({ phase: "match", test })).test).toBeNull();
+  });
+
+  it("sends a moment only while the live widget that draws it is on", () => {
+    const moment = { id: "m1", kind: "death" as const, until: 1, count: 2 };
+    expect(buildOverlayState(inputs({ moment })).moment).toEqual(moment);
+    const off = buildOverlayState(
+      inputs({ moment, widgets: { ...DEFAULT_OVERLAY_WIDGETS, live: false } }),
+    );
+    expect(off.moment).toBeNull();
   });
 
   it("sends layouts and theme only after clamping them", () => {

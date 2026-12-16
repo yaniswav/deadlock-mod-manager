@@ -81,6 +81,9 @@ export const StreamEditorWidgetList = ({
       <p className='text-muted-foreground text-xs'>
         {t("streamOverlay.editor.sizesNote")}
       </p>
+      <p className='text-muted-foreground text-xs'>
+        {t("streamOverlay.editor.showWhenNote")}
+      </p>
     </div>
   );
 };

@@ -143,6 +143,11 @@ ol {
 }
 
 /* A filter, not opacity, which the entrance animation fill would override. */
+/* Hidden by its show condition; it keeps its size, which a solo source fits to. */
+.slot.is-phase-off {
+  visibility: hidden;
+}
+
 .slot.is-off > .widget {
   filter: opacity(0.4);
 }
@@ -301,9 +306,79 @@ dt {
 }
 
 .live-head {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+/* Covers the head row only; visible at rest, so animations off still shows it. */
+.moment {
+  position: absolute;
+  inset: -6px -8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px;
+  border-radius: 4px;
+  background: var(--cream);
+  color: var(--on-accent);
+  font: 700 calc(24px * var(--font-scale)) / 1 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: none;
+  /* keep in sync with MOMENT_MS (use-stream-moment.ts) */
+  animation: moment-in 4.5s var(--ease-out) both;
+}
+
+/* The head's own text would show through the banner's fade. */
+.live-head.has-moment > :not(.moment) {
+  visibility: hidden;
+}
+
+.moment[data-kind="death"] {
+  background: var(--down);
+  color: #1b0d0a;
+}
+
+.moment-count {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+/* Still motion: a plain fade, no movement. */
+body[data-bd-motion="still"] .moment {
+  animation-name: moment-fade;
+}
+
+@keyframes moment-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  6%,
+  92% {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@keyframes moment-fade {
+  from {
+    opacity: 0;
+  }
+  6%,
+  92% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
 
 .live-head .title {
@@ -533,6 +608,7 @@ dt {
 }
 
 :root[data-animations="off"] .widget,
+:root[data-animations="off"] .moment,
 :root[data-animations="off"] .card-popup.is-leaving {
   animation: none;
 }
@@ -543,6 +619,7 @@ dt {
 
 @media (prefers-reduced-motion: reduce) {
   .widget,
+  .moment,
   .card-popup.is-leaving {
     animation: none;
   }
@@ -553,9 +630,9 @@ dt {
 }
 
 /* DMM's TikTok background (?backdrop=1): one inline SVG scene built by
-   overlay.js around the game band. Flat fills and plain rgba only. The vote
-   pulse always plays; everything else moves only with a Calm or Lively
-   motion (data-bd-motion), and only by transform or opacity. */
+   overlay.js around the game band. Flat fills and plain rgba only. Like
+   everything else, the vote pulse plays only with a Calm or Lively motion
+   (data-bd-motion), and only by transform or opacity. */
 body.backdrop {
   --bd-rgb: var(--accent-rgb);
   --bd-pace: 1;
@@ -634,7 +711,7 @@ body.backdrop-no-frame .bd-frame {
   opacity: 0;
 }
 
-.backdrop-art.is-pulsing .bd-glow {
+body.backdrop:not([data-bd-motion="still"]) .backdrop-art.is-pulsing .bd-glow {
   animation: backdrop-pulse 1.6s cubic-bezier(0.16, 1, 0.3, 1);
 }
 

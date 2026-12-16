@@ -134,6 +134,25 @@ const VOTE_COMMAND = /^!([1-4])$/;
 // filter; they must not break a vote.
 const INVISIBLE_CHARS = /[\u034F\u200B\u{E0000}]/gu;
 const SCENE_PHASES = new Set(["menu", "queue", "loading", "match", "postgame"]);
+// keep in sync with OverlayShowWhen: "inMatch" covers these phases.
+const MATCH_PHASES = new Set(["loading", "match", "postgame"]);
+// Moment banners: label, and the live stat a count-less test moment reads.
+const MOMENTS = new Map([
+  ["death", { label: "Death", stat: "deaths" }],
+  ["kill", { label: "Kill", stat: "kills" }],
+  ["assist", { label: "Assist", stat: "assists" }],
+  ["multiKill", { label: "Multi-kill", stat: null }],
+  ["matchStart", { label: "Match start", stat: null }],
+  ["matchEnd", { label: "GG", stat: null }],
+]);
+const MULTI_KILL_NAMES = new Map([
+  [2, "Double kill"],
+  [3, "Triple kill"],
+  [4, "Quad kill"],
+]);
+// keep in sync with VOTE_RECOVERY_MS: how long the app takes a restored vote's result.
+const VOTE_RETRY_MS = 3000;
+const VOTE_RETRY_FOR_MS = 180000;
 
 const params = new URLSearchParams(window.location.search);
 const token = params.get("t") ?? "";
@@ -170,6 +189,10 @@ const postedVoteIds = new Set();
 // frame never repeats it.
 const TEST_VOTE_PREFIX = "test-";
 const MATCH_TESTS = new Set(["match", "kill", "assist", "death"]);
+const TEST_WIDGETS = new Map([
+  ["vote", new Set(["vote"])],
+  ["skin", new Set(["skin", "skinPopup"])],
+]);
 const firedTests = new Set();
 let lastReal = null;
 let testUntil = 0;
@@ -180,6 +203,8 @@ let popupHideAt = 0;
 // The popup shows chat's pick once per pick id; the snapshot keeps it all match.
 const shownChatPicks = new Set();
 let popupHoldsChatPick = false;
+// The banner animates once per moment id, so a replayed frame never restarts it.
+let shownMomentId = null;
 let eventsAttempts = 0;
 // Covers EventSource's own reconnect; a new connection gets the current frame
 // at once, which clears it.
@@ -253,6 +278,9 @@ function collectUi() {
     liveSouls: byId("live-souls"),
     liveLeadRow: byId("live-lead-row"),
     liveLead: byId("live-lead"),
+    liveMoment: byId("live-moment"),
+    liveMomentLabel: byId("live-moment-label"),
+    liveMomentCount: byId("live-moment-count"),
     skin: skinCard("skin"),
     nextSkin: skinCard("next-skin"),
     popup: skinCard("popup"),
@@ -595,6 +623,7 @@ function applySnapshot(next) {
       theme = sanitizeTheme(next.theme);
       applyTheme();
       placeWidgets();
+      document.body.dataset.bdMotion = sanitizeBackdrop(next.backdrop).motion;
     }
   }
   syncChat();
@@ -608,7 +637,22 @@ function applySnapshot(next) {
   }
 }
 
+// A widget's show condition; the editor shows every widget, and a match test counts as a match.
+function shownInPhase(id) {
+  if (editMode || snapshot === null) return true;
+  const when = isRecord(snapshot.show) ? snapshot.show[id] : undefined;
+  if (when !== "inMatch" && when !== "outOfMatch") return true;
+  const test = activeTest(lastReal)?.kind;
+  // A vote or skin test shows its own widget whatever the phase.
+  if (TEST_WIDGETS.get(test)?.has(id)) return true;
+  const inMatch = MATCH_PHASES.has(snapshot.phase) || MATCH_TESTS.has(test);
+  return inMatch === (when === "inMatch");
+}
+
 function renderWidgets() {
+  for (const [id, element] of ui.slots) {
+    element.classList.toggle("is-phase-off", !shownInPhase(id));
+  }
   renderRank(widgetData("rank"));
   renderSession(widgetData("session"));
   renderLive(widgetData("live"));
@@ -667,6 +711,53 @@ function renderLive(live) {
   const hasTeamSouls =
     Number.isFinite(live.teamSouls) && Number.isFinite(live.enemySouls);
   renderSoulLead(hasTeamSouls ? live.teamSouls - live.enemySouls : null);
+  renderMoment(live);
+}
+
+// keep in sync with MOMENT_MS (use-stream-moment.ts) and the .moment animation
+const MOMENT_MS = 4500;
+
+function activeMoment() {
+  const moment = snapshot?.moment;
+  if (!isRecord(moment) || !MOMENTS.has(moment.kind)) return null;
+  return Number.isFinite(moment.until) && Date.now() < moment.until
+    ? moment
+    : null;
+}
+
+function momentText(moment, live) {
+  const { label, stat } = MOMENTS.get(moment.kind);
+  const count = Number.isFinite(moment.count)
+    ? moment.count
+    : stat && live[stat];
+  if (moment.kind === "multiKill") {
+    const name = MULTI_KILL_NAMES.get(count);
+    return name ? [name, null] : [label, count];
+  }
+  return [label, Number.isFinite(count) ? count : null];
+}
+
+function renderMoment(live) {
+  const moment = live === null ? null : activeMoment();
+  ui.liveMoment.hidden = moment === null;
+  ui.liveMoment.parentElement.classList.toggle("has-moment", moment !== null);
+  if (moment === null) return;
+  const [label, count] = momentText(moment, live);
+  setText(ui.liveMomentLabel, label);
+  setOptionalText(
+    ui.liveMomentCount,
+    count === null ? null : formatCount(count),
+  );
+  ui.liveMoment.dataset.kind = moment.kind;
+  if (moment.id === shownMomentId) return;
+  shownMomentId = moment.id;
+  // Reading layout restarts the animation for a moment that replaces another.
+  ui.liveMoment.style.animation = "none";
+  void ui.liveMoment.offsetWidth;
+  ui.liveMoment.style.animation = "";
+  // The frame can arrive late; start the animation where the moment's clock is.
+  const late = MOMENT_MS - (moment.until - Date.now());
+  ui.liveMoment.style.animationDelay = `${-Math.max(0, late)}ms`;
 }
 
 function renderSoulLead(lead) {
@@ -826,21 +917,30 @@ function finishVoteIfDue() {
   postVote(session.id, leadingOption(counts), counts);
 }
 
+// A final result retries on network errors and 5xx; a progress post is replaced by the next.
 async function postVote(voteId, option, counts, partial = false) {
-  try {
-    const response = await fetch("/api/vote", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-overlay-token": token,
-      },
-      body: JSON.stringify({ voteId, option, tallies: counts, partial }),
-    });
-    if (!response.ok) {
-      console.warn(`[overlay] Vote result rejected (${response.status})`);
+  const giveUpAt = Date.now() + VOTE_RETRY_FOR_MS;
+  for (;;) {
+    let status = 0;
+    try {
+      const response = await fetch("/api/vote", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-overlay-token": token,
+        },
+        body: JSON.stringify({ voteId, option, tallies: counts, partial }),
+      });
+      status = response.status;
+      if (!response.ok) {
+        console.warn(`[overlay] Vote result rejected (${status})`);
+      }
+    } catch (error) {
+      console.warn("[overlay] Could not send the vote result", error);
     }
-  } catch (error) {
-    console.warn("[overlay] Could not send the vote result", error);
+    if (status !== 0 && status < 500) return;
+    if (partial || Date.now() + VOTE_RETRY_MS > giveUpAt) return;
+    await new Promise((resolve) => window.setTimeout(resolve, VOTE_RETRY_MS));
   }
 }
 
@@ -1264,6 +1364,7 @@ function tick() {
   finishVoteIfDue();
   renderVote();
   renderSessionTime();
+  if (!ui.liveMoment.hidden) renderMoment(widgetData("live"));
   if (!editMode && !ui.popup.root.hidden && Date.now() >= popupHideAt) {
     hidePopup();
   }
@@ -1531,6 +1632,15 @@ function demoSnapshot(now) {
       ],
     },
     scenes: { menu: "", queue: "", loading: "", match: "", postgame: "" },
+    // ?moment=<kind>&count=<n> holds a moment banner on the demo, for screenshots.
+    moment: params.has("moment")
+      ? {
+          id: "demo",
+          kind: params.get("moment"),
+          count: params.has("count") ? Number(params.get("count")) : null,
+          until: now + DEMO_VOTE_MS * 1000,
+        }
+      : null,
   };
 }
 
@@ -1574,6 +1684,8 @@ const DEFAULT_BACKDROP = {
 // The scenes are drawn on a 1080-wide canvas; the game is a full-width 16:9 band.
 const BD_WIDTH = 1080;
 const BD_BAND = (BD_WIDTH * 9) / 16;
+// TikTok's buttons start at x 86% (929) from 45% down; a bulb's halo reaches 15 past its center.
+const BD_CLEAR_RIGHT = 900;
 // The background never sees a vote before the first snapshot: undefined until then.
 let backdropVoteId;
 let backdropShown = DEFAULT_BACKDROP;
@@ -1754,14 +1866,14 @@ function drawNightStreet(height, top, bottom) {
     bdBlade(b + 46, b + 286),
     bdRect(0, b + 326, BD_WIDTH, height, "bd-ns-wall"),
     bdRect(0, b + 310, BD_WIDTH, 82, "bd-ns-ledge"),
-    // Footlights stop short of TikTok's buttons (x 978 to 1062).
-    bdBulbs(27, 945, b + 351, 54, 9),
+    // Below the band, art stays left of TikTok's button column (TIKTOK_COVERED).
+    bdBulbs(27, BD_CLEAR_RIGHT, b + 351, 54, 9),
     bdArch(40, 280, b + 430, b + 790, false),
     bdArch(320, 560, b + 430, b + 790, false),
-    bdArch(610, 950, b + 380, b + 790, true),
+    bdArch(590, 900, b + 380, b + 790, true),
     bdLantern(440, b + 600),
-    bdCircle(780, b + 590, 92, "bd-ns-backing"),
-    bdLozenge(780, b + 580, 50),
+    bdCircle(745, b + 590, 92, "bd-ns-backing"),
+    bdLozenge(745, b + 580, 50),
     bdFog(
       b + 700,
       [
@@ -1793,7 +1905,9 @@ function drawNightStreet(height, top, bottom) {
       ],
       "bd-fog bd-fog-b",
     ),
-    bdRails(top, bottom, 34, (y) => bdBulbs(27, BD_WIDTH, y, 54)),
+    bdRails(top, bottom, 34, (y) =>
+      bdBulbs(27, y > top ? BD_CLEAR_RIGHT : BD_WIDTH, y, 54),
+    ),
     bdGlow(top, bottom, 34),
   ].join("");
 }
@@ -1962,6 +2076,7 @@ function pulseOnNewVote(vote) {
   if (id === backdropVoteId) return;
   backdropVoteId = id;
   if (first || id === null || !theme.animations) return;
+  if (backdropShown.motion === "still") return;
   const art = document.querySelector(".backdrop-art");
   art.classList.remove("is-pulsing");
   // Reading layout restarts the animation when a pulse is still running.

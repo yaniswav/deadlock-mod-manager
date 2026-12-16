@@ -1,4 +1,4 @@
-import type { OverlayPhase, OverlayTestKind } from "./types";
+import type { OverlayMomentKind, OverlayPhase, OverlayTestKind } from "./types";
 
 const TEST_VOTE_PREFIX = "test-";
 
@@ -23,3 +23,13 @@ export const testAllowed = (
   if (kind === "vote") return !voteOpen;
   return !IN_MATCH.has(phase);
 };
+
+/** The moment a test also shows, through the same banner a real one uses. */
+export const TEST_MOMENTS = {
+  match: "matchStart",
+  vote: null,
+  skin: null,
+  kill: "kill",
+  assist: "assist",
+  death: "death",
+} as const satisfies Record<OverlayTestKind, OverlayMomentKind | null>;
