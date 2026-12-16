@@ -1,3 +1,4 @@
+import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { z } from "zod";
 import {
   OVERLAY_WIDGET_IDS,
@@ -113,6 +114,10 @@ const GAME = "DMM Deadlock (game)";
 const BACKDROP = "DMM backdrop";
 const VERTICAL_BACKDROP = "DMM backdrop 9:16";
 const SKIN_BANNER = "DMM banner: !skin";
+const SCENE_TITLE = { soon: "DMM title: soon", brb: "DMM title: brb" } as const;
+const VOTE_PITCH = "DMM pitch: chat vote";
+const SKIN_HINT = "DMM hint: !skin";
+const VERTICAL_SOON_TITLE = "DMM title: soon 9:16";
 const GAME_SETTINGS = {
   capture_mode: "window",
   window: "Deadlock::deadlock.exe",
@@ -150,22 +155,47 @@ export type ObsSetupResult = {
   made: string[];
   existing: string[];
   vertical: ObsVerticalResult;
+  /** Widget sources that were already there, reused without changing their link. */
+  reused: number;
 };
 
 type SetupOptions = {
   /** The widget's page; `scenes` lets that page switch OBS scenes. */
   urlOf: (widget: OverlayWidgetId, scenes: boolean) => string;
   texts: ObsSceneTexts;
-  /** Recreates the scenes that hold DMM sources. */
-  rebuild: boolean;
+  /** Main scenes the streamer confirmed to recreate; each must still hold DMM's sources only. */
+  rebuild: readonly string[];
+  /** Whether the streamer let DMM switch scenes; only then may the !skin popup page. */
+  sceneSwitching: boolean;
 };
 
-type SceneRef = { sceneName: string } | { sceneUuid: string };
+/** OBS is live or recording, or shows a scene a rebuild would remove. */
+export class ObsBusyError extends RuntimeError {
+  readonly reason: "streaming" | "recording" | "onProgram";
+
+  constructor(reason: "streaming" | "recording" | "onProgram") {
+    super(`OBS rebuild refused: ${reason}`);
+    this.reason = reason;
+  }
+}
+
+/** A request would change something set-up did not make in this run. */
+export class ObsGuardError extends RuntimeError {
+  constructor(requestType: string) {
+    super(`OBS ${requestType} refused: not made by this set-up`);
+  }
+}
+
+type SceneRef = { sceneUuid: string };
 
 type Builder = {
-  client: ObsClient;
+  client: GuardedObsClient;
   texts: ObsSceneTexts;
   inputs: Map<string, string>;
+  /** Input names OBS had before this run. */
+  before: ReadonlySet<string>;
+  /** Widget sources that were already there and got placed as they are. */
+  reused: Set<string>;
   settingsOf: (widget: OverlayWidgetId) => ReturnType<typeof widgetSettings>;
   gameKind: string | null;
   textKind: string | null;
@@ -186,6 +216,34 @@ const inputList = z.object({
 const sceneItemList = z.object({
   sceneItems: z.array(z.object({ sourceName: z.string() })).default([]),
 });
+const outputStatus = z.object({ outputActive: z.boolean() });
+const programScene = z.object({
+  sceneName: z.string().nullish(),
+  sceneUuid: z.string().nullish(),
+});
+const inputKinds = z.object({
+  inputs: z
+    .array(
+      z.object({
+        inputName: z.string(),
+        inputUuid: z.string(),
+        inputKind: z.string().nullish(),
+      }),
+    )
+    .default([]),
+});
+// What a create request answers, read for the guard's ledger.
+const createdIds = z.object({
+  sceneUuid: z.string().optional(),
+  inputUuid: z.string().optional(),
+  sceneItemId: z.number().optional(),
+});
+const requestTargets = z.object({
+  sceneName: z.string().optional(),
+  sceneUuid: z.string().optional(),
+  inputUuid: z.string().optional(),
+  sceneItemId: z.number().optional(),
+});
 const sceneItem = z.object({ sceneItemId: z.number() });
 const createdInput = z.object({
   inputUuid: z.string(),
@@ -205,6 +263,23 @@ const canvasList = z.object({
     .default([]),
 });
 
+/** Every source set-up makes, by exact name; anything else in a scene is the streamer's. */
+const DMM_SOURCES = new Set<string>([
+  ...Object.values(OBS_WIDGET_SOURCES),
+  GAME,
+  BACKDROP,
+  VERTICAL_BACKDROP,
+  SKIN_BANNER,
+  ...Object.values(SCENE_TITLE),
+  VOTE_PITCH,
+  SKIN_HINT,
+  VERTICAL_SOON_TITLE,
+]);
+
+/** Only the !skin popup page switches scenes, for all of them, and only when the streamer allowed it. */
+const controlLevel = (widget: OverlayWidgetId, sceneSwitching: boolean) =>
+  sceneSwitching && widget === "skinPopup" ? ADVANCED : READ_OBS;
+
 // Only set-up makes these; widget sources can also come from a drag into OBS.
 // shortcut: an OBS without game capture leaves the game and post-game scenes unmarked, so Rebuild keeps them; mark them too if that OBS shows up.
 const DMM_SCENE_MARKERS = new Set<string>([
@@ -219,6 +294,7 @@ export const widgetSettings = (
   url: string,
   widget: OverlayWidgetId,
   canvasWidth: number,
+  advanced = false,
 ) => {
   const { width, height } = WIDGET_SOURCE_SIZES[widget];
   const shown = [
@@ -236,8 +312,7 @@ export const widgetSettings = (
     reroute_audio: false,
     shutdown: false,
     restart_when_active: false,
-    // This one page switches scenes for all of them.
-    webpage_control_level: widget === "skinPopup" ? ADVANCED : READ_OBS,
+    webpage_control_level: controlLevel(widget, advanced),
   };
 };
 
@@ -290,16 +365,183 @@ const inputsOf = async (client: ObsClient) =>
 const sceneNamesOf = async (client: ObsClient, data?: ObsData) =>
   (await client.request("GetSceneList", data, sceneList)).scenes;
 
-/** A scene set-up made holds one of its helper sources; same-named scenes of the streamer's stay. */
-const ownsScene = async (client: ObsClient, scene: SceneRef) =>
-  (
-    await client.request("GetSceneItemList", scene, sceneItemList)
-  ).sceneItems.some((item) => DMM_SCENE_MARKERS.has(item.sourceName));
+/**
+ * A scene set-up made holds one of its helper sources and nothing but DMM's
+ * sources; a scene holding anything of the streamer's stays.
+ */
+const ownsScene = async (client: ObsClient, scene: SceneRef) => {
+  const { sceneItems } = await client.request(
+    "GetSceneItemList",
+    scene,
+    sceneItemList,
+  );
+  return (
+    sceneItems.some((item) => DMM_SCENE_MARKERS.has(item.sourceName)) &&
+    sceneItems.every((item) => DMM_SOURCES.has(item.sourceName))
+  );
+};
+
+const READ_REQUEST = /^Get/;
+
+const itemKey = (sceneUuid: string, sceneItemId: number) =>
+  `${sceneUuid}/${sceneItemId}`;
+
+export type GuardedObsClient = ObsClient & {
+  /** Lets a rebuild remove a scene it checked it owns. */
+  permitRemoval: (sceneUuid: string) => void;
+};
+
+/**
+ * Every change set-up sends goes through here: it may add, and change or
+ * remove only what it added in this run or a rebuild checked it owns.
+ */
+export const guardObsClient = (client: ObsClient): GuardedObsClient => {
+  const scenes = new Set<string>();
+  const items = new Set<string>();
+  const inputs = new Set<string>();
+
+  const allowed = (
+    type: string,
+    data: ObsData | undefined,
+    target: ReturnType<typeof requestTargets.safeParse>,
+  ) => {
+    if (READ_REQUEST.test(type) || type === "CreateScene") return true;
+    // obs-websocket resolves a name, per canvas, before a uuid: changes go by uuid alone.
+    if (
+      !target.success ||
+      target.data.sceneName !== undefined ||
+      data?.canvasUuid !== undefined
+    )
+      return false;
+    const { sceneUuid, sceneItemId, inputUuid } = target.data;
+    const ownScene = sceneUuid !== undefined && scenes.has(sceneUuid);
+    switch (type) {
+      case "CreateInput":
+      case "CreateSceneItem":
+      case "RemoveScene":
+        return ownScene;
+      case "SetSceneItemTransform":
+        return (
+          ownScene &&
+          sceneItemId !== undefined &&
+          items.has(itemKey(sceneUuid, sceneItemId))
+        );
+      case "SetInputSettings":
+        return inputUuid !== undefined && inputs.has(inputUuid);
+      default:
+        return false;
+    }
+  };
+
+  return {
+    close: () => client.close(),
+    permitRemoval: (sceneUuid) => scenes.add(sceneUuid),
+    request: async (type, data, schema) => {
+      const target = requestTargets.safeParse(data ?? {});
+      if (!allowed(type, data, target)) throw new ObsGuardError(type);
+      const answer = await client.request(type, data, schema);
+      if (READ_REQUEST.test(type)) return answer;
+      const made = createdIds.safeParse(answer);
+      if (made.success) {
+        const { sceneUuid, inputUuid, sceneItemId } = made.data;
+        if (type === "CreateScene" && sceneUuid) scenes.add(sceneUuid);
+        if (type === "CreateInput" && inputUuid) inputs.add(inputUuid);
+        const into = target.success ? target.data.sceneUuid : undefined;
+        if (
+          (type === "CreateInput" || type === "CreateSceneItem") &&
+          into !== undefined &&
+          sceneItemId !== undefined
+        )
+          items.add(itemKey(into, sceneItemId));
+      }
+      return answer;
+    },
+  };
+};
+
+const MAIN_SCENE_NAMES = new Set<string>(Object.values(OBS_SCENES));
+
+/** Scene names another scene shows as a source; removing one would cut it out of that scene. */
+const nestedSceneNames = async (
+  client: ObsClient,
+  listed: readonly { sceneName: string; sceneUuid: string }[],
+) => {
+  const nested = new Set<string>();
+  for (const scene of listed) {
+    const { sceneItems } = await client.request(
+      "GetSceneItemList",
+      { sceneUuid: scene.sceneUuid },
+      sceneItemList,
+    );
+    for (const item of sceneItems) nested.add(item.sourceName);
+  }
+  return nested;
+};
+
+const ownedScenes = async (
+  client: ObsClient,
+  listed: readonly { sceneName: string; sceneUuid: string }[],
+) => {
+  const nested = await nestedSceneNames(client, listed);
+  const owned: { sceneName: string; sceneUuid: string }[] = [];
+  for (const scene of listed) {
+    if (!MAIN_SCENE_NAMES.has(scene.sceneName) || nested.has(scene.sceneName))
+      continue;
+    if (await ownsScene(client, { sceneUuid: scene.sceneUuid }))
+      owned.push(scene);
+  }
+  return owned;
+};
+
+/**
+ * What set-up would do, read without changing anything: the scenes it adds,
+ * the same-named ones it leaves alone, and those a rebuild would recreate.
+ */
+export const planObsSetup = async (client: ObsClient) => {
+  const listed = await sceneNamesOf(client);
+  const names = new Set(listed.map((scene) => scene.sceneName));
+  const rebuilt = new Set(
+    (await ownedScenes(client, listed)).map((scene) => scene.sceneName),
+  );
+  const all = Object.values(OBS_SCENES);
+  return {
+    create: all.filter((name) => !names.has(name)),
+    keep: all.filter((name) => names.has(name) && !rebuilt.has(name)),
+    rebuild: all.filter((name) => rebuilt.has(name)),
+  };
+};
+
+/** A rebuild never runs while OBS is live or recording, nor removes the scene on program. */
+const assertNotBusy = async (
+  client: ObsClient,
+  removing: ReadonlySet<string>,
+) => {
+  if (
+    (await client.request("GetStreamStatus", undefined, outputStatus))
+      .outputActive
+  )
+    throw new ObsBusyError("streaming");
+  if (
+    (await client.request("GetRecordStatus", undefined, outputStatus))
+      .outputActive
+  )
+    throw new ObsBusyError("recording");
+  const program = await client.request(
+    "GetCurrentProgramScene",
+    undefined,
+    programScene,
+  );
+  if (
+    removing.has(program.sceneUuid ?? "") ||
+    removing.has(program.sceneName ?? "")
+  )
+    throw new ObsBusyError("onProgram");
+};
 
 /**
  * Adds the input to the scene, creating it with `settings` once; one that
- * exists gets `update`, or is left as it is when that is null. Uuids, not
- * names: obs-websocket looks names up per canvas.
+ * exists is shown as it is, never changed. Uuids, not names: obs-websocket
+ * looks names up per canvas.
  */
 const ensureInput = async (
   b: Builder,
@@ -307,17 +549,11 @@ const ensureInput = async (
   name: string,
   kind: string,
   settings: ObsData,
-  update: ObsData | null = settings,
 ) => {
   const uuid = b.inputs.get(name);
   if (uuid) {
+    if (kind === "browser_source" && b.before.has(name)) b.reused.add(name);
     try {
-      if (update)
-        await b.client.request(
-          "SetInputSettings",
-          { inputUuid: uuid, inputSettings: update, overlay: true },
-          ack,
-        );
       const item = await b.client.request(
         "CreateSceneItem",
         { ...scene, sourceUuid: uuid },
@@ -363,14 +599,12 @@ const addWidget = async (
   place(
     b,
     scene,
-    // Set-up already pointed every existing widget source at the current link.
     await ensureInput(
       b,
       scene,
       OBS_WIDGET_SOURCES[widget],
       "browser_source",
       b.settingsOf(widget),
-      null,
     ),
     box(widget, x, y, w),
   );
@@ -451,8 +685,11 @@ const buildMain = async (
   for (const key of ["lobby", "game", "post"] as const) {
     const name = OBS_SCENES[key];
     if (existing.has(name)) continue;
-    await b.client.request("CreateScene", { sceneName: name }, ack);
-    const scene = { sceneName: name };
+    const scene = await b.client.request(
+      "CreateScene",
+      { sceneName: name },
+      createdScene,
+    );
     await fillNewScene(b, scene, async () => {
       await addGame(b, scene, cw, ch, false);
       if (key === "lobby") {
@@ -485,14 +722,17 @@ const buildMain = async (
   ] as const) {
     const name = OBS_SCENES[key];
     if (existing.has(name)) continue;
-    await b.client.request("CreateScene", { sceneName: name }, ack);
-    const scene = { sceneName: name };
+    const scene = await b.client.request(
+      "CreateScene",
+      { sceneName: name },
+      createdScene,
+    );
     await fillNewScene(b, scene, async () => {
       await addBackdrop(b, scene, BACKDROP, cw, ch);
       await addText(
         b,
         scene,
-        `DMM title: ${key}`,
+        SCENE_TITLE[key],
         title,
         Math.round(ch * 0.085),
         CREAM,
@@ -501,7 +741,7 @@ const buildMain = async (
       await addText(
         b,
         scene,
-        "DMM pitch: chat vote",
+        VOTE_PITCH,
         b.texts.votePitch,
         Math.round(ch * 0.034),
         INK,
@@ -510,7 +750,7 @@ const buildMain = async (
       await addText(
         b,
         scene,
-        "DMM hint: !skin",
+        SKIN_HINT,
         b.texts.skinHint,
         Math.round(ch * 0.028),
         INK,
@@ -555,10 +795,8 @@ const verticalCanvas = async (
   return { skipped: "noVerticalCanvas" };
 };
 
-const buildVertical = async (
-  b: Builder,
-  rebuild: boolean,
-): Promise<ObsVerticalResult> => {
+/** Adds the TikTok scenes that are missing; a vertical canvas may be live on its own outputs, so none is ever removed. */
+const buildVertical = async (b: Builder): Promise<ObsVerticalResult> => {
   const canvas = await verticalCanvas(b.client);
   if ("skipped" in canvas) return canvas;
   const { uuid, cw, ch } = canvas;
@@ -573,18 +811,6 @@ const buildVertical = async (
   )
     return { skipped: "canvasIgnored" };
   const byName = new Map(listed.map((s) => [s.sceneName, s.sceneUuid]));
-
-  if (rebuild) {
-    for (const name of Object.values(OBS_VERTICAL_SCENES)) {
-      const sceneUuid = byName.get(name);
-      if (sceneUuid && (await ownsScene(b.client, { sceneUuid }))) {
-        await b.client.request("RemoveScene", { sceneUuid }, ack);
-        byName.delete(name);
-      }
-    }
-    // Removing a scene deletes the inputs only it used.
-    b.inputs = await inputsOf(b.client);
-  }
 
   const made: string[] = [];
   const existing: string[] = [];
@@ -624,7 +850,7 @@ const buildVertical = async (
       await addText(
         b,
         scene,
-        "DMM title: soon 9:16",
+        VERTICAL_SOON_TITLE,
         b.texts.verticalSoonTitle,
         Math.round(ch * 0.05),
         CREAM,
@@ -667,19 +893,38 @@ const waitUntilObsReady = async (
   }
 };
 
+/** DMM's widget sources that are Browser Sources; a non-browser input named like one is left alone. */
+const widgetBrowserSources = async (client: ObsClient) => {
+  const { inputs } = await client.request(
+    "GetInputList",
+    undefined,
+    inputKinds,
+  );
+  return OVERLAY_WIDGET_IDS.flatMap((widget) => {
+    const input = inputs.find(
+      (entry) =>
+        entry.inputName === OBS_WIDGET_SOURCES[widget] &&
+        entry.inputKind?.startsWith("browser_source"),
+    );
+    return input ? [{ widget, inputUuid: input.inputUuid }] : [];
+  });
+};
+
 /** Reloads DMM's widget pages so OBS runs the overlay's latest code; returns how many it reloaded. */
 export const reloadObsSources = async (client: ObsClient) => {
-  const inputs = await inputsOf(client);
   let reloaded = 0;
-  for (const name of Object.values(OBS_WIDGET_SOURCES)) {
-    const inputUuid = inputs.get(name);
-    if (!inputUuid) continue;
-    await client.request(
-      "PressInputPropertiesButton",
-      { inputUuid, propertyName: "refreshnocache" },
-      ack,
-    );
-    reloaded += 1;
+  for (const { inputUuid } of await widgetBrowserSources(client)) {
+    try {
+      await client.request(
+        "PressInputPropertiesButton",
+        { inputUuid, propertyName: "refreshnocache" },
+        ack,
+      );
+      reloaded += 1;
+    } catch (error) {
+      // One source failing to refresh does not stop the others.
+      if (!(error instanceof ObsRequestError)) throw error;
+    }
   }
   return reloaded;
 };
@@ -691,7 +936,7 @@ export const reloadObsSources = async (client: ObsClient) => {
  */
 export const setUpObsScenes = async (
   client: ObsClient,
-  { urlOf, texts, rebuild }: SetupOptions,
+  { urlOf, texts, rebuild, sceneSwitching }: SetupOptions,
   wait: (ms: number) => Promise<void>,
   now: () => number = Date.now,
 ): Promise<ObsSetupResult> => {
@@ -707,12 +952,18 @@ export const setUpObsScenes = async (
     { unversioned: false },
     inputKindList,
   );
+  const guarded = guardObsClient(client);
+  const before = await inputsOf(client);
   const b: Builder = {
-    client,
+    client: guarded,
     texts,
-    inputs: await inputsOf(client),
-    settingsOf: (widget) =>
-      widgetSettings(urlOf(widget, widget === "skinPopup"), widget, cw),
+    inputs: before,
+    before: new Set(before.keys()),
+    reused: new Set(),
+    settingsOf: (widget) => {
+      const advanced = controlLevel(widget, sceneSwitching) === ADVANCED;
+      return widgetSettings(urlOf(widget, advanced), widget, cw, advanced);
+    },
     gameKind: latestKind(inputKinds, "game_capture"),
     textKind:
       latestKind(inputKinds, "text_gdiplus") ??
@@ -720,44 +971,30 @@ export const setUpObsScenes = async (
     colorKind: latestKind(inputKinds, "color_source") ?? "color_source",
   };
 
-  const existing = new Set(
-    (await sceneNamesOf(client)).map((scene) => scene.sceneName),
-  );
-  if (rebuild) {
-    for (const name of Object.values(OBS_SCENES)) {
-      if (
-        !existing.has(name) ||
-        !(await ownsScene(client, { sceneName: name }))
-      )
-        continue;
-      await client.request("RemoveScene", { sceneName: name }, ack);
-      existing.delete(name);
+  const listed = await sceneNamesOf(client);
+  const existing = new Set(listed.map((scene) => scene.sceneName));
+  if (rebuild.length > 0) {
+    const owned = (await ownedScenes(client, listed)).filter((scene) =>
+      rebuild.includes(scene.sceneName),
+    );
+    // Checked before anything goes: a refused rebuild leaves OBS untouched.
+    await assertNotBusy(
+      client,
+      new Set(owned.flatMap((scene) => [scene.sceneName, scene.sceneUuid])),
+    );
+    for (const scene of owned) {
+      guarded.permitRemoval(scene.sceneUuid);
+      await guarded.request("RemoveScene", { sceneUuid: scene.sceneUuid }, ack);
+      existing.delete(scene.sceneName);
     }
     b.inputs = await inputsOf(client);
   }
-  // Existing sources pick up the current link but keep their size, which a
-  // streamer may have set on a source they dragged in.
-  for (const widget of OVERLAY_WIDGET_IDS) {
-    const inputUuid = b.inputs.get(OBS_WIDGET_SOURCES[widget]);
-    if (!inputUuid) continue;
-    const { url, webpage_control_level } = b.settingsOf(widget);
-    await client.request(
-      "SetInputSettings",
-      {
-        inputUuid,
-        inputSettings: { url, webpage_control_level },
-        overlay: true,
-      },
-      ack,
-    );
-  }
 
   const made = await buildMain(b, cw, ch, existing);
-  await reloadObsSources(client);
 
   let vertical: ObsVerticalResult;
   try {
-    vertical = await buildVertical(b, rebuild);
+    vertical = await buildVertical(b);
   } catch (error) {
     vertical = {
       skipped: "failed",
@@ -768,5 +1005,33 @@ export const setUpObsScenes = async (
     made,
     existing: Object.values(OBS_SCENES).filter((name) => existing.has(name)),
     vertical,
+    reused: b.reused.size,
   };
+};
+
+/**
+ * Points DMM's widget Browser Sources at the current overlay link and sets
+ * whether the !skin popup may switch scenes; sizes never change. Returns how many.
+ */
+export const updateObsSourceLinks = async (
+  client: ObsClient,
+  urlOf: (widget: OverlayWidgetId) => string,
+  sceneSwitching: boolean,
+) => {
+  const sources = await widgetBrowserSources(client);
+  for (const { widget, inputUuid } of sources) {
+    const inputSettings: ObsData =
+      widget === "skinPopup"
+        ? {
+            url: urlOf(widget),
+            webpage_control_level: controlLevel(widget, sceneSwitching),
+          }
+        : { url: urlOf(widget) };
+    await client.request(
+      "SetInputSettings",
+      { inputUuid, inputSettings, overlay: true },
+      ack,
+    );
+  }
+  return sources.length;
 };

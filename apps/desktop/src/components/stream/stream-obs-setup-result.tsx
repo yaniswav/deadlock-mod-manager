@@ -24,6 +24,11 @@ export const StreamObsSetupResult = ({ result }: StreamObsSetupResultProps) => {
           })}
         </p>
       )}
+      {result.reused > 0 && (
+        <p className='text-muted-foreground'>
+          {t("streamOverlay.obs.result.reused", { count: result.reused })}
+        </p>
+      )}
       <p>{t("streamOverlay.obs.result.switching")}</p>
       {"skipped" in vertical && (
         <p className='text-muted-foreground'>

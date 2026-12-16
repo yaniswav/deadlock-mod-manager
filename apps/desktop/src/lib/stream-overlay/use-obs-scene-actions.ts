@@ -5,8 +5,10 @@ import { useTranslation } from "react-i18next";
 import { createLogger } from "@/lib/logger";
 import {
   OBS_PHASE_SCENES,
+  planObsSetup,
   reloadObsSources,
   setUpObsScenes,
+  updateObsSourceLinks,
 } from "@/lib/obs/obs-scenes";
 import { usePersistedStore } from "@/lib/store";
 import { OVERLAY_SCENE_PHASES } from "./constants";
@@ -24,21 +26,30 @@ const connectedClient = () => {
   return client;
 };
 
-/** Builds DMM's OBS scenes (`true` rebuilds them), then lets the overlay switch between them. */
+/** What set-up would add, leave and rebuild in OBS, read without changing anything. */
+export const planObsScenes = () => planObsSetup(connectedClient());
+
+/**
+ * Adds DMM's OBS scenes; listed names are rebuilt when still DMM's. Phases point at
+ * the scenes this run made; scene switching stays as the streamer set it.
+ */
 export const useSetUpObsScenes = () => {
   const { t } = useTranslation();
   const running = useRunningOverlay();
   const setScene = usePersistedStore((state) => state.setStreamOverlayScene);
-  const setWidget = usePersistedStore((state) => state.setStreamOverlayWidget);
+  const sceneSwitching = usePersistedStore(
+    (state) => state.streamOverlayWidgets.scenes,
+  );
 
   return useMutation({
-    mutationFn: async (rebuild: boolean) => {
+    mutationFn: async (rebuild: readonly string[]) => {
       const client = connectedClient();
       if (!running) throw new RuntimeError("The overlay is not running");
       return setUpObsScenes(
         client,
         {
           rebuild,
+          sceneSwitching,
           // The token rides in the source URL: never log the settings.
           urlOf: (widget, scenes) =>
             overlayUrl(running.status.port, running.token, "horizontal", {
@@ -59,10 +70,13 @@ export const useSetUpObsScenes = () => {
         sleep,
       );
     },
-    onSuccess: ({ vertical }) => {
-      for (const phase of OVERLAY_SCENE_PHASES)
-        setScene(phase, OBS_PHASE_SCENES[phase]);
-      setWidget("scenes", true);
+    onSuccess: ({ made, vertical }) => {
+      // Fills only phases the streamer left empty; their own picks stay.
+      const current = usePersistedStore.getState().streamOverlayScenes;
+      for (const phase of OVERLAY_SCENE_PHASES) {
+        if (current[phase] === "" && made.includes(OBS_PHASE_SCENES[phase]))
+          setScene(phase, OBS_PHASE_SCENES[phase]);
+      }
       if ("detail" in vertical)
         logger
           .withMetadata({ detail: vertical.detail })
@@ -85,6 +99,41 @@ export const useReloadObsSources = () => {
     onError: (error) => {
       logger.withError(error).warn("Could not reload the OBS sources");
       toast.error(t("streamOverlay.obs.reloadFailed"));
+    },
+    meta: { skipGlobalErrorHandler: true },
+  });
+};
+
+/** Points DMM's widget sources in OBS at the current overlay link, and nothing else. */
+export const useUpdateObsLinks = () => {
+  const { t } = useTranslation();
+  const running = useRunningOverlay();
+  const sceneSwitching = usePersistedStore(
+    (state) => state.streamOverlayWidgets.scenes,
+  );
+  return useMutation({
+    mutationFn: async () => {
+      const client = connectedClient();
+      if (!running) throw new RuntimeError("The overlay is not running");
+      // The token rides in the source URL: never log the links.
+      return updateObsSourceLinks(
+        client,
+        (widget) =>
+          overlayUrl(running.status.port, running.token, "horizontal", {
+            widget,
+            scenes: sceneSwitching && widget === "skinPopup",
+            demo: false,
+          }),
+        sceneSwitching,
+      );
+    },
+    onSuccess: (count) =>
+      count === 0
+        ? toast.info(t("streamOverlay.obs.linksNone"))
+        : toast.success(t("streamOverlay.obs.linksUpdated", { count })),
+    onError: (error) => {
+      logger.withError(error).warn("Could not update the OBS links");
+      toast.error(t("streamOverlay.obs.linksFailed"));
     },
     meta: { skipGlobalErrorHandler: true },
   });
