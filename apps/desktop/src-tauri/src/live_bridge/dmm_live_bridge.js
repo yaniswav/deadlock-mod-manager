@@ -218,6 +218,138 @@
     }
   };
 
+  // Probe, temporary: finds which HUD panel carries kills and assists as they
+  // happen. It only reads what the HUD shows and prints at most PROBE_LIMIT
+  // lines a match.
+  var PROBE_TAG = "[DMM-LIVE-PROBE]";
+  var PROBE_LIMIT = 60;
+  var PROBE_PATTERN = /kill|feed|obit|death|assist|streak/i;
+  var PROBE_TOKENS = [
+    "{s:killer_name}",
+    "{s:victim_name}",
+    "{s:attacker_name}",
+    "{s:assister_name}",
+    "{i:killer_hero_id}",
+    "{i:victim_hero_id}",
+    "{d:killer_hero_id}",
+    "{d:victim_hero_id}",
+    "{i:kills}",
+    "{i:assists}",
+    "{i:kill_streak}",
+  ];
+  var probeLines = 0;
+  var probeCounts = {};
+  var probeListed = false;
+  var probeFound = [];
+  var probeTicks = 0;
+
+  var probeMsg = function (data) {
+    if (probeLines >= PROBE_LIMIT) return;
+    probeLines += 1;
+    $.Msg(PROBE_TAG + " " + JSON.stringify(data));
+  };
+
+  var classesOf = function (panel) {
+    var found = [];
+    var names = [
+      "LocalPlayer",
+      "IsLocal",
+      "Friendly",
+      "Enemy",
+      "Assist",
+      "Killer",
+      "Victim",
+      "Local",
+      "MyKill",
+      "Involved",
+    ];
+    for (var i = 0; i < names.length; i++) {
+      if (hasClass(panel, names[i])) found.push(names[i]);
+    }
+    return found;
+  };
+
+  var describe = function (panel, depth) {
+    var node = {
+      id: panel.id || "",
+      t: panel.paneltype || "",
+      c: classesOf(panel),
+    };
+    if (typeof panel.text === "string" && panel.text !== "") {
+      node.x = panel.text.length > 40 ? panel.text.slice(0, 40) : panel.text;
+    }
+    var tokens = {};
+    for (var i = 0; i < PROBE_TOKENS.length; i++) {
+      var value = resolve(PROBE_TOKENS[i], panel);
+      if (value !== null) tokens[PROBE_TOKENS[i]] = value;
+    }
+    if (Object.keys(tokens).length > 0) node.v = tokens;
+    if (depth < 5) {
+      var children = childrenOf(panel);
+      if (children.length > 0) {
+        node.k = [];
+        for (var j = 0; j < children.length && j < 12; j++) {
+          node.k.push(describe(children[j], depth + 1));
+        }
+      }
+    }
+    return node;
+  };
+
+  var probeMatches = function (panel, found, depth) {
+    if (depth > 14) return;
+    var children = childrenOf(panel);
+    for (var i = 0; i < children.length; i++) {
+      var child = children[i];
+      if (child.id && PROBE_PATTERN.test(child.id)) found.push(child);
+      probeMatches(child, found, depth + 1);
+    }
+  };
+
+  var probe = function () {
+    var top = hudRoot();
+    if (!top) return;
+    // The full walk is costly, so it reruns every tenth tick only.
+    if (probeTicks % 10 === 0) {
+      probeFound = [];
+      probeMatches(top, probeFound, 0);
+    }
+    probeTicks += 1;
+    var found = probeFound;
+    if (!probeListed && found.length > 0) {
+      probeListed = true;
+      var ids = [];
+      for (var i = 0; i < found.length && i < 80; i++) {
+        ids.push(
+          (found[i].id || "") +
+            ":" +
+            (found[i].paneltype || "") +
+            ":" +
+            childrenOf(found[i]).length,
+        );
+      }
+      probeMsg({ list: ids });
+    }
+    for (var j = 0; j < found.length; j++) {
+      var panel = found[j];
+      if (panel.IsValid && !panel.IsValid()) continue;
+      var count = childrenOf(panel).length;
+      var key = (panel.id || "") + "#" + j;
+      var before = probeCounts[key];
+      probeCounts[key] = count;
+      if (before === undefined || count <= before) continue;
+      var children = childrenOf(panel);
+      probeMsg({
+        grew: panel.id,
+        from: before,
+        to: count,
+        clock: readClock(),
+        first: describe(children[0], 0),
+        last: describe(children[children.length - 1], 0),
+      });
+    }
+  };
+
   var report = function () {
     elapsed += TICK_SECONDS;
 
@@ -244,6 +376,11 @@
 
     // Two copies run, one per team panel; one roster is enough.
     if (side() === "friendly") readRoster();
+    if (side() === "friendly") {
+      try {
+        probe();
+      } catch (error) {}
+    }
   };
 
   // A panel can disappear between two lookups. That costs one report, never
