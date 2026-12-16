@@ -222,8 +222,15 @@
   // happen. It only reads what the HUD shows and prints at most PROBE_LIMIT
   // lines a match.
   var PROBE_TAG = "[DMM-LIVE-PROBE]";
-  var PROBE_LIMIT = 60;
-  var PROBE_PATTERN = /kill|feed|obit|death|assist|streak/i;
+  var PROBE_LIMIT = 300;
+  // The kill feed and kill announcements; the death-penalty gold panels flip
+  // every tick and would use up the line budget.
+  // The kill-streak panels redraw every tick; their numbers are read on their own below.
+  var PROBE_PATTERN = /feed|obit|killer|victim|hype/i;
+  var STAT_TOKENS = ["{i:kills}", "{i:assists}", "{i:kill_streak}"];
+  var lastStats = "";
+  var statLines = 0;
+  var probeStreak = null;
   var PROBE_TOKENS = [
     "{s:killer_name}",
     "{s:victim_name}",
@@ -236,12 +243,40 @@
     "{i:kills}",
     "{i:assists}",
     "{i:kill_streak}",
+    "{s:hero_name}",
+    "{s:hero}",
+    "{s:hero_codename}",
+    "{i:hero_id}",
+    "{s:killer}",
+    "{s:victim}",
   ];
   var probeLines = 0;
   var probeCounts = {};
   var probeListed = false;
   var probeFound = [];
   var probeTicks = 0;
+  var probeClock = -1;
+  var probeHeroShown = false;
+
+  // A new match starts the probe over, so each match gets its own lines.
+  var probeNewMatch = function () {
+    var text = readClock();
+    var parts = text ? text.split(":") : [];
+    var seconds =
+      parts.length === 2
+        ? parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10)
+        : -1;
+    if (seconds >= 0 && probeClock >= 0 && seconds + 60 < probeClock) {
+      probeLines = 0;
+      probeCounts = {};
+      probeListed = false;
+      probeHeroShown = false;
+      probeTicks = 0;
+      lastStats = "";
+      statLines = 0;
+    }
+    if (seconds >= 0) probeClock = seconds;
+  };
 
   var probeMsg = function (data) {
     if (probeLines >= PROBE_LIMIT) return;
@@ -278,6 +313,13 @@
     if (typeof panel.text === "string" && panel.text !== "") {
       node.x = panel.text.length > 40 ? panel.text.slice(0, 40) : panel.text;
     }
+    // Hero image panels may carry the real hero, which a renamed skin cannot hide.
+    var attrs = ["heroid", "heroname", "src", "image"];
+    for (var at = 0; at < attrs.length; at++) {
+      var raw = panel[attrs[at]];
+      if (raw !== undefined && raw !== null && raw !== "")
+        node[attrs[at]] = String(raw);
+    }
     var tokens = {};
     for (var i = 0; i < PROBE_TOKENS.length; i++) {
       var value = resolve(PROBE_TOKENS[i], panel);
@@ -309,6 +351,49 @@
   var probe = function () {
     var top = hudRoot();
     if (!top) return;
+    probeNewMatch();
+    if (!probeHeroShown) {
+      // Same lookup as the roster, which does find the local player.
+      var mine = [];
+      findPlayerPanels(root, mine, 0);
+      for (var m = 0; m < mine.length; m++) {
+        if (!hasClass(mine[m], "LocalPlayer")) continue;
+        probeHeroShown = true;
+        $.Msg(
+          PROBE_TAG + " " + JSON.stringify({ local: describe(mine[m], 0) }),
+        );
+      }
+    }
+    // The local player's own kills and assists, as the kill-streak panel reads them.
+    if (
+      probeTicks % 10 === 0 ||
+      !probeStreak ||
+      (probeStreak.IsValid && !probeStreak.IsValid())
+    ) {
+      probeStreak = top.FindChildTraverse
+        ? top.FindChildTraverse("KillStreakText")
+        : null;
+    }
+    var streak = probeStreak;
+    if (streak) {
+      var stats = {};
+      for (var st = 0; st < STAT_TOKENS.length; st++) {
+        stats[STAT_TOKENS[st]] = resolve(STAT_TOKENS[st], streak);
+      }
+      var statsLine = JSON.stringify(stats);
+      if (statsLine !== lastStats) {
+        lastStats = statsLine;
+        // Own budget: the feed panels churn in fights and would use up the shared one.
+        if (statLines < PROBE_LIMIT) {
+          statLines += 1;
+          $.Msg(
+            PROBE_TAG +
+              " " +
+              JSON.stringify({ stats: stats, clock: readClock() }),
+          );
+        }
+      }
+    }
     // The full walk is costly, so it reruns every tenth tick only.
     if (probeTicks % 10 === 0) {
       probeFound = [];
@@ -333,19 +418,25 @@
     for (var j = 0; j < found.length; j++) {
       var panel = found[j];
       if (panel.IsValid && !panel.IsValid()) continue;
-      var count = childrenOf(panel).length;
-      var key = (panel.id || "") + "#" + j;
-      var before = probeCounts[key];
-      probeCounts[key] = count;
-      if (before === undefined || count <= before) continue;
       var children = childrenOf(panel);
+      // Entries come and go, so a change shows in the newest ones, not the count.
+      // Depth 4 keeps the signature to one level: a deep walk every tick made the game hitch.
+      var first = children.length > 0 ? describe(children[0], 4) : null;
+      var last =
+        children.length > 1 ? describe(children[children.length - 1], 4) : null;
+      var self = children.length === 0 ? describe(panel, 4) : null;
+      var signature = JSON.stringify([first, last, self]);
+      var key = (panel.id || "") + ":" + (panel.paneltype || "");
+      var before = probeCounts[key];
+      probeCounts[key] = signature;
+      if (before === undefined || before === signature) continue;
       probeMsg({
-        grew: panel.id,
-        from: before,
-        to: count,
+        changed: panel.id,
+        n: children.length,
         clock: readClock(),
-        first: describe(children[0], 0),
-        last: describe(children[children.length - 1], 0),
+        first: first,
+        last: last,
+        self: self,
       });
     }
   };
