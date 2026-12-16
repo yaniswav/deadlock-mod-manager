@@ -37,15 +37,13 @@ export const StreamLive = memo(() => {
               <StreamNextPicks />
             </div>
           </div>
-          <div
-            className={cn(
-              "flex min-h-0 flex-col gap-4",
-              twoColumns && "overflow-y-auto",
-            )}>
-            <StreamQuickToggles />
-            <StreamActivityList />
-            <StreamSuggestionsCard />
-            <StreamTestEvents />
+          <div className={cn("min-h-0", twoColumns && "overflow-y-auto")}>
+            <div className='flex flex-col gap-4'>
+              <StreamQuickToggles />
+              <StreamActivityList />
+              <StreamSuggestionsCard />
+              <StreamTestEvents />
+            </div>
           </div>
         </>
       ) : (
