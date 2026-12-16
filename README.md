@@ -89,13 +89,13 @@ See the [features overview](https://docs.deadlockmods.app/using-mod-manager/feat
 
 On macOS (Apple Silicon), Deadlock itself runs in CrossOver, Highball or Whisky; the [installation guide](https://docs.deadlockmods.app/using-mod-manager/installation) covers the setup.
 
-Download the latest installer for Windows, Linux or macOS (`.exe`, `.deb`, `.rpm`, `.flatpak`, `.dmg`) from the [releases page](https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/latest), or use a package manager. On Linux, the CEF (Chromium) builds, such as `deadlock-mod-manager-cef.flatpak`, are the recommended default:
+Get the app from the [download page](https://deadlockmods.app/download), [GitHub Releases](https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/latest) or your package manager. All desktop builds include Chromium. On Linux, Wayland sessions need XWayland.
 
 ```bash
 # Windows (winget)
 winget install --id=Stormix.DeadlockModManager
 
-# Ubuntu/Debian (APT) - for the CEF (Chromium) build, replace "stable main" with "stable cef"
+# Ubuntu/Debian (APT)
 curl -fsSL https://apt.deadlockmods.app/key.gpg | sudo tee /usr/share/keyrings/deadlock-mod-manager.gpg > /dev/null
 echo "deb [arch=amd64 signed-by=/usr/share/keyrings/deadlock-mod-manager.gpg] https://apt.deadlockmods.app stable main" | sudo tee /etc/apt/sources.list.d/deadlock-mod-manager.list
 sudo apt update && sudo apt install deadlock-mod-manager
@@ -103,19 +103,14 @@ sudo apt update && sudo apt install deadlock-mod-manager
 # Arch Linux (AUR)
 yay -S deadlock-modmanager
 
-# nixpkgs - for the CEF (Chromium) build, use deadlock-mod-manager-cef
-nix-shell -p deadlock-mod-manager --run deadlock-mod-manager
-
 # Nix nightly (prebuilt via the deadlock-mod-manager Cachix cache)
 nix run github:deadlock-mod-manager/deadlock-mod-manager#nightly
 
-# Gentoo (third-party ::deftera overlay)
-sudo eselect repository add deftera git https://github.com/Deftera186/deftera-overlay.git
-sudo emaint sync --repo deftera
-sudo emerge -av games-util/deadlock-modmanager-bin
+# Gentoo (download the Flatpak from GitHub Releases first)
+flatpak install ./deadlock-mod-manager.flatpak
 ```
 
-See the [installation guide](https://docs.deadlockmods.app/using-mod-manager/installation) for platform-specific steps, CEF builds, and the development AUR package.
+See the [installation guide](https://docs.deadlockmods.app/using-mod-manager/installation) for platform-specific steps, the portable Windows ZIP and the development AUR package.
 
 ## Usage
 
@@ -194,7 +189,7 @@ For development setup, project architecture, contributing guidelines, and API in
 
 ### Quick start
 
-You need [Node.js](https://nodejs.org/), [pnpm](https://pnpm.io/), [Bun](https://bun.sh/) and [Rust](https://rustup.rs/) (stable); [CONTRIBUTING.md](CONTRIBUTING.md#prerequisites) lists the required versions. You also need the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your platform (Visual Studio C++ Build Tools and WebView2 on Windows, WebKitGTK and friends on Linux).
+You need [Node.js](https://nodejs.org/), [pnpm](https://pnpm.io/), [Bun](https://bun.sh/) and [Rust](https://rustup.rs/). See [CONTRIBUTING.md](CONTRIBUTING.md#prerequisites) for versions and platform requirements. The desktop app uses Tauri v3 alpha. The first build downloads [CEF](https://v3.tauri.app/develop/cef/).
 
 ```bash
 git clone https://github.com/deadlock-mod-manager/deadlock-mod-manager.git
@@ -252,10 +247,10 @@ We're actively working to make Deadlock Mod Manager accessible to users worldwid
 | 🇨🇭 **Swiss German** | Schwiizerdütsch | 🚧 2% | [degoods_deedos](https://discordapp.com/users/degoods_deedos/) |
 | 🇹🇭 **Thai** | ไทย | 🚧 4% | [altqx](https://discordapp.com/users/altq/) |
 | 🇹🇷 **Turkish** | Türkçe | 🚧 67% | [hollmmes](https://discordapp.com/users/hollmmes/), [kenanala](https://discordapp.com/users/kenanala/) |
-| 🇨🇳 **Chinese (Simplified)** | 简体中文 | ✅ Complete | [待到春深方挽柳](mailto:sfk_04@qq.com) |
+| 🇨🇳 **Chinese (Simplified)** | 简体中文 | 🚧 99% | [待到春深方挽柳](mailto:sfk_04@qq.com) |
 | 🇹🇼 **Chinese (Traditional)** | 繁體中文 | ✅ Complete | [白雲](https://github.com/phillychi3) |
 | 🇪🇸 **Spanish** | Español | ✅ Complete | [chikencio](https://discordapp.com/users/chikencio/) |
-| 🇧🇷 **Portuguese (Brazil)** | Português (Brasil) | 🚧 23% | [meneee](https://discordapp.com/users/meneee/) |
+| 🇧🇷 **Portuguese (Brazil)** | Português (Brasil) | 🚧 22% | [meneee](https://discordapp.com/users/meneee/) |
 | 🇮🇹 **Italian** | Italiano | 🚧 3% | [Constrat](https://github.com/Constrat) |
 | 🇯🇵 **Japanese** | 日本語 | 🚧 5% | [hiropiki](https://discordapp.com/users/hiropiki/) |
 | 🇰🇷 **Korean** | 한국어 | 🚧 11% | [Quinnly_IRL](https://discordapp.com/users/Quinnly_IRL/) |
