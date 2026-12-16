@@ -4,9 +4,18 @@ import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import { createLogger } from "@/lib/logger";
 import { OBS_NOT_READY, ObsRequestError } from "@/lib/obs/obs-client";
-import { ObsBusyError } from "@/lib/obs/obs-scenes";
 import {
+  type ObsArrangePlan,
+  ObsBusyError,
+  ObsRebuildIncompleteError,
+} from "@/lib/obs/obs-scenes";
+import {
+  arrangeErrorKey,
+  arrangeSkipped,
+  planObsAddScenes,
+  planObsArrangeWidgets,
   planObsScenes,
+  useArrangeObsWidgets,
   useReloadObsSources,
   useSetUpObsScenes,
   useUpdateObsLinks,
@@ -25,10 +34,14 @@ export const StreamObsSceneActions = () => {
   const setUp = useSetUpObsScenes();
   const reload = useReloadObsSources();
   const links = useUpdateObsLinks();
+  const arrange = useArrangeObsWidgets();
+  // One OBS action at a time: each reads the scenes the others change.
+  const busy =
+    setUp.isPending || reload.isPending || links.isPending || arrange.isPending;
 
-  const readPlan = async () => {
+  const readPlan = async <T,>(read: () => Promise<T>) => {
     try {
-      return await planObsScenes();
+      return await read();
     } catch (error) {
       logger.withError(error).warn("Could not read the OBS scenes");
       toast.error(t("streamOverlay.obs.setUpFailed"));
@@ -37,16 +50,17 @@ export const StreamObsSceneActions = () => {
   };
 
   const add = async () => {
-    const plan = await readPlan();
+    const plan = await readPlan(planObsAddScenes);
     if (!plan) return;
     const lines = [
       plan.create.length > 0
         ? t("streamOverlay.obs.planCreate", { scenes: listOf(plan.create) })
         : t("streamOverlay.obs.planNothing"),
     ];
-    const kept = [...plan.keep, ...plan.rebuild];
-    if (kept.length > 0)
-      lines.push(t("streamOverlay.obs.planKeep", { scenes: listOf(kept) }));
+    if (plan.keep.length > 0)
+      lines.push(
+        t("streamOverlay.obs.planKeep", { scenes: listOf(plan.keep) }),
+      );
     lines.push(t("streamOverlay.obs.planSafe"));
     const confirmed = await confirm({
       title: t("streamOverlay.obs.planTitle"),
@@ -58,7 +72,7 @@ export const StreamObsSceneActions = () => {
   };
 
   const rebuild = async () => {
-    const plan = await readPlan();
+    const plan = await readPlan(planObsScenes);
     if (!plan) return;
     const kept =
       plan.keep.length > 0
@@ -78,32 +92,71 @@ export const StreamObsSceneActions = () => {
     if (confirmed) setUp.mutate(plan.rebuild);
   };
 
+  const arrangeWidgets = async () => {
+    let plan: ObsArrangePlan;
+    try {
+      plan = await planObsArrangeWidgets();
+    } catch (error) {
+      logger.withError(error).warn("Could not read the TikTok landscape scene");
+      toast.error(t(arrangeErrorKey(error instanceof Error ? error : null)));
+      return;
+    }
+    const skipped = arrangeSkipped(t, plan);
+    if (plan.move.length === 0) {
+      toast.info([t("streamOverlay.obs.arrangeNothing"), ...skipped].join(" "));
+      return;
+    }
+    const confirmed = await confirm({
+      title: t("streamOverlay.obs.arrangeTitle"),
+      body: [
+        t("streamOverlay.obs.arrangeBody", { sources: listOf(plan.move) }),
+        ...skipped,
+      ].join(" "),
+      actionButton: t("streamOverlay.obs.arrangeConfirm"),
+      cancelButton: t("common.cancel"),
+      tone: "destructive",
+    });
+    if (confirmed) arrange.mutate();
+  };
+
   const failure =
     setUp.error instanceof ObsBusyError
       ? t(`streamOverlay.obs.busy.${setUp.error.reason}`)
-      : setUp.error instanceof ObsRequestError &&
-          setUp.error.status === OBS_NOT_READY
-        ? t("streamOverlay.obs.notReady")
-        : t("streamOverlay.obs.setUpFailed");
+      : setUp.error instanceof ObsRebuildIncompleteError
+        ? t("streamOverlay.obs.rebuildIncomplete", {
+            scenes: listOf(setUp.error.missing),
+          })
+        : setUp.error instanceof ObsRequestError &&
+            setUp.error.status === OBS_NOT_READY
+          ? t("streamOverlay.obs.notReady")
+          : t("streamOverlay.obs.setUpFailed");
 
   return (
     <div className='space-y-2'>
       <div className='flex flex-wrap gap-2'>
         <Button
-          disabled={!running || setUp.isPending}
+          disabled={!running || busy}
           isLoading={setUp.isPending && setUp.variables?.length === 0}
           onClick={add}>
           {t("streamOverlay.obs.setUp")}
         </Button>
         <Button
-          disabled={!running || setUp.isPending}
+          disabled={!running || busy}
           isLoading={setUp.isPending && (setUp.variables?.length ?? 0) > 0}
           onClick={rebuild}
           variant='outline'>
           {t("streamOverlay.obs.rebuild")}
         </Button>
         <Button
-          disabled={!running}
+          disabled={busy}
+          isLoading={arrange.isPending}
+          onClick={arrangeWidgets}
+          title={t("streamOverlay.obs.arrangeHint")}
+          variant='outline'>
+          {t("streamOverlay.obs.arrange")}
+        </Button>
+        <Button
+          disabled={!running || busy}
           isLoading={links.isPending}
           onClick={() => links.mutate()}
           title={t("streamOverlay.obs.updateLinksHint")}
@@ -111,6 +164,7 @@ export const StreamObsSceneActions = () => {
           {t("streamOverlay.obs.updateLinks")}
         </Button>
         <Button
+          disabled={busy}
           isLoading={reload.isPending}
           onClick={() => reload.mutate()}
           variant='ghost'>

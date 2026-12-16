@@ -1,10 +1,17 @@
 import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useMutation } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { createLogger } from "@/lib/logger";
 import {
+  arrangeObsLandscape,
   OBS_PHASE_SCENES,
+  ObsArrangeError,
+  type ObsArrangePlan,
+  ObsBusyError,
+  planObsAdd,
+  planObsArrange,
   planObsSetup,
   reloadObsSources,
   setUpObsScenes,
@@ -29,6 +36,55 @@ const connectedClient = () => {
 /** What set-up would add, leave and rebuild in OBS, read without changing anything. */
 export const planObsScenes = () => planObsSetup(connectedClient());
 
+/** The main scenes Set up would add or leave, from the scene list alone. */
+export const planObsAddScenes = () => planObsAdd(connectedClient());
+
+const themeFontScale = () =>
+  usePersistedStore.getState().streamOverlayTheme.fontScale;
+
+/** What Arrange would move and leave in DMM's TikTok landscape scene, for the current theme. */
+export const planObsArrangeWidgets = () =>
+  planObsArrange(connectedClient(), themeFontScale());
+
+/** One sentence per kind of widget source Arrange leaves where it is. */
+export const arrangeSkipped = (t: TFunction, plan: ObsArrangePlan) =>
+  (["locked", "transformed", "duplicates"] as const)
+    .filter((kind) => plan[kind].length > 0)
+    .map((kind) =>
+      t(`streamOverlay.obs.arrangeSkipped.${kind}`, {
+        sources: plan[kind].join(", "),
+      }),
+    );
+
+/** The message key for a failed or refused Arrange. */
+export const arrangeErrorKey = (error: Error | null) =>
+  error instanceof ObsBusyError
+    ? `streamOverlay.obs.arrangeBusy.${error.reason}`
+    : error instanceof ObsArrangeError
+      ? `streamOverlay.obs.arrangeRefused.${error.reason}`
+      : "streamOverlay.obs.arrangeFailed";
+
+/** Moves and resizes DMM's widget sources in its TikTok landscape scene to the current layout. */
+export const useArrangeObsWidgets = () => {
+  const { t } = useTranslation();
+  return useMutation({
+    mutationFn: async () =>
+      arrangeObsLandscape(connectedClient(), themeFontScale()),
+    onSuccess: (plan) =>
+      toast.success(
+        [
+          t("streamOverlay.obs.arranged", { count: plan.move.length }),
+          ...arrangeSkipped(t, plan),
+        ].join(" "),
+      ),
+    onError: (error) => {
+      logger.withError(error).warn("Could not arrange the TikTok widgets");
+      toast.error(t(arrangeErrorKey(error)));
+    },
+    meta: { skipGlobalErrorHandler: true },
+  });
+};
+
 /**
  * Adds DMM's OBS scenes; listed names are rebuilt when still DMM's. Phases point at
  * the scenes this run made; scene switching stays as the streamer set it.
@@ -50,6 +106,7 @@ export const useSetUpObsScenes = () => {
         {
           rebuild,
           sceneSwitching,
+          fontScale: themeFontScale(),
           // The token rides in the source URL: never log the settings.
           urlOf: (widget, scenes) =>
             overlayUrl(running.status.port, running.token, "horizontal", {
@@ -57,6 +114,12 @@ export const useSetUpObsScenes = () => {
               scenes,
               demo: false,
             }),
+          backdropUrl: overlayUrl(
+            running.status.port,
+            running.token,
+            "vertical",
+            { backdrop: true },
+          ),
           texts: {
             skinHint: t("streamOverlay.obs.sceneText.skinHint"),
             soonTitle: t("streamOverlay.obs.sceneText.soonTitle"),
@@ -70,11 +133,12 @@ export const useSetUpObsScenes = () => {
         sleep,
       );
     },
-    onSuccess: ({ made, vertical }) => {
+    onSuccess: ({ made, existing, vertical }) => {
       // Fills only phases the streamer left empty; their own picks stay.
       const current = usePersistedStore.getState().streamOverlayScenes;
+      const present = new Set([...made, ...existing]);
       for (const phase of OVERLAY_SCENE_PHASES) {
-        if (current[phase] === "" && made.includes(OBS_PHASE_SCENES[phase]))
+        if (current[phase] === "" && present.has(OBS_PHASE_SCENES[phase]))
           setScene(phase, OBS_PHASE_SCENES[phase]);
       }
       if ("detail" in vertical)
@@ -125,6 +189,9 @@ export const useUpdateObsLinks = () => {
             demo: false,
           }),
         sceneSwitching,
+        overlayUrl(running.status.port, running.token, "vertical", {
+          backdrop: true,
+        }),
       );
     },
     onSuccess: (count) =>

@@ -9,6 +9,8 @@ type OverlayUrlOptions = {
   scenes?: boolean;
   /** One widget on its own, for a Browser Source per widget. */
   widget?: OverlayWidgetId;
+  /** DMM's animated background alone, behind the game. */
+  backdrop?: boolean;
 };
 
 /** The page DMM serves on loopback. */
@@ -16,11 +18,12 @@ export const overlayUrl = (
   port: number,
   token: string,
   layout: OverlayLayout,
-  { demo, scenes = false, widget }: OverlayUrlOptions = {},
+  { demo, scenes = false, widget, backdrop = false }: OverlayUrlOptions = {},
 ): string => {
   const params = new URLSearchParams({ t: token, layout });
   if (scenes) params.set("scenes", "1");
   if (widget) params.set("widget", widget);
+  if (backdrop) params.set("backdrop", "1");
   if (demo !== undefined) params.set("demo", demo ? "1" : "0");
   return `${overlayOrigin(port)}/?${params}`;
 };

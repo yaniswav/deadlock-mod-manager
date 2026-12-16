@@ -2,6 +2,8 @@ import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { z } from "zod";
 import {
   OVERLAY_WIDGET_IDS,
+  TIKTOK_GAME_TOP,
+  WIDGET_PANEL_WIDTHS,
   WIDGET_SOURCE_SIZES,
 } from "@/lib/stream-overlay/constants";
 import type {
@@ -15,6 +17,7 @@ import {
   type ObsData,
   ObsRequestError,
 } from "./obs-client";
+import { type LandscapeSlot, landscapeLayout } from "./tiktok-layout";
 
 // Ported from the obs_setup_deadlock_stream.py prototype, which was checked
 // against OBS 33 with the Aitum Vertical Canvas plugin.
@@ -40,6 +43,7 @@ export const OBS_SCENES = {
 
 export const OBS_VERTICAL_SCENES = {
   game: "TikTok Deadlock",
+  landscape: "TikTok Deadlock landscape",
   soon: "TikTok Starting soon",
 } as const;
 
@@ -56,17 +60,7 @@ export const OBS_PHASE_SCENES = {
 const READ_OBS = 1;
 const ADVANCED = 4;
 
-// Widget width on a 1920-wide canvas and top-left corner in % of the canvas
-// (DMM's default 16:9 layout, so it looks like the full overlay).
-const H_WIDTH = {
-  rank: 204,
-  session: 204,
-  live: 420,
-  skinPopup: 420,
-  skin: 440,
-  nextSkin: 440,
-  vote: 440,
-} satisfies Record<OverlayWidgetId, number>;
+// Widget top-left corner in % of a 16:9 canvas (DMM's default layout, so it looks like the full overlay).
 
 const H_POS = {
   rank: [1.88, 13.89],
@@ -113,6 +107,7 @@ const SOON_V: readonly Spot[] = [
 const GAME = "DMM Deadlock (game)";
 const BACKDROP = "DMM backdrop";
 const VERTICAL_BACKDROP = "DMM backdrop 9:16";
+const ANIMATED_BACKDROP = "DMM background 9:16";
 const SKIN_BANNER = "DMM banner: !skin";
 const SCENE_TITLE = { soon: "DMM title: soon", brb: "DMM title: brb" } as const;
 const VOTE_PITCH = "DMM pitch: chat vote";
@@ -147,7 +142,12 @@ type ObsSceneTexts = {
 type ObsVerticalSkip = "noCanvasApi" | "noVerticalCanvas" | "canvasIgnored";
 
 type ObsVerticalResult =
-  | { made: string[]; existing: string[] }
+  | {
+      made: string[];
+      existing: string[];
+      /** DMM landscape scenes that got DMM's newer sources added. */
+      completed: string[];
+    }
   | { skipped: ObsVerticalSkip }
   | { skipped: "failed"; detail: string };
 
@@ -162,19 +162,43 @@ export type ObsSetupResult = {
 type SetupOptions = {
   /** The widget's page; `scenes` lets that page switch OBS scenes. */
   urlOf: (widget: OverlayWidgetId, scenes: boolean) => string;
+  /** DMM's animated background page. */
+  backdropUrl: string;
   texts: ObsSceneTexts;
   /** Main scenes the streamer confirmed to recreate; each must still hold DMM's sources only. */
   rebuild: readonly string[];
   /** Whether the streamer let DMM switch scenes; only then may the !skin popup page. */
   sceneSwitching: boolean;
+  /** The overlay theme's font scale; the TikTok landscape panels are laid out for it. */
+  fontScale: number;
 };
 
 /** OBS is live or recording, or shows a scene a rebuild would remove. */
 export class ObsBusyError extends RuntimeError {
-  readonly reason: "streaming" | "recording" | "onProgram";
+  readonly reason: "streaming" | "recording" | "virtualCam" | "onProgram";
 
-  constructor(reason: "streaming" | "recording" | "onProgram") {
+  constructor(reason: "streaming" | "recording" | "virtualCam" | "onProgram") {
     super(`OBS rebuild refused: ${reason}`);
+    this.reason = reason;
+  }
+}
+
+/** A rebuild removed scenes and failed before it made them all again. */
+export class ObsRebuildIncompleteError extends RuntimeError {
+  readonly missing: string[];
+
+  constructor(missing: string[], cause: unknown) {
+    super(`OBS rebuild stopped; not made again: ${missing.join(", ")}`, cause);
+    this.missing = missing;
+  }
+}
+
+/** DMM's TikTok landscape scene is missing, not DMM's, or on no vertical canvas. */
+export class ObsArrangeError extends RuntimeError {
+  readonly reason: ObsVerticalSkip | "noScene" | "notDmm";
+
+  constructor(reason: ObsVerticalSkip | "noScene" | "notDmm") {
+    super(`OBS arrange refused: ${reason}`);
     this.reason = reason;
   }
 }
@@ -197,9 +221,13 @@ type Builder = {
   /** Widget sources that were already there and got placed as they are. */
   reused: Set<string>;
   settingsOf: (widget: OverlayWidgetId) => ReturnType<typeof widgetSettings>;
+  backdropUrl: string;
   gameKind: string | null;
+  /** The game capture to place: the streamer's own when OBS has one, since it already shows the game. */
+  gameName: string;
   textKind: string | null;
   colorKind: string;
+  fontScale: number;
 };
 
 const ack = z.object({});
@@ -214,7 +242,27 @@ const inputList = z.object({
     .default([]),
 });
 const sceneItemList = z.object({
-  sceneItems: z.array(z.object({ sourceName: z.string() })).default([]),
+  sceneItems: z
+    .array(
+      z.object({
+        sourceName: z.string(),
+        sourceUuid: z.string().nullish(),
+        sceneItemId: z.number().nullish(),
+        sceneItemIndex: z.number().nullish(),
+        isGroup: z.boolean().nullish(),
+        sceneItemLocked: z.boolean().nullish(),
+        sceneItemTransform: z
+          .object({
+            rotation: z.number().nullish(),
+            cropLeft: z.number().nullish(),
+            cropRight: z.number().nullish(),
+            cropTop: z.number().nullish(),
+            cropBottom: z.number().nullish(),
+          })
+          .nullish(),
+      }),
+    )
+    .default([]),
 });
 const outputStatus = z.object({ outputActive: z.boolean() });
 const programScene = z.object({
@@ -269,6 +317,7 @@ const DMM_SOURCES = new Set<string>([
   GAME,
   BACKDROP,
   VERTICAL_BACKDROP,
+  ANIMATED_BACKDROP,
   SKIN_BANNER,
   ...Object.values(SCENE_TITLE),
   VOTE_PITCH,
@@ -298,7 +347,7 @@ export const widgetSettings = (
 ) => {
   const { width, height } = WIDGET_SOURCE_SIZES[widget];
   const shown = [
-    (H_WIDTH[widget] * canvasWidth) / 1920,
+    (WIDGET_PANEL_WIDTHS[widget] * canvasWidth) / 1920,
     ...SOON_H.filter(([spot]) => spot === widget).map(
       ([, , , w]) => (w * canvasWidth) / 100,
     ),
@@ -355,6 +404,35 @@ export const latestKind = (kinds: readonly string[], base: string) =>
     .filter((kind) => kind === base || new RegExp(`^${base}_v\\d+$`).test(kind))
     .sort((a, b) => versionOf(b) - versionOf(a))[0] ?? null;
 
+const inputSettings = z.object({
+  inputSettings: z.object({ window: z.string().nullish() }).default({}),
+});
+
+/** A game capture of the streamer's set to Deadlock's window; captures of other games stay out. */
+const streamerGame = async (client: ObsClient) => {
+  const { inputs } = await client.request(
+    "GetInputList",
+    undefined,
+    inputKinds,
+  );
+  for (const input of inputs) {
+    if (
+      input.inputName === GAME ||
+      !input.inputKind?.startsWith("game_capture")
+    )
+      continue;
+    const { window } = (
+      await client.request(
+        "GetInputSettings",
+        { inputUuid: input.inputUuid },
+        inputSettings,
+      )
+    ).inputSettings;
+    if (window?.toLowerCase().includes("deadlock.exe")) return input.inputName;
+  }
+  return undefined;
+};
+
 const inputsOf = async (client: ObsClient) =>
   new Map(
     (await client.request("GetInputList", undefined, inputList)).inputs.map(
@@ -389,6 +467,10 @@ const itemKey = (sceneUuid: string, sceneItemId: number) =>
 export type GuardedObsClient = ObsClient & {
   /** Lets a rebuild remove a scene it checked it owns. */
   permitRemoval: (sceneUuid: string) => void;
+  /** Lets set-up add DMM's sources to a scene of DMM's that holds the streamer's too. */
+  permitAdditions: (sceneUuid: string) => void;
+  /** Lets Arrange move these items of a scene, and change nothing else there. */
+  permitArrange: (sceneUuid: string, sceneItemIds: readonly number[]) => void;
 };
 
 /**
@@ -397,7 +479,9 @@ export type GuardedObsClient = ObsClient & {
  */
 export const guardObsClient = (client: ObsClient): GuardedObsClient => {
   const scenes = new Set<string>();
+  const additions = new Set<string>();
   const items = new Set<string>();
+  const arranged = new Set<string>();
   const inputs = new Set<string>();
 
   const allowed = (
@@ -415,14 +499,29 @@ export const guardObsClient = (client: ObsClient): GuardedObsClient => {
       return false;
     const { sceneUuid, sceneItemId, inputUuid } = target.data;
     const ownScene = sceneUuid !== undefined && scenes.has(sceneUuid);
+    const addsTo =
+      ownScene || (sceneUuid !== undefined && additions.has(sceneUuid));
     switch (type) {
       case "CreateInput":
       case "CreateSceneItem":
+        return addsTo;
       case "RemoveScene":
         return ownScene;
       case "SetSceneItemTransform":
+        if (
+          sceneUuid !== undefined &&
+          sceneItemId !== undefined &&
+          arranged.has(itemKey(sceneUuid, sceneItemId))
+        )
+          return true;
         return (
-          ownScene &&
+          addsTo &&
+          sceneItemId !== undefined &&
+          items.has(itemKey(sceneUuid, sceneItemId))
+        );
+      case "SetSceneItemIndex":
+        return (
+          addsTo &&
           sceneItemId !== undefined &&
           items.has(itemKey(sceneUuid, sceneItemId))
         );
@@ -436,6 +535,10 @@ export const guardObsClient = (client: ObsClient): GuardedObsClient => {
   return {
     close: () => client.close(),
     permitRemoval: (sceneUuid) => scenes.add(sceneUuid),
+    permitAdditions: (sceneUuid) => additions.add(sceneUuid),
+    permitArrange: (sceneUuid, sceneItemIds) => {
+      for (const id of sceneItemIds) arranged.add(itemKey(sceneUuid, id));
+    },
     request: async (type, data, schema) => {
       const target = requestTargets.safeParse(data ?? {});
       if (!allowed(type, data, target)) throw new ObsGuardError(type);
@@ -467,15 +570,49 @@ const nestedSceneNames = async (
   listed: readonly { sceneName: string; sceneUuid: string }[],
 ) => {
   const nested = new Set<string>();
-  for (const scene of listed) {
+  const seen = new Set(listed.map((scene) => scene.sceneUuid));
+  const others = (await otherCanvasScenes(client)).filter(
+    (scene) => !seen.has(scene.sceneUuid),
+  );
+  for (const scene of [...listed, ...others]) {
     const { sceneItems } = await client.request(
       "GetSceneItemList",
       { sceneUuid: scene.sceneUuid },
       sceneItemList,
     );
-    for (const item of sceneItems) nested.add(item.sourceName);
+    for (const item of sceneItems) {
+      nested.add(item.sourceName);
+      if (!item.isGroup) continue;
+      // Names resolve on the main canvas only; a group is a scene with its own uuid.
+      if (!item.sourceUuid) continue;
+      const group = await client.request(
+        "GetGroupSceneItemList",
+        { sceneUuid: item.sourceUuid },
+        sceneItemList,
+      );
+      for (const inner of group.sceneItems) nested.add(inner.sourceName);
+    }
   }
   return nested;
+};
+
+/** Scenes on every canvas OBS lists; an OBS without canvas requests has the main one only. */
+const otherCanvasScenes = async (client: ObsClient) => {
+  let canvases: z.infer<typeof canvasList>["canvases"];
+  try {
+    ({ canvases } = await client.request(
+      "GetCanvasList",
+      undefined,
+      canvasList,
+    ));
+  } catch (error) {
+    if (error instanceof ObsRequestError && error.status !== null) return [];
+    throw error;
+  }
+  const scenes: { sceneName: string; sceneUuid: string }[] = [];
+  for (const { canvasUuid } of canvases)
+    scenes.push(...(await sceneNamesOf(client, { canvasUuid })));
+  return scenes;
 };
 
 const ownedScenes = async (
@@ -491,6 +628,18 @@ const ownedScenes = async (
       owned.push(scene);
   }
   return owned;
+};
+
+/** The main scenes Set up would add and those it leaves alone, from the scene list alone. */
+export const planObsAdd = async (client: ObsClient) => {
+  const names = new Set(
+    (await sceneNamesOf(client)).map((scene) => scene.sceneName),
+  );
+  const all = Object.values(OBS_SCENES);
+  return {
+    create: all.filter((name) => !names.has(name)),
+    keep: all.filter((name) => names.has(name)),
+  };
 };
 
 /**
@@ -526,6 +675,16 @@ const assertNotBusy = async (
       .outputActive
   )
     throw new ObsBusyError("recording");
+  // The virtual camera is how many streamers feed TikTok LIVE Studio.
+  const virtualCam = await client
+    .request("GetVirtualCamStatus", undefined, outputStatus)
+    .catch((error) => {
+      // An OBS without a virtual camera answers with an error status.
+      if (error instanceof ObsRequestError && error.status !== null)
+        return { outputActive: false };
+      throw error;
+    });
+  if (virtualCam.outputActive) throw new ObsBusyError("virtualCam");
   const program = await client.request(
     "GetCurrentProgramScene",
     undefined,
@@ -552,13 +711,13 @@ const ensureInput = async (
 ) => {
   const uuid = b.inputs.get(name);
   if (uuid) {
-    if (kind === "browser_source" && b.before.has(name)) b.reused.add(name);
     try {
       const item = await b.client.request(
         "CreateSceneItem",
         { ...scene, sourceUuid: uuid },
         sceneItem,
       );
+      if (kind === "browser_source" && b.before.has(name)) b.reused.add(name);
       return item.sceneItemId;
     } catch (error) {
       // 600: the input is gone; make it again.
@@ -657,8 +816,114 @@ const addGame = async (
 ) => {
   // An OBS without game capture (not Windows) gets the widgets alone.
   if (!b.gameKind) return;
-  const item = await ensureInput(b, scene, GAME, b.gameKind, GAME_SETTINGS);
+  const item = await ensureInput(
+    b,
+    scene,
+    b.gameName,
+    b.gameKind,
+    GAME_SETTINGS,
+  );
   await place(b, scene, item, fill(cw, ch, crop));
+};
+
+const addAnimatedBackdrop = async (
+  b: Builder,
+  scene: SceneRef,
+  cw: number,
+  ch: number,
+) => {
+  const item = await ensureInput(
+    b,
+    scene,
+    ANIMATED_BACKDROP,
+    "browser_source",
+    {
+      url: b.backdropUrl,
+      is_local_file: false,
+      width: cw,
+      height: ch,
+      reroute_audio: false,
+      shutdown: false,
+      restart_when_active: false,
+    },
+  );
+  await place(b, scene, item, { positionX: 0, positionY: 0, alignment: 5 });
+  return item;
+};
+
+const addLandscapeWidgets = async (
+  b: Builder,
+  scene: SceneRef,
+  cw: number,
+  ch: number,
+  present: ReadonlySet<string>,
+) => {
+  let added = false;
+  for (const { widget, x, y, width } of landscapeLayout(cw, ch, b.fontScale)) {
+    if (present.has(OBS_WIDGET_SOURCES[widget])) continue;
+    await addWidget(b, scene, [widget, x, y, width]);
+    added = true;
+  }
+  return added;
+};
+
+/**
+ * Adds what a newer DMM puts in its landscape scene and the scene lacks; it
+ * never moves, changes or removes what is there. Only a scene holding DMM's
+ * plain backdrop is DMM's.
+ */
+const completeLandscape = async (
+  b: Builder,
+  sceneUuid: string,
+  cw: number,
+  ch: number,
+) => {
+  const scene = { sceneUuid };
+  const { sceneItems } = await b.client.request(
+    "GetSceneItemList",
+    scene,
+    sceneItemList,
+  );
+  const present = new Set(sceneItems.map((item) => item.sourceName));
+  const at = sceneItems.findIndex(
+    (item) => item.sourceName === VERTICAL_BACKDROP,
+  );
+  if (at === -1) return false;
+  const floor = sceneItems[at].sceneItemIndex ?? at;
+  b.client.permitAdditions(sceneUuid);
+  let added = false;
+  if (!present.has(ANIMATED_BACKDROP)) {
+    const sceneItemId = await addAnimatedBackdrop(b, scene, cw, ch);
+    await b.client.request(
+      "SetSceneItemIndex",
+      { sceneUuid, sceneItemId, sceneItemIndex: floor + 1 },
+      ack,
+    );
+    added = true;
+  }
+  return (await addLandscapeWidgets(b, scene, cw, ch, present)) || added;
+};
+
+/** The game at full width and 16:9, nothing cut, in a band from TIKTOK_GAME_TOP. */
+const addLandscapeGame = async (
+  b: Builder,
+  scene: SceneRef,
+  cw: number,
+  ch: number,
+) => {
+  if (!b.gameKind) return;
+  const item = await ensureInput(
+    b,
+    scene,
+    b.gameName,
+    b.gameKind,
+    GAME_SETTINGS,
+  );
+  const height = (cw * 9) / 16;
+  await place(b, scene, item, {
+    ...fill(cw, height, false),
+    positionY: (ch * TIKTOK_GAME_TOP) / 100 + height / 2,
+  });
 };
 
 /** Fills a scene this run created; a failure removes it again, so the next set-up builds it whole. */
@@ -709,7 +974,7 @@ const buildMain = async (
           widget,
           (cw * x) / 100,
           (ch * y) / 100,
-          (H_WIDTH[widget] * cw) / 1920,
+          (WIDGET_PANEL_WIDTHS[widget] * cw) / 1920,
         ]);
       }
     });
@@ -795,29 +1060,40 @@ const verticalCanvas = async (
   return { skipped: "noVerticalCanvas" };
 };
 
-/** Adds the TikTok scenes that are missing; a vertical canvas may be live on its own outputs, so none is ever removed. */
-const buildVertical = async (b: Builder): Promise<ObsVerticalResult> => {
-  const canvas = await verticalCanvas(b.client);
+/** The vertical canvas and its scenes, with the main canvas's scene names. */
+const verticalScenes = async (client: ObsClient) => {
+  const canvas = await verticalCanvas(client);
   if ("skipped" in canvas) return canvas;
-  const { uuid, cw, ch } = canvas;
   const mainNames = new Set(
-    (await sceneNamesOf(b.client)).map((scene) => scene.sceneName),
+    (await sceneNamesOf(client)).map((scene) => scene.sceneName),
   );
-  const listed = await sceneNamesOf(b.client, { canvasUuid: uuid });
+  const listed = await sceneNamesOf(client, { canvasUuid: canvas.uuid });
   // An obs-websocket that ignores canvasUuid lists the Twitch scenes again.
   if (
     listed.length === mainNames.size &&
     listed.every((scene) => mainNames.has(scene.sceneName))
   )
-    return { skipped: "canvasIgnored" };
+    return { skipped: "canvasIgnored" as const };
+  return { ...canvas, mainNames, listed };
+};
+
+/** Adds the TikTok scenes that are missing; a vertical canvas may be live on its own outputs, so none is ever removed. */
+const buildVertical = async (b: Builder): Promise<ObsVerticalResult> => {
+  const found = await verticalScenes(b.client);
+  if ("skipped" in found) return found;
+  const { uuid, cw, ch, mainNames, listed } = found;
   const byName = new Map(listed.map((s) => [s.sceneName, s.sceneUuid]));
 
   const made: string[] = [];
   const existing: string[] = [];
-  for (const key of ["game", "soon"] as const) {
+  const completed: string[] = [];
+  for (const key of ["game", "landscape", "soon"] as const) {
     const name = OBS_VERTICAL_SCENES[key];
-    if (byName.has(name)) {
+    const found = byName.get(name);
+    if (found !== undefined) {
       existing.push(name);
+      if (key === "landscape" && (await completeLandscape(b, found, cw, ch)))
+        completed.push(name);
       continue;
     }
     const { sceneUuid } = await b.client.request(
@@ -846,6 +1122,13 @@ const buildVertical = async (b: Builder): Promise<ObsVerticalResult> => {
         }
         return;
       }
+      if (key === "landscape") {
+        await addBackdrop(b, scene, VERTICAL_BACKDROP, cw, ch);
+        await addAnimatedBackdrop(b, scene, cw, ch);
+        await addLandscapeGame(b, scene, cw, ch);
+        await addLandscapeWidgets(b, scene, cw, ch, new Set());
+        return;
+      }
       await addBackdrop(b, scene, VERTICAL_BACKDROP, cw, ch);
       await addText(
         b,
@@ -867,7 +1150,7 @@ const buildVertical = async (b: Builder): Promise<ObsVerticalResult> => {
     });
     made.push(name);
   }
-  return { made, existing };
+  return { made, existing, completed };
 };
 
 /** OBS answers 207 "not ready" while it loads a scene collection; waits up to a minute. */
@@ -910,10 +1193,20 @@ const widgetBrowserSources = async (client: ObsClient) => {
   });
 };
 
+const animatedBackdropInputs = async (client: ObsClient) =>
+  (await client.request("GetInputList", undefined, inputKinds)).inputs.filter(
+    (input) =>
+      input.inputName === ANIMATED_BACKDROP &&
+      input.inputKind?.startsWith("browser_source"),
+  );
+
 /** Reloads DMM's widget pages so OBS runs the overlay's latest code; returns how many it reloaded. */
 export const reloadObsSources = async (client: ObsClient) => {
   let reloaded = 0;
-  for (const { inputUuid } of await widgetBrowserSources(client)) {
+  for (const { inputUuid } of [
+    ...(await widgetBrowserSources(client)),
+    ...(await animatedBackdropInputs(client)),
+  ]) {
     try {
       await client.request(
         "PressInputPropertiesButton",
@@ -936,7 +1229,14 @@ export const reloadObsSources = async (client: ObsClient) => {
  */
 export const setUpObsScenes = async (
   client: ObsClient,
-  { urlOf, texts, rebuild, sceneSwitching }: SetupOptions,
+  {
+    urlOf,
+    backdropUrl,
+    texts,
+    rebuild,
+    sceneSwitching,
+    fontScale,
+  }: SetupOptions,
   wait: (ms: number) => Promise<void>,
   now: () => number = Date.now,
 ): Promise<ObsSetupResult> => {
@@ -964,15 +1264,19 @@ export const setUpObsScenes = async (
       const advanced = controlLevel(widget, sceneSwitching) === ADVANCED;
       return widgetSettings(urlOf(widget, advanced), widget, cw, advanced);
     },
+    backdropUrl,
     gameKind: latestKind(inputKinds, "game_capture"),
+    gameName: (await streamerGame(client)) ?? GAME,
     textKind:
       latestKind(inputKinds, "text_gdiplus") ??
       latestKind(inputKinds, "text_ft2_source"),
     colorKind: latestKind(inputKinds, "color_source") ?? "color_source",
+    fontScale,
   };
 
   const listed = await sceneNamesOf(client);
   const existing = new Set(listed.map((scene) => scene.sceneName));
+  const removed: string[] = [];
   if (rebuild.length > 0) {
     const owned = (await ownedScenes(client, listed)).filter((scene) =>
       rebuild.includes(scene.sceneName),
@@ -986,11 +1290,24 @@ export const setUpObsScenes = async (
       guarded.permitRemoval(scene.sceneUuid);
       await guarded.request("RemoveScene", { sceneUuid: scene.sceneUuid }, ack);
       existing.delete(scene.sceneName);
+      removed.push(scene.sceneName);
     }
     b.inputs = await inputsOf(client);
   }
 
-  const made = await buildMain(b, cw, ch, existing);
+  let made: string[];
+  try {
+    made = await buildMain(b, cw, ch, existing);
+  } catch (error) {
+    if (removed.length === 0) throw error;
+    const remaining = new Set(
+      (await sceneNamesOf(client).catch(() => [])).map((s) => s.sceneName),
+    );
+    throw new ObsRebuildIncompleteError(
+      removed.filter((name) => !remaining.has(name)),
+      error,
+    );
+  }
 
   let vertical: ObsVerticalResult;
   try {
@@ -1017,8 +1334,22 @@ export const updateObsSourceLinks = async (
   client: ObsClient,
   urlOf: (widget: OverlayWidgetId) => string,
   sceneSwitching: boolean,
+  backdropUrl?: string,
 ) => {
   const sources = await widgetBrowserSources(client);
+  if (backdropUrl !== undefined) {
+    const [background] = await animatedBackdropInputs(client);
+    if (background)
+      await client.request(
+        "SetInputSettings",
+        {
+          inputUuid: background.inputUuid,
+          inputSettings: { url: backdropUrl },
+          overlay: true,
+        },
+        ack,
+      );
+  }
   for (const { widget, inputUuid } of sources) {
     const inputSettings: ObsData =
       widget === "skinPopup"
@@ -1034,4 +1365,108 @@ export const updateObsSourceLinks = async (
     );
   }
   return sources.length;
+};
+
+/** What Arrange moves and leaves in DMM's TikTok landscape scene, by source name. */
+export type ObsArrangePlan = {
+  move: string[];
+  /** Locked by the streamer in OBS. */
+  locked: string[];
+  /** Copies after the first of a widget the scene lists twice. */
+  duplicates: string[];
+  /** Rotated or cropped by the streamer; DMM's own widgets are neither. */
+  transformed: string[];
+};
+
+const rotatedOrCropped = (
+  transform: z.infer<
+    typeof sceneItemList
+  >["sceneItems"][number]["sceneItemTransform"],
+) =>
+  [
+    transform?.rotation,
+    transform?.cropLeft,
+    transform?.cropRight,
+    transform?.cropTop,
+    transform?.cropBottom,
+  ].some((value) => (value ?? 0) !== 0);
+
+/**
+ * DMM's widget sources in its TikTok landscape scene and where the layout puts
+ * each, read without changing anything. Only the scene by that name on the
+ * vertical canvas that holds DMM's plain backdrop is DMM's.
+ */
+const landscapeMoves = async (client: ObsClient, fontScale: number) => {
+  const found = await verticalScenes(client);
+  if ("skipped" in found) throw new ObsArrangeError(found.skipped);
+  const scene = found.listed.find(
+    (entry) => entry.sceneName === OBS_VERTICAL_SCENES.landscape,
+  );
+  if (!scene) throw new ObsArrangeError("noScene");
+  const { sceneItems } = await client.request(
+    "GetSceneItemList",
+    { sceneUuid: scene.sceneUuid },
+    sceneItemList,
+  );
+  if (!sceneItems.some((item) => item.sourceName === VERTICAL_BACKDROP))
+    throw new ObsArrangeError("notDmm");
+  const sources = await widgetBrowserSources(client);
+  const plan: ObsArrangePlan = {
+    move: [],
+    locked: [],
+    duplicates: [],
+    transformed: [],
+  };
+  const moves: { sceneItemId: number; slot: LandscapeSlot }[] = [];
+  for (const slot of landscapeLayout(found.cw, found.ch, fontScale)) {
+    const source = sources.find((entry) => entry.widget === slot.widget);
+    const copies = sceneItems.filter(
+      (item) => source && item.sourceUuid === source.inputUuid,
+    );
+    const first = copies.find((item) => item.sceneItemId != null);
+    if (!first || first.sceneItemId == null) continue;
+    const name = OBS_WIDGET_SOURCES[slot.widget];
+    if (copies.length > 1) plan.duplicates.push(name);
+    if (first.sceneItemLocked) plan.locked.push(name);
+    else if (rotatedOrCropped(first.sceneItemTransform))
+      plan.transformed.push(name);
+    else {
+      plan.move.push(name);
+      moves.push({ sceneItemId: first.sceneItemId, slot });
+    }
+  }
+  return { sceneUuid: scene.sceneUuid, plan, moves };
+};
+
+/** What Arrange would move and leave in DMM's TikTok landscape scene, changing nothing. */
+export const planObsArrange = async (client: ObsClient, fontScale: number) =>
+  (await landscapeMoves(client, fontScale)).plan;
+
+/**
+ * Moves and resizes DMM's widget sources in its TikTok landscape scene to the
+ * layout for the theme's font scale; what the streamer locked, rotated or
+ * cropped stays, and nothing else there is changed, added or removed.
+ */
+export const arrangeObsLandscape = async (
+  client: ObsClient,
+  fontScale: number,
+) => {
+  await assertNotBusy(client, new Set());
+  const { sceneUuid, plan, moves } = await landscapeMoves(client, fontScale);
+  const guarded = guardObsClient(client);
+  guarded.permitArrange(
+    sceneUuid,
+    moves.map(({ sceneItemId }) => sceneItemId),
+  );
+  for (const { sceneItemId, slot } of moves)
+    await guarded.request(
+      "SetSceneItemTransform",
+      {
+        sceneUuid,
+        sceneItemId,
+        sceneItemTransform: box(slot.widget, slot.x, slot.y, slot.width),
+      },
+      ack,
+    );
+  return plan;
 };

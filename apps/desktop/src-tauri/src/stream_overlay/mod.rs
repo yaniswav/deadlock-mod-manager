@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use std::convert::Infallible;
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::sync::LazyLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 use tauri::Emitter;
 use tokio::net::{TcpListener, TcpStream};
@@ -120,6 +121,35 @@ fn token_matches(expected: &str, given: Option<&str>) -> bool {
       .zip(given)
       .fold(0u8, |diff, (left, right)| diff | (left ^ right))
       == 0
+}
+
+/// Open overlay pages that count chat's votes: the full overlay or the vote
+/// widget's own page, outside demo mode. Other widget pages ignore votes.
+static VOTE_PAGES: AtomicUsize = AtomicUsize::new(0);
+
+fn vote_pages() -> usize {
+  VOTE_PAGES.load(Ordering::Relaxed)
+}
+
+/// Holds one count in `VOTE_PAGES` for as long as its page's feed is open.
+struct VotePage;
+
+impl VotePage {
+  fn open() -> Self {
+    VOTE_PAGES.fetch_add(1, Ordering::Relaxed);
+    Self
+  }
+}
+
+impl Drop for VotePage {
+  fn drop(&mut self) {
+    VOTE_PAGES.fetch_sub(1, Ordering::Relaxed);
+  }
+}
+
+/// A page says it counts votes with `votes=1` on its event feed.
+fn counts_votes(query: Option<&str>) -> bool {
+  query.is_some_and(|query| query.split('&').any(|pair| pair == "votes=1"))
 }
 
 /// Tokens are base64url, so the value needs no percent decoding.
@@ -268,6 +298,7 @@ struct Feed {
   token: watch::Receiver<String>,
   shutdown: watch::Receiver<bool>,
   keepalive: Interval,
+  _vote_page: Option<VotePage>,
 }
 
 /// `token` must have seen the value the request was checked against, so the
@@ -275,6 +306,7 @@ struct Feed {
 fn events_response(
   token: watch::Receiver<String>,
   shutdown: watch::Receiver<bool>,
+  vote_page: Option<VotePage>,
 ) -> Response<OverlayBody> {
   let mut snapshots = SNAPSHOT.subscribe();
   let feed = Feed {
@@ -283,6 +315,7 @@ fn events_response(
     token,
     shutdown,
     keepalive: interval_at(Instant::now() + KEEPALIVE, KEEPALIVE),
+    _vote_page: vote_page,
   };
   let frames = stream::unfold(feed, |mut feed| async move {
     if let Some(first) = feed.first.take() {
@@ -353,7 +386,11 @@ async fn route(req: Request<Incoming>, relay: Relay) -> Response<OverlayBody> {
         full(snapshot.unwrap_or_else(|| "null".to_string())),
       )
     }
-    Decision::Events => events_response(token, relay.shutdown),
+    Decision::Events => events_response(
+      token,
+      relay.shutdown,
+      counts_votes(req.uri().query()).then(VotePage::open),
+    ),
     Decision::Vote => handle_vote(req, relay.app_handle).await,
   }
 }
@@ -459,9 +496,9 @@ pub async fn stop() {
   log::info!("[StreamOverlay] Stopped");
 }
 
-/// Overlay pages listening right now; only they count chat's votes.
+/// Open overlay pages that count chat's votes.
 pub fn listeners() -> usize {
-  SNAPSHOT.receiver_count()
+  vote_pages()
 }
 
 pub async fn status() -> Option<StreamOverlayStatus> {
@@ -680,6 +717,18 @@ mod tests {
     assert_eq!(query_token(Some("tt=abc")), None);
     assert_eq!(query_token(Some("")), None);
     assert_eq!(query_token(None), None);
+  }
+
+  #[test]
+  fn counts_only_open_pages_that_count_votes() {
+    assert!(counts_votes(Some("t=abc&votes=1")));
+    assert!(!counts_votes(Some("t=abc")));
+    assert!(!counts_votes(None));
+    let before = vote_pages();
+    let page = VotePage::open();
+    assert_eq!(vote_pages(), before + 1);
+    drop(page);
+    assert_eq!(vote_pages(), before);
   }
 
   #[test]

@@ -1,8 +1,13 @@
 import { describe, expect, it } from "bun:test";
-import { OVERLAY_WIDGET_IDS } from "@/lib/stream-overlay/constants";
+import {
+  OVERLAY_WIDGET_IDS,
+  TIKTOK_GAME_BOTTOM,
+  TIKTOK_GAME_TOP,
+} from "@/lib/stream-overlay/constants";
 import { z } from "zod";
 import { type ObsClient, ObsRequestError } from "./obs-client";
 import {
+  arrangeObsLandscape,
   box,
   fill,
   latestKind,
@@ -11,13 +16,17 @@ import {
   OBS_WIDGET_SOURCES,
   guardObsClient,
   ObsBusyError,
+  ObsRebuildIncompleteError,
+  ObsArrangeError,
   ObsGuardError,
+  planObsArrange,
   planObsSetup,
   reloadObsSources,
   setUpObsScenes,
   updateObsSourceLinks,
   widgetSettings,
 } from "./obs-scenes";
+import { landscapeLayout } from "./tiktok-layout";
 
 type FakeScene = {
   name: string;
@@ -49,6 +58,7 @@ const fakeRequest = z.object({
   sceneName: z.string().optional(),
   sceneUuid: z.string().optional(),
   canvasUuid: z.string().optional(),
+  sceneItemIndex: z.number().optional(),
   inputName: z.string().optional(),
   inputKind: z.string().optional(),
   inputUuid: z.string().optional(),
@@ -73,6 +83,8 @@ type FakeOptions = {
   canvasIgnored?: boolean;
   streaming?: boolean;
   recording?: boolean;
+  /** Null: an OBS without a virtual camera. */
+  virtualCam?: boolean | null;
   /** The scene on program, by name. */
   program?: string;
 };
@@ -91,12 +103,21 @@ const fakeObs = ({
   canvasIgnored = false,
   streaming = false,
   recording = false,
+  virtualCam = false,
   program = "Just chatting",
 }: FakeOptions = {}) => {
   const scenes: FakeScene[] = [];
   const inputs = new Map<string, FakeInput>();
   const items = new Map<number, { scene: string; input: string }>();
   const transforms = new Map<string, FakeRequest["sceneItemTransform"]>();
+  /** What the streamer did to an item in OBS, by source name. */
+  const itemState = new Map<
+    string,
+    {
+      sceneItemLocked?: boolean;
+      sceneItemTransform?: Record<string, number>;
+    }
+  >();
   const pressed: string[] = [];
   const requests: string[] = [];
   const log: { type: string; data: FakeRequest }[] = [];
@@ -116,6 +137,17 @@ const fakeObs = ({
     ) ?? fail(type, 600);
   const inputByUuid = (type: string, uuid: string | undefined) =>
     [...inputs].find(([, input]) => input.uuid === uuid) ?? fail(type, 600);
+  // Items a test put in a scene by hand get their id on first listing; a
+  // source listed twice gets one per copy.
+  const itemIdOf = (scene: FakeScene, input: string, copy = 0) => {
+    const found = [...items].filter(
+      ([, item]) => item.scene === scene.uuid && item.input === input,
+    )[copy];
+    if (found) return found[0];
+    const id = nextId();
+    items.set(id, { scene: scene.uuid, input });
+    return id;
+  };
   const addItem = (scene: FakeScene, input: string) => {
     const id = nextId();
     scene.items.push(input);
@@ -183,12 +215,32 @@ const fakeObs = ({
         }
         return {};
       }
-      case "GetSceneItemList":
+      case "GetSceneItemList": {
+        const scene = sceneOf(type, data);
         return {
-          sceneItems: sceneOf(type, data).items.map((sourceName) => ({
-            sourceName,
-          })),
+          sceneItems: scene.items.map((sourceName, index) =>
+            Object.assign(
+              {
+                sourceName,
+                sourceUuid: inputs.get(sourceName)?.uuid,
+                sceneItemId: itemIdOf(
+                  scene,
+                  sourceName,
+                  scene.items
+                    .slice(0, index)
+                    .filter((name) => name === sourceName).length,
+                ),
+                sceneItemIndex: index,
+              },
+              itemState.get(sourceName),
+            ),
+          ),
         };
+      }
+      case "GetInputSettings": {
+        const [, input] = inputByUuid(type, data.inputUuid);
+        return { inputSettings: input.settings };
+      }
       case "CreateInput": {
         const name = data.inputName ?? "";
         const uuid = `input-${nextId()}`;
@@ -211,6 +263,15 @@ const fakeObs = ({
         const [name] = inputByUuid(type, data.sourceUuid);
         return { sceneItemId: addItem(sceneOf(type, data), name) };
       }
+      case "SetSceneItemIndex": {
+        const item = items.get(data.sceneItemId ?? -1);
+        const scene = sceneOf(type, data);
+        if (item) {
+          scene.items = scene.items.filter((name) => name !== item.input);
+          scene.items.splice(data.sceneItemIndex ?? 0, 0, item.input);
+        }
+        return {};
+      }
       case "SetSceneItemTransform": {
         const item = items.get(data.sceneItemId ?? -1);
         if (item)
@@ -224,6 +285,10 @@ const fakeObs = ({
         return { outputActive: streaming };
       case "GetRecordStatus":
         return { outputActive: recording };
+      case "GetVirtualCamStatus":
+        return virtualCam === null
+          ? fail(type, 604)
+          : { outputActive: virtualCam };
       case "GetCurrentProgramScene": {
         const scene = scenes.find((entry) => entry.name === program);
         return {
@@ -258,6 +323,7 @@ const fakeObs = ({
     requests,
     log,
     sceneNamed,
+    itemState,
     transformOf: (scene: string, input: string) =>
       transforms.get(`${sceneNamed(scene)?.uuid}/${input}`),
   };
@@ -273,16 +339,23 @@ const wait = async (ms: number) => {
 
 const setUp = (
   obs: ReturnType<typeof fakeObs>,
-  { rebuild = false, token = "TOKEN", sceneSwitching = true } = {},
+  {
+    rebuild = false,
+    token = "TOKEN",
+    sceneSwitching = true,
+    fontScale = 1,
+  } = {},
 ) =>
   setUpObsScenes(
     obs.client,
     {
       urlOf: (widget, scenes) =>
         `http://127.0.0.1:43130/?t=${token}&layout=horizontal&widget=${widget}&scenes=${scenes ? 1 : 0}&demo=0`,
+      backdropUrl: `http://127.0.0.1:43130/?t=${token}&backdrop=1`,
       texts: TEXTS,
       rebuild: rebuild ? Object.values(OBS_SCENES) : [],
       sceneSwitching,
+      fontScale,
     },
     wait,
     now,
@@ -369,7 +442,7 @@ describe("setUpObsScenes", () => {
     expect(result).toEqual({
       made: MAIN_NAMES,
       existing: [],
-      vertical: { made: VERTICAL_NAMES, existing: [] },
+      vertical: { made: VERTICAL_NAMES, existing: [], completed: [] },
       reused: 0,
     });
     expect(obs.scenes.map((scene) => [scene.name, scene.canvas])).toEqual([
@@ -380,7 +453,7 @@ describe("setUpObsScenes", () => {
       ([, input]) => input.kind === "browser_source",
     );
     expect(browsers.map(([name]) => name).sort()).toEqual(
-      Object.values(OBS_WIDGET_SOURCES).sort(),
+      [...Object.values(OBS_WIDGET_SOURCES), "DMM background 9:16"].sort(),
     );
     expect(obs.inputs.get("DMM banner: !skin")?.kind).toBe("text_gdiplus_v3");
     expect(obs.inputs.get("DMM backdrop")?.kind).toBe("color_source_v3");
@@ -418,7 +491,11 @@ describe("setUpObsScenes", () => {
     expect(again).toEqual({
       made: [],
       existing: MAIN_NAMES,
-      vertical: { made: [], existing: VERTICAL_NAMES },
+      vertical: {
+        made: [],
+        existing: VERTICAL_NAMES,
+        completed: [],
+      },
       reused: 0,
     });
     expect(obs.scenes.map((scene) => scene.uuid)).toEqual(before);
@@ -481,7 +558,11 @@ describe("setUpObsScenes", () => {
     );
     expect(result.existing).toEqual([OBS_SCENES.soon]);
     // A vertical canvas can be live on its own outputs, so rebuild never removes TikTok scenes.
-    expect(result.vertical).toEqual({ made: [], existing: VERTICAL_NAMES });
+    expect(result.vertical).toEqual({
+      made: [],
+      existing: VERTICAL_NAMES,
+      completed: [],
+    });
     expect(obs.sceneNamed(OBS_SCENES.soon)?.uuid).toBe("streamer-soon");
     expect(obs.sceneNamed(OBS_SCENES.lobby)?.uuid).not.toBe(lobby);
     expect(obs.inputs.has("Webcam")).toBe(true);
@@ -508,7 +589,14 @@ describe("setUpObsScenes", () => {
 
     const result = await setUpObsScenes(
       client,
-      { urlOf: () => "u", texts: TEXTS, rebuild: [], sceneSwitching: false },
+      {
+        urlOf: () => "u",
+        backdropUrl: "b",
+        texts: TEXTS,
+        rebuild: [],
+        sceneSwitching: false,
+        fontScale: 1,
+      },
       wait,
     );
 
@@ -542,9 +630,11 @@ describe("setUpObsScenes", () => {
         flaky,
         {
           urlOf: () => "u",
+          backdropUrl: "b",
           texts: TEXTS,
           rebuild: [],
           sceneSwitching: false,
+          fontScale: 1,
         },
         wait,
       );
@@ -611,9 +701,11 @@ describe("setUpObsScenes", () => {
         slow,
         {
           urlOf: () => "u",
+          backdropUrl: "b",
           texts: TEXTS,
           rebuild: [],
           sceneSwitching: false,
+          fontScale: 1,
         },
         wait,
         now,
@@ -624,6 +716,18 @@ describe("setUpObsScenes", () => {
 });
 
 describe("reloadObsSources", () => {
+  it("reloads the animated TikTok background too", async () => {
+    const obs = fakeObs();
+    await setUp(obs);
+    obs.pressed.length = 0;
+
+    await reloadObsSources(obs.client);
+
+    expect(obs.pressed).toContain(
+      obs.inputs.get("DMM background 9:16")?.uuid ?? "missing",
+    );
+  });
+
   it("reloads only DMM's widget sources", async () => {
     const obs = fakeObs({ canvases: null });
     await setUp(obs);
@@ -633,6 +737,180 @@ describe("reloadObsSources", () => {
     expect(obs.pressed).not.toContain(
       obs.inputs.get("DMM banner: !skin")?.uuid,
     );
+  });
+});
+
+describe("TikTok landscape scene", () => {
+  it("shows the whole game in a band, with widgets above and below", async () => {
+    const obs = fakeObs();
+    await setUp(obs);
+    const name = OBS_VERTICAL_SCENES.landscape;
+
+    expect(obs.sceneNamed(name)?.items[0]).toBe("DMM backdrop 9:16");
+    const game = obs.transformOf(name, "DMM Deadlock (game)");
+    expect(game).toMatchObject({
+      boundsType: "OBS_BOUNDS_SCALE_INNER",
+      boundsWidth: 1080,
+      boundsHeight: 607.5,
+      cropToBounds: false,
+    });
+    const gameTop = Number(game?.positionY) - 607.5 / 2;
+    const gameBottom = gameTop + 607.5;
+    const live = obs.transformOf(name, OBS_WIDGET_SOURCES.live);
+    const vote = obs.transformOf(name, OBS_WIDGET_SOURCES.vote);
+    expect(
+      Number(live?.positionY) + Number(live?.boundsHeight),
+    ).toBeLessThanOrEqual(gameTop);
+    expect(Number(vote?.positionY)).toBeGreaterThanOrEqual(gameBottom);
+    // Its panel, 523 px tall at 600 wide with 4 options, stays clear of
+    // TikTok's comments (bottom 30%); only the source's empty bottom reaches them.
+    expect(
+      Number(vote?.positionY) + (Number(vote?.boundsWidth) * 523) / 600,
+    ).toBeLessThanOrEqual(1920 * 0.7);
+  });
+
+  it("puts the game in the band the TikTok background frames", async () => {
+    const obs = fakeObs();
+    await setUp(obs);
+    const game = obs.transformOf(
+      OBS_VERTICAL_SCENES.landscape,
+      "DMM Deadlock (game)",
+    );
+    const gameTop = Number(game?.positionY) - 607.5 / 2;
+
+    expect(gameTop).toBeCloseTo((1920 * TIKTOK_GAME_TOP) / 100);
+    expect(gameTop + 607.5).toBeCloseTo((1920 * TIKTOK_GAME_BOTTOM) / 100);
+  });
+});
+
+describe("TikTok landscape scene, plug and play", () => {
+  it("shows rank and session in the menu, above the game", async () => {
+    const obs = fakeObs();
+    await setUp(obs);
+    const name = OBS_VERTICAL_SCENES.landscape;
+    const gameTop = (1920 * TIKTOK_GAME_TOP) / 100;
+
+    for (const widget of ["rank", "session"] as const) {
+      const spot = obs.transformOf(name, OBS_WIDGET_SOURCES[widget]);
+      expect(
+        Number(spot?.positionY) + Number(spot?.boundsHeight),
+      ).toBeLessThanOrEqual(gameTop);
+    }
+  });
+
+  it("adds DMM's newer sources to its landscape scene, leaving the streamer's alone", async () => {
+    const obs = fakeObs();
+    obs.inputs.set("My game", {
+      uuid: "mine",
+      kind: "game_capture",
+      settings: {},
+    });
+    await setUp(obs);
+    const scene = obs.sceneNamed(OBS_VERTICAL_SCENES.landscape);
+    if (!scene) throw new Error("no landscape scene");
+    scene.items = ["DMM backdrop 9:16", "My game", OBS_WIDGET_SOURCES.live];
+
+    await setUp(obs);
+
+    expect(scene.items.slice(0, 3)).toEqual([
+      "DMM backdrop 9:16",
+      "DMM background 9:16",
+      "My game",
+    ]);
+    expect(scene.items).toContain(OBS_WIDGET_SOURCES.rank);
+    expect(
+      scene.items.filter((item) => item === OBS_WIDGET_SOURCES.live),
+    ).toHaveLength(1);
+  });
+
+  it("leaves a landscape scene without DMM's backdrop as it is", async () => {
+    const obs = fakeObs();
+    obs.scenes.push({
+      name: OBS_VERTICAL_SCENES.landscape,
+      uuid: "theirs",
+      canvas: VERTICAL.canvasUuid,
+      items: ["Their camera"],
+    });
+
+    await setUp(obs);
+
+    expect(obs.sceneNamed(OBS_VERTICAL_SCENES.landscape)?.items).toEqual([
+      "Their camera",
+    ]);
+  });
+});
+
+describe("game capture and links, after review", () => {
+  it("never places a capture of another game", async () => {
+    const obs = fakeObs();
+    obs.inputs.set("Roblox", {
+      uuid: "roblox",
+      kind: "game_capture",
+      settings: { window: "Roblox:WINDOWSCLIENT:RobloxPlayerBeta.exe" },
+    });
+
+    await setUp(obs);
+
+    expect(obs.sceneNamed(OBS_VERTICAL_SCENES.landscape)?.items).not.toContain(
+      "Roblox",
+    );
+    expect(obs.inputs.has("DMM Deadlock (game)")).toBe(true);
+  });
+
+  it("moves the animated background's link too", async () => {
+    const obs = fakeObs();
+    await setUp(obs);
+
+    await updateObsSourceLinks(
+      obs.client,
+      (widget) => `new-${widget}`,
+      false,
+      "new-bg",
+    );
+
+    expect(obs.inputs.get("DMM background 9:16")?.settings).toMatchObject({
+      url: "new-bg",
+    });
+  });
+});
+
+describe("animated TikTok background", () => {
+  it("lays DMM's animated background over the plain one, under the game", async () => {
+    const obs = fakeObs();
+    await setUp(obs);
+    const items = obs.sceneNamed(OBS_VERTICAL_SCENES.landscape)?.items ?? [];
+
+    expect(items.slice(0, 3)).toEqual([
+      "DMM backdrop 9:16",
+      "DMM background 9:16",
+      "DMM Deadlock (game)",
+    ]);
+    expect(obs.inputs.get("DMM background 9:16")?.settings).toMatchObject({
+      url: "http://127.0.0.1:43130/?t=TOKEN&backdrop=1",
+      width: 1080,
+      height: 1920,
+    });
+  });
+});
+
+describe("the streamer's game capture", () => {
+  it("places the game capture the streamer already has instead of making one", async () => {
+    const obs = fakeObs();
+    obs.inputs.set("My game", {
+      uuid: "mine",
+      kind: "game_capture",
+      settings: { window: "Deadlock:SDL_app:deadlock.exe" },
+    });
+
+    await setUp(obs);
+
+    expect(obs.inputs.has("DMM Deadlock (game)")).toBe(false);
+    expect(obs.sceneNamed(OBS_VERTICAL_SCENES.landscape)?.items).toContain(
+      "My game",
+    );
+    expect(obs.inputs.get("My game")?.settings).toEqual({
+      window: "Deadlock:SDL_app:deadlock.exe",
+    });
   });
 });
 
@@ -750,7 +1028,11 @@ describe("prudent set-up", () => {
   });
 
   it("refuses to rebuild while streaming or recording", async () => {
-    for (const busy of [{ streaming: true }, { recording: true }]) {
+    for (const busy of [
+      { streaming: true },
+      { recording: true },
+      { virtualCam: true },
+    ]) {
       const obs = fakeObs({ canvases: null, ...busy });
       await setUp(obs);
       const before = obs.scenes.map((scene) => scene.uuid);
@@ -826,6 +1108,132 @@ describe("prudent set-up, after review", () => {
     expect(obs.sceneNamed(OBS_SCENES.game)?.uuid).toBe(game);
   });
 
+  it("never rebuilds a scene a TikTok scene nests", async () => {
+    const obs = fakeObs();
+    await setUp(obs);
+    const game = obs.sceneNamed(OBS_SCENES.game)?.uuid;
+    obs.scenes.push({
+      name: "My TikTok",
+      uuid: "own-tiktok",
+      canvas: VERTICAL.canvasUuid,
+      items: [OBS_SCENES.game],
+    });
+
+    await setUp(obs, { rebuild: true });
+
+    expect(obs.sceneNamed(OBS_SCENES.game)?.uuid).toBe(game);
+  });
+
+  it("checks nesting on every canvas, not only the vertical one", async () => {
+    const other: FakeCanvas = {
+      canvasUuid: "other-canvas",
+      canvasVideoSettings: { baseWidth: 1920, baseHeight: 1080 },
+    };
+    const obs = fakeObs({ canvases: [VERTICAL, other] });
+    await setUp(obs);
+    const game = obs.sceneNamed(OBS_SCENES.game)?.uuid;
+    obs.scenes.push({
+      name: "Second canvas",
+      uuid: "own-second",
+      canvas: other.canvasUuid,
+      items: [OBS_SCENES.game],
+    });
+
+    await setUp(obs, { rebuild: true });
+
+    expect(obs.sceneNamed(OBS_SCENES.game)?.uuid).toBe(game);
+  });
+
+  it("rebuilds on an OBS without a virtual camera", async () => {
+    const obs = fakeObs({ canvases: null, virtualCam: null });
+    await setUp(obs);
+    const lobby = obs.sceneNamed(OBS_SCENES.lobby)?.uuid;
+
+    await setUp(obs, { rebuild: true });
+
+    expect(obs.sceneNamed(OBS_SCENES.lobby)?.uuid).not.toBe(lobby);
+  });
+
+  it("never offers to rebuild an empty scene that only shares DMM's name", async () => {
+    const obs = fakeObs({ canvases: null });
+    obs.scenes.push({
+      name: OBS_SCENES.brb,
+      uuid: "their-brb",
+      canvas: "main-canvas",
+      items: [],
+    });
+
+    expect((await planObsSetup(obs.client)).rebuild).not.toContain(
+      OBS_SCENES.brb,
+    );
+  });
+
+  it("names the scenes a failed rebuild removed and did not make again", async () => {
+    const obs = fakeObs({ canvases: null });
+    await setUp(obs);
+    let removed = 0;
+    const client: ObsClient = {
+      request: (type, data, schema) => {
+        if (type === "RemoveScene") removed += 1;
+        if (type === "CreateScene" && removed > 0)
+          return Promise.reject(new ObsRequestError(type, null));
+        return obs.client.request(type, data, schema);
+      },
+      close: () => {},
+    };
+
+    const run = setUpObsScenes(
+      client,
+      {
+        urlOf: () => "u",
+        backdropUrl: "b",
+        texts: TEXTS,
+        rebuild: [OBS_SCENES.lobby],
+        sceneSwitching: false,
+        fontScale: 1,
+      },
+      wait,
+      now,
+    );
+
+    await expect(run).rejects.toBeInstanceOf(ObsRebuildIncompleteError);
+    await run.catch((error) =>
+      expect(error.missing).toEqual([OBS_SCENES.lobby]),
+    );
+  });
+
+  it("counts a source as reused only when it was placed as it is", async () => {
+    const obs = fakeObs({ canvases: null });
+    obs.inputs.set(OBS_WIDGET_SOURCES.rank, {
+      uuid: "gone",
+      kind: "browser_source",
+      settings: {},
+    });
+    const client: ObsClient = {
+      request: (type, data, schema) =>
+        type === "CreateSceneItem"
+          ? Promise.reject(new ObsRequestError(type, 600))
+          : obs.client.request(type, data, schema),
+      close: () => {},
+    };
+
+    const result = await setUpObsScenes(
+      client,
+      {
+        urlOf: () => "u",
+        backdropUrl: "b",
+        texts: TEXTS,
+        rebuild: [],
+        sceneSwitching: false,
+        fontScale: 1,
+      },
+      wait,
+      now,
+    );
+
+    expect(result.reused).toBe(0);
+  });
+
   it("treats a source it does not make, even named DMM, as the streamer's", async () => {
     const obs = fakeObs({ canvases: null });
     await setUp(obs);
@@ -853,9 +1261,11 @@ describe("prudent set-up, after review", () => {
       obs.client,
       {
         urlOf: () => "u",
+        backdropUrl: "b",
         texts: TEXTS,
         rebuild: [OBS_SCENES.game],
         sceneSwitching: false,
+        fontScale: 1,
       },
       wait,
       now,
@@ -997,6 +1407,194 @@ describe("guardObsClient", () => {
         { sceneUuid, sceneItemId, sceneItemTransform: {} },
         ack,
       ),
+    ).resolves.toEqual({});
+  });
+});
+
+describe("arrange DMM's TikTok widgets", () => {
+  const MUTATING = /^(Set|Create|Remove|Press)/;
+  const mutations = (obs: ReturnType<typeof fakeObs>, from: number) =>
+    obs.log.slice(from).filter((entry) => MUTATING.test(entry.type));
+
+  it("moves only DMM's widget sources in its landscape scene, to the layout", async () => {
+    const obs = fakeObs();
+    obs.inputs.set("Their camera", {
+      uuid: "camera",
+      kind: "dshow_input",
+      settings: {},
+    });
+    await setUp(obs);
+    const scene = obs.sceneNamed(OBS_VERTICAL_SCENES.landscape);
+    if (!scene) throw new Error("no landscape scene");
+    scene.items.push("Their camera");
+    const from = obs.log.length;
+
+    const result = await arrangeObsLandscape(obs.client, 1);
+
+    expect({ ...result, move: [...result.move].sort() }).toEqual({
+      move: Object.values(OBS_WIDGET_SOURCES).sort(),
+      locked: [],
+      duplicates: [],
+      transformed: [],
+    });
+    const sent = mutations(obs, from);
+    expect(sent.every((entry) => entry.type === "SetSceneItemTransform")).toBe(
+      true,
+    );
+    expect(sent.every((entry) => entry.data.sceneUuid === scene.uuid)).toBe(
+      true,
+    );
+    expect(obs.transformOf(scene.name, "Their camera")).toBeUndefined();
+    for (const slot of landscapeLayout(1080, 1920))
+      expect(
+        obs.transformOf(scene.name, OBS_WIDGET_SOURCES[slot.widget]),
+      ).toEqual(box(slot.widget, slot.x, slot.y, slot.width));
+  });
+
+  it("places the widgets for the theme's font scale", async () => {
+    const obs = fakeObs();
+    await setUp(obs, { fontScale: 1.3 });
+    const scene = OBS_VERTICAL_SCENES.landscape;
+    for (const slot of landscapeLayout(1080, 1920, 1.3))
+      expect(obs.transformOf(scene, OBS_WIDGET_SOURCES[slot.widget])).toEqual(
+        box(slot.widget, slot.x, slot.y, slot.width),
+      );
+
+    await arrangeObsLandscape(obs.client, 0.9);
+
+    for (const slot of landscapeLayout(1080, 1920, 0.9))
+      expect(obs.transformOf(scene, OBS_WIDGET_SOURCES[slot.widget])).toEqual(
+        box(slot.widget, slot.x, slot.y, slot.width),
+      );
+  });
+
+  it("leaves locked, rotated and cropped widgets where they are and says so", async () => {
+    const obs = fakeObs();
+    await setUp(obs);
+    const scene = OBS_VERTICAL_SCENES.landscape;
+    const before = obs.transformOf(scene, OBS_WIDGET_SOURCES.live);
+    obs.itemState.set(OBS_WIDGET_SOURCES.live, { sceneItemLocked: true });
+    obs.itemState.set(OBS_WIDGET_SOURCES.vote, {
+      sceneItemTransform: { rotation: 90, cropLeft: 0 },
+    });
+    obs.itemState.set(OBS_WIDGET_SOURCES.rank, {
+      sceneItemTransform: { rotation: 0, cropBottom: 20 },
+    });
+    const from = obs.log.length;
+
+    const plan = await planObsArrange(obs.client, 1);
+    const result = await arrangeObsLandscape(obs.client, 1);
+
+    expect(result).toEqual(plan);
+    expect(result.locked).toEqual([OBS_WIDGET_SOURCES.live]);
+    expect([...result.transformed].sort()).toEqual(
+      [OBS_WIDGET_SOURCES.rank, OBS_WIDGET_SOURCES.vote].sort(),
+    );
+    expect(result.move).toHaveLength(OVERLAY_WIDGET_IDS.length - 3);
+    expect(mutations(obs, from)).toHaveLength(OVERLAY_WIDGET_IDS.length - 3);
+    expect(obs.transformOf(scene, OBS_WIDGET_SOURCES.live)).toBe(before);
+  });
+
+  it("moves only the first copy of a widget listed twice, and reports the rest", async () => {
+    const obs = fakeObs();
+    await setUp(obs);
+    const scene = obs.sceneNamed(OBS_VERTICAL_SCENES.landscape);
+    if (!scene) throw new Error("no landscape scene");
+    scene.items.push(OBS_WIDGET_SOURCES.skin);
+    const from = obs.log.length;
+
+    const result = await arrangeObsLandscape(obs.client, 1);
+
+    expect(result.duplicates).toEqual([OBS_WIDGET_SOURCES.skin]);
+    expect(result.move).toHaveLength(OVERLAY_WIDGET_IDS.length);
+    const moved = mutations(obs, from).map((entry) => entry.data.sceneItemId);
+    expect(new Set(moved).size).toBe(OVERLAY_WIDGET_IDS.length);
+    expect(moved).toHaveLength(OVERLAY_WIDGET_IDS.length);
+  });
+
+  it("lists what it would move, changing nothing", async () => {
+    const obs = fakeObs();
+    await setUp(obs);
+    const from = obs.log.length;
+
+    const plan = await planObsArrange(obs.client, 1);
+
+    expect([...plan.move].sort()).toEqual(
+      Object.values(OBS_WIDGET_SOURCES).sort(),
+    );
+    expect(mutations(obs, from)).toEqual([]);
+  });
+
+  it("refuses a landscape scene that is not DMM's", async () => {
+    const obs = fakeObs();
+    obs.scenes.push({
+      name: OBS_VERTICAL_SCENES.landscape,
+      uuid: "theirs",
+      canvas: VERTICAL.canvasUuid,
+      items: [OBS_WIDGET_SOURCES.live],
+    });
+    const from = obs.log.length;
+
+    await expect(arrangeObsLandscape(obs.client, 1)).rejects.toBeInstanceOf(
+      ObsArrangeError,
+    );
+    expect(mutations(obs, from)).toEqual([]);
+  });
+
+  it("refuses while OBS is live or recording", async () => {
+    for (const busy of [{ streaming: true }, { recording: true }]) {
+      const obs = fakeObs(busy);
+      await setUp(obs);
+      const from = obs.log.length;
+
+      await expect(arrangeObsLandscape(obs.client, 1)).rejects.toBeInstanceOf(
+        ObsBusyError,
+      );
+      expect(mutations(obs, from)).toEqual([]);
+    }
+  });
+
+  it("lets the guard move only the items it was given, and nothing else", async () => {
+    const obs = fakeObs({ canvases: null });
+    const guarded = guardObsClient(obs.client);
+    const ack = z.object({});
+    guarded.permitArrange("landscape", [5]);
+    const transform = (data: Record<string, string | number>) =>
+      guarded.request(
+        "SetSceneItemTransform",
+        { ...data, sceneItemTransform: {} },
+        ack,
+      );
+
+    await expect(
+      transform({ sceneUuid: "landscape", sceneItemId: 6 }),
+    ).rejects.toBeInstanceOf(ObsGuardError);
+    await expect(
+      transform({ sceneUuid: "other", sceneItemId: 5 }),
+    ).rejects.toBeInstanceOf(ObsGuardError);
+    await expect(
+      transform({
+        sceneUuid: "landscape",
+        sceneName: "Just chatting",
+        sceneItemId: 5,
+      }),
+    ).rejects.toBeInstanceOf(ObsGuardError);
+    await expect(
+      guarded.request(
+        "SetSceneItemIndex",
+        { sceneUuid: "landscape", sceneItemId: 5, sceneItemIndex: 0 },
+        ack,
+      ),
+    ).rejects.toBeInstanceOf(ObsGuardError);
+    await expect(
+      guarded.request(
+        "CreateSceneItem",
+        { sceneUuid: "landscape", sourceUuid: "x" },
+        ack,
+      ),
+    ).rejects.toBeInstanceOf(ObsGuardError);
+    await expect(
+      transform({ sceneUuid: "landscape", sceneItemId: 5 }),
     ).resolves.toEqual({});
   });
 });

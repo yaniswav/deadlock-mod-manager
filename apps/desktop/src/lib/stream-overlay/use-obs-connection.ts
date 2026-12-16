@@ -9,6 +9,7 @@ import {
   ObsConnectError,
 } from "@/lib/obs/obs-client";
 import { usePersistedStore } from "@/lib/store";
+import { retriesObs } from "./obs-retry";
 
 const logger = createLogger("stream-overlay");
 
@@ -37,9 +38,12 @@ export const useObsConnection = create<ObsConnection>()(() => ({
   client: null,
 }));
 
+const RECONNECT_MS = 10_000;
+
 /** Connects with the port and password in the session store, replacing any earlier connection. */
 export const useConnectObs = () =>
   useMutation({
+    onMutate: () => useObsConnection.getState().status,
     mutationFn: async () => {
       const { port, password, client: previous } = useObsConnection.getState();
       useObsConnection.setState({ status: "connecting", client: null });
@@ -58,23 +62,33 @@ export const useConnectObs = () =>
       // A remembered connection follows the last port and password that worked.
       if (streamObsSaved) setStreamObsSaved({ port, password });
     },
-    onError: (error) => {
+    onError: (error, _, before) => {
       const status =
         error instanceof ObsConnectError ? error.reason : "unreachable";
-      logger.withMetadata({ status }).warn("Could not connect to OBS");
+      // Retries repeat the same failure every few seconds; log it once.
+      if (before !== status)
+        logger.withMetadata({ status }).warn("Could not connect to OBS");
       useObsConnection.setState({ status });
     },
     meta: { skipGlobalErrorHandler: true },
   });
 
-/** Connects once with the remembered port and password when the Stream page opens. */
+/**
+ * While the overlay is on, connects with the remembered port and password,
+ * and again whenever OBS closes or restarts.
+ */
 export const useRememberedObsConnect = () => {
   const { mutate } = useConnectObs();
-  // The status check also stops a second run.
   useEffect(() => {
-    const remembered = usePersistedStore.getState().streamObsSaved;
-    if (!remembered || useObsConnection.getState().status !== "idle") return;
-    useObsConnection.setState({ ...remembered, status: "connecting" });
-    mutate();
+    const connect = () => {
+      const remembered = usePersistedStore.getState().streamObsSaved;
+      const { status } = useObsConnection.getState();
+      if (!remembered || !retriesObs(status)) return;
+      if (status === "idle") useObsConnection.setState(remembered);
+      mutate();
+    };
+    connect();
+    const timer = window.setInterval(connect, RECONNECT_MS);
+    return () => window.clearInterval(timer);
   }, [mutate]);
 };
