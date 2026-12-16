@@ -9,7 +9,6 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
-import { VOTE_MIN_OPTIONS } from "@/lib/stream-overlay/constants";
 import { unreviewedSuggestionIds } from "@/lib/stream-overlay/suggestion-rules";
 import type { LocalMod } from "@/types/mods";
 import { StreamSkinCheckbox } from "./stream-skin-checkbox";
@@ -87,7 +86,8 @@ export const StreamAutoVoteSkins = ({
           return (
             <StreamSkinCheckbox
               checked={checked}
-              disabled={checked && allowed.length <= VOTE_MIN_OPTIONS}
+              // The current skin leads each vote, so one challenger is enough.
+              disabled={checked && allowed.length <= 1}
               idPrefix='stream-auto-vote-skin'
               key={mod.remoteId}
               mod={mod}

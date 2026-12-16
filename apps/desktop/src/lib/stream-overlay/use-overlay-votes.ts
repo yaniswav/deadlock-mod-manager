@@ -8,6 +8,7 @@ import { STREAM_OVERLAY_VOTE_EVENT } from "./constants";
 import { voteClosesAt } from "./vote";
 import { useStreamVote } from "./vote-store";
 import { logStreamActivity } from "./stream-activity";
+import { isTestVote } from "./stream-test";
 import { mergeTallies, useStreamVoteTallies } from "./vote-tallies";
 
 /**
@@ -22,6 +23,8 @@ export const useOverlayVotes = () => {
     const unlisten = listen<StreamOverlayVote>(
       STREAM_OVERLAY_VOTE_EVENT,
       ({ payload }) => {
+        // The page never posts a test vote; this keeps one out if it ever does.
+        if (isTestVote(payload.voteId)) return;
         if (payload.partial) {
           useStreamVoteTallies.setState(({ current }) => ({
             current: mergeTallies(current, payload),

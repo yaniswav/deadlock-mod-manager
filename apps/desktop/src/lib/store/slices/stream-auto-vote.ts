@@ -2,6 +2,8 @@ import type { StateCreator } from "zustand";
 import {
   clampAutoVote,
   DEFAULT_STREAM_AUTO_VOTE,
+  recordSkinOffers,
+  type SkinOffer,
   type StreamAutoVote,
 } from "@/lib/stream-overlay/auto-vote";
 import {
@@ -9,15 +11,29 @@ import {
   recordHeroPlayed,
 } from "@/lib/stream-overlay/hero-tally";
 
+/** A pick a chat vote banked for a hero; `id` is the vote's. */
+type StreamChatPick = { id: string; remoteId: string; at: number };
+
 export type StreamAutoVoteState = {
   streamAutoVote: StreamAutoVote;
   /** Matches finished per hero while the overlay ran; predicts the next vote's hero. */
   streamHeroTally: HeroTally;
   /** Per hero key, the skins chat may get in an auto vote; none listed allows every clean one. */
   streamVoteSkins: Record<string, string[]>;
+  /** Per remote id, how often votes offered the skin; challengers go least shown first. */
+  streamSkinOffers: Record<string, SkinOffer>;
+  /** Where the "list" mode rotation goes on from. */
+  streamLastVotedHero: string | null;
+  /** Per hero key, the pick chat voted in, revealed in that hero's next match. */
+  streamChatPicks: Record<string, StreamChatPick>;
   setStreamAutoVote: (settings: Partial<StreamAutoVote>) => void;
   recordStreamHeroPlayed: (hero: string, at: number) => void;
   setStreamVoteSkins: (hero: string, remoteIds: string[]) => void;
+  recordStreamSkinOffers: (remoteIds: readonly string[], at: number) => void;
+  setStreamLastVotedHero: (hero: string) => void;
+  setStreamChatPick: (hero: string, pick: StreamChatPick) => void;
+  /** Drops the hero's pick if banked before `before`, so a pick from mid-match lasts to the next one. */
+  clearStreamChatPick: (hero: string, before: number) => void;
 };
 
 export const streamAutoVoteDeepMergeKeys = [
@@ -33,6 +49,9 @@ export const createStreamAutoVoteSlice: StateCreator<
   streamAutoVote: DEFAULT_STREAM_AUTO_VOTE,
   streamHeroTally: {},
   streamVoteSkins: {},
+  streamSkinOffers: {},
+  streamLastVotedHero: null,
+  streamChatPicks: {},
 
   setStreamAutoVote: (settings) =>
     set((state) => ({
@@ -52,5 +71,23 @@ export const createStreamAutoVoteSlice: StateCreator<
           ? { ...rest, [hero]: [...new Set(remoteIds)] }
           : rest,
       };
+    }),
+
+  recordStreamSkinOffers: (remoteIds, at) =>
+    set((state) => ({
+      streamSkinOffers: recordSkinOffers(state.streamSkinOffers, remoteIds, at),
+    })),
+
+  setStreamLastVotedHero: (hero) => set({ streamLastVotedHero: hero }),
+
+  setStreamChatPick: (hero, pick) =>
+    set((state) => ({
+      streamChatPicks: { ...state.streamChatPicks, [hero]: pick },
+    })),
+
+  clearStreamChatPick: (hero, before) =>
+    set((state) => {
+      const { [hero]: pick, ...rest } = state.streamChatPicks;
+      return pick && pick.at < before ? { streamChatPicks: rest } : state;
     }),
 });

@@ -7,13 +7,37 @@ export const openVote = ({
   remoteIds,
   durationS,
   now,
+  champion = false,
 }: {
   id: string;
   heroKey: string;
   remoteIds: string[];
   durationS: number;
   now: number;
-}): OpenVote => ({ id, heroKey, remoteIds, endsAt: now + durationS * 1000 });
+  champion?: boolean;
+}): OpenVote => ({
+  id,
+  heroKey,
+  remoteIds,
+  endsAt: now + durationS * 1000,
+  champion,
+});
+
+/** A manual vote's rows: a ticked current skin leads as the champion. */
+export const withChampion = (
+  picked: readonly string[],
+  current: string | null,
+) =>
+  current !== null && picked.includes(current)
+    ? {
+        remoteIds: [current, ...picked.filter((id) => id !== current)],
+        champion: true,
+      }
+    : { remoteIds: [...picked], champion: false };
+
+/** The options that are not the current skin. */
+export const challengers = (vote: OpenVote) =>
+  vote.champion ? vote.remoteIds.slice(1) : vote.remoteIds;
 
 /** Past this, no result can still arrive for the vote. */
 export const voteClosesAt = (vote: OpenVote) => vote.endsAt + VOTE_GRACE_MS;
@@ -44,6 +68,7 @@ export const acceptVoteResult = (
     ? vote.remoteIds[result.option]
     : undefined;
   if (remoteId === undefined) return { kind: "reject", reason: "badOption" };
+  if (vote.champion && result.option === 0) return { kind: "keep" };
   if (!nextMatchOn) return { kind: "reject", reason: "notNextMatch" };
   if (!isSkin(remoteId)) return { kind: "reject", reason: "notASkin" };
   return { kind: "apply", remoteId };

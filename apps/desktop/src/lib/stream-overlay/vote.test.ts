@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { acceptVoteResult, openVote, voteClosesAt } from "./vote";
+import { acceptVoteResult, openVote, voteClosesAt, withChampion } from "./vote";
 
 const vote = openVote({
   id: "vote-1",
@@ -14,6 +14,20 @@ describe("openVote", () => {
   it("ends after the chosen duration", () => {
     expect(vote.endsAt).toBe(61_000);
     expect(voteClosesAt(vote)).toBe(71_000);
+  });
+});
+
+describe("withChampion", () => {
+  it("leads with the current skin when the streamer ticked it", () => {
+    expect(withChampion(["1", "2", "3"], "2")).toEqual({
+      remoteIds: ["2", "1", "3"],
+      champion: true,
+    });
+    expect(withChampion(["1", "3"], "2")).toEqual({
+      remoteIds: ["1", "3"],
+      champion: false,
+    });
+    expect(withChampion(["1", "3"], null).champion).toBe(false);
   });
 });
 
@@ -61,6 +75,33 @@ describe("acceptVoteResult", () => {
         { ...ok, nextMatchOn: false },
       ),
     ).toEqual({ kind: "reject", reason: "notNextMatch" });
+  });
+
+  it("keeps the champion on its win, even outside next-match mode", () => {
+    const kept = openVote({
+      id: "vote-2",
+      heroKey: "Abrams",
+      remoteIds: ["111", "222"],
+      durationS: 60,
+      now: 1_000,
+      champion: true,
+    });
+    expect(kept.champion).toBe(true);
+    const result = { voteId: "vote-2", option: 0 };
+    expect(
+      acceptVoteResult(kept, result, {
+        ...ok,
+        nextMatchOn: false,
+        isSkin: () => false,
+      }),
+    ).toEqual({ kind: "keep" });
+    expect(acceptVoteResult(kept, { ...result, option: 1 }, ok)).toEqual({
+      kind: "apply",
+      remoteId: "222",
+    });
+    expect(acceptVoteResult(vote, { voteId: "vote-1", option: 0 }, ok)).toEqual(
+      { kind: "apply", remoteId: "111" },
+    );
   });
 
   it("rejects a skin that no longer belongs to the hero", () => {

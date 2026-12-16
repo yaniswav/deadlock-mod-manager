@@ -4,6 +4,7 @@ import { create } from "zustand";
 export type StreamActivity = { at: number; hero: string } & (
   | { kind: "voteStarted"; auto: boolean }
   | { kind: "voteWon"; skin: string; votes: number; total: number }
+  | { kind: "voteKept"; votes: number; total: number }
   | { kind: "voteNoVotes" }
   | { kind: "voteRejected" }
   | { kind: "suggestion" }

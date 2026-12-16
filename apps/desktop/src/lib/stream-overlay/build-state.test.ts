@@ -11,6 +11,7 @@ import {
 } from "./constants";
 import {
   DEFAULT_OVERLAY_LAYOUTS,
+  DEFAULT_OVERLAY_BACKDROP,
   DEFAULT_OVERLAY_THEME,
 } from "./layout-defaults";
 import { overlayPhase } from "./phase";
@@ -83,6 +84,7 @@ const inputs = (overrides: Partial<OverlayInputs> = {}): OverlayInputs => ({
       heroKey: "Abrams",
       remoteIds: ["rid-alpha", "rid-beta"],
       endsAt: 90_000,
+      champion: true,
     },
     skins: new Map([
       ["rid-alpha", skin({ name: "Alpha" })],
@@ -93,10 +95,13 @@ const inputs = (overrides: Partial<OverlayInputs> = {}): OverlayInputs => ({
   scenes: { ...DEFAULT_OVERLAY_SCENES, match: "In game" },
   layouts: DEFAULT_OVERLAY_LAYOUTS,
   theme: DEFAULT_OVERLAY_THEME,
+  backdrop: DEFAULT_OVERLAY_BACKDROP,
+  test: null,
   twitchChannel: "  #Stream_Fixture ",
   tiktok: DEFAULT_STREAM_TIKTOK,
   socialStream: DEFAULT_STREAM_SOCIAL_STREAM,
   hiddenSkinLabel: "Hidden skin",
+  chatPick: null,
   ...overrides,
 });
 
@@ -163,6 +168,37 @@ describe("buildOverlayState", () => {
     ]);
   });
 
+  it("marks a vote whose first option is the skin chat may keep", () => {
+    expect(buildOverlayState(inputs()).vote?.champion).toBe(true);
+  });
+
+  it("reveals chat's pick during a match on its hero, never an NSFW one", () => {
+    const chatPick = { id: "vote-9", skin: skin({ name: "Chosen" }) };
+    expect(buildOverlayState(inputs({ chatPick })).chatPick).toEqual({
+      ...skinCard("Abrams", chatPick.skin),
+      id: "vote-9",
+    });
+    // Loading still shows the last board's hero.
+    for (const phase of ["loading", "menu"] as const) {
+      expect(
+        buildOverlayState(inputs({ chatPick, phase })).chatPick,
+      ).toBeNull();
+    }
+    expect(
+      buildOverlayState(
+        inputs({ chatPick: { ...chatPick, skin: skin({ isNSFW: true }) } }),
+      ).chatPick,
+    ).toBeNull();
+    expect(
+      buildOverlayState(
+        inputs({
+          chatPick,
+          widgets: { ...DEFAULT_OVERLAY_WIDGETS, chatSkin: false },
+        }),
+      ).chatPick,
+    ).toBeNull();
+  });
+
   it("sends nothing for a widget that is off", () => {
     const state = buildOverlayState(
       inputs({
@@ -201,6 +237,14 @@ describe("buildOverlayState", () => {
     expect(menu.skin?.name).toBe("Gold Plating");
     const offline = buildOverlayState(inputs({ phase: "offline" }));
     expect(offline.skin).toBeNull();
+  });
+
+  it("sends a test only while no real match or vote would be covered", () => {
+    const test = { id: "t1", kind: "match" as const, until: 1 };
+    expect(buildOverlayState(inputs({ phase: "menu", test })).test).toEqual(
+      test,
+    );
+    expect(buildOverlayState(inputs({ phase: "match", test })).test).toBeNull();
   });
 
   it("sends layouts and theme only after clamping them", () => {

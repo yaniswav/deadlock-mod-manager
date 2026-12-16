@@ -50,6 +50,17 @@ export const applyVoteResult = async (
     },
   });
   if (decision.kind === "ignore") return;
+  if (decision.kind === "keep") {
+    logStreamActivity({
+      at: Date.now(),
+      kind: "voteKept",
+      hero: vote.heroKey,
+      votes: result.tallies[0] ?? 0,
+      total: totalVotes(result.tallies),
+    });
+    toast.info(t("streamOverlay.vote.kept", { hero: vote.heroKey }));
+    return;
+  }
   const rejected = () =>
     logStreamActivity({
       at: Date.now(),
@@ -79,6 +90,11 @@ export const applyVoteResult = async (
     profileId: latest.activeProfileId,
     heroKey: vote.heroKey,
     remoteId: decision.remoteId,
+  });
+  latest.setStreamChatPick(vote.heroKey, {
+    id: vote.id,
+    remoteId: decision.remoteId,
+    at: Date.now(),
   });
   await requestReception("change");
   const mod = findLocalMod(latest.localMods, decision.remoteId);

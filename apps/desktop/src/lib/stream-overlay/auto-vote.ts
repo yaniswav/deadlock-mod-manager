@@ -149,15 +149,55 @@ export const autoVoteHeroes = ({
     : rotation;
 };
 
-/** Up to `count` items in random order. */
-export const pickRandom = <T>(count: number, items: readonly T[]): T[] => {
-  const shuffled = [...items];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  return shuffled.slice(0, count);
+/**
+ * The skin a vote's champion row keeps: the profile's banked pick for the
+ * hero, else the one it wears. A banked default look is no skin to keep.
+ */
+export const currentSkinId = <P>(
+  picks: readonly { profileId: P; heroKey: string; remoteId: string | null }[],
+  profileId: P,
+  hero: string,
+  wornId: string | undefined,
+): string | null => {
+  const pick = picks.find(
+    (entry) => entry.profileId === profileId && entry.heroKey === hero,
+  );
+  return pick ? pick.remoteId : (wornId ?? null);
 };
+
+/** How often, and when last, votes offered a skin. */
+export type SkinOffer = { count: number; lastAt: number };
+
+export const recordSkinOffers = (
+  offers: Readonly<Record<string, SkinOffer>>,
+  remoteIds: readonly string[],
+  at: number,
+) => ({
+  ...offers,
+  ...Object.fromEntries(
+    remoteIds.map((id) => [
+      id,
+      { count: (offers[id]?.count ?? 0) + 1, lastAt: at },
+    ]),
+  ),
+});
+
+/** Up to `count` skins, shown least and longest ago first, ties at random. */
+export const leastShown =
+  (offers: Readonly<Record<string, SkinOffer>>, random: () => number) =>
+  (count: number, remoteIds: readonly string[]): string[] =>
+    remoteIds
+      .map((id) => ({
+        id,
+        count: offers[id]?.count ?? 0,
+        lastAt: offers[id]?.lastAt ?? 0,
+        roll: random(),
+      }))
+      .sort(
+        (a, b) => a.count - b.count || a.lastAt - b.lastAt || a.roll - b.roll,
+      )
+      .slice(0, count)
+      .map((entry) => entry.id);
 
 export type AutoVoteContext = {
   matchKey: string;
@@ -173,34 +213,65 @@ export type AutoVoteContext = {
   approved: Readonly<Record<string, readonly string[]>>;
   /** Chat suggestions downloaded without the streamer looking; never offered. */
   unreviewed: ReadonlySet<string>;
-  /** The skin the hero wears now and any pick waiting for the next match. */
-  wornRemoteIds: (hero: string) => readonly string[];
+  /** The hero's banked pick, else the skin it wears; the vote's champion. */
+  current: (hero: string) => string | null;
+  /** Rows in the vote, champion included. */
   options: number;
   pick: (count: number, remoteIds: readonly string[]) => string[];
 };
 
-/** The vote to open as a match ends, or null. */
+type AutoVoteBlocker = "notReady" | "voteOpen" | "noHero" | "tooFewSkins";
+
+export type AutoVotePlan =
+  | { kind: "open"; heroKey: string; remoteIds: string[]; champion: boolean }
+  | { kind: "blocked"; reason: AutoVoteBlocker; hero: string | null };
+
+const blocked = (
+  reason: AutoVoteBlocker,
+  hero: string | null = null,
+): AutoVotePlan => ({ kind: "blocked", reason, hero });
+
+/**
+ * The vote to open as a match ends, or why none can; null when no match just
+ * ended or this one already had its vote. A clean current skin leads as the
+ * champion chat may keep, so one challenger is enough.
+ */
 export const planAutoVote = (
   prev: OverlayPhase,
   next: OverlayPhase,
   ctx: AutoVoteContext,
-): { heroKey: string; remoteIds: string[] } | null => {
-  if (!matchEnded(prev, next) || ctx.voteOpen || !ctx.ready) return null;
+): AutoVotePlan | null => {
+  if (!matchEnded(prev, next)) return null;
   if (ctx.matchKey === ctx.lastAutoVoteMatchKey) return null;
+  if (!ctx.ready) return blocked("notReady");
+  if (ctx.voteOpen) return blocked("voteOpen");
   for (const heroKey of ctx.heroes) {
     const approved = ctx.approved[heroKey] ?? [];
-    const worn = ctx.wornRemoteIds(heroKey);
-    const pool = (ctx.candidates.get(heroKey) ?? [])
-      .map((skin) => skin.remoteId)
-      .filter(
-        (remoteId) =>
-          !worn.includes(remoteId) &&
-          !ctx.unreviewed.has(remoteId) &&
-          (approved.length === 0 || approved.includes(remoteId)),
-      );
-    if (pool.length >= VOTE_MIN_OPTIONS) {
-      return { heroKey, remoteIds: ctx.pick(ctx.options, pool) };
+    const candidates = (ctx.candidates.get(heroKey) ?? []).map(
+      (skin) => skin.remoteId,
+    );
+    const current = ctx.current(heroKey);
+    const champion =
+      current !== null && candidates.includes(current) ? current : null;
+    const pool = candidates.filter(
+      (remoteId) =>
+        remoteId !== current &&
+        !ctx.unreviewed.has(remoteId) &&
+        (approved.length === 0 || approved.includes(remoteId)),
+    );
+    if (pool.length >= (champion ? 1 : VOTE_MIN_OPTIONS)) {
+      return {
+        kind: "open",
+        heroKey,
+        remoteIds: champion
+          ? [champion, ...ctx.pick(ctx.options - 1, pool)]
+          : ctx.pick(ctx.options, pool),
+        champion: champion !== null,
+      };
     }
   }
-  return null;
+  return blocked(
+    ctx.heroes.length ? "tooFewSkins" : "noHero",
+    ctx.heroes[0] ?? null,
+  );
 };

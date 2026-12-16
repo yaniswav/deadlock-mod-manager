@@ -6,11 +6,12 @@ import { groupModsByHero } from "@/lib/mods/hero-mods";
 import { usePersistedStore } from "@/lib/store";
 import {
   autoVoteHeroes,
+  currentSkinId,
+  leastShown,
   matchEnded,
   NO_PLAYED_MATCH,
   type PlayedMatch,
   phaseSettleDelay,
-  pickRandom,
   planAutoVote,
   predictedHero,
   trackPlayedMatch,
@@ -26,7 +27,7 @@ import type { OverlayPhase } from "./types";
 import { useHeroTally } from "./use-hero-tally";
 import { useLiveHero } from "./use-live-hero";
 import { useVoteReady } from "./use-vote-ready";
-import { openVote } from "./vote";
+import { challengers, openVote } from "./vote";
 import { voteCandidates } from "./vote-candidates";
 import { useStreamVote } from "./vote-store";
 import { logStreamActivity } from "./stream-activity";
@@ -69,8 +70,6 @@ export const useAutoVote = () => {
   const played = useRef<PlayedMatch>(NO_PLAYED_MATCH);
   const countedMatch = useRef<string | null>(null);
   const votedMatch = useRef<string | null>(null);
-  // shortcut: list-mode rotation restarts each app session; persist it if streamers ask.
-  const votedHero = useRef<string | null>(null);
 
   useEffect(() => {
     played.current = trackPlayedMatch(played.current, {
@@ -96,6 +95,8 @@ export const useAutoVote = () => {
     if (hero && countedMatch.current !== matchKey) {
       countedMatch.current = matchKey;
       store.recordStreamHeroPlayed(hero, at);
+      // Its reveal had this match; a new vote banks the next one.
+      store.clearStreamChatPick(hero, startedAt ?? at);
     }
 
     const settings = store.streamAutoVote;
@@ -110,50 +111,57 @@ export const useAutoVote = () => {
       heroes: autoVoteHeroes({
         mode: settings.heroMode,
         list: settings.heroes,
-        predicted: predictedHero(hero, tally, at),
-        lastVoted: votedHero.current,
+        // The list is the fallback when the hero just played is unknown.
+        predicted:
+          settings.heroMode === "list" ? hero : predictedHero(hero, tally, at),
+        lastVoted: store.streamLastVotedHero,
       }),
       voteOpen: useStreamVote.getState().vote !== null,
       ready,
       candidates: voteCandidates(store.localMods),
       approved: store.streamVoteSkins,
       unreviewed: unreviewedSuggestionIds(store.streamSuggestions),
-      wornRemoteIds: (key) => {
-        const pick = store.ownSkinPicks.find(
-          (entry) =>
-            entry.profileId === store.activeProfileId && entry.heroKey === key,
-        );
-        // shortcut: a pick waiting for the next match is not the one worn now;
-        // read heroSkinLooks like the Wearing widget if chat gets offered it.
-        const worn =
-          pick?.remoteId ?? groups.get(key)?.activeSkins[0]?.remoteId;
-        return worn === undefined ? [] : [worn];
-      },
+      current: (key) =>
+        currentSkinId(
+          store.ownSkinPicks,
+          store.activeProfileId,
+          key,
+          groups.get(key)?.activeSkins[0]?.remoteId,
+        ),
       options: settings.options,
       pick: preferSuggestion(
         readySuggestionIds(
           store.streamSuggestions,
           libraryStatuses(store.localMods),
         ),
-        pickRandom,
+        leastShown(store.streamSkinOffers, Math.random),
       ),
     });
-    if (!plan) {
-      logger.debug("No automatic vote for this match");
+    if (!plan) return;
+    if (plan.kind === "blocked") {
+      logger
+        .withMetadata({ reason: plan.reason, hero: plan.hero })
+        .info("No automatic vote for this match");
+      toast.warning(
+        t(`streamOverlay.autoVote.blocked.${plan.reason}`, {
+          hero: plan.hero,
+        }),
+      );
       return;
     }
 
     votedMatch.current = matchKey;
-    votedHero.current = plan.heroKey;
-    useStreamVote.setState({
-      vote: openVote({
-        id: crypto.randomUUID(),
-        heroKey: plan.heroKey,
-        remoteIds: plan.remoteIds,
-        durationS: settings.durationS,
-        now: at,
-      }),
+    store.setStreamLastVotedHero(plan.heroKey);
+    const vote = openVote({
+      id: crypto.randomUUID(),
+      heroKey: plan.heroKey,
+      remoteIds: plan.remoteIds,
+      durationS: settings.durationS,
+      now: at,
+      champion: plan.champion,
     });
+    useStreamVote.setState({ vote });
+    store.recordStreamSkinOffers(challengers(vote), at);
     logger
       .withMetadata({ hero: plan.heroKey, options: plan.remoteIds.length })
       .info("Automatic vote started");

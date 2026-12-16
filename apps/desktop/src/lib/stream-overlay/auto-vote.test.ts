@@ -1,20 +1,34 @@
 import { describe, expect, it } from "bun:test";
 import {
   type AutoVoteContext,
+  type AutoVotePlan,
   autoVoteHeroes,
   clampAutoVote,
+  currentSkinId,
   DEFAULT_STREAM_AUTO_VOTE,
   MATCH_LEFT_GRACE_MS,
   matchEnded,
   NO_PLAYED_MATCH,
+  leastShown,
   phaseSettleDelay,
-  pickRandom,
   planAutoVote,
   predictedHero,
+  recordSkinOffers,
   trackPlayedMatch,
 } from "./auto-vote";
 
 const skins = (...ids: string[]) => ids.map((remoteId) => ({ remoteId }));
+
+const open = (
+  heroKey: string,
+  remoteIds: string[],
+  champion = false,
+): AutoVotePlan => ({
+  kind: "open",
+  heroKey,
+  remoteIds,
+  champion,
+});
 
 const context = (
   overrides: Partial<AutoVoteContext> = {},
@@ -30,7 +44,7 @@ const context = (
   ]),
   approved: {},
   unreviewed: new Set(),
-  wornRemoteIds: () => [],
+  current: () => null,
   options: 3,
   pick: (count, ids) => ids.slice(0, count),
   ...overrides,
@@ -110,62 +124,80 @@ describe("trackPlayedMatch", () => {
 
 describe("planAutoVote", () => {
   it("opens a vote on the hero just played as the match ends", () => {
-    expect(planAutoVote("match", "postgame", context())).toEqual({
-      heroKey: "Haze",
-      remoteIds: ["1", "2", "3"],
-    });
+    expect(planAutoVote("match", "postgame", context())).toEqual(
+      open("Haze", ["1", "2", "3"]),
+    );
   });
 
   it("also fires when the end screen was skipped", () => {
-    expect(planAutoVote("match", "menu", context())).not.toBeNull();
+    expect(planAutoVote("match", "menu", context())?.kind).toBe("open");
   });
 
-  it("fires once per match", () => {
+  it("fires once per match, and says nothing outside a match end", () => {
     const voted = context({ lastAutoVoteMatchKey: "match-1" });
     expect(planAutoVote("match", "postgame", voted)).toBeNull();
     expect(planAutoVote("postgame", "menu", context())).toBeNull();
   });
 
-  it("needs a hero", () => {
-    expect(
-      planAutoVote("match", "postgame", context({ heroes: [] })),
-    ).toBeNull();
-  });
-
-  it("needs two skins left to vote on", () => {
-    const worn = context({ heroes: ["Mina"], wornRemoteIds: () => ["5"] });
-    expect(planAutoVote("match", "postgame", worn)).toBeNull();
-    const unknown = context({ heroes: ["Wraith"] });
-    expect(planAutoVote("match", "postgame", unknown)).toBeNull();
-  });
-
-  it("waits while a vote is open or the gate is shut", () => {
+  it("says why no vote opened", () => {
+    expect(planAutoVote("match", "postgame", context({ heroes: [] }))).toEqual({
+      kind: "blocked",
+      reason: "noHero",
+      hero: null,
+    });
     expect(
       planAutoVote("match", "postgame", context({ voteOpen: true })),
-    ).toBeNull();
+    ).toEqual({ kind: "blocked", reason: "voteOpen", hero: null });
     expect(
       planAutoVote("match", "postgame", context({ ready: false })),
-    ).toBeNull();
+    ).toEqual({ kind: "blocked", reason: "notReady", hero: null });
+    expect(
+      planAutoVote(
+        "match",
+        "postgame",
+        context({ heroes: ["Wraith", "Mina"], approved: { Mina: ["5"] } }),
+      ),
+    ).toEqual({ kind: "blocked", reason: "tooFewSkins", hero: "Wraith" });
   });
 
-  it("leaves out the skin the hero wears", () => {
+  it("puts the hero's current skin first as the champion", () => {
     const plan = planAutoVote(
       "match",
       "postgame",
-      context({ wornRemoteIds: (hero) => (hero === "Haze" ? ["2"] : []) }),
+      context({ current: (hero) => (hero === "Haze" ? "2" : null) }),
     );
-    expect(plan?.remoteIds).toEqual(["1", "3", "4"]);
+    expect(plan).toEqual(open("Haze", ["2", "1", "3"], true));
   });
 
-  it("leaves out a pick waiting for the next match as well as the worn skin", () => {
+  it("keeps the champion out of the allowlist and unreviewed checks", () => {
     const plan = planAutoVote(
       "match",
       "postgame",
       context({
-        wornRemoteIds: (hero) => (hero === "Haze" ? ["2", "3"] : []),
+        current: () => "2",
+        approved: { Haze: ["4"] },
+        unreviewed: new Set(["2"]),
       }),
     );
-    expect(plan?.remoteIds).toEqual(["1", "4"]);
+    expect(plan).toEqual(open("Haze", ["2", "4"], true));
+  });
+
+  it("drops a champion that is no clean candidate, making the round all challengers", () => {
+    const plan = planAutoVote(
+      "match",
+      "postgame",
+      context({ current: () => "nsfw-or-critical" }),
+    );
+    expect(plan).toEqual(open("Haze", ["1", "2", "3"]));
+  });
+
+  it("needs one challenger with a champion, two without", () => {
+    const mina = context({ heroes: ["Mina"], current: () => "5" });
+    expect(planAutoVote("match", "postgame", mina)).toEqual(
+      open("Mina", ["5", "6"], true),
+    );
+    const one = context({ approved: { Haze: ["4"] } });
+    expect(planAutoVote("match", "postgame", one)?.kind).toBe("blocked");
   });
 
   it("offers only the streamer's approved skins", () => {
@@ -174,7 +206,7 @@ describe("planAutoVote", () => {
       "postgame",
       context({ approved: { Haze: ["4", "2", "gone"] } }),
     );
-    expect(plan?.remoteIds).toEqual(["2", "4"]);
+    expect(plan).toEqual(open("Haze", ["2", "4"]));
   });
 
   it("never offers a chat suggestion the streamer has not reviewed", () => {
@@ -183,7 +215,7 @@ describe("planAutoVote", () => {
       "postgame",
       context({ unreviewed: new Set(["1"]) }),
     );
-    expect(plan?.remoteIds).toEqual(["2", "3", "4"]);
+    expect(plan).toEqual(open("Haze", ["2", "3", "4"]));
   });
 
   it("falls through to the next hero with enough skins", () => {
@@ -192,7 +224,51 @@ describe("planAutoVote", () => {
       "postgame",
       context({ heroes: ["Wraith", "Mina"] }),
     );
-    expect(plan).toEqual({ heroKey: "Mina", remoteIds: ["5", "6"] });
+    expect(plan).toEqual(open("Mina", ["5", "6"]));
+  });
+});
+
+describe("currentSkinId", () => {
+  const picks = [
+    { profileId: "p1", heroKey: "Haze", remoteId: "9" },
+    { profileId: "p2", heroKey: "Mina", remoteId: "8" },
+    { profileId: "p1", heroKey: "Violet", remoteId: null },
+  ];
+
+  it("reads the active profile's banked pick, else the worn skin", () => {
+    expect(currentSkinId(picks, "p1", "Haze", "1")).toBe("9");
+    expect(currentSkinId(picks, "p1", "Mina", "2")).toBe("2");
+    expect(currentSkinId(picks, "p1", "Mina", undefined)).toBeNull();
+  });
+
+  it("has no champion for a banked default look", () => {
+    expect(currentSkinId(picks, "p1", "Violet", "3")).toBeNull();
+  });
+});
+
+describe("leastShown", () => {
+  it("offers the skins shown least, then longest ago, then at random", () => {
+    const offers = {
+      a: { count: 2, lastAt: 1 },
+      b: { count: 1, lastAt: 9 },
+      c: { count: 1, lastAt: 5 },
+    };
+    expect(leastShown(offers, () => 0)(3, ["a", "b", "c", "d"])).toEqual([
+      "d",
+      "c",
+      "b",
+    ]);
+    const rolls = [0.9, 0.1];
+    const pick = leastShown({}, () => rolls.shift() ?? 0);
+    expect(pick(1, ["x", "y"])).toEqual(["y"]);
+  });
+});
+
+describe("recordSkinOffers", () => {
+  it("counts each skin a vote offered and when", () => {
+    expect(
+      recordSkinOffers({ a: { count: 1, lastAt: 1 } }, ["a", "b"], 50),
+    ).toEqual({ a: { count: 2, lastAt: 50 }, b: { count: 1, lastAt: 50 } });
   });
 });
 
@@ -261,14 +337,5 @@ describe("clampAutoVote", () => {
       clampAutoVote({ ...DEFAULT_STREAM_AUTO_VOTE, heroes: ["Haze", "Haze"] })
         .heroes,
     ).toEqual(["Haze"]);
-  });
-});
-
-describe("pickRandom", () => {
-  it("returns at most the count, without repeats", () => {
-    const picked = pickRandom(3, ["1", "2", "3", "4"]);
-    expect(picked).toHaveLength(3);
-    expect(new Set(picked).size).toBe(3);
-    expect(pickRandom(3, ["1"])).toEqual(["1"]);
   });
 });

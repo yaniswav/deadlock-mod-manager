@@ -1,8 +1,9 @@
 import type { LiveScoreboardPlayer } from "@/types/generated/LiveScoreboardPlayer";
 import { tikFinityPortOf, twitchChannelOf } from "./channel";
 import { DEFAULT_OVERLAY_SCENES } from "./constants";
-import { clampLayouts, clampTheme } from "./overlay-style";
+import { backdropView, clampLayouts, clampTheme } from "./overlay-style";
 import { socialStreamTargetOf } from "./social-stream-settings";
+import { testAllowed } from "./stream-test";
 import type {
   OverlayBoard,
   OverlayInputs,
@@ -86,6 +87,7 @@ const overlayVote = (
       ? { label: hiddenSkinLabel, image: null }
       : { label: skin.name, image: coverImage(skin) };
   }),
+  champion: vote.open.champion,
 });
 
 /** The snapshot the overlay page renders. A widget that is off sends nothing. */
@@ -102,10 +104,13 @@ export const buildOverlayState = ({
   scenes,
   layouts,
   theme,
+  backdrop,
+  test,
   twitchChannel,
   tiktok,
   socialStream,
   hiddenSkinLabel,
+  chatPick,
 }: OverlayInputs): StreamOverlayState => {
   const hero = phase === "offline" ? null : heroKey;
   return {
@@ -131,8 +136,21 @@ export const buildOverlayState = ({
     rank: widgets.rank ? rank : null,
     session: widgets.session ? session : null,
     vote: widgets.vote && vote ? overlayVote(vote, hiddenSkinLabel) : null,
+    chatPick:
+      widgets.chatSkin &&
+      hero &&
+      chatPick &&
+      !chatPick.skin.isNSFW &&
+      phase === "match"
+        ? { ...skinCard(hero, chatPick.skin), id: chatPick.id }
+        : null,
     scenes: widgets.scenes ? scenes : DEFAULT_OVERLAY_SCENES,
     layouts: clampLayouts(layouts),
     theme: clampTheme(theme),
+    backdrop: backdropView(backdrop),
+    test:
+      test && testAllowed(test.kind, { phase, voteOpen: vote !== null })
+        ? test
+        : null,
   };
 };

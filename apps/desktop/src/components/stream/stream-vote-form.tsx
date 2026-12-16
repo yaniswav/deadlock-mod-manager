@@ -9,10 +9,15 @@ import {
 } from "@deadlock-mods/ui/components/select";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { HeroIcon } from "@/components/heroes/hero-icon";
+import { groupModsByHero } from "@/lib/mods/hero-mods";
 import { usePersistedStore } from "@/lib/store";
+import {
+  AUTO_VOTE_DURATIONS_S,
+  currentSkinId,
+} from "@/lib/stream-overlay/auto-vote";
 import { logStreamActivity } from "@/lib/stream-overlay/stream-activity";
 import {
-  VOTE_DURATIONS_S,
   VOTE_MAX_OPTIONS,
   VOTE_MIN_OPTIONS,
 } from "@/lib/stream-overlay/constants";
@@ -21,7 +26,7 @@ import {
   readySuggestionIds,
 } from "@/lib/stream-overlay/suggestion-rules";
 import type { useVoteReady } from "@/lib/stream-overlay/use-vote-ready";
-import { openVote } from "@/lib/stream-overlay/vote";
+import { challengers, openVote, withChampion } from "@/lib/stream-overlay/vote";
 import { voteBlocker } from "@/lib/stream-overlay/vote-blocker";
 import { voteCandidates } from "@/lib/stream-overlay/vote-candidates";
 import {
@@ -29,6 +34,8 @@ import {
   useStreamVoteDraft,
 } from "@/lib/stream-overlay/vote-store";
 import { StreamSkinCheckbox } from "./stream-skin-checkbox";
+
+const NO_HIDDEN: ReadonlySet<string> = new Set();
 
 type StreamVoteFormProps = {
   voteReady: ReturnType<typeof useVoteReady>;
@@ -43,6 +50,13 @@ export const StreamVoteForm = ({
   const { t } = useTranslation();
   const localMods = usePersistedStore((state) => state.localMods);
   const candidates = useMemo(() => voteCandidates(localMods), [localMods]);
+  const groups = useMemo(
+    () =>
+      groupModsByHero(localMods, { includeExtras: false, hidden: NO_HIDDEN }),
+    [localMods],
+  );
+  const ownSkinPicks = usePersistedStore((state) => state.ownSkinPicks);
+  const profileId = usePersistedStore((state) => state.activeProfileId);
   const streamSuggestions = usePersistedStore(
     (state) => state.streamSuggestions,
   );
@@ -52,7 +66,12 @@ export const StreamVoteForm = ({
   );
   const chosenHero = useStreamVoteDraft((state) => state.hero);
   const selected = useStreamVoteDraft((state) => state.selected);
-  const duration = useStreamVoteDraft((state) => state.durationS);
+  // One duration for manual and automatic votes.
+  const duration = usePersistedStore((state) => state.streamAutoVote.durationS);
+  const setAutoVote = usePersistedStore((state) => state.setStreamAutoVote);
+  const recordOffers = usePersistedStore(
+    (state) => state.recordStreamSkinOffers,
+  );
 
   const heroes = [...candidates.keys()].sort();
   const hero =
@@ -90,15 +109,23 @@ export const StreamVoteForm = ({
 
   const start = () => {
     if (!canStart) return;
-    useStreamVote.setState({
-      vote: openVote({
-        id: crypto.randomUUID(),
-        heroKey: hero,
-        remoteIds: picked,
-        durationS: duration,
-        now: Date.now(),
-      }),
+    const vote = openVote({
+      id: crypto.randomUUID(),
+      heroKey: hero,
+      durationS: duration,
+      now: Date.now(),
+      ...withChampion(
+        picked,
+        currentSkinId(
+          ownSkinPicks,
+          profileId,
+          hero,
+          groups.get(hero)?.activeSkins[0]?.remoteId,
+        ),
+      ),
     });
+    useStreamVote.setState({ vote });
+    recordOffers(challengers(vote), Date.now());
     useStreamVoteDraft.setState({ hero: null, selected: [] });
     logStreamActivity({
       at: Date.now(),
@@ -126,7 +153,10 @@ export const StreamVoteForm = ({
             <SelectContent>
               {heroes.map((key) => (
                 <SelectItem key={key} value={key}>
-                  {key}
+                  <span className='flex items-center gap-2'>
+                    <HeroIcon hero={key} />
+                    {key}
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>
@@ -137,9 +167,7 @@ export const StreamVoteForm = ({
             {t("streamOverlay.vote.duration")}
           </Label>
           <Select
-            onValueChange={(value) =>
-              useStreamVoteDraft.setState({ durationS: Number(value) })
-            }
+            onValueChange={(value) => setAutoVote({ durationS: Number(value) })}
             value={String(duration)}>
             <SelectTrigger
               className='w-32 normal-case'
@@ -147,7 +175,7 @@ export const StreamVoteForm = ({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {VOTE_DURATIONS_S.map((seconds) => (
+              {AUTO_VOTE_DURATIONS_S.map((seconds) => (
                 <SelectItem key={seconds} value={String(seconds)}>
                   {t("streamOverlay.vote.seconds", { count: seconds })}
                 </SelectItem>

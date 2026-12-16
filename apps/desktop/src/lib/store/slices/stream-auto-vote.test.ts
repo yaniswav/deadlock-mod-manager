@@ -48,4 +48,33 @@ describe("automatic vote settings", () => {
       Haze: { count: 2, lastPlayedAt: 20 },
     });
   });
+
+  it("counts the skins votes offered, for least-shown picks", () => {
+    const store = createTestStore();
+    store.getState().recordStreamSkinOffers(["1", "2"], 10);
+    store.getState().recordStreamSkinOffers(["1"], 20);
+    expect(store.getState().streamSkinOffers).toEqual({
+      "1": { count: 2, lastAt: 20 },
+      "2": { count: 1, lastAt: 10 },
+    });
+  });
+
+  it("remembers the hero voted on last across sessions", () => {
+    const store = createTestStore();
+    expect(store.getState().streamLastVotedHero).toBeNull();
+    store.getState().setStreamLastVotedHero("Mina");
+    expect(store.getState().streamLastVotedHero).toBe("Mina");
+  });
+
+  it("keeps one chat pick per hero until a match that began after it ends", () => {
+    const store = createTestStore();
+    const pick = { id: "vote-1", remoteId: "7", at: 5 };
+    store.getState().setStreamChatPick("Haze", pick);
+    store.getState().setStreamChatPick("Mina", { ...pick, id: "vote-2" });
+    expect(store.getState().streamChatPicks.Haze).toEqual(pick);
+    store.getState().clearStreamChatPick("Haze", 5);
+    expect(store.getState().streamChatPicks.Haze).toEqual(pick);
+    store.getState().clearStreamChatPick("Haze", 6);
+    expect(Object.keys(store.getState().streamChatPicks)).toEqual(["Mina"]);
+  });
 });
