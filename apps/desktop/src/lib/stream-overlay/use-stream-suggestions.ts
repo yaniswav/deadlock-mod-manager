@@ -14,6 +14,7 @@ import {
 } from "./suggestion-rules";
 import { useApproveSuggestion } from "./use-approve-suggestion";
 import { type ChatLine, useChatListener } from "./use-chat-listener";
+import { logStreamActivity } from "./stream-activity";
 
 const logger = createLogger("stream-overlay");
 
@@ -62,6 +63,13 @@ export const useStreamSuggestions = () => {
         (item) =>
           item.remoteId === request.remoteId && item.status === "pending",
       );
+      if (added) {
+        logStreamActivity({
+          at: Date.now(),
+          kind: "suggestion",
+          hero: found.hero,
+        });
+      }
       if (!added || !streamSuggestionsAutoApprove) return;
       if (mayAutoApprove(queue, found.files)) {
         approveSuggestion({ remoteId: request.remoteId, auto: true });

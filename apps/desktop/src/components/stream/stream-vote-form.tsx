@@ -10,6 +10,7 @@ import {
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
+import { logStreamActivity } from "@/lib/stream-overlay/stream-activity";
 import {
   VOTE_DURATIONS_S,
   VOTE_MAX_OPTIONS,
@@ -99,6 +100,12 @@ export const StreamVoteForm = ({
       }),
     });
     useStreamVoteDraft.setState({ hero: null, selected: [] });
+    logStreamActivity({
+      at: Date.now(),
+      kind: "voteStarted",
+      hero,
+      auto: false,
+    });
   };
 
   return (

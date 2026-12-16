@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { useElementAtLeast } from "@/hooks/use-element-at-least";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { StreamActivityList } from "./stream-activity-list";
+import { StreamNextPicks } from "./stream-next-picks";
 import { StreamQuickToggles } from "./stream-quick-toggles";
 import { StreamSuggestionsCard } from "./stream-suggestions-card";
 import { StreamVotePanel } from "./stream-vote-panel";
@@ -29,7 +31,10 @@ export const StreamLive = memo(() => {
       {enabled ? (
         <>
           <div className={cn("min-h-0", twoColumns && "overflow-y-auto")}>
-            <StreamVotePanel />
+            <div className='flex flex-col gap-4'>
+              <StreamVotePanel />
+              <StreamNextPicks />
+            </div>
           </div>
           <div
             className={cn(
@@ -37,6 +42,7 @@ export const StreamLive = memo(() => {
               twoColumns && "overflow-y-auto",
             )}>
             <StreamQuickToggles />
+            <StreamActivityList />
             <StreamSuggestionsCard />
           </div>
         </>

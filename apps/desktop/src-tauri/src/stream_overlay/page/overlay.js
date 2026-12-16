@@ -705,6 +705,21 @@ function castVote(user, option) {
   if (option >= session.optionCount) return;
   session.ballots.set(user, option);
   renderVote();
+  queueVoteProgress(session);
+}
+
+// The app shows the count while chat votes; once a second is plenty.
+const PROGRESS_EVERY_MS = 1000;
+let progressTimer = 0;
+
+function queueVoteProgress(session) {
+  if (demo || progressTimer) return;
+  progressTimer = window.setTimeout(() => {
+    progressTimer = 0;
+    if (voteSession !== session || session.finished) return;
+    const counts = tallies(session);
+    postVote(session.id, leadingOption(counts), counts, true);
+  }, PROGRESS_EVERY_MS);
 }
 
 function finishVoteIfDue() {
@@ -720,7 +735,7 @@ function finishVoteIfDue() {
   postVote(session.id, leadingOption(counts), counts);
 }
 
-async function postVote(voteId, option, counts) {
+async function postVote(voteId, option, counts, partial = false) {
   try {
     const response = await fetch("/api/vote", {
       method: "POST",
@@ -728,7 +743,7 @@ async function postVote(voteId, option, counts) {
         "content-type": "application/json",
         "x-overlay-token": token,
       },
-      body: JSON.stringify({ voteId, option, tallies: counts }),
+      body: JSON.stringify({ voteId, option, tallies: counts, partial }),
     });
     if (!response.ok) {
       console.warn(`[overlay] Vote result rejected (${response.status})`);

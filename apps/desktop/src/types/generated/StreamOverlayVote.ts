@@ -4,4 +4,8 @@ export type StreamOverlayVote = {
   voteId: string;
   option: number;
   tallies: Array<number>;
+  /**
+   * The count so far while chat is still voting; never applied.
+   */
+  partial: boolean;
 };

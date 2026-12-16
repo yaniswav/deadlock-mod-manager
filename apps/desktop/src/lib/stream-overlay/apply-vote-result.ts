@@ -12,6 +12,10 @@ import { isGameRunning } from "@/lib/tauri-commands";
 import type { StreamOverlayVote } from "@/types/generated/StreamOverlayVote";
 import { acceptVoteResult } from "./vote";
 import { useStreamVote } from "./vote-store";
+import {
+  logStreamActivity,
+  type StreamActivityRejection,
+} from "./stream-activity";
 
 const logger = createLogger("stream-overlay");
 
@@ -47,8 +51,16 @@ export const applyVoteResult = async (
     },
   });
   if (decision.kind === "ignore") return;
+  const rejected = (reason: StreamActivityRejection) =>
+    logStreamActivity({
+      at: Date.now(),
+      kind: "voteRejected",
+      hero: vote.heroKey,
+      reason,
+    });
   if (decision.kind === "reject") {
     toast.warning(t(`streamOverlay.vote.rejected.${decision.reason}`));
+    rejected(decision.reason);
     return;
   }
 
@@ -59,6 +71,7 @@ export const applyVoteResult = async (
   const source = sources?.get(decision.remoteId);
   if (!source || source.source === "unavailable") {
     toast.warning(t("streamOverlay.vote.rejected.unavailable"));
+    rejected("unavailable");
     return;
   }
 
@@ -77,6 +90,14 @@ export const applyVoteResult = async (
     hero: vote.heroKey,
     name: mod && !mod.isNSFW ? mod.name : t("streamOverlay.hiddenSkin"),
   };
+  logStreamActivity({
+    at: Date.now(),
+    kind: "voteWon",
+    hero: won.hero,
+    skin: won.name,
+    votes: result.tallies[result.option] ?? 0,
+    total: result.tallies.reduce((sum, count) => sum + count, 0),
+  });
   const problem = pickApplyProblem(before, useHotSwapStatus.getState().status);
   if (problem) {
     toast.warning(

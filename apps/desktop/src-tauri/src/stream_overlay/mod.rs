@@ -68,6 +68,9 @@ pub struct StreamOverlayVote {
   pub vote_id: String,
   pub option: u8,
   pub tallies: Vec<u32>,
+  /// The count so far while chat is still voting; never applied.
+  #[serde(default)]
+  pub partial: bool,
 }
 
 /// Outlives the server so a snapshot published before `start` is served.
@@ -456,6 +459,11 @@ pub async fn stop() {
   log::info!("[StreamOverlay] Stopped");
 }
 
+/// Overlay pages listening right now; only they count chat's votes.
+pub fn listeners() -> usize {
+  SNAPSHOT.receiver_count()
+}
+
 pub async fn status() -> Option<StreamOverlayStatus> {
   SERVER
     .lock()
@@ -675,6 +683,12 @@ mod tests {
   }
 
   #[test]
+  fn reads_a_running_count_apart_from_the_result() {
+    let running = parse_vote(br#"{"voteId":"v1","option":0,"tallies":[1,0],"partial":true}"#);
+    assert!(running.is_some_and(|vote| vote.partial));
+  }
+
+  #[test]
   fn accepts_a_well_formed_vote() {
     let vote = parse_vote(br#"{"voteId":"v1","option":2,"tallies":[3,0,7]}"#);
     assert_eq!(
@@ -683,6 +697,7 @@ mod tests {
         vote_id: "v1".to_string(),
         option: 2,
         tallies: vec![3, 0, 7],
+        partial: false,
       })
     );
     let longest = format!(

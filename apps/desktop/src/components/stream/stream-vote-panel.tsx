@@ -1,23 +1,33 @@
 import { useTranslation } from "react-i18next";
+import { usePersistedStore } from "@/lib/store";
+import { useOverlayListeners } from "@/lib/stream-overlay/use-overlay-listeners";
 import { usePredictedHero } from "@/lib/stream-overlay/use-hero-tally";
 import { useVoteReady } from "@/lib/stream-overlay/use-vote-ready";
 import { useStreamVote } from "@/lib/stream-overlay/vote-store";
-import { StreamOpenVote } from "./stream-open-vote";
 import { StreamSection } from "./stream-section";
 import { StreamVoteForm } from "./stream-vote-form";
+import { StreamVoteProgress } from "./stream-vote-progress";
+import { StreamWarningLine } from "./stream-warning-line";
 
 export const StreamVotePanel = () => {
   const { t } = useTranslation();
   const vote = useStreamVote((state) => state.vote);
   const voteReady = useVoteReady();
   const predicted = usePredictedHero();
+  const autoVote = usePersistedStore((state) => state.streamAutoVote.enabled);
+  const listeners = useOverlayListeners(voteReady.overlayReady);
+  const nobodyCounts =
+    voteReady.overlayReady && listeners === 0 && (vote !== null || autoVote);
 
   return (
     <StreamSection
       description={t("streamOverlay.vote.description")}
       title={t("streamOverlay.vote.title")}>
+      {nobodyCounts && (
+        <StreamWarningLine text={t("streamOverlay.vote.nobodyCounts")} />
+      )}
       {vote ? (
-        <StreamOpenVote vote={vote} />
+        <StreamVoteProgress vote={vote} />
       ) : (
         <>
           {!voteReady.overlayReady && (

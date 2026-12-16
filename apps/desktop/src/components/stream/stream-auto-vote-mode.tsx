@@ -8,7 +8,7 @@ import { usePersistedStore } from "@/lib/store";
 import type { AutoVoteHeroMode } from "@/lib/stream-overlay/auto-vote";
 import { cn } from "@/lib/utils";
 import { StreamAutoVoteHeroes } from "./stream-auto-vote-heroes";
-import { StreamAutoVoteWarning } from "./stream-auto-vote-warning";
+import { StreamWarningLine } from "./stream-warning-line";
 
 type StreamAutoVoteModeProps = {
   /** Heroes with at least two clean skins. */
@@ -41,7 +41,7 @@ export const StreamAutoVoteMode = ({
       {t("streamOverlay.autoVote.predicted", { hero: predicted })}
     </p>
   ) : (
-    <StreamAutoVoteWarning
+    <StreamWarningLine
       text={t("streamOverlay.autoVote.notEnoughSkins", { hero: predicted })}
     />
   );
@@ -90,7 +90,7 @@ export const StreamAutoVoteMode = ({
                       </p>
                       <StreamAutoVoteHeroes votable={votable} />
                       {listed === 0 && (
-                        <StreamAutoVoteWarning
+                        <StreamWarningLine
                           text={t("streamOverlay.autoVote.heroesEmpty")}
                         />
                       )}

@@ -17,6 +17,11 @@ pub async fn stop_stream_overlay() -> Result<(), Error> {
 }
 
 #[tauri::command]
+pub fn get_stream_overlay_listeners() -> usize {
+  stream_overlay::listeners()
+}
+
+#[tauri::command]
 pub async fn get_stream_overlay_status() -> Result<Option<StreamOverlayStatus>, Error> {
   Ok(stream_overlay::status().await)
 }

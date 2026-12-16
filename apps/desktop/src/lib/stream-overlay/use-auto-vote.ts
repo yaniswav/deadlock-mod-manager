@@ -29,6 +29,7 @@ import { useVoteReady } from "./use-vote-ready";
 import { openVote } from "./vote";
 import { voteCandidates } from "./vote-candidates";
 import { useStreamVote } from "./vote-store";
+import { logStreamActivity } from "./stream-activity";
 
 const logger = createLogger("stream-overlay");
 
@@ -157,5 +158,11 @@ export const useAutoVote = () => {
       .withMetadata({ hero: plan.heroKey, options: plan.remoteIds.length })
       .info("Automatic vote started");
     toast.info(t("streamOverlay.autoVote.started", { hero: plan.heroKey }));
+    logStreamActivity({
+      at,
+      kind: "voteStarted",
+      hero: plan.heroKey,
+      auto: true,
+    });
   }, [phase, ready, tally, t]);
 };

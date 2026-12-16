@@ -564,6 +564,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       commands::forge::finish_forge_install,
       commands::stream_overlay::start_stream_overlay,
       commands::stream_overlay::stop_stream_overlay,
+      commands::stream_overlay::get_stream_overlay_listeners,
       commands::stream_overlay::get_stream_overlay_status,
       commands::stream_overlay::publish_stream_overlay_state,
       commands::staged_files::place_staged_file,

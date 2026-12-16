@@ -10695,7 +10695,14 @@
         "pick": "Pick {{min}} to {{max}} skins."
       },
       "cancel": "Cancel vote",
-      "running": "Chat is voting on {{hero}}'s next skin, {{left}} left.",
+      "progressTitle": "Chat is voting on {{hero}}'s next skin",
+      "left": "{{left}} left",
+      "counting": "Counting…",
+      "total_one": "{{count}} vote",
+      "total_other": "{{count}} votes",
+      "noCountYet": "Votes show here as the overlay counts them.",
+      "endNow": "End now",
+      "nobodyCounts": "No overlay page is open, so chat's votes are not counted. Open OBS with the DMM sources, or an overlay link in a browser.",
       "noHeroes": "No hero has two skins chat can choose from yet.",
       "needsOverlay": "To start a vote, turn the overlay on, enter your Twitch channel or turn on TikTok chat or Social Stream Ninja, and turn on Skin votes in Look.",
       "appliesNextMatch": "The winner goes on from your next match, so the game must be running with next-match skins on.",
@@ -10709,6 +10716,21 @@
         "notASkin": "Chat's pick is no longer one of that hero's skins, so nothing changed.",
         "unavailable": "Chat's pick cannot go on from the next match, so nothing changed."
       }
+    },
+    "nextPicks": {
+      "title": "Skins for your next matches",
+      "empty": "No skin picked yet. Chat's winners show up here.",
+      "default": "Default look"
+    },
+    "activity": {
+      "title": "This session",
+      "empty": "Votes and suggestions show up here as they happen.",
+      "voteStarted": "Vote started for {{hero}}",
+      "voteAuto": "Automatic vote started for {{hero}}",
+      "voteWon": "{{hero}}: chat picked {{skin}} ({{votes}} of {{total}} votes)",
+      "voteNoVotes": "{{hero}}: the vote ended without votes",
+      "voteRejected": "{{hero}}: the winner could not be applied",
+      "suggestion": "New suggestion for {{hero}}"
     },
     "autoVote": {
       "title": "Automatic votes",

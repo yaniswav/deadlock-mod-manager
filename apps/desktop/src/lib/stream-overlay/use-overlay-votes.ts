@@ -7,6 +7,8 @@ import { applyVoteResult } from "./apply-vote-result";
 import { STREAM_OVERLAY_VOTE_EVENT } from "./constants";
 import { voteClosesAt } from "./vote";
 import { useStreamVote } from "./vote-store";
+import { logStreamActivity } from "./stream-activity";
+import { mergeTallies, useStreamVoteTallies } from "./vote-tallies";
 
 /**
  * Applies results the overlay page posts, and closes a vote nobody voted in:
@@ -19,7 +21,15 @@ export const useOverlayVotes = () => {
   useEffect(() => {
     const unlisten = listen<StreamOverlayVote>(
       STREAM_OVERLAY_VOTE_EVENT,
-      ({ payload }) => void applyVoteResult(payload, t),
+      ({ payload }) => {
+        if (payload.partial) {
+          useStreamVoteTallies.setState(({ current }) => ({
+            current: mergeTallies(current, payload),
+          }));
+          return;
+        }
+        void applyVoteResult(payload, t);
+      },
     );
     return () => {
       void unlisten.then((stop) => stop());
@@ -33,6 +43,11 @@ export const useOverlayVotes = () => {
         if (useStreamVote.getState().vote?.id !== vote.id) return;
         useStreamVote.setState({ vote: null });
         toast.info(t("streamOverlay.vote.noVotes"));
+        logStreamActivity({
+          at: Date.now(),
+          kind: "voteNoVotes",
+          hero: vote.heroKey,
+        });
       },
       Math.max(0, voteClosesAt(vote) - Date.now()),
     );
