@@ -11,7 +11,6 @@ const frame = (overrides: Partial<MomentFrame> = {}): MomentFrame => ({
   kills: 0,
   streak: 0,
   deaths: 0,
-  assists: 0,
   at: 100_000,
   ...overrides,
 });
@@ -23,11 +22,8 @@ const track = (overrides: Partial<MomentTrack> = {}): MomentTrack => ({
   ...overrides,
 });
 
-const kinds = (
-  before: MomentTrack | null,
-  after: MomentFrame,
-  assistsTrusted?: boolean,
-) => nextMoments(before, after, assistsTrusted).moments.map((m) => m.kind);
+const kinds = (before: MomentTrack | null, after: MomentFrame) =>
+  nextMoments(before, after).moments.map((m) => m.kind);
 
 describe("nextMoments", () => {
   it("fires nothing on the first frame it sees", () => {
@@ -96,13 +92,6 @@ describe("nextMoments", () => {
       frame({ kills: 4, streak: 4, at: 110_001 + MULTI_KILL_WINDOW_MS }),
     );
     expect(late.moments).toEqual([{ kind: "kill", count: 4 }]);
-  });
-
-  it("keeps assists off until their count is trusted", () => {
-    expect(kinds(track({ assists: 1 }), frame({ assists: 2 }))).toEqual([]);
-    expect(kinds(track({ assists: 1 }), frame({ assists: 2 }), true)).toEqual([
-      "assist",
-    ]);
   });
 
   it("shows a death before a kill landed in the same update", () => {

@@ -1632,15 +1632,6 @@ function demoSnapshot(now) {
       ],
     },
     scenes: { menu: "", queue: "", loading: "", match: "", postgame: "" },
-    // ?moment=<kind>&count=<n> holds a moment banner on the demo, for screenshots.
-    moment: params.has("moment")
-      ? {
-          id: "demo",
-          kind: params.get("moment"),
-          count: params.has("count") ? Number(params.get("count")) : null,
-          until: now + DEMO_VOTE_MS * 1000,
-        }
-      : null,
   };
 }
 
@@ -2076,7 +2067,6 @@ function pulseOnNewVote(vote) {
   if (id === backdropVoteId) return;
   backdropVoteId = id;
   if (first || id === null || !theme.animations) return;
-  if (backdropShown.motion === "still") return;
   const art = document.querySelector(".backdrop-art");
   art.classList.remove("is-pulsing");
   // Reading layout restarts the animation when a pulse is still running.

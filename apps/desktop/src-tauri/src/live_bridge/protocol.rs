@@ -214,18 +214,14 @@ impl BridgeState {
         reported_at,
       } => {
         let state = state.get_or_insert_with(Self::default);
-        for player in &report.players {
-          if let Some(name) = &player.n {
-            state
-              .kills_seen
-              .entry(name.clone())
-              .or_default()
-              .update(player.k, player.ks);
-          }
-        }
         let players: Vec<LiveScoreboardPlayer> =
           report.players.into_iter().map(Into::into).collect();
         for player in &players {
+          state
+            .kills_seen
+            .entry(player.name.clone())
+            .or_default()
+            .update(player.kills, player.kill_streak);
           let seen = state.deaths_seen.entry(player.name.clone()).or_default();
           if player.is_dead && !seen.dead {
             seen.count += 1;

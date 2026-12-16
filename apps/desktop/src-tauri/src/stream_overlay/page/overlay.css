@@ -142,12 +142,12 @@ ol {
   cursor: grabbing;
 }
 
-/* A filter, not opacity, which the entrance animation fill would override. */
 /* Hidden by its show condition; it keeps its size, which a solo source fits to. */
 .slot.is-phase-off {
   visibility: hidden;
 }
 
+/* A filter, not opacity, which the entrance animation fill would override. */
 .slot.is-off > .widget {
   filter: opacity(0.4);
 }

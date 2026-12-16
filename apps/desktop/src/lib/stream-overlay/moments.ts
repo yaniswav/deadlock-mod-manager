@@ -1,8 +1,5 @@
 import type { OverlayMomentKind, OverlayPhase } from "./types";
 
-// The top bar refreshes assists in batches, so they land late and several at once.
-const REAL_ASSIST_MOMENTS = false;
-
 export const MULTI_KILL_WINDOW_MS = 10_000;
 
 /** The local player's side of the match at `at` (epoch ms). */
@@ -12,7 +9,6 @@ export type MomentFrame = {
   /** The HUD's kill streak: it counts each kill at once, while the top bar's kills land in batches. */
   streak: number | null;
   deaths: number | null;
-  assists: number | null;
   at: number;
 };
 
@@ -30,7 +26,6 @@ const riseOf = (before: number | null, after: number | null) =>
 export const nextMoments = (
   track: MomentTrack | null,
   frame: MomentFrame,
-  assistsTrusted = REAL_ASSIST_MOMENTS,
 ): MomentStep => {
   if (track === null) {
     return {
@@ -63,9 +58,6 @@ export const nextMoments = (
         ? { kind: "multiKill", count: run }
         : { kind: "kill", count: frame.kills },
     );
-  }
-  if (assistsTrusted && inMatch && riseOf(track.assists, frame.assists) > 0) {
-    moments.push({ kind: "assist", count: frame.assists });
   }
   return {
     track: {

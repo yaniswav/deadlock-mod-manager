@@ -4,6 +4,7 @@ import type { AnalyzeAddonsResult } from "@/types/mods";
 import type { ProfileVpkSnapshot } from "@/types/profiles";
 import { BASE_URL } from "./api-client";
 import logger from "./logger";
+import { STALE_TIME_POLL } from "./query-constants";
 import { invokeGuarded } from "@/lib/game-guard";
 
 export interface ServerPingTarget {
@@ -30,8 +31,16 @@ export const isGameRunning = async () => {
 
 export type GameActivitySnapshot = GameActivityDto;
 
-export const getGameActivity = () =>
-  invoke<GameActivitySnapshot>("get_game_activity");
+const getGameActivity = () => invoke<GameActivitySnapshot>("get_game_activity");
+
+// The app is usually minimized while the user plays.
+export const gameActivityOptions = (enabled: boolean) => ({
+  queryKey: ["game-activity"],
+  queryFn: getGameActivity,
+  refetchInterval: STALE_TIME_POLL,
+  refetchIntervalInBackground: true,
+  enabled,
+});
 
 export const backupGameInfo = async () => {
   return await invoke("backup_gameinfo");

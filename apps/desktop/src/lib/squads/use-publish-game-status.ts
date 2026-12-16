@@ -6,7 +6,7 @@ import logger from "@/lib/logger";
 import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
 import { isDmmSquadsOrigin } from "@/lib/sync/dmm-squads-backend";
-import { getGameActivity, isGameRunning } from "@/lib/tauri-commands";
+import { gameActivityOptions, isGameRunning } from "@/lib/tauri-commands";
 import { activeSyncServerUrl } from "./active-sync-server";
 import { updateGameStatus } from "./squads-api";
 import {
@@ -60,14 +60,11 @@ export const usePublishGameStatus = () => {
     staleTime: STALE_TIME_POLL,
     enabled: !!gamePath,
   });
-  const { data: snapshot } = useQuery({
-    queryKey: ["game-activity"],
-    queryFn: getGameActivity,
-    refetchInterval: STALE_TIME_POLL,
-    // The app is usually minimized while the user plays.
-    refetchIntervalInBackground: true,
-    enabled: gameRunning && showWhenInGame && syncServerUrl !== null,
-  });
+  const { data: snapshot } = useQuery(
+    gameActivityOptions(
+      gameRunning && showWhenInGame && syncServerUrl !== null,
+    ),
+  );
   const phase = snapshot?.phase ?? "unknown";
   const heroKey = snapshot?.heroKey ?? null;
   // Only the DMM backend matches friends by teammates.
