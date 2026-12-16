@@ -10507,11 +10507,13 @@
     },
     "obs": {
       "title": "OBS",
-      "description": "Connect DMM to OBS to create your Deadlock scenes, with one Browser Source per widget. The password stays in memory until you close DMM.",
+      "description": "Connect DMM to OBS to create your Deadlock scenes, with one Browser Source per widget.",
       "port": "Port",
       "password": "Password",
       "connect": "Connect",
       "reconnect": "Reconnect",
+      "remember": "Remember on this PC",
+      "rememberHint": "DMM saves the port and password in its settings file and connects when you open this page. Otherwise the password stays in memory until you close DMM.",
       "status": {
         "connected": "Connected to OBS.",
         "auth": "Wrong password. Copy it from OBS > Tools > WebSocket Server Settings > Show Connect Info.",

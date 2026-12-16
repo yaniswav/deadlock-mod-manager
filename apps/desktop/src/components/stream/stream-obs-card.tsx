@@ -1,8 +1,10 @@
 import { Button } from "@deadlock-mods/ui/components/button";
+import { Checkbox } from "@deadlock-mods/ui/components/checkbox";
 import { Input } from "@deadlock-mods/ui/components/input";
 import { Label } from "@deadlock-mods/ui/components/label";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { usePersistedStore } from "@/lib/store";
 import {
   useConnectObs,
   useObsConnection,
@@ -19,8 +21,19 @@ export const StreamObsCard = () => {
   const password = useObsConnection((state) => state.password);
   const status = useObsConnection((state) => state.status);
   const connect = useConnectObs();
+  const { mutate } = connect;
+  const saved = usePersistedStore((state) => state.streamObsSaved);
+  const setSaved = usePersistedStore((state) => state.setStreamObsSaved);
   // The port saves on blur or connect, so a half-typed number never sticks.
   const [draft, setDraft] = useState<string | null>(null);
+
+  // Connects once with what was remembered; the status check also stops a second run.
+  useEffect(() => {
+    const remembered = usePersistedStore.getState().streamObsSaved;
+    if (!remembered || useObsConnection.getState().status !== "idle") return;
+    useObsConnection.setState({ ...remembered, status: "connecting" });
+    mutate();
+  }, [mutate]);
 
   const savePort = () => {
     const value = Number(draft);
@@ -83,6 +96,24 @@ export const StreamObsCard = () => {
             : t("streamOverlay.obs.connect")}
         </Button>
       </form>
+      <div className='flex items-start gap-2'>
+        <Checkbox
+          checked={saved !== null}
+          className='mt-0.5'
+          id='stream-obs-remember'
+          onCheckedChange={(checked) =>
+            setSaved(checked === true ? { port, password } : null)
+          }
+        />
+        <div className='space-y-0.5'>
+          <Label htmlFor='stream-obs-remember'>
+            {t("streamOverlay.obs.remember")}
+          </Label>
+          <p className='text-muted-foreground text-xs'>
+            {t("streamOverlay.obs.rememberHint")}
+          </p>
+        </div>
+      </div>
       <StreamObsStatus port={port} status={status} />
       {status === "connected" && <StreamObsSceneActions />}
     </StreamSection>

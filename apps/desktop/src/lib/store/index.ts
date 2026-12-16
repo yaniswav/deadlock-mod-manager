@@ -104,6 +104,7 @@ import {
   streamOverlayDeepMergeKeys,
   type StreamOverlaySettingsState,
 } from "./slices/stream-overlay";
+import { createStreamObsSlice, type StreamObsState } from "./slices/stream-obs";
 import {
   createStreamSocialStreamSlice,
   type StreamSocialStreamState,
@@ -138,6 +139,7 @@ export type State = ModsState &
   StreamOverlaySettingsState &
   StreamAutoVoteState &
   StreamSocialStreamState &
+  StreamObsState &
   StreamSuggestionsState;
 
 const allDeepMergeKeys = new Set<string>([
@@ -192,6 +194,7 @@ const createPersistedStore = (storage: StateStorage) => {
         ...createStreamOverlaySlice(...a),
         ...createStreamAutoVoteSlice(...a),
         ...createStreamSocialStreamSlice(...a),
+        ...createStreamObsSlice(...a),
         ...createStreamSuggestionsSlice(...a),
       }),
       {

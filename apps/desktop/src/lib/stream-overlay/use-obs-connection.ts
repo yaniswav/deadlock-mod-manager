@@ -7,6 +7,7 @@ import {
   type ObsClient,
   ObsConnectError,
 } from "@/lib/obs/obs-client";
+import { usePersistedStore } from "@/lib/store";
 
 const logger = createLogger("stream-overlay");
 
@@ -21,13 +22,13 @@ export type ObsConnectionStatus =
 
 type ObsConnection = {
   port: number;
-  /** Typed by the streamer; stays in memory for this session, never persisted or logged. */
+  /** Typed by the streamer; never logged, and saved only when they tick Remember. */
   password: string;
   status: ObsConnectionStatus;
   client: ObsClient | null;
 };
 
-/** Not persisted: the OBS session ends with the app. */
+/** Not persisted: the OBS session ends with the app; Remember lives in the persisted store. */
 export const useObsConnection = create<ObsConnection>()(() => ({
   port: OBS_DEFAULT_PORT,
   password: "",
@@ -48,8 +49,14 @@ export const useConnectObs = () =>
       });
       return client;
     },
-    onSuccess: (client) =>
-      useObsConnection.setState({ status: "connected", client }),
+    onSuccess: (client) => {
+      useObsConnection.setState({ status: "connected", client });
+      const { port, password } = useObsConnection.getState();
+      const { streamObsSaved, setStreamObsSaved } =
+        usePersistedStore.getState();
+      // A remembered connection follows the last port and password that worked.
+      if (streamObsSaved) setStreamObsSaved({ port, password });
+    },
     onError: (error) => {
       const status =
         error instanceof ObsConnectError ? error.reason : "unreachable";
