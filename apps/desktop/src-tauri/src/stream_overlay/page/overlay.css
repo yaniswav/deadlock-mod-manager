@@ -152,7 +152,9 @@ ol {
   filter: opacity(0.4);
 }
 
-.slot.is-off::after {
+.slot.is-off::after,
+.slot:not(.is-off)[data-when="inMatch"]::after,
+.slot:not(.is-off)[data-when="outOfMatch"]::after {
   content: "Hidden";
   position: absolute;
   top: calc(8 * var(--edit-px));
@@ -165,6 +167,23 @@ ol {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   text-shadow: none;
+}
+
+/* Shown only in or out of a match: marked, quieter than Hidden, not dimmed. */
+.slot:not(.is-off)[data-when="inMatch"]::after {
+  content: "In match";
+}
+
+.slot:not(.is-off)[data-when="outOfMatch"]::after {
+  content: "Out of match";
+}
+
+/* On the top border, clear of the widget's own corner text. */
+.slot:not(.is-off)[data-when]::after {
+  top: calc(-9 * var(--edit-px));
+  background: var(--panel);
+  color: var(--cream-text);
+  box-shadow: inset 0 0 0 calc(1 * var(--edit-px)) var(--cream);
 }
 
 .panel {
@@ -318,8 +337,7 @@ dt {
   inset: -6px -8px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 0.4em;
   padding: 0 12px;
   border-radius: 4px;
   background: var(--cream);
@@ -335,6 +353,26 @@ dt {
 /* The head's own text would show through the banner's fade. */
 .live-head.has-moment > :not(.moment) {
   visibility: hidden;
+}
+
+.bd-ns-foot {
+  opacity: 0.6;
+}
+
+.bd-ns-front {
+  opacity: 0.5;
+}
+
+.slot.has-moment {
+  z-index: 2;
+}
+
+/* Status, not a highlight: quieter than kills. */
+.moment[data-kind="matchStart"],
+.moment[data-kind="matchEnd"] {
+  background: var(--panel);
+  color: var(--cream-text);
+  box-shadow: inset 0 0 0 2px var(--cream);
 }
 
 .moment[data-kind="death"] {

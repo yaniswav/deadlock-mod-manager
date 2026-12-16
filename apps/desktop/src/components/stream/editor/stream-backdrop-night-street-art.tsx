@@ -67,7 +67,7 @@ export const StreamBackdropNightStreetArt = ({
     <rect fill='#090a17' height={height} width={1080} y={b + 326} />
     <rect fill='#030409' height={82} width={1080} y={b + 310} />
     {BULBS.map((x) => (
-      <circle cx={x} cy={b + 351} fill={CREAM} key={x} r={12} />
+      <circle cx={x} cy={b + 351} fill={CREAM} key={x} opacity={0.6} r={12} />
     ))}
     {ARCHES.map(({ x0, x1, top: archTop, fill }) => (
       <path
@@ -81,6 +81,7 @@ export const StreamBackdropNightStreetArt = ({
     <path
       d={`M745 ${b + 530} L776 ${b + 580} L745 ${b + 630} L714 ${b + 580} Z`}
       fill='none'
+      opacity={0.5}
       stroke={CREAM}
       strokeWidth={14}
     />

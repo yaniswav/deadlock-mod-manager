@@ -222,6 +222,8 @@ export type EditorConfigMessage = {
   layouts: OverlayLayouts;
   theme: OverlayTheme;
   widgets: OverlayWidgets;
+  /** Marked on the preview, which shows every widget whatever the phase. */
+  show: OverlayShowConditions;
   selected: OverlayWidgetId | null;
 };
 

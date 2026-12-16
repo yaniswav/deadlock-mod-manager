@@ -177,6 +177,7 @@ let theme = sanitizeTheme(null);
 let appliedTheme = "";
 let stageScale = 1;
 let editFlags = null;
+let editShow = null;
 let selected = null;
 let drag = null;
 const placeQueue = { widget: null, timer: 0, sentAt: 0 };
@@ -485,13 +486,14 @@ function readableAccent(accent, text, panel) {
 }
 
 // Only validated values reach CSS: hex colors, clamped numbers, known fonts.
+const ON_ACCENT_DARK = [27, 23, 15];
+const ON_ACCENT_LIGHT = [248, 244, 236];
+
 function applyTheme() {
   const key = JSON.stringify(theme);
   if (key === appliedTheme) return;
   appliedTheme = key;
   const accent = rgb(theme.accent);
-  const brightAccent =
-    0.299 * accent[0] + 0.587 * accent[1] + 0.114 * accent[2] > 128;
   const fonts = FONT_STACKS.get(theme.font);
   const opacity = shownOpacity(theme.panelOpacity).toFixed(3);
   const root = document.documentElement;
@@ -503,7 +505,12 @@ function applyTheme() {
     ],
     ["--text-rgb", rgb(theme.text).join(", ")],
     ["--panel", `rgba(${rgb(theme.panel).join(", ")}, ${opacity})`],
-    ["--on-accent", brightAccent ? "#1b170f" : "#f8f4ec"],
+    [
+      "--on-accent",
+      contrast(accent, ON_ACCENT_DARK) >= contrast(accent, ON_ACCENT_LIGHT)
+        ? "#1b170f"
+        : "#f8f4ec",
+    ],
     ["--radius", `${theme.radius}px`],
     ["--font-scale", String(theme.fontScale)],
     ["--display", fonts.display],
@@ -531,6 +538,9 @@ function placeWidgets() {
       editFlags !== null && editFlags[flagOf(id)] !== true,
     );
     element.classList.toggle("is-selected", id === selected);
+    const when = editShow?.[id];
+    element.dataset.when =
+      when === "inMatch" || when === "outOfMatch" ? when : "";
   }
 }
 
@@ -727,20 +737,21 @@ function activeMoment() {
 
 function momentText(moment, live) {
   const { label, stat } = MOMENTS.get(moment.kind);
-  const count = Number.isFinite(moment.count)
-    ? moment.count
-    : stat && live[stat];
+  // The KDA row's number, which keeps up when the top bar catches up mid-banner.
+  const count = stat && Number.isFinite(live[stat]) ? live[stat] : moment.count;
   if (moment.kind === "multiKill") {
     const name = MULTI_KILL_NAMES.get(count);
     return name ? [name, null] : [label, count];
   }
-  return [label, Number.isFinite(count) ? count : null];
+  return [label, stat && Number.isFinite(count) ? count : null];
 }
 
 function renderMoment(live) {
   const moment = live === null ? null : activeMoment();
   ui.liveMoment.hidden = moment === null;
   ui.liveMoment.parentElement.classList.toggle("has-moment", moment !== null);
+  // Above a !skin popup placed over the live widget.
+  ui.slots.get("live").classList.toggle("has-moment", moment !== null);
   if (moment === null) return;
   const [label, count] = momentText(moment, live);
   setText(ui.liveMomentLabel, label);
@@ -1427,6 +1438,7 @@ function onEditorMessage(event) {
   editFlags = Object.fromEntries(
     WIDGET_IDS.map(flagOf).map((flag) => [flag, config.widgets[flag] === true]),
   );
+  editShow = isRecord(config.show) ? config.show : null;
   selected = WIDGET_IDS.includes(config.selected) ? config.selected : null;
   if (config.layout !== layout) {
     layout = config.layout;
@@ -1858,13 +1870,12 @@ function drawNightStreet(height, top, bottom) {
     bdRect(0, b + 326, BD_WIDTH, height, "bd-ns-wall"),
     bdRect(0, b + 310, BD_WIDTH, 82, "bd-ns-ledge"),
     // Below the band, art stays left of TikTok's button column (TIKTOK_COVERED).
-    bdBulbs(27, BD_CLEAR_RIGHT, b + 351, 54, 9),
+    // Under TikTok's comments: dimmed so the chat stays readable.
+    `<g class="bd-ns-foot">${bdBulbs(27, BD_CLEAR_RIGHT, b + 351, 54, 9)}</g>`,
     bdArch(40, 280, b + 430, b + 790, false),
     bdArch(320, 560, b + 430, b + 790, false),
     bdArch(590, 900, b + 380, b + 790, true),
-    bdLantern(440, b + 600),
-    bdCircle(745, b + 590, 92, "bd-ns-backing"),
-    bdLozenge(745, b + 580, 50),
+    `<g class="bd-ns-front">${bdLantern(440, b + 600)}${bdCircle(745, b + 590, 92, "bd-ns-backing")}${bdLozenge(745, b + 580, 50)}</g>`,
     bdFog(
       b + 700,
       [

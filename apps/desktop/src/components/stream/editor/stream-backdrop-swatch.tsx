@@ -63,7 +63,8 @@ export const StreamBackdropSwatch = ({
           <g key={y}>
             <rect fill='#040408' height={rail} width={WIDTH} y={y} />
             {look.pattern === "night-street" &&
-              RAIL_BULBS.map((x) => (
+              // The page stops the bottom rail left of TikTok's button column.
+              RAIL_BULBS.filter((x) => y !== BOTTOM || x <= 900).map((x) => (
                 <circle
                   cx={x}
                   cy={y === BOTTOM ? y + 22 : y + 12}

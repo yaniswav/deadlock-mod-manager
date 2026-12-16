@@ -40,6 +40,7 @@ export const StreamEditorFrame = ({
   const layouts = usePersistedStore((state) => state.streamOverlayLayouts);
   const theme = usePersistedStore((state) => state.streamOverlayTheme);
   const widgets = usePersistedStore((state) => state.streamOverlayWidgets);
+  const show = usePersistedStore((state) => state.streamOverlayShowWhen);
   const config = useMemo<EditorConfigMessage>(
     () => ({
       type: "dmm-overlay-config",
@@ -47,9 +48,10 @@ export const StreamEditorFrame = ({
       layouts: clampLayouts(layouts),
       theme: clampTheme(theme),
       widgets,
+      show,
       selected,
     }),
-    [layout, layouts, theme, widgets, selected],
+    [layout, layouts, theme, widgets, show, selected],
   );
   const { frameRef, onLoad } = useEditorFrame(
     overlayOrigin(port),

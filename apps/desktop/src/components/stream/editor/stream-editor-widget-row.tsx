@@ -94,6 +94,25 @@ export const StreamEditorWidgetRow = ({
         />
       </div>
       <div className='mt-2 flex flex-wrap items-center gap-2'>
+        <Select
+          onValueChange={(value) => {
+            const when = OVERLAY_SHOW_WHEN.find((option) => option === value);
+            if (when) setShowWhen(widget, when);
+          }}
+          value={showWhen}>
+          <SelectTrigger
+            aria-label={t("streamOverlay.editor.showWhen", { widget: name })}
+            className='h-8 w-[7.5rem] text-xs normal-case'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {OVERLAY_SHOW_WHEN.map((option) => (
+              <SelectItem className='text-xs' key={option} value={option}>
+                {t(`streamOverlay.editor.showWhenOptions.${option}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Button
           aria-label={t("streamOverlay.editor.copyLinkFor", { widget: name })}
           disabled={!onCopyLink}
@@ -103,25 +122,6 @@ export const StreamEditorWidgetRow = ({
           variant='outline'>
           {t("streamOverlay.editor.copyLink")}
         </Button>
-        <Select
-          onValueChange={(value) => {
-            const when = OVERLAY_SHOW_WHEN.find((option) => option === value);
-            if (when) setShowWhen(widget, when);
-          }}
-          value={showWhen}>
-          <SelectTrigger
-            aria-label={t("streamOverlay.editor.showWhen", { widget: name })}
-            className='h-8 w-36'>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {OVERLAY_SHOW_WHEN.map((option) => (
-              <SelectItem key={option} value={option}>
-                {t(`streamOverlay.editor.showWhenOptions.${option}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
         {widgetUrl && (
           <StreamObsDragHandle
             // Set-up's own name, so set-up and reload find this source too.
