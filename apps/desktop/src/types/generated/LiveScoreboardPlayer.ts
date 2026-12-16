@@ -16,6 +16,11 @@ export type LiveScoreboardPlayer = {
   souls: number | null;
   level: number | null;
   kills: number | null;
+  /**
+   * The local player's HUD kill streak, which counts each kill at once and
+   * restarts on a death. `None` for everyone else.
+   */
+  killStreak: number | null;
   deaths: number | null;
   assists: number | null;
   objectiveDamage: number | null;

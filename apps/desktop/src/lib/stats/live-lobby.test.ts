@@ -107,6 +107,7 @@ const entry = (isLocal = false): ResolvedPlayer => ({
     souls: null,
     level: null,
     kills: null,
+    killStreak: null,
     deaths: null,
     assists: null,
     objectiveDamage: null,

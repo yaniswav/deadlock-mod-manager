@@ -23,7 +23,7 @@ export const HERO_DEFINITIONS: HeroDefinitions = {
   [DeadlockHeroes.Dynamo]: { aliases: ["prof dynamo"] },
   [DeadlockHeroes.Graves]: { aliases: ["necro"] },
   [DeadlockHeroes.GreyTalon]: {
-    aliases: ["archer", "archer v2", "greytalon"],
+    aliases: ["archer", "archer v2", "greytalon", "orion"],
     fuzzyTokens: ["talon"],
     phrases: [["grey", "talon"]],
   },
@@ -42,11 +42,11 @@ export const HERO_DEFINITIONS: HeroDefinitions = {
     regexSnippets: ["lady[^a-z0-9]*geist"],
   },
   [DeadlockHeroes.Lash]: { aliases: ["lash v2"] },
-  [DeadlockHeroes.McGinnis]: { aliases: ["engineer"] },
+  [DeadlockHeroes.McGinnis]: { aliases: ["engineer", "forge"] },
   [DeadlockHeroes.Mina]: { aliases: ["vampirebat"] },
   [DeadlockHeroes.Mirage]: { aliases: ["mirage v2"] },
   [DeadlockHeroes.MoKrill]: {
-    aliases: ["digger", "mo krill", "mokrill"],
+    aliases: ["digger", "mo krill", "mokrill", "krill"],
     fuzzyTokens: ["krill"],
     phrases: [
       ["mo", "krill"],

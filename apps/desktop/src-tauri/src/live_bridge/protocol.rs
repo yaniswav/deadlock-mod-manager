@@ -55,6 +55,9 @@ pub struct LiveScoreboardPlayer {
   pub souls: Option<u32>,
   pub level: Option<i32>,
   pub kills: Option<i32>,
+  /// The local player's HUD kill streak, which counts each kill at once and
+  /// restarts on a death. `None` for everyone else.
+  pub kill_streak: Option<i32>,
   pub deaths: Option<i32>,
   pub assists: Option<i32>,
   pub objective_damage: Option<i32>,
@@ -347,6 +350,7 @@ impl From<BridgePlayer> for LiveScoreboardPlayer {
       souls: player.s.as_deref().and_then(parse_souls),
       level: player.l,
       kills: player.k,
+      kill_streak: player.ks,
       deaths: player.d,
       assists: player.a,
       objective_damage: player.o,

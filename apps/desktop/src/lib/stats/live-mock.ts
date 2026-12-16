@@ -194,6 +194,7 @@ const toPlayer = (
   heroName,
   level: hidden ? null : level,
   kills: hidden ? null : kills,
+  killStreak: null,
   deaths: hidden ? null : deaths,
   assists: hidden ? null : assists,
   souls: hidden ? null : souls,

@@ -30,6 +30,7 @@ const player = (
   souls: null,
   level: null,
   kills: null,
+  killStreak: null,
   deaths: null,
   assists: null,
   objectiveDamage: null,

@@ -9,12 +9,14 @@ export const MULTI_KILL_WINDOW_MS = 10_000;
 export type MomentFrame = {
   phase: OverlayPhase;
   kills: number | null;
+  /** The HUD's kill streak: it counts each kill at once, while the top bar's kills land in batches. */
+  streak: number | null;
   deaths: number | null;
   assists: number | null;
   at: number;
 };
 
-/** The last frame, with kills at their match high, plus the kills in the current multi-kill window. */
+/** The last frame, plus the kills in the current multi-kill window. */
 export type MomentTrack = MomentFrame & { run: number; lastKillAt: number };
 
 export type MomentDraft = { kind: OverlayMomentKind; count: number | null };
@@ -38,7 +40,7 @@ export const nextMoments = (
   }
   const moments: MomentDraft[] = [];
   const inMatch = track.phase === "match" && frame.phase === "match";
-  const killed = inMatch ? riseOf(track.kills, frame.kills) : 0;
+  const killed = inMatch ? riseOf(track.streak, frame.streak) : 0;
   const run =
     killed === 0
       ? track.run
@@ -68,11 +70,6 @@ export const nextMoments = (
   return {
     track: {
       ...frame,
-      // A dip mid-match keeps the high mark, so its recovery is no new kill.
-      kills:
-        inMatch && frame.kills !== null && track.kills !== null
-          ? Math.max(track.kills, frame.kills)
-          : frame.kills,
       run,
       lastKillAt: killed > 0 ? frame.at : track.lastKillAt,
     },

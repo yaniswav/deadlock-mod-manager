@@ -29,12 +29,14 @@ const useLiveMoments = (
 ) => {
   const track = useRef<MomentTrack | null>(null);
   const kills = me?.kills ?? null;
+  const streak = me?.killStreak ?? null;
   const deaths = me?.deaths ?? null;
   const assists = me?.assists ?? null;
   useEffect(() => {
     const next = nextMoments(track.current, {
       phase,
       kills,
+      streak,
       deaths,
       assists,
       at: Date.now(),
@@ -42,7 +44,7 @@ const useLiveMoments = (
     track.current = next.track;
     const [first] = next.moments;
     if (first) showStreamMoment(first);
-  }, [phase, kills, deaths, assists]);
+  }, [phase, kills, streak, deaths, assists]);
 };
 
 let sessionSince: number | null = null;
