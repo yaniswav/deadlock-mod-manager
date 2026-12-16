@@ -7,6 +7,7 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import PageTitle from "@/components/shared/page-title";
+import { StreamBackdropEditor } from "@/components/stream/editor/stream-backdrop-editor";
 import { StreamEditor } from "@/components/stream/editor/stream-editor";
 import { StreamLive } from "@/components/stream/stream-live";
 import { StreamSetup } from "@/components/stream/stream-setup";
@@ -18,7 +19,6 @@ import {
   pillStep,
   type SetupStep,
 } from "@/lib/stream-overlay/stream-steps";
-import { useRememberedObsConnect } from "@/lib/stream-overlay/use-obs-connection";
 
 const STREAM_TABS = ["live", "setup", "look"] as const;
 type StreamTab = (typeof STREAM_TABS)[number];
@@ -28,7 +28,6 @@ const isStreamTab = (value: string): value is StreamTab =>
 
 const Stream = () => {
   const { t } = useTranslation();
-  useRememberedObsConnect();
   const ready = useStreamReadyRows();
   const enabled = usePersistedStore((state) => state.streamOverlayEnabled);
   // A first visit starts where the set-up happens; later visits start live.
@@ -84,7 +83,10 @@ const Stream = () => {
         <TabsContent
           className='mt-4 min-h-0 flex-1 overflow-y-auto'
           value='look'>
-          <StreamEditor />
+          <div className='space-y-6'>
+            <StreamEditor />
+            <StreamBackdropEditor />
+          </div>
         </TabsContent>
       </Tabs>
     </div>

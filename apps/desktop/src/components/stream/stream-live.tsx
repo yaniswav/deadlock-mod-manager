@@ -7,6 +7,7 @@ import { StreamActivityList } from "./stream-activity-list";
 import { StreamNextPicks } from "./stream-next-picks";
 import { StreamQuickToggles } from "./stream-quick-toggles";
 import { StreamSuggestionsCard } from "./stream-suggestions-card";
+import { StreamTestEvents } from "./stream-test-events";
 import { StreamVotePanel } from "./stream-vote-panel";
 
 /** Below this width the two columns stack and the page scrolls instead. */
@@ -44,6 +45,7 @@ export const StreamLive = memo(() => {
             <StreamQuickToggles />
             <StreamActivityList />
             <StreamSuggestionsCard />
+            <StreamTestEvents />
           </div>
         </>
       ) : (

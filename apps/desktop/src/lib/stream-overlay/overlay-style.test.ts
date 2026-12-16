@@ -1,6 +1,17 @@
 import { describe, expect, it } from "bun:test";
-import { DEFAULT_OVERLAY_THEME } from "./layout-defaults";
-import { clampPlacement, clampTheme } from "./overlay-style";
+import { TIKTOK_GAME_TOP } from "./constants";
+import {
+  DEFAULT_OVERLAY_BACKDROP,
+  DEFAULT_OVERLAY_THEME,
+} from "./layout-defaults";
+import {
+  backdropView,
+  clampBackdrop,
+  clampPlacement,
+  clampTheme,
+  withBackdropPreset,
+} from "./overlay-style";
+import type { OverlayBackdrop } from "./types";
 
 const fallback = { x: 10, y: 20, scale: 1 };
 
@@ -85,5 +96,104 @@ describe("clampTheme", () => {
     expect(clampTheme({ ...DEFAULT_OVERLAY_THEME, ...persisted }).font).toBe(
       "sans",
     );
+  });
+});
+
+describe("clampBackdrop", () => {
+  it("keeps a valid background, lowercasing its color", () => {
+    const backdrop: OverlayBackdrop = {
+      preset: "custom",
+      custom: { pattern: "palace", color: "#AA0055" },
+      frame: false,
+      motion: "lively",
+    };
+    expect(clampBackdrop(backdrop)).toEqual({
+      ...backdrop,
+      custom: { pattern: "palace", color: "#aa0055" },
+    });
+  });
+
+  it("falls back on an unknown preset, pattern or color", () => {
+    expect(
+      clampBackdrop({
+        // @ts-expect-error a stored value from an older or edited file
+        preset: "deco-frame",
+        // @ts-expect-error a stored value from an older or edited file
+        custom: { pattern: "fans", color: "red" },
+        frame: true,
+        // @ts-expect-error a stored value from an older or edited file
+        motion: "spin",
+      }),
+    ).toEqual(DEFAULT_OVERLAY_BACKDROP);
+  });
+
+  it("keeps the rays preset and its motion", () => {
+    const rays: OverlayBackdrop = {
+      ...DEFAULT_OVERLAY_BACKDROP,
+      preset: "rays",
+      motion: "calm",
+    };
+    expect(clampBackdrop(rays)).toEqual(rays);
+  });
+});
+
+describe("backdropView", () => {
+  it("draws a preset in the theme's accent, not the stored custom look", () => {
+    expect(
+      backdropView({
+        preset: "palace",
+        custom: { pattern: "plain", color: "#112233" },
+        frame: true,
+        motion: "calm",
+      }),
+    ).toEqual({
+      pattern: "palace",
+      color: null,
+      frame: true,
+      motion: "calm",
+      gameTop: TIKTOK_GAME_TOP,
+    });
+  });
+
+  it("draws the custom base in its own color while custom is chosen", () => {
+    const custom = { pattern: "night-street", color: "#112233" } as const;
+    expect(
+      backdropView({
+        preset: "custom",
+        custom,
+        frame: false,
+        motion: "lively",
+      }),
+    ).toEqual({
+      ...custom,
+      frame: false,
+      motion: "lively",
+      gameTop: TIKTOK_GAME_TOP,
+    });
+  });
+});
+
+describe("withBackdropPreset", () => {
+  it("starts custom from the preset it leaves, keeping the custom color", () => {
+    expect(
+      withBackdropPreset(
+        { ...DEFAULT_OVERLAY_BACKDROP, preset: "palace" },
+        "custom",
+      ),
+    ).toEqual({
+      ...DEFAULT_OVERLAY_BACKDROP,
+      preset: "custom",
+      custom: { ...DEFAULT_OVERLAY_BACKDROP.custom, pattern: "palace" },
+    });
+  });
+
+  it("keeps the custom look when leaving custom", () => {
+    const custom = { pattern: "plain", color: "#112233" } as const;
+    expect(
+      withBackdropPreset(
+        { preset: "custom", custom, frame: true, motion: "calm" },
+        "palace",
+      ),
+    ).toEqual({ preset: "palace", custom, frame: true, motion: "calm" });
   });
 });

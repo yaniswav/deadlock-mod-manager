@@ -17,6 +17,7 @@ import type { OverlayRank, StreamOverlayState } from "./types";
 import { useLiveHero } from "./use-live-hero";
 import { useRefreshSessionStats } from "./use-refresh-session-stats";
 import { useStreamVote } from "./vote-store";
+import { useStreamTest } from "./use-stream-test";
 
 let sessionSince: number | null = null;
 /** Session W/L counts from the first time the overlay ran this app session. */
@@ -32,6 +33,8 @@ export const useOverlaySnapshot = (): StreamOverlayState => {
   const scenes = usePersistedStore((state) => state.streamOverlayScenes);
   const layouts = usePersistedStore((state) => state.streamOverlayLayouts);
   const theme = usePersistedStore((state) => state.streamOverlayTheme);
+  const backdrop = usePersistedStore((state) => state.streamOverlayBackdrop);
+  const test = useStreamTest((state) => state.test);
   const twitchChannel = usePersistedStore((state) => state.twitchChannel);
   const tiktok = usePersistedStore((state) => state.streamTikTok);
   const socialStream = usePersistedStore((state) => state.streamSocialStream);
@@ -39,6 +42,7 @@ export const useOverlaySnapshot = (): StreamOverlayState => {
   const hotSwapOn = usePersistedStore(nextMatchSkinsOn);
   const hotSwapStatus = useHotSwapStatus((state) => state.status);
   const vote = useStreamVote((state) => state.vote);
+  const chatPicks = usePersistedStore((state) => state.streamChatPicks);
   const { gameRunning, status, board, heroKey } = useLiveHero();
   const mode = wardrobeMode(gameRunning, hotSwapOn);
   const { groups, picks, loaded, overlayPicks, benchHero } =
@@ -73,6 +77,12 @@ export const useOverlaySnapshot = (): StreamOverlayState => {
     : null;
   const worn = looks?.wornId ? mods.get(looks.wornId) : undefined;
   const nextSkin = looks?.next ? mods.get(looks.next.remoteId) : undefined;
+  // Only once the hero wears it, so a pick banked mid-match waits for the next.
+  const chatPick = heroKey ? chatPicks[heroKey] : undefined;
+  const chatPickSkin =
+    chatPick && looks?.wornId === chatPick.remoteId
+      ? mods.get(chatPick.remoteId)
+      : undefined;
 
   const badge = stats.rank?.badge;
   const label = badge === undefined ? null : rankLabel(badge, rankAssets ?? []);
@@ -97,9 +107,13 @@ export const useOverlaySnapshot = (): StreamOverlayState => {
     scenes,
     layouts,
     theme,
+    backdrop,
+    test,
     twitchChannel,
     tiktok,
     socialStream,
     hiddenSkinLabel: t("streamOverlay.hiddenSkin"),
+    chatPick:
+      chatPick && chatPickSkin ? { id: chatPick.id, skin: chatPickSkin } : null,
   });
 };

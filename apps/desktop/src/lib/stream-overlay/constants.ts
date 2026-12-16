@@ -78,6 +78,17 @@ export const WIDGET_SOURCE_SIZES = {
   skinPopup: { width: 560, height: 520 },
 } satisfies Record<OverlayWidgetId, WidgetSourceSize>;
 
+/** A widget's width on a 1920-wide canvas: its horizontal slot in overlay.css. */
+export const WIDGET_PANEL_WIDTHS = {
+  rank: 204,
+  session: 204,
+  live: 420,
+  skinPopup: 420,
+  skin: 440,
+  nextSkin: 440,
+  vote: 440,
+} satisfies Record<OverlayWidgetId, number>;
+
 export const OVERLAY_LAYOUTS = [
   "horizontal",
   "vertical",
@@ -97,6 +108,16 @@ export const OVERLAY_FONTS = [
 export const WIDGET_SCALE = { min: 0.5, max: 2.5, step: 0.05 };
 export const THEME_PANEL_OPACITY = { min: 0, max: 100, step: 1 };
 export const THEME_RADIUS = { min: 0, max: 24, step: 1 };
+
+/**
+ * Top of the game band in DMM's TikTok landscape scene, percent of the canvas
+ * height. The band is the full-width 16:9 game: y 422 to 1030 on 1080x1920.
+ */
+export const TIKTOK_GAME_TOP = 22;
+/** Bottom of the game band: its 16:9 height on a 9:16 canvas, in percent. */
+export const TIKTOK_GAME_BOTTOM = TIKTOK_GAME_TOP + (100 * 9 * 9) / (16 * 16);
+/** Where TikTok's own UI covers the canvas, in percent: top bar, comments, side buttons. */
+export const TIKTOK_COVERED = { top: 8, bottom: 70, railLeft: 86, railTop: 45 };
 export const THEME_FONT_SCALE = { min: 0.8, max: 1.4, step: 0.05 };
 
 export const OVERLAY_SCENE_PHASES: readonly OverlayScenePhase[] = [
@@ -112,8 +133,6 @@ export const STREAM_OVERLAY_STATUS_KEY = ["stream-overlay-status"];
 
 export const VOTE_MIN_OPTIONS = 2;
 export const VOTE_MAX_OPTIONS = 4;
-export const VOTE_DURATIONS_S: readonly number[] = [60, 90, 120];
-export const DEFAULT_VOTE_DURATION_S = 60;
 /** The page posts once the timer ends; chat and loopback latency land after it. */
 export const VOTE_GRACE_MS = 10_000;
 

@@ -6,12 +6,18 @@ import {
   DEFAULT_STREAM_TIKTOK,
 } from "@/lib/stream-overlay/constants";
 import {
+  DEFAULT_OVERLAY_BACKDROP,
   DEFAULT_OVERLAY_LAYOUTS,
   DEFAULT_OVERLAY_THEME,
 } from "@/lib/stream-overlay/layout-defaults";
-import { clampPlacement, clampTheme } from "@/lib/stream-overlay/overlay-style";
+import {
+  clampBackdrop,
+  clampPlacement,
+  clampTheme,
+} from "@/lib/stream-overlay/overlay-style";
 import { generateOverlayToken } from "@/lib/stream-overlay/token";
 import type {
+  OverlayBackdrop,
   OverlayLayout,
   OverlayLayouts,
   OverlayScenePhase,
@@ -34,6 +40,7 @@ export type StreamOverlaySettingsState = {
   streamOverlayScenes: OverlayScenes;
   streamOverlayLayouts: OverlayLayouts;
   streamOverlayTheme: OverlayTheme;
+  streamOverlayBackdrop: OverlayBackdrop;
   /** While the overlay is on, keeps friends' NSFW skins off the game the stream shows. */
   streamSafeMode: boolean;
   setStreamOverlayEnabled: (enabled: boolean) => void;
@@ -50,6 +57,8 @@ export type StreamOverlaySettingsState = {
   setStreamOverlayTheme: (theme: Partial<OverlayTheme>) => void;
   resetStreamOverlayLayout: (layout: OverlayLayout) => void;
   resetStreamOverlayTheme: () => void;
+  setStreamOverlayBackdrop: (backdrop: Partial<OverlayBackdrop>) => void;
+  resetStreamOverlayBackdrop: () => void;
   setStreamSafeMode: (enabled: boolean) => void;
 };
 
@@ -59,6 +68,7 @@ export const streamOverlayDeepMergeKeys = [
   "streamOverlayScenes",
   "streamOverlayLayouts",
   "streamOverlayTheme",
+  "streamOverlayBackdrop",
 ] as const satisfies readonly (keyof StreamOverlaySettingsState)[];
 
 export const createStreamOverlaySlice: StateCreator<
@@ -75,6 +85,7 @@ export const createStreamOverlaySlice: StateCreator<
   streamOverlayScenes: DEFAULT_OVERLAY_SCENES,
   streamOverlayLayouts: DEFAULT_OVERLAY_LAYOUTS,
   streamOverlayTheme: DEFAULT_OVERLAY_THEME,
+  streamOverlayBackdrop: DEFAULT_OVERLAY_BACKDROP,
   streamSafeMode: true,
 
   setStreamOverlayEnabled: (enabled) =>
@@ -137,6 +148,17 @@ export const createStreamOverlaySlice: StateCreator<
 
   resetStreamOverlayTheme: () =>
     set({ streamOverlayTheme: DEFAULT_OVERLAY_THEME }),
+
+  setStreamOverlayBackdrop: (backdrop) =>
+    set((state) => ({
+      streamOverlayBackdrop: clampBackdrop({
+        ...state.streamOverlayBackdrop,
+        ...backdrop,
+      }),
+    })),
+
+  resetStreamOverlayBackdrop: () =>
+    set({ streamOverlayBackdrop: DEFAULT_OVERLAY_BACKDROP }),
 
   setStreamSafeMode: (enabled) => set({ streamSafeMode: enabled }),
 });

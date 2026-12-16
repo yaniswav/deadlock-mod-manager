@@ -56,6 +56,58 @@ export type OverlayLayouts = Record<OverlayLayout, OverlayLayoutPlacements>;
 
 export type OverlayFont = "sans" | "serif" | "mono";
 
+export type OverlayTestKind =
+  | "match"
+  | "vote"
+  | "skin"
+  | "kill"
+  | "assist"
+  | "death";
+
+/** A sample event the page shows over its real content until `until` (epoch ms). */
+export type OverlayTest = { id: string; kind: OverlayTestKind; until: number };
+
+/** A scene the page draws behind the game. */
+export type OverlayBackdropPattern =
+  | "night-street"
+  | "palace"
+  | "rays"
+  | "plain";
+
+/** How much a background moves; Still survives TikTok's compression best. */
+export type OverlayBackdropMotion = "still" | "calm" | "lively";
+
+/** A ready-made TikTok background, or "custom" for one in the streamer's own color. */
+export type OverlayBackdropPreset = OverlayBackdropPattern | "custom";
+
+/** A scene in a color of the streamer's choosing. */
+export type OverlayBackdropCustom = {
+  pattern: OverlayBackdropPattern;
+  /** `#rrggbb`. */
+  color: string;
+};
+
+/** DMM's background behind the game on the TikTok canvas. */
+export type OverlayBackdrop = {
+  preset: OverlayBackdropPreset;
+  /** Drawn while `preset` is "custom". */
+  custom: OverlayBackdropCustom;
+  /** The frame around the game band. */
+  frame: boolean;
+  motion: OverlayBackdropMotion;
+};
+
+/** The background the page draws, with the game band DMM places in OBS. */
+export type OverlayBackdropView = {
+  pattern: OverlayBackdropPattern;
+  /** `#rrggbb`, or null to follow the theme's accent. */
+  color: string | null;
+  frame: boolean;
+  motion: OverlayBackdropMotion;
+  /** Top of the game band, percent of the canvas height. */
+  gameTop: number;
+};
+
 export type OverlayTheme = {
   /** `#rrggbb`, like `panel` and `text`. */
   accent: string;
@@ -111,6 +163,8 @@ export type OverlayVote = {
   /** Unix ms. */
   endsAt: number;
   options: OverlayVoteOption[];
+  /** Option 0 is the hero's current skin, which a win or a tie keeps. */
+  champion: boolean;
 };
 
 /** What the overlay page receives. Never carries other players' names or ids. */
@@ -129,9 +183,13 @@ export type StreamOverlayState = {
   rank: OverlayRank | null;
   session: OverlaySession | null;
   vote: OverlayVote | null;
+  /** A skin chat voted in, for the hero now in a match; the page shows it once per id. */
+  chatPick: (SkinCard & { id: string }) | null;
   scenes: OverlayScenes;
   layouts: OverlayLayouts;
   theme: OverlayTheme;
+  backdrop: OverlayBackdropView;
+  test: OverlayTest | null;
 };
 
 /** What DMM posts to the editor frame; it carries no token or player data. */
@@ -181,10 +239,14 @@ export type OverlayInputs = {
   scenes: OverlayScenes;
   layouts: OverlayLayouts;
   theme: OverlayTheme;
+  backdrop: OverlayBackdrop;
+  test: OverlayTest | null;
   twitchChannel: string;
   tiktok: StreamTikTok;
   socialStream: StreamSocialStream;
   hiddenSkinLabel: string;
+  /** The hero's banked pick when a chat vote chose it. */
+  chatPick: { id: string; skin: OverlaySkin } | null;
 };
 
 /** A chat vote DMM has opened; only labels and images leave the app. */
@@ -193,10 +255,13 @@ export type OpenVote = {
   heroKey: string;
   remoteIds: string[];
   endsAt: number;
+  /** `remoteIds[0]` is the current skin; its win changes nothing. */
+  champion: boolean;
 };
 
 export type VoteDecision =
   | { kind: "apply"; remoteId: string }
+  | { kind: "keep" }
   | { kind: "ignore" }
   | {
       kind: "reject";

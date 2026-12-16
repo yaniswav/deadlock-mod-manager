@@ -1,7 +1,7 @@
 // keep in sync with overlay.js DEFAULT_LAYOUTS and DEFAULT_THEME
 // (src-tauri/src/stream_overlay/page/overlay.js): the page falls back to them
 // when a snapshot has no layouts or theme, so both must draw the v1 look.
-import type { OverlayLayouts, OverlayTheme } from "./types";
+import type { OverlayBackdrop, OverlayLayouts, OverlayTheme } from "./types";
 
 /** The v1 rails: status on the left, skins and vote on the right (16:9) or below (9:16). */
 export const DEFAULT_OVERLAY_LAYOUTS: OverlayLayouts = {
@@ -23,6 +23,14 @@ export const DEFAULT_OVERLAY_LAYOUTS: OverlayLayouts = {
     vote: { x: 3.7, y: 55.8, scale: 1.5 },
     skinPopup: { x: 3.7, y: 20, scale: 1.5 },
   },
+};
+
+// keep in sync with overlay.js DEFAULT_BACKDROP
+export const DEFAULT_OVERLAY_BACKDROP: OverlayBackdrop = {
+  preset: "night-street",
+  custom: { pattern: "night-street", color: "#d8b46c" },
+  frame: true,
+  motion: "still",
 };
 
 export const DEFAULT_OVERLAY_THEME: OverlayTheme = {
