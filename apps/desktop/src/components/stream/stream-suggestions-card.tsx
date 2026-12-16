@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { SettingToggleRow } from "@/components/settings/setting-row";
 import { usePersistedStore } from "@/lib/store";
+import { findLocalMod } from "@/lib/store/selectors";
 import {
   finishedSuggestionIds,
   libraryStatuses,
@@ -25,7 +26,17 @@ export const StreamSuggestionsCard = () => {
   const dropSuggestions = usePersistedStore(
     (state) => state.dropStreamSuggestions,
   );
+  const asks = usePersistedStore((state) => state.streamSuggestionAsks);
+  const fileChoices = usePersistedStore((state) => state.streamSkinFileChoices);
   const library = useMemo(() => libraryStatuses(localMods), [localMods]);
+  const mostAsked = useMemo(
+    () =>
+      [...queue].sort(
+        (a, b) =>
+          (asks[b.remoteId]?.count ?? 0) - (asks[a.remoteId]?.count ?? 0),
+      ),
+    [queue, asks],
+  );
   const finished = finishedSuggestionIds(queue, library);
 
   return (
@@ -46,8 +57,11 @@ export const StreamSuggestionsCard = () => {
         </p>
       ) : (
         <ul className='divide-y rounded-md border'>
-          {queue.map((suggestion) => (
+          {mostAsked.map((suggestion) => (
             <StreamSuggestionRow
+              asks={asks[suggestion.remoteId]}
+              chosen={fileChoices}
+              mod={findLocalMod(localMods, suggestion.remoteId)}
               key={suggestion.remoteId}
               status={suggestionStatus(
                 suggestion,

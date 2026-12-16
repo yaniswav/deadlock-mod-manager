@@ -5,6 +5,7 @@ import { useOverlaySnapshot } from "@/lib/stream-overlay/use-overlay-snapshot";
 import { useOverlayServer } from "@/lib/stream-overlay/use-overlay-server";
 import { useOverlayVotes } from "@/lib/stream-overlay/use-overlay-votes";
 import { usePublishOverlay } from "@/lib/stream-overlay/use-publish-overlay";
+import { useApplySuggestions } from "@/lib/stream-overlay/use-apply-suggestions";
 import { useStreamSuggestions } from "@/lib/stream-overlay/use-stream-suggestions";
 
 /** The stream overlay's server, its snapshot feed, chat votes, suggestions and remembered OBS link, while it is on. */
@@ -16,6 +17,7 @@ export const StreamRuntime = () => {
   useOverlayVotes();
   useAutoVote();
   useStreamSuggestions();
+  useApplySuggestions();
   useRememberedObsConnect();
   return null;
 };

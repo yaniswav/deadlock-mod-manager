@@ -22,9 +22,15 @@ export type ChatPlatform = "twitch" | "tiktok" | "socialStream";
 /**
  * What the streamer decided; how the download goes is read from the library.
  * "autoApproved" was downloaded without the streamer looking: votes leave it
- * out until they approve it.
+ * out until they approve it. "toApply" is approved and goes on the hero once
+ * downloaded.
  */
-type SuggestionDecision = "pending" | "approved" | "autoApproved" | "rejected";
+type SuggestionDecision =
+  | "pending"
+  | "approved"
+  | "toApply"
+  | "autoApproved"
+  | "rejected";
 
 export type StreamSuggestion = {
   remoteId: string;
@@ -107,7 +113,8 @@ export const openSuggestionCount = (
 
 /**
  * Entries Clear removes: what the streamer dismissed and downloads that ended.
- * An unreviewed download stays, since its entry is what keeps it out of votes.
+ * An unreviewed download stays, since its entry is what keeps it out of votes,
+ * and so does one still waiting to go on.
  */
 export const finishedSuggestionIds = (
   queue: readonly StreamSuggestion[],
@@ -116,7 +123,9 @@ export const finishedSuggestionIds = (
   queue
     .filter((item) => {
       const status = suggestionStatus(item, library.get(item.remoteId));
-      return !isOpen(status) && status !== "unreviewed";
+      return (
+        !isOpen(status) && status !== "unreviewed" && item.status !== "toApply"
+      );
     })
     .map((item) => item.remoteId);
 
@@ -129,8 +138,9 @@ export const approvalDecision = (
   current: StreamSuggestion["status"],
   passed: boolean,
   auto: boolean,
+  apply = false,
 ): StreamSuggestion["status"] => {
-  if (passed) return auto ? "autoApproved" : "approved";
+  if (passed) return apply ? "toApply" : auto ? "autoApproved" : "approved";
   return current === "autoApproved" ? current : "rejected";
 };
 

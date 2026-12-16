@@ -14,7 +14,7 @@ type ChooseSharedVariantButtonProps = {
   /** The friend who shares the skin; left out for your own skin. */
   memberName?: string;
   variant?: "ghost" | "outline";
-  onChosen?: () => void;
+  onChosen?: (tree: ModFileTree) => void;
 };
 
 export const ChooseSharedVariantButton = ({
@@ -45,7 +45,7 @@ export const ChooseSharedVariantButton = ({
           onConfirm={(chosen) => {
             setOpen(false);
             chooseSharedVariant(remoteId, chosen);
-            onChosen?.();
+            onChosen?.(chosen);
           }}
           onOpenChange={setOpen}
           open

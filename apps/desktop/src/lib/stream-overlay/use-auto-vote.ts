@@ -118,7 +118,7 @@ export const useAutoVote = () => {
       }),
       voteOpen: useStreamVote.getState().vote !== null,
       ready,
-      candidates: voteCandidates(store.localMods),
+      candidates: voteCandidates(store.localMods, store.streamSkinFileChoices),
       approved: store.streamVoteSkins,
       unreviewed: unreviewedSuggestionIds(store.streamSuggestions),
       current: (key) =>

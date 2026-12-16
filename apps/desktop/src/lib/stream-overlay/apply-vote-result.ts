@@ -68,6 +68,9 @@ export const applyVoteResult = async (
       hero: vote.heroKey,
     });
   if (decision.kind === "reject") {
+    logger
+      .withMetadata({ reason: decision.reason, gameRunning })
+      .warn("Chat vote winner not applied");
     toast.warning(t(`streamOverlay.vote.rejected.${decision.reason}`));
     rejected();
     return;
@@ -79,6 +82,9 @@ export const applyVoteResult = async (
   );
   const source = sources?.get(decision.remoteId);
   if (!source || source.source === "unavailable") {
+    logger
+      .withMetadata({ remoteId: decision.remoteId, source: source?.source })
+      .warn("Chat vote winner cannot go on from the next match");
     toast.warning(t("streamOverlay.vote.rejected.unavailable"));
     rejected();
     return;

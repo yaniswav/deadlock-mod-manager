@@ -3,6 +3,10 @@ import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { usePersistedStore } from "@/lib/store";
+import type { SuggestionAsk } from "@/lib/stream-overlay/suggestion-asks";
+import { needsFileChoice } from "@/lib/stream-overlay/vote-candidates";
+import { ChooseSharedVariantButton } from "@/components/squads/choose-shared-variant-button";
+import type { LocalMod, ModFileTree } from "@/types/mods";
 import type {
   StreamSuggestion,
   SuggestionStatus,
@@ -12,11 +16,18 @@ import { useApproveSuggestion } from "@/lib/stream-overlay/use-approve-suggestio
 type StreamSuggestionRowProps = {
   suggestion: StreamSuggestion;
   status: SuggestionStatus;
+  asks: SuggestionAsk | undefined;
+  mod: LocalMod | undefined;
+  /** Mods the streamer picked files for. */
+  chosen: Readonly<Record<string, ModFileTree>>;
 };
 
 export const StreamSuggestionRow = ({
   suggestion,
   status,
+  asks,
+  mod,
+  chosen,
 }: StreamSuggestionRowProps) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -24,11 +35,14 @@ export const StreamSuggestionRow = ({
   const setStatus = usePersistedStore(
     (state) => state.setStreamSuggestionStatus,
   );
+  const setFileChoice = usePersistedStore(
+    (state) => state.setStreamSkinFileChoice,
+  );
   const { remoteId } = suggestion;
 
-  const onApprove = () =>
+  const onApprove = (apply: boolean) =>
     approve.mutate(
-      { remoteId, auto: false },
+      { remoteId, auto: false, apply },
       {
         onSuccess: (result) => {
           if (result === "chooseFile") {
@@ -48,8 +62,26 @@ export const StreamSuggestionRow = ({
     );
 
   const approveButton = (
-    <Button isLoading={approve.isPending} onClick={onApprove} size='sm'>
+    <Button
+      isLoading={approve.isPending}
+      onClick={() => onApprove(false)}
+      size='sm'
+      variant='outline'>
       {t("streamOverlay.suggestions.approve")}
+    </Button>
+  );
+  const applyButton = (
+    <Button
+      disabled={approve.isPending}
+      onClick={() =>
+        status === "ready" ? setStatus(remoteId, "toApply") : onApprove(true)
+      }
+      size='sm'>
+      {t(
+        status === "pending"
+          ? "streamOverlay.suggestions.downloadAndApply"
+          : "streamOverlay.suggestions.apply",
+      )}
     </Button>
   );
 
@@ -76,9 +108,20 @@ export const StreamSuggestionRow = ({
             ),
           })}
         </p>
+        {asks && asks.count > 1 && (
+          <p className='truncate font-medium text-primary text-xs'>
+            {asks.streams > 1
+              ? t("streamOverlay.suggestions.askedOver", {
+                  count: asks.count,
+                  streams: asks.streams,
+                })
+              : t("streamOverlay.suggestions.asked", { count: asks.count })}
+          </p>
+        )}
       </div>
       {status === "pending" ? (
         <div className='flex shrink-0 gap-2'>
+          {applyButton}
           {approveButton}
           <Button
             disabled={approve.isPending}
@@ -95,6 +138,19 @@ export const StreamSuggestionRow = ({
           </span>
           {/* No Dismiss: Clear would drop the entry that keeps this download out of votes. */}
           {status === "unreviewed" && approveButton}
+          {(status === "ready" || status === "unreviewed") &&
+            (mod?.installedFileTree && needsFileChoice(mod, chosen) ? (
+              <ChooseSharedVariantButton
+                label={t("streamOverlay.suggestions.chooseFiles")}
+                modName={mod.name}
+                onChosen={(tree) => setFileChoice(remoteId, tree)}
+                remoteId={remoteId}
+                tree={mod.installedFileTree}
+                variant='outline'
+              />
+            ) : (
+              applyButton
+            ))}
         </div>
       )}
     </li>

@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
 import { suggestedRemoteId } from "./suggest-command";
+import { isNewAsk } from "./suggestion-asks";
 import { lookUpSuggestion } from "./suggestion-download";
 import {
   type ChatPlatform,
@@ -22,12 +23,24 @@ const logger = createLogger("stream-overlay");
 const lastByViewer = new Map<string, number>();
 const inFlight = new Set<string>();
 let lastLookupAt: number | null = null;
+/** Per viewer and mod, so a viewer repeating `!suggest` counts once per stream. */
+const lastAskByViewer = new Map<string, number>();
 
 type SuggestionRequest = {
   remoteId: string;
   by: string;
   platform: ChatPlatform;
   at: number;
+};
+
+const claimAsk = (viewerKey: string, remoteId: string, now: number) => {
+  for (const [key, at] of lastAskByViewer) {
+    if (isNewAsk(at, now)) lastAskByViewer.delete(key);
+  }
+  const key = `${viewerKey}|${remoteId}`;
+  if (lastAskByViewer.has(key)) return false;
+  lastAskByViewer.set(key, now);
+  return true;
 };
 
 const stampViewer = (viewerKey: string, now: number) => {
@@ -53,8 +66,11 @@ export const useStreamSuggestions = () => {
           .debug("Chat suggestion turned away");
         return;
       }
-      const { addStreamSuggestion, streamSuggestionsAutoApprove } =
-        usePersistedStore.getState();
+      const {
+        addStreamSuggestion,
+        recordStreamSuggestionAsk,
+        streamSuggestionsAutoApprove,
+      } = usePersistedStore.getState();
       addStreamSuggestion(
         newSuggestion(found.mod, found.hero, request, request.at),
       );
@@ -64,6 +80,7 @@ export const useStreamSuggestions = () => {
           item.remoteId === request.remoteId && item.status === "pending",
       );
       if (added) {
+        recordStreamSuggestionAsk(request.remoteId, request.at);
         logStreamActivity({
           at: Date.now(),
           kind: "suggestion",
@@ -96,7 +113,8 @@ export const useStreamSuggestions = () => {
       if (remoteId === null) return;
       const viewerKey = `${platform}:${viewerId.toLowerCase()}`;
       const now = Date.now();
-      const { streamSuggestions, localMods } = usePersistedStore.getState();
+      const { streamSuggestions, localMods, recordStreamSuggestionAsk } =
+        usePersistedStore.getState();
       const denial = suggestionDenial(
         {
           queue: streamSuggestions,
@@ -107,6 +125,12 @@ export const useStreamSuggestions = () => {
         },
         { viewerKey, remoteId, now },
       );
+      const queued = streamSuggestions.some(
+        (item) => item.remoteId === remoteId,
+      );
+      if (queued && claimAsk(viewerKey, remoteId, now)) {
+        recordStreamSuggestionAsk(remoteId, now);
+      }
       if (denial !== null) {
         logger
           .withMetadata({ remoteId, denial })
@@ -114,6 +138,7 @@ export const useStreamSuggestions = () => {
         return;
       }
       stampViewer(viewerKey, now);
+      claimAsk(viewerKey, remoteId, now);
       lastLookupAt = now;
       inFlight.add(remoteId);
       lookUp({ remoteId, by: user, platform, at: now });

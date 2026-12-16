@@ -49,7 +49,11 @@ export const StreamVoteForm = ({
 }: StreamVoteFormProps) => {
   const { t } = useTranslation();
   const localMods = usePersistedStore((state) => state.localMods);
-  const candidates = useMemo(() => voteCandidates(localMods), [localMods]);
+  const fileChoices = usePersistedStore((state) => state.streamSkinFileChoices);
+  const candidates = useMemo(
+    () => voteCandidates(localMods, fileChoices),
+    [localMods, fileChoices],
+  );
   const groups = useMemo(
     () =>
       groupModsByHero(localMods, { includeExtras: false, hidden: NO_HIDDEN }),

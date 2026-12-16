@@ -29,7 +29,11 @@ export const StreamAutoVoteCard = () => {
   const settings = usePersistedStore((state) => state.streamAutoVote);
   const setAutoVote = usePersistedStore((state) => state.setStreamAutoVote);
   const localMods = usePersistedStore((state) => state.localMods);
-  const candidates = useMemo(() => voteCandidates(localMods), [localMods]);
+  const fileChoices = usePersistedStore((state) => state.streamSkinFileChoices);
+  const candidates = useMemo(
+    () => voteCandidates(localMods, fileChoices),
+    [localMods, fileChoices],
+  );
   const votable = useMemo(() => [...candidates.keys()], [candidates]);
   const predicted = usePredictedHero();
   const listMode = settings.heroMode === "list";

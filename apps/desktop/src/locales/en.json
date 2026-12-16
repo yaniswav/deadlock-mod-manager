@@ -10810,12 +10810,23 @@
       "autoApproveDescription": "Downloads suggestions that pass the checks, up to 10 in the list at once. Votes leave these skins out until you approve them. Mods with several files or no listed size still wait for you.",
       "empty": "No suggestions yet.",
       "by": "{{hero}}, suggested by {{name}} on {{platform}}",
+      "asked": "Asked {{count}} times",
+      "askedOver": "Asked {{count}} times over {{streams}} streams",
       "platform": {
         "twitch": "Twitch",
         "tiktok": "TikTok",
         "socialStream": "Social Stream"
       },
       "approve": "Approve",
+      "downloadAndApply": "Download and apply",
+      "apply": "Apply",
+      "chooseFiles": "Choose files",
+      "chooseFilesFirst": "{{name}} has several files. Choose which to load in Chat suggestions, then it goes on.",
+      "applied": "{{name}} is on {{hero}}.",
+      "appliedNextMatch": "{{name}} goes on {{hero}} from your next match.",
+      "applyLater": "Close the game or turn on skin changes between matches to put it on {{hero}}.",
+      "applyNoHero": "{{name}} downloaded, but the library could not tell which hero it skins. Pick it in the Wardrobe.",
+      "applyUnavailable": "{{name}} can't go on from the next match. Open it in the Wardrobe to see why.",
       "dismiss": "Dismiss",
       "clear": "Clear finished",
       "status": {

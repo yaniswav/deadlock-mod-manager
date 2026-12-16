@@ -253,6 +253,18 @@ describe("suggestionStatus", () => {
     expect(approvalDecision("autoApproved", false, false)).toBe("autoApproved");
   });
 
+  it("marks a mod to put on once downloaded, which then reads as ready", () => {
+    expect(approvalDecision("pending", true, false, true)).toBe("toApply");
+    expect(approvalDecision("autoApproved", true, false, true)).toBe("toApply");
+    expect(approvalDecision("pending", false, false, true)).toBe("rejected");
+    expect(suggestionStatus({ status: "toApply" }, ModStatus.Downloading)).toBe(
+      "downloading",
+    );
+    expect(suggestionStatus({ status: "toApply" }, ModStatus.Downloaded)).toBe(
+      "ready",
+    );
+  });
+
   it("counts a pending mod the streamer downloaded from its page", () => {
     expect(suggestionStatus({ status: "pending" }, undefined)).toBe("pending");
     expect(suggestionStatus({ status: "pending" }, ModStatus.Downloaded)).toBe(
@@ -271,11 +283,14 @@ describe("suggestionStatus", () => {
       suggestion("failed", { status: "approved" }),
       suggestion("dismissed", { status: "rejected" }),
       suggestion("unreviewed", { status: "autoApproved" }),
+      // Downloaded, waiting for its files to be chosen before it goes on.
+      suggestion("toApply", { status: "toApply" }),
     ];
     const library = new Map([
       ["downloading", ModStatus.Downloading],
       ["ready", ModStatus.Downloaded],
       ["unreviewed", ModStatus.Downloaded],
+      ["toApply", ModStatus.Downloaded],
     ]);
     expect(finishedSuggestionIds(queue, library)).toEqual([
       "ready",

@@ -11,6 +11,8 @@ type SuggestionApproval = {
   remoteId: string;
   /** "Approve automatically", right after the lookup that queued it. */
   auto: boolean;
+  /** Put it on the hero once downloaded. */
+  apply?: boolean;
 };
 
 /**
@@ -21,7 +23,7 @@ type SuggestionApproval = {
 export const useApproveSuggestion = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ remoteId, auto }: SuggestionApproval) => {
+    mutationFn: async ({ remoteId, auto, apply }: SuggestionApproval) => {
       // The automatic path looked the mod up a moment ago.
       const result = await downloadSuggestion(
         queryClient,
@@ -46,6 +48,7 @@ export const useApproveSuggestion = () => {
             entry.status,
             result === "queued" || result === "inLibrary",
             auto,
+            apply,
           ),
         );
       return result;

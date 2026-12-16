@@ -7,6 +7,25 @@ import { readModFileTree } from "@/lib/mods/read-mod-file-tree";
 import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
 import type { VpkManifest } from "@/types/profiles";
 
+/** `silentFileTree` for a mod whose tree is stored. */
+export const storedSilentTree = (
+  mod: Pick<
+    LocalMod,
+    | "remoteId"
+    | "installedVpks"
+    | "installedFileTree"
+    | "downloads"
+    | "selectedDownloads"
+    | "activeVariantArchive"
+  >,
+  tree: ModFileTree,
+  manifest?: VpkManifest,
+): ModFileTree | null =>
+  requiresFileSelection(tree)
+    ? (previousInstallSelection(mod, manifest) ??
+      applyDownloadTimeSelection(mod, tree))
+    : tree;
+
 /**
  * The file tree to install the user's own mod with, or null when installing it
  * would need the user to pick files. It reuses the earlier choices a normal
@@ -17,13 +36,7 @@ export const silentFileTree = async (
   manifest?: VpkManifest,
 ): Promise<ModFileTree | null> => {
   if (mod.installedFileTree) {
-    if (!requiresFileSelection(mod.installedFileTree)) {
-      return mod.installedFileTree;
-    }
-    return (
-      previousInstallSelection(mod, manifest) ??
-      applyDownloadTimeSelection(mod, mod.installedFileTree)
-    );
+    return storedSilentTree(mod, mod.installedFileTree, manifest);
   }
   const tree = await readModFileTree(mod);
   return tree.has_multiple_files ? applyDownloadTimeSelection(mod, tree) : tree;

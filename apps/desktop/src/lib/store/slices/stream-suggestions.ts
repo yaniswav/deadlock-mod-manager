@@ -4,12 +4,22 @@ import {
   type StreamSuggestion,
   queueDenial,
 } from "@/lib/stream-overlay/suggestion-rules";
-import type { LocalMod } from "@/types/mods";
+import {
+  recordSuggestionAsk,
+  type SuggestionAsks,
+} from "@/lib/stream-overlay/suggestion-asks";
+import type { LocalMod, ModFileTree } from "@/types/mods";
 
 export type StreamSuggestionsState = {
   /** Skins chat suggested with `!suggest`; NSFW mods never get in. */
   streamSuggestions: StreamSuggestion[];
   streamSuggestionsAutoApprove: boolean;
+  /** Per remote id, how often chat asked for it; outlives Clear. */
+  streamSuggestionAsks: SuggestionAsks;
+  recordStreamSuggestionAsk: (remoteId: string, at: number) => void;
+  /** Per remote id, the VPKs the streamer picked for a skin that ships several. */
+  streamSkinFileChoices: Record<string, ModFileTree>;
+  setStreamSkinFileChoice: (remoteId: string, tree: ModFileTree) => void;
   /** Ignored for a mod already queued or in the library, or while 10 are open. */
   addStreamSuggestion: (suggestion: StreamSuggestion) => void;
   setStreamSuggestionStatus: (
@@ -30,6 +40,8 @@ export const createStreamSuggestionsSlice: StateCreator<
 > = (set) => ({
   streamSuggestions: [],
   streamSuggestionsAutoApprove: false,
+  streamSuggestionAsks: {},
+  streamSkinFileChoices: {},
 
   addStreamSuggestion: (suggestion) =>
     set((state) =>
@@ -57,6 +69,23 @@ export const createStreamSuggestionsSlice: StateCreator<
       streamSuggestions: state.streamSuggestions.filter(
         (item) => !remoteIds.includes(item.remoteId),
       ),
+    })),
+
+  recordStreamSuggestionAsk: (remoteId, at) =>
+    set((state) => ({
+      streamSuggestionAsks: recordSuggestionAsk(
+        state.streamSuggestionAsks,
+        remoteId,
+        at,
+      ),
+    })),
+
+  setStreamSkinFileChoice: (remoteId, tree) =>
+    set((state) => ({
+      streamSkinFileChoices: {
+        ...state.streamSkinFileChoices,
+        [remoteId]: tree,
+      },
     })),
 
   setStreamSuggestionsAutoApprove: (enabled) =>

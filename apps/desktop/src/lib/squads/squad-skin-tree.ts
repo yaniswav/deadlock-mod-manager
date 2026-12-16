@@ -27,6 +27,16 @@ export const rememberChosenTree = (remoteId: string, tree: ModFileTree) =>
 
 export const clearChosenTrees = () => chosenTrees.clear();
 
+let storedChoice: (remoteId: string) => ModFileTree | undefined = () =>
+  undefined;
+
+/** Picks kept across restarts and profile switches, read after the session's own. */
+export const setStoredTreeChoice = (
+  read: (remoteId: string) => ModFileTree | undefined,
+): void => {
+  storedChoice = read;
+};
+
 /** The friend's copy of a skin, whose shared archives and VPKs pick its files. */
 type FriendSelection = Pick<LoadoutMod, "selectedFiles" | "selectedVpks">;
 
@@ -125,7 +135,7 @@ export const squadSkinResolver = (
         mod,
         await snapshot(),
         friend,
-        chosenTrees.get(mod.remoteId),
+        chosenTrees.get(mod.remoteId) ?? storedChoice(mod.remoteId),
       ),
   };
 };

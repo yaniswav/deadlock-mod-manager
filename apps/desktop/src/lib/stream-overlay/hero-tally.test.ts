@@ -92,7 +92,7 @@ describe("hero tally", () => {
   });
 
   it("names API heroes with the keys skins are grouped under", () => {
-    const [key] = voteCandidates([skin("1"), skin("2")]).keys();
+    const [key] = voteCandidates([skin("1"), skin("2")], {}).keys();
     const apiHero: string | null = normalizeHero("Haze");
     expect(apiHero).toBe(key);
   });
