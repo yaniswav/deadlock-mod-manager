@@ -205,13 +205,24 @@
   // The pre-match versus screen lists every player with their avatar, which is
   // the one place the HUD ties a name to an account.
   var lastRoster = "";
-  var readRoster = function () {
+  var ROSTER_LISTS = ["Team1Players", "Team2Players"];
+  var rosterPanels = [null, null];
+  var rosterLookups = 0;
+  // Each lookup walks the whole HUD, so found lists are kept and missing ones are retried slowly.
+  var rosterList = function (index) {
+    var panel = rosterPanels[index];
+    if (panel && (!panel.IsValid || panel.IsValid())) return panel;
+    rosterPanels[index] = null;
+    if (rosterLookups % 5 !== 0) return null;
     var top = hudRoot();
-    if (!top || !top.FindChildTraverse) return;
+    if (!top || !top.FindChildTraverse) return null;
+    rosterPanels[index] = top.FindChildTraverse(ROSTER_LISTS[index]);
+    return rosterPanels[index];
+  };
+  var readRoster = function () {
     var teams = [];
-    var lists = ["Team1Players", "Team2Players"];
-    for (var t = 0; t < lists.length; t++) {
-      var list = top.FindChildTraverse(lists[t]);
+    for (var t = 0; t < ROSTER_LISTS.length; t++) {
+      var list = rosterList(t);
       if (!list) continue;
       var players = [];
       var entries = childrenOf(list);
@@ -227,6 +238,7 @@
       }
       teams.push({ players: players });
     }
+    rosterLookups++;
     if (teams.length === 0) return;
     var line = JSON.stringify({ v: VERSION, teams: teams });
     if (line !== lastRoster) {
