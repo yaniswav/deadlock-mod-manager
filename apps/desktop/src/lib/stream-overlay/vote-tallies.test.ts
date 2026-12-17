@@ -24,6 +24,15 @@ describe("mergeTallies", () => {
     });
   });
 
+  it("takes a changed ballot even when the total stays the same", () => {
+    expect(
+      mergeTallies(
+        { a: { voteId: "a", tallies: [1, 0] } },
+        { voteId: "a", tallies: [0, 1] },
+      ),
+    ).toEqual({ a: { voteId: "a", tallies: [0, 1] } });
+  });
+
   it("keeps each hero's count of one vote side by side", () => {
     const haze = { voteId: "v:Haze", tallies: [2, 1] };
     const mina = { voteId: "v:Mina", tallies: [0, 4] };

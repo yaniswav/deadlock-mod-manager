@@ -20,7 +20,8 @@ export const mergeTallies = (counted: CountedVotes, next: VoteTallies) => {
   const current = kept[next.voteId];
   const keepsCurrent =
     current !== undefined &&
-    totalVotes(current.tallies) >= totalVotes(next.tallies);
+    (totalVotes(current.tallies) > totalVotes(next.tallies) ||
+      current.tallies.join() === next.tallies.join());
   // Unchanged counts keep the same object, so the live panel does not re-render.
   if (
     keepsCurrent &&

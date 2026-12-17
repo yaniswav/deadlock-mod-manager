@@ -1184,6 +1184,7 @@ function renderVote() {
     renderHeroVotes(session, open);
     return;
   }
+  delete ui.vote.dataset.trim;
   const counts = tallies(session);
   const total = counts.reduce((sum, count) => sum + count, 0);
   const winner = !open && total > 0 ? leadingOption(counts) : -1;
@@ -1265,6 +1266,8 @@ function renderHeroVotes(session, open) {
   setText(ui.voteTie, "");
   setText(ui.voteStep, "");
   setText(ui.voteNext, "");
+  // The heroes leave the hint one line in the fixed-height source.
+  ui.vote.dataset.trim = "3";
 }
 
 // Built once per vote; the hero keeps its tiles, which renderVoteRow fills like the single vote's rows.
