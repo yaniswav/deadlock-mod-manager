@@ -104,6 +104,23 @@ pub struct BridgeState {
 struct DeathsSeen {
   dead: bool,
   count: i32,
+  shown: Option<i32>,
+}
+
+impl DeathsSeen {
+  fn update(&mut self, shown: Option<i32>, dead: bool) {
+    // A drop is a new match, as for kills.
+    if let (Some(now), Some(before)) = (shown, self.shown)
+      && now < before
+    {
+      self.count = 0;
+    }
+    if dead && !self.dead {
+      self.count += 1;
+    }
+    self.dead = dead;
+    self.shown = shown.or(self.shown);
+  }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -222,11 +239,11 @@ impl BridgeState {
             .entry(player.name.clone())
             .or_default()
             .update(player.kills, player.kill_streak);
-          let seen = state.deaths_seen.entry(player.name.clone()).or_default();
-          if player.is_dead && !seen.dead {
-            seen.count += 1;
-          }
-          seen.dead = player.is_dead;
+          state
+            .deaths_seen
+            .entry(player.name.clone())
+            .or_default()
+            .update(player.deaths, player.is_dead);
         }
         state.slots[report.side.slot()] = players;
         if let Some(seconds) = report.clock.as_deref().and_then(clock_seconds) {
@@ -457,6 +474,17 @@ mod tests {
     BridgeState::apply(&mut state, report(true, 0));
     BridgeState::apply(&mut state, report(false, 5));
     assert_eq!(local_deaths(&state), Some(5));
+  }
+
+  #[test]
+  fn starts_deaths_over_with_a_new_match() {
+    let mut state = None;
+    BridgeState::apply(&mut state, report(true, 0));
+    BridgeState::apply(&mut state, report(false, 1));
+    BridgeState::apply(&mut state, report(true, 1));
+    BridgeState::apply(&mut state, report(false, 2));
+    BridgeState::apply(&mut state, report(false, 0));
+    assert_eq!(local_deaths(&state), Some(0));
   }
 
   fn kills_report(kills: i32, streak: i32) -> BridgeLine {
