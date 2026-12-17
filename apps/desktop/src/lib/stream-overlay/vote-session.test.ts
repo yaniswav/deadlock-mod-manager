@@ -10,12 +10,20 @@ const OVERLAY_JS = join(
 interface VoteSession {
   id: string;
   ballots: Map<string, number>;
+  step?: VoteStep;
+}
+
+interface VoteStep {
+  index: number;
+  total: number;
+  next: string | null;
 }
 
 interface PageVote {
   id: string;
   endsAt: number;
   options: { label: string }[];
+  step?: VoteStep;
 }
 
 interface VoteSessionHarness {
@@ -37,6 +45,30 @@ const loadVoteSession = (): VoteSessionHarness => {
     let voteSession = null;
     ${source.slice(start, end)}
     return { sync: syncVoteSession, session: () => voteSession };
+  `);
+  return build();
+};
+
+/** The page's English labels and the queue lines it draws from a vote's step. */
+const loadVoteQueueLines = (): ((step?: VoteStep) => {
+  step: string;
+  next: string;
+}) => {
+  const source = readFileSync(OVERLAY_JS, "utf8");
+  const slice = (from: string, through: string) => {
+    const start = source.indexOf(from);
+    expect(start).toBeGreaterThan(-1);
+    return source.slice(start, source.indexOf(through, start) + through.length);
+  };
+  // oxlint-disable-next-line no-new-func
+  const build = new Function(`
+    ${slice("const DEFAULT_LABELS", "\n};")}
+    const labels = DEFAULT_LABELS;
+    const isRecord = (value) => typeof value === "object" && value !== null;
+    ${slice("function label(", "\n}")}
+    ${slice("function voteQueueLines(", "\n}")}
+    ${slice("function voteStepOf(", "\n}")}
+    return voteQueueLines;
   `);
   return build();
 };
@@ -91,5 +123,35 @@ describe("overlay page vote session", () => {
     page.sync(vote("v1", 1_060_000));
 
     expect(page.session()?.ballots.size).toBe(0);
+  });
+
+  it("keeps the queue step the app sends with the vote", () => {
+    const page = loadVoteSession();
+    const step = { index: 2, total: 3, next: "Haze" };
+    page.sync({ ...vote("v1", Date.now() + 60_000), step });
+
+    expect(page.session()?.step).toEqual(step);
+  });
+});
+
+describe("overlay page vote queue lines", () => {
+  const queueLines = loadVoteQueueLines();
+
+  it("shows the place in the queue and the next hero", () => {
+    expect(queueLines({ index: 1, total: 3, next: "Haze" })).toEqual({
+      step: "1/3",
+      next: "Next: Haze",
+    });
+  });
+
+  it("drops the next line on the last hero", () => {
+    expect(queueLines({ index: 3, total: 3, next: null })).toEqual({
+      step: "3/3",
+      next: "",
+    });
+  });
+
+  it("draws nothing for a vote outside a queue", () => {
+    expect(queueLines(undefined)).toEqual({ step: "", next: "" });
   });
 });

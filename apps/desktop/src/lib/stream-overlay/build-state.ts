@@ -88,6 +88,7 @@ const overlayVote = (
       : { label: skin.name, image: coverImage(skin) };
   }),
   champion: vote.open.champion,
+  ...(vote.step && { step: vote.step }),
 });
 
 /** The snapshot the overlay page renders. A widget that is off sends nothing. */

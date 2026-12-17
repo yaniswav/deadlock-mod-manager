@@ -188,6 +188,9 @@ export type OverlaySession = {
 
 type OverlayVoteOption = { label: string; image: string | null };
 
+/** A vote's place in "Heroes in turn"; `index` counts from 1. */
+export type VoteStep = { index: number; total: number; next: string | null };
+
 export type OverlayVote = {
   id: string;
   heroName: string;
@@ -196,6 +199,8 @@ export type OverlayVote = {
   options: OverlayVoteOption[];
   /** Option 0 is the hero's current skin, which a win or a tie keeps. */
   champion: boolean;
+  /** Set while the vote is one of several heroes' in turn. */
+  step?: VoteStep;
 };
 
 /** keep in sync with DEFAULT_LABELS (overlay.js), which holds each label's English. */
@@ -239,7 +244,9 @@ type OverlayLabelKey =
   | "voteTie"
   | "oneVote"
   | "votes"
-  | "noVotes";
+  | "noVotes"
+  | "voteStep"
+  | "voteNext";
 
 /** Viewer-facing text in the app's language; `{name}` marks a value the page fills in. */
 export type OverlayLabels = Record<OverlayLabelKey, string>;
@@ -282,6 +289,8 @@ export type EditorConfigMessage = {
   /** Marked on the preview, which shows every widget whatever the phase. */
   show: OverlayShowConditions;
   selected: OverlayWidgetId | null;
+  /** The sample vote's place in "Heroes in turn", null for one-hero votes. */
+  voteStep: VoteStep | null;
   /** The TikTok view: the scene's widget places over the background. */
   tiktok: {
     placements: TikTokPlacements;
@@ -323,7 +332,11 @@ export type OverlayInputs = {
   next: { skin: OverlaySkin; timing: NextSkinTiming } | null;
   rank: OverlayRank | null;
   session: OverlaySession | null;
-  vote: { open: OpenVote; skins: ReadonlyMap<string, OverlaySkin> } | null;
+  vote: {
+    open: OpenVote;
+    skins: ReadonlyMap<string, OverlaySkin>;
+    step: VoteStep | null;
+  } | null;
   widgets: OverlayWidgets;
   scenes: OverlayScenes;
   layouts: OverlayLayouts;

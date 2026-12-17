@@ -2,14 +2,11 @@ import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createLogger } from "@/lib/logger";
-import { groupModsByHero } from "@/lib/mods/hero-mods";
 import { usePersistedStore } from "@/lib/store";
 import {
   autoVoteHeroes,
   autoVoteMatchMode,
   backInHideout,
-  currentSkinId,
-  leastShown,
   matchEnded,
   NO_PLAYED_MATCH,
   type PlayedMatch,
@@ -19,24 +16,21 @@ import {
   trackPlayedMatch,
 } from "./auto-vote";
 import { overlayPhase } from "./phase";
-import {
-  libraryStatuses,
-  preferSuggestion,
-  readySuggestionIds,
-  unreviewedSuggestionIds,
-} from "./suggestion-rules";
 import type { OverlayPhase } from "./types";
 import { useHeroTally } from "./use-hero-tally";
 import { useLiveHero } from "./use-live-hero";
 import { useVoteReady } from "./use-vote-ready";
 import { challengers, openVote } from "./vote";
-import { voteCandidates } from "./vote-candidates";
+import { buildVoteQueue, voteQueueHeroes } from "./vote-queue";
+import {
+  startStreamVoteQueue,
+  storeVoteSkinContext,
+} from "./vote-queue-actions";
 import { useStreamVote } from "./vote-store";
+import { useVoteQueue } from "./use-vote-queue";
 import { logStreamActivity } from "./stream-activity";
 
 const logger = createLogger("stream-overlay");
-
-const NO_HIDDEN: ReadonlySet<string> = new Set();
 
 /** The phase, holding "match" while the lobby is briefly gone mid-match. */
 const useSettledPhase = (next: OverlayPhase) => {
@@ -72,6 +66,7 @@ export const useAutoVote = () => {
   const played = useRef<PlayedMatch>(NO_PLAYED_MATCH);
   const countedMatch = useRef<string | null>(null);
   const votedMatch = useRef<string | null>(null);
+  useVoteQueue(phase, ready);
 
   useEffect(() => {
     played.current = trackPlayedMatch(played.current, {
@@ -104,44 +99,29 @@ export const useAutoVote = () => {
 
     const settings = store.streamAutoVote;
     if (!settings.enabled || !backInHideout(prev, phase)) return;
-    const groups = groupModsByHero(store.localMods, {
-      includeExtras: false,
-      hidden: NO_HIDDEN,
-    });
+    const heroArgs = {
+      mode: settings.heroMode,
+      list: settings.heroes,
+      // The list is the fallback when the hero just played is unknown.
+      predicted:
+        settings.heroMode === "list" ? hero : predictedHero(hero, tally, at),
+      lastVoted: store.streamLastVotedHero,
+    };
+    const inTurn = settings.format === "queue";
+    const heroes = inTurn
+      ? voteQueueHeroes(heroArgs)
+      : autoVoteHeroes(heroArgs);
+    const skinContext = storeVoteSkinContext(store);
     const plan = planAutoVote(prev, phase, {
+      ...skinContext,
       matchKey,
       lastAutoVoteMatchKey: votedMatch.current,
-      heroes: autoVoteHeroes({
-        mode: settings.heroMode,
-        list: settings.heroes,
-        // The list is the fallback when the hero just played is unknown.
-        predicted:
-          settings.heroMode === "list" ? hero : predictedHero(hero, tally, at),
-        lastVoted: store.streamLastVotedHero,
-      }),
+      heroes,
       voteOpen: useStreamVote.getState().vote !== null,
       ready,
-      candidates: voteCandidates(store.localMods, store.streamSkinFileChoices),
-      approved: store.streamVoteSkins,
-      unreviewed: unreviewedSuggestionIds(store.streamSuggestions),
-      current: (key) =>
-        currentSkinId(
-          store.ownSkinPicks,
-          store.activeProfileId,
-          key,
-          groups.get(key)?.activeSkins[0]?.remoteId,
-        ),
-      options: settings.options,
       mode: autoVoteMatchMode(mode),
       modes: settings.modes,
       playedMs: startedAt === null ? null : (endedAt ?? at) - startedAt,
-      pick: preferSuggestion(
-        readySuggestionIds(
-          store.streamSuggestions,
-          libraryStatuses(store.localMods),
-        ),
-        leastShown(store.streamSkinOffers, Math.random),
-      ),
     });
     if (!plan) return;
     if (plan.kind === "blocked") {
@@ -157,6 +137,11 @@ export const useAutoVote = () => {
     }
 
     votedMatch.current = matchKey;
+    if (inTurn) {
+      // The plan's hero leads: the same rule picked it from the same heroes.
+      startStreamVoteQueue(buildVoteQueue(heroes, skinContext), true, t);
+      return;
+    }
     store.setStreamLastVotedHero(plan.heroKey);
     const vote = openVote({
       id: crypto.randomUUID(),

@@ -24,6 +24,8 @@ import type {
 import { useLiveHero } from "./use-live-hero";
 import { useRefreshSessionStats } from "./use-refresh-session-stats";
 import { useStreamVote } from "./vote-store";
+import { queueStep } from "./vote-queue";
+import { useStreamVoteQueue } from "./vote-queue-store";
 import { useStreamTest } from "./use-stream-test";
 import { type MomentTrack, nextMoments } from "./moments";
 import { showStreamMoment, useStreamMoment } from "./use-stream-moment";
@@ -92,6 +94,8 @@ const overlayLabels = (t: TFunction): OverlayLabels => ({
   oneVote: t("streamOverlay.page.oneVote"),
   votes: t("streamOverlay.page.votes"),
   noVotes: t("streamOverlay.page.noVotes"),
+  voteStep: t("streamOverlay.page.voteStep"),
+  voteNext: t("streamOverlay.page.voteNext"),
 });
 
 let sessionSince: number | null = null;
@@ -119,6 +123,7 @@ export const useOverlaySnapshot = (): StreamOverlayState => {
   const hotSwapOn = usePersistedStore(nextMatchSkinsOn);
   const hotSwapStatus = useHotSwapStatus((state) => state.status);
   const vote = useStreamVote((state) => state.vote);
+  const queue = useStreamVoteQueue((state) => state.queue);
   const chatPicks = usePersistedStore((state) => state.streamChatPicks);
   const { gameRunning, status, board, heroKey } = useLiveHero();
   const mode = wardrobeMode(gameRunning, hotSwapOn);
@@ -185,7 +190,9 @@ export const useOverlaySnapshot = (): StreamOverlayState => {
     rank,
     session:
       statsAccount === null ? null : sessionSummary(stats.allMatches, since),
-    vote: vote ? { open: vote, skins: mods } : null,
+    vote: vote
+      ? { open: vote, skins: mods, step: queueStep(queue, vote.id) }
+      : null,
     widgets,
     scenes,
     layouts,

@@ -629,6 +629,16 @@ body[data-bd-motion="still"] .moment {
   min-width: 0;
 }
 
+.vote-step {
+  margin-left: 0.6em;
+  color: var(--cream-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.vote-step:empty {
+  display: none;
+}
+
 .vote-head .title {
   overflow: hidden;
   white-space: nowrap;
@@ -711,7 +721,8 @@ body[data-bd-motion="still"] .moment {
   transition: transform 500ms var(--ease-out);
 }
 
-/* Chat's call to action: full ink, up to two lines, then the tie rule on one. */
+/* Chat's call to action: full ink, up to two lines, then the tie rule and the
+   queue's next hero on one line each. */
 .hint {
   display: grid;
   font-size: max(18px, calc(18px * var(--font-scale)));
@@ -724,7 +735,7 @@ body[data-bd-motion="still"] .moment {
   -webkit-box-orient: vertical;
 }
 
-.hint > :last-child {
+.hint > :not(:first-child) {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

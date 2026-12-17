@@ -10794,7 +10794,11 @@
       "cancelled": "Vote on {{hero}} cancelled.",
       "undo": "Undo",
       "undoTooLate": "That vote can no longer come back.",
-      "copyVoteLink": "Copy vote widget link"
+      "copyVoteLink": "Copy vote widget link",
+      "queueStart": "Vote on my heroes in turn",
+      "queueNext": "Next vote: {{hero}} ({{index}}/{{total}})",
+      "queueStopped": "Heroes in turn stopped: the next vote could not start.",
+      "queueTooFew": "No hero in your list has enough skins chat can vote on."
     },
     "nextPicks": {
       "title": "Waiting for your next match",
@@ -10863,7 +10867,12 @@
       "skinsDetails": "The skin you wear leads each vote as the one to keep, so 1 other ticked skin is enough. Chat suggestions show up here once you approve them.",
       "aboutCard": "About automatic votes",
       "aboutMatchModes": "About match modes",
-      "aboutSkins": "About skin choices"
+      "aboutSkins": "About skin choices",
+      "format": "Vote format",
+      "formatSingle": "One hero",
+      "formatSingleHint": "Chat votes on one hero after each match.",
+      "formatQueue": "Heroes in turn",
+      "formatQueueHint": "One short vote per hero in your list, one after another, with a short pause. Stops when you leave the hideout."
     },
     "suggestions": {
       "title": "Chat suggestions",
@@ -11126,7 +11135,9 @@
       "oneVote": "{n} vote",
       "votes": "{n} votes",
       "noVotes": "No votes",
-      "thisHero": "hero"
+      "thisHero": "hero",
+      "voteStep": "{index}/{total}",
+      "voteNext": "Next: {hero}"
     },
     "details": "More details"
   }

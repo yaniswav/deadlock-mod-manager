@@ -17,6 +17,7 @@ describe("automatic vote settings", () => {
       heroes: [],
       heroMode: "predicted",
       modes: ["standard", "streetBrawl", "unknown"],
+      format: "single",
     });
   });
 

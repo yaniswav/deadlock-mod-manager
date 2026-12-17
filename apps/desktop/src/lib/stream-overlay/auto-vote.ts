@@ -5,6 +5,9 @@ import type { OverlayPhase } from "./types";
 
 export type AutoVoteHeroMode = "predicted" | "list";
 
+/** "queue": one short vote per listed hero, one after another. */
+export type AutoVoteFormat = "single" | "queue";
+
 /** "unknown": a match the log never named, usually a 6v6 read before everyone loaded in. */
 export const AUTO_VOTE_MATCH_MODES = [
   "standard",
@@ -31,6 +34,7 @@ export type StreamAutoVote = {
   heroMode: AutoVoteHeroMode;
   /** Matches that open a vote; practice never does. */
   modes: AutoVoteMatchMode[];
+  format: AutoVoteFormat;
 };
 
 const AUTO_VOTE_DURATION_S = { min: 30, max: 180 };
@@ -47,6 +51,7 @@ export const DEFAULT_STREAM_AUTO_VOTE: StreamAutoVote = {
   heroes: [],
   heroMode: "predicted",
   modes: ["standard", "streetBrawl", "unknown"],
+  format: "single",
 };
 
 const clampInt = (
@@ -73,6 +78,7 @@ export const clampAutoVote = (settings: StreamAutoVote): StreamAutoVote => ({
   heroes: [...new Set(settings.heroes)],
   heroMode: settings.heroMode === "list" ? "list" : "predicted",
   modes: [...new Set(settings.modes.filter(isAutoVoteMatchMode))],
+  format: settings.format === "queue" ? "queue" : "single",
 });
 
 /**
@@ -288,14 +294,8 @@ export const pickVoteSkins = ({
     : { remoteIds: pick(options, pool), champion: false };
 };
 
-export type AutoVoteContext = {
-  matchKey: string;
-  lastAutoVoteMatchKey: string | null;
-  /** From `autoVoteHeroes`; the first with enough skins gets the vote. */
-  heroes: readonly string[];
-  voteOpen: boolean;
-  /** The gate the manual Start vote goes through. */
-  ready: boolean;
+/** What picks a hero's vote skins. */
+export type VoteSkinContext = {
   /** `voteCandidates`, by hero. */
   candidates: ReadonlyMap<string, readonly { remoteId: string }[]>;
   /** The streamer's approved skins per hero; none listed allows them all. */
@@ -307,6 +307,29 @@ export type AutoVoteContext = {
   /** Rows in the vote, champion included. */
   options: number;
   pick: (count: number, remoteIds: readonly string[]) => string[];
+};
+
+/** `pickVoteSkins` for one hero. */
+export const heroVoteSkins = (heroKey: string, ctx: VoteSkinContext) =>
+  pickVoteSkins({
+    candidates: (ctx.candidates.get(heroKey) ?? []).map(
+      (skin) => skin.remoteId,
+    ),
+    current: ctx.current(heroKey),
+    approved: ctx.approved[heroKey] ?? [],
+    unreviewed: ctx.unreviewed,
+    options: ctx.options,
+    pick: ctx.pick,
+  });
+
+export type AutoVoteContext = VoteSkinContext & {
+  matchKey: string;
+  lastAutoVoteMatchKey: string | null;
+  /** From `autoVoteHeroes`; the first with enough skins gets the vote. */
+  heroes: readonly string[];
+  voteOpen: boolean;
+  /** The gate the manual Start vote goes through. */
+  ready: boolean;
   /** From `autoVoteMatchMode`; null for practice. */
   mode: AutoVoteMatchMode | null;
   modes: readonly AutoVoteMatchMode[];
@@ -342,16 +365,7 @@ export const planAutoVote = (
   if (!ctx.ready) return blocked("notReady");
   if (ctx.voteOpen) return blocked("voteOpen");
   for (const heroKey of ctx.heroes) {
-    const skins = pickVoteSkins({
-      candidates: (ctx.candidates.get(heroKey) ?? []).map(
-        (skin) => skin.remoteId,
-      ),
-      current: ctx.current(heroKey),
-      approved: ctx.approved[heroKey] ?? [],
-      unreviewed: ctx.unreviewed,
-      options: ctx.options,
-      pick: ctx.pick,
-    });
+    const skins = heroVoteSkins(heroKey, ctx);
     if (skins) return { kind: "open", heroKey, ...skins };
   }
   return blocked(

@@ -14,6 +14,7 @@ import { StreamSection } from "./stream-section";
 import { StreamVoteChecklist } from "./stream-vote-checklist";
 import { StreamVoteForm } from "./stream-vote-form";
 import { StreamVoteProgress } from "./stream-vote-progress";
+import { StreamVoteQueueStart } from "./stream-vote-queue-start";
 import { StreamWarningLine } from "./stream-warning-line";
 
 type StreamVotePanelProps = {
@@ -69,6 +70,7 @@ export const StreamVotePanel = ({ onOpen }: StreamVotePanelProps) => {
             <StreamVoteChecklist gaps={gaps} onOpen={onOpen} />
           )}
           <StreamVoteForm liveHero={predicted} voteReady={voteReady} />
+          <StreamVoteQueueStart predicted={predicted} ready={voteReady.ready} />
         </>
       )}
       <p className='text-muted-foreground text-sm'>

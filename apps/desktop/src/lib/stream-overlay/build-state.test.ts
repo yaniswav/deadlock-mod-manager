@@ -91,6 +91,8 @@ const labels: OverlayLabels = {
   oneVote: "label oneVote",
   votes: "label votes",
   noVotes: "label noVotes",
+  voteStep: "label voteStep",
+  voteNext: "label voteNext",
 };
 
 const inputs = (overrides: Partial<OverlayInputs> = {}): OverlayInputs => ({
@@ -136,6 +138,7 @@ const inputs = (overrides: Partial<OverlayInputs> = {}): OverlayInputs => ({
       ["rid-alpha", skin({ name: "Alpha" })],
       ["rid-beta", skin({ name: "Beta", isNSFW: true })],
     ]),
+    step: null,
   },
   widgets: DEFAULT_OVERLAY_WIDGETS,
   scenes: { ...DEFAULT_OVERLAY_SCENES, match: "In game" },
@@ -223,6 +226,16 @@ describe("buildOverlayState", () => {
 
   it("marks a vote whose first option is the skin chat may keep", () => {
     expect(buildOverlayState(inputs()).vote?.champion).toBe(true);
+  });
+
+  it("sends a vote's place among heroes in turn, and none for a single vote", () => {
+    const base = inputs();
+    const step = { index: 1, total: 3, next: "Mina" };
+    expect(buildOverlayState(base).vote).not.toHaveProperty("step");
+    expect(
+      base.vote &&
+        buildOverlayState({ ...base, vote: { ...base.vote, step } }).vote?.step,
+    ).toEqual(step);
   });
 
   it("reveals chat's pick during a match on its hero, never an NSFW one", () => {

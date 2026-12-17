@@ -13,6 +13,7 @@ import type {
   EditorConfigMessage,
   EditorView,
   OverlayWidgetId,
+  VoteStep,
 } from "@/lib/stream-overlay/types";
 import { useEditorFrame } from "@/lib/stream-overlay/use-editor-frame";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,8 @@ const FRAME_SANDBOX = "allow-scripts allow-same-origin";
 // A frame whose color scheme differs from its page's gets an opaque backdrop
 // over the checker; the overlay page declares none, so it renders light.
 const FRAME_COLOR_SCHEME = "light";
+// The Look preview's vote, as the first of three heroes in turn.
+const SAMPLE_VOTE_STEP: VoteStep = { index: 1, total: 3, next: "Mina" };
 // Shows where the overlay is transparent, the way OBS composites it.
 const CHECKER =
   "repeating-conic-gradient(#1d1c1a 0% 25%, #141311 0% 50%) 0 0 / 24px 24px";
@@ -52,6 +55,9 @@ export const StreamEditorFrame = ({
   const widgets = usePersistedStore((state) => state.streamOverlayWidgets);
   const show = usePersistedStore((state) => state.streamOverlayShowWhen);
   const backdrop = usePersistedStore((state) => state.streamOverlayBackdrop);
+  const inTurn = usePersistedStore(
+    (state) => state.streamAutoVote.format === "queue",
+  );
   const tiktok = view === "tiktok";
   const layout = tiktok ? "vertical" : view;
   const config = useMemo<EditorConfigMessage>(() => {
@@ -64,6 +70,7 @@ export const StreamEditorFrame = ({
       widgets,
       show,
       selected,
+      voteStep: inTurn ? SAMPLE_VOTE_STEP : null,
       tiktok: tiktok
         ? {
             placements: backdropAlone
@@ -81,6 +88,7 @@ export const StreamEditorFrame = ({
     widgets,
     show,
     selected,
+    inTurn,
     tiktok,
     backdropAlone,
     backdrop,

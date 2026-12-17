@@ -81,6 +81,8 @@ const DEFAULT_LABELS = {
   oneVote: "{n} vote",
   votes: "{n} votes",
   noVotes: "No votes",
+  voteStep: "{index}/{total}",
+  voteNext: "Next: {hero}",
 };
 // ---------------------------------------------------------------------------
 
@@ -351,17 +353,20 @@ function collectUi() {
     vote: byId("vote"),
     voteTitle: byId("vote-title"),
     voteClock: byId("vote-clock"),
+    voteStep: byId("vote-step"),
     ...voteHintLines(byId("vote-hint")),
     voteRows: [0, 1, 2, 3].map(voteRow),
   };
 }
 
-// The tie rule gets its own line, so a wrapping hint never clips it.
+// The tie rule and the queue's next hero get their own lines, so a wrapping
+// hint never clips them.
 function voteHintLines(hint) {
   const voteHint = document.createElement("span");
   const voteTie = document.createElement("span");
-  hint.replaceChildren(voteHint, voteTie);
-  return { voteHint, voteTie };
+  const voteNext = document.createElement("span");
+  hint.replaceChildren(voteHint, voteTie, voteNext);
+  return { voteHint, voteTie, voteNext };
 }
 
 function setText(element, text) {
@@ -1030,6 +1035,7 @@ function syncVoteSession(vote) {
   voteSession.heroName = vote.heroName;
   voteSession.options = vote.options;
   voteSession.champion = vote.champion === true;
+  voteSession.step = vote.step;
 }
 
 function castVote(user, option) {
@@ -1144,6 +1150,27 @@ function renderVote() {
   );
   setText(ui.voteHint, voteHint(open, total, session.optionCount));
   setText(ui.voteTie, open && session.champion ? label("voteTie") : "");
+  const queue = voteQueueLines(session.step);
+  setText(ui.voteStep, queue.step);
+  setText(ui.voteNext, queue.next);
+}
+
+// A vote in a hero queue shows its place ("1/3") and the hero after it.
+function voteQueueLines(value) {
+  const step = voteStepOf(value);
+  if (step === null) return { step: "", next: "" };
+  return {
+    step: label("voteStep", { index: step.index, total: step.total }),
+    next: step.next === null ? "" : label("voteNext", { hero: step.next }),
+  };
+}
+
+function voteStepOf(step) {
+  if (!isRecord(step)) return null;
+  if (!Number.isInteger(step.index) || !Number.isInteger(step.total))
+    return null;
+  const next = typeof step.next === "string" ? step.next : null;
+  return { index: step.index, total: step.total, next };
 }
 
 // shortcut: one and many only, not every language's plural forms; send i18next plurals if a locale needs them.
@@ -1596,6 +1623,7 @@ function onEditorMessage(event) {
   );
   editShow = isRecord(config.show) ? config.show : null;
   selected = WIDGET_IDS.includes(config.selected) ? config.selected : null;
+  showEditVoteStep(voteStepOf(config.voteStep));
   if (view !== layout) {
     layout = view;
     stage.dataset.layout = layout;
@@ -1604,6 +1632,17 @@ function onEditorMessage(event) {
   applyTheme();
   showEditBackdrop(tiktok);
   placeWidgets();
+}
+
+// The Look preview's sample vote shows the queue's "1/3" when the streamer picked that format.
+function showEditVoteStep(step) {
+  const vote = snapshot?.vote;
+  if (!isRecord(vote)) return;
+  if (JSON.stringify(vote.step ?? null) === JSON.stringify(step)) return;
+  applySnapshot({
+    ...snapshot,
+    vote: { ...vote, id: `demo-${Date.now()}`, step: step ?? undefined },
+  });
 }
 
 function tiktokPlacements(value) {

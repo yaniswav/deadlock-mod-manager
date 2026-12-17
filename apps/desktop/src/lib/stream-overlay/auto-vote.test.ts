@@ -490,6 +490,17 @@ describe("clampAutoVote", () => {
     ).toMatchObject({ durationS: 60, options: 3 });
   });
 
+  it("keeps a known vote format, else votes on one hero", () => {
+    expect(
+      clampAutoVote({ ...DEFAULT_STREAM_AUTO_VOTE, format: "queue" }).format,
+    ).toBe("queue");
+    // A value saved by a later version.
+    const saved: Record<string, string> = { format: "poll" };
+    expect(
+      clampAutoVote({ ...DEFAULT_STREAM_AUTO_VOTE, ...saved }).format,
+    ).toBe("single");
+  });
+
   it("keeps each match mode once", () => {
     expect(
       clampAutoVote({
