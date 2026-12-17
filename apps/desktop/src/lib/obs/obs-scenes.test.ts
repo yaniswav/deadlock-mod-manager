@@ -1027,6 +1027,46 @@ describe("prudent set-up", () => {
     expect(result.made).toContain(OBS_SCENES.game);
   });
 
+  /** OBS with the streamer's Deadlock capture, shown in `scenes` of theirs. */
+  const withStreamerCapture = (scenes: string[]) => {
+    const obs = fakeObs({ canvases: null });
+    obs.inputs.set("My game", {
+      uuid: "mine",
+      kind: "game_capture",
+      settings: { window: "Deadlock:SDL_app:deadlock.exe" },
+    });
+    for (const name of scenes)
+      obs.scenes.push({ name, uuid: name, canvas: MAIN, items: ["My game"] });
+    return obs;
+  };
+
+  it("rebuilds the scenes it made around the streamer's game capture, keeping the capture", async () => {
+    const obs = withStreamerCapture(["Gameplay"]);
+    await setUp(obs);
+    const before = Object.values(OBS_SCENES).map(
+      (name) => obs.sceneNamed(name)?.uuid,
+    );
+
+    const result = await setUp(obs, { rebuild: true });
+
+    expect(result.made).toEqual(Object.values(OBS_SCENES));
+    for (const [index, name] of Object.values(OBS_SCENES).entries())
+      expect(obs.sceneNamed(name)?.uuid).not.toBe(before[index]);
+    expect(obs.inputs.get("My game")?.uuid).toBe("mine");
+    expect(obs.sceneNamed(OBS_SCENES.game)?.items).toContain("My game");
+  });
+
+  it("keeps the scenes that are the last to show the streamer's game capture", async () => {
+    const obs = withStreamerCapture([]);
+    await setUp(obs);
+    const game = obs.sceneNamed(OBS_SCENES.game)?.uuid;
+
+    await setUp(obs, { rebuild: true });
+
+    expect(obs.sceneNamed(OBS_SCENES.game)?.uuid).toBe(game);
+    expect(obs.inputs.get("My game")?.uuid).toBe("mine");
+  });
+
   it("refuses to rebuild while streaming or recording", async () => {
     for (const busy of [
       { streaming: true },

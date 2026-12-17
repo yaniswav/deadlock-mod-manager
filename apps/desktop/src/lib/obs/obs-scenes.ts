@@ -443,21 +443,19 @@ const inputsOf = async (client: ObsClient) =>
 const sceneNamesOf = async (client: ObsClient, data?: ObsData) =>
   (await client.request("GetSceneList", data, sceneList)).scenes;
 
+const sourcesOf = async (client: ObsClient, scene: SceneRef) =>
+  (
+    await client.request("GetSceneItemList", scene, sceneItemList)
+  ).sceneItems.map((item) => item.sourceName);
+
 /**
- * A scene set-up made holds one of its helper sources and nothing but DMM's
- * sources; a scene holding anything of the streamer's stays.
+ * A scene set-up made holds one of its helper sources, or the streamer's
+ * Deadlock capture it placed, and nothing else; a scene holding anything
+ * else of the streamer's stays.
  */
-const ownsScene = async (client: ObsClient, scene: SceneRef) => {
-  const { sceneItems } = await client.request(
-    "GetSceneItemList",
-    scene,
-    sceneItemList,
-  );
-  return (
-    sceneItems.some((item) => DMM_SCENE_MARKERS.has(item.sourceName)) &&
-    sceneItems.every((item) => DMM_SOURCES.has(item.sourceName))
-  );
-};
+const ownsScene = (sources: readonly string[], game: string | undefined) =>
+  sources.some((name) => DMM_SCENE_MARKERS.has(name) || name === game) &&
+  sources.every((name) => DMM_SOURCES.has(name) || name === game);
 
 const READ_REQUEST = /^Get/;
 
@@ -620,14 +618,25 @@ const ownedScenes = async (
   listed: readonly { sceneName: string; sceneUuid: string }[],
 ) => {
   const nested = await nestedSceneNames(client, listed);
-  const owned: { sceneName: string; sceneUuid: string }[] = [];
-  for (const scene of listed) {
-    if (!MAIN_SCENE_NAMES.has(scene.sceneName) || nested.has(scene.sceneName))
-      continue;
-    if (await ownsScene(client, { sceneUuid: scene.sceneUuid }))
-      owned.push(scene);
-  }
-  return owned;
+  const game = await streamerGame(client);
+  const sources = new Map<string, string[]>();
+  for (const { sceneUuid } of [...listed, ...(await otherCanvasScenes(client))])
+    sources.set(sceneUuid, await sourcesOf(client, { sceneUuid }));
+  const owning = (capture: string | undefined) =>
+    listed.filter(
+      (scene) =>
+        MAIN_SCENE_NAMES.has(scene.sceneName) &&
+        !nested.has(scene.sceneName) &&
+        ownsScene(sources.get(scene.sceneUuid) ?? [], capture),
+    );
+  const owned = owning(game);
+  if (game === undefined) return owned;
+  // OBS deletes an input with the last scene that shows it: the streamer's capture must outlive the rebuild.
+  const removing = new Set(owned.map((scene) => scene.sceneUuid));
+  const survives = [...sources].some(
+    ([sceneUuid, names]) => !removing.has(sceneUuid) && names.includes(game),
+  );
+  return survives ? owned : owning(undefined);
 };
 
 /** The main scenes Set up would add and those it leaves alone, from the scene list alone. */
