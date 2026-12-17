@@ -233,6 +233,7 @@ type OverlayLabelKey =
   | "byAuthor"
   | "keepOrSwap"
   | "nextHeroSkin"
+  | "thisHero"
   | "closed"
   | "voteHint"
   | "voteTie"

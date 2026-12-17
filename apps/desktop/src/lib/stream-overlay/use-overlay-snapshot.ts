@@ -85,6 +85,7 @@ const overlayLabels = (t: TFunction): OverlayLabels => ({
   byAuthor: t("streamOverlay.page.byAuthor"),
   keepOrSwap: t("streamOverlay.page.keepOrSwap"),
   nextHeroSkin: t("streamOverlay.page.nextHeroSkin"),
+  thisHero: t("streamOverlay.page.thisHero"),
   closed: t("streamOverlay.page.closed"),
   voteHint: t("streamOverlay.page.voteHint"),
   voteTie: t("streamOverlay.page.voteTie"),

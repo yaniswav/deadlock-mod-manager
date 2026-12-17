@@ -74,6 +74,7 @@ const DEFAULT_LABELS = {
   byAuthor: "by {author}",
   keepOrSwap: "{hero}: keep or swap?",
   nextHeroSkin: "Next {hero} skin",
+  thisHero: "hero",
   closed: "Closed",
   voteHint: "Type !1 to !{max} in chat ({votes})",
   voteTie: "Tie: current skin stays",
@@ -350,9 +351,17 @@ function collectUi() {
     vote: byId("vote"),
     voteTitle: byId("vote-title"),
     voteClock: byId("vote-clock"),
-    voteHint: byId("vote-hint"),
+    ...voteHintLines(byId("vote-hint")),
     voteRows: [0, 1, 2, 3].map(voteRow),
   };
+}
+
+// The tie rule gets its own line, so a wrapping hint never clips it.
+function voteHintLines(hint) {
+  const voteHint = document.createElement("span");
+  const voteTie = document.createElement("span");
+  hint.replaceChildren(voteHint, voteTie);
+  return { voteHint, voteTie };
 }
 
 function setText(element, text) {
@@ -981,6 +990,10 @@ function leadingOption(counts) {
   );
 }
 
+// The app's Undo (8 s) republishes a cancelled vote under the same id.
+const WITHDRAWN_VOTE_KEEP_MS = 10_000;
+let withdrawnVote = null;
+
 // A vote that vanishes before it ends was cancelled. One that vanishes after
 // its end still reports, because the app may drop it as the timer fires, and
 // stays drawn until the linger runs out: the app closes it on this page's own
@@ -989,17 +1002,29 @@ function syncVoteSession(vote) {
   const nextId = isVote(vote) ? vote.id : null;
   if (voteSession !== null && voteSession.id !== nextId) {
     finishVoteIfDue();
-    if (nextId !== null || Date.now() < voteSession.endsAt) voteSession = null;
+    const now = Date.now();
+    if (nextId === null && now < voteSession.endsAt) {
+      withdrawnVote = {
+        session: voteSession,
+        until: now + WITHDRAWN_VOTE_KEEP_MS,
+      };
+    }
+    if (nextId !== null || now < voteSession.endsAt) voteSession = null;
   }
   if (nextId === null) return;
   if (voteSession === null) {
-    voteSession = {
-      id: nextId,
-      endsAt: vote.endsAt,
-      optionCount: Math.min(vote.options.length, MAX_VOTE_OPTIONS),
-      ballots: new Map(),
-      finished: false,
-    };
+    const kept = withdrawnVote;
+    withdrawnVote = null;
+    voteSession =
+      kept !== null && kept.session.id === nextId && Date.now() < kept.until
+        ? kept.session
+        : {
+            id: nextId,
+            endsAt: vote.endsAt,
+            optionCount: Math.min(vote.options.length, MAX_VOTE_OPTIONS),
+            ballots: new Map(),
+            finished: false,
+          };
   }
   voteSession.endsAt = vote.endsAt;
   voteSession.heroName = vote.heroName;
@@ -1090,7 +1115,7 @@ function renderVote() {
   const counts = tallies(session);
   const total = counts.reduce((sum, count) => sum + count, 0);
   const winner = !open && total > 0 ? leadingOption(counts) : -1;
-  const hero = session.heroName ?? "hero";
+  const hero = session.heroName ?? label("thisHero");
   setText(
     ui.voteTitle,
     label(session.champion ? "keepOrSwap" : "nextHeroSkin", { hero }),
@@ -1117,19 +1142,15 @@ function renderVote() {
   ui.voteClock.dataset.urgent = String(
     open && session.endsAt - now <= VOTE_URGENT_MS,
   );
-  setText(
-    ui.voteHint,
-    voteHint(open, total, session.optionCount, session.champion),
-  );
+  setText(ui.voteHint, voteHint(open, total, session.optionCount));
+  setText(ui.voteTie, open && session.champion ? label("voteTie") : "");
 }
 
 // shortcut: one and many only, not every language's plural forms; send i18next plurals if a locale needs them.
-function voteHint(open, total, optionCount, champion) {
+function voteHint(open, total, optionCount) {
   const votes = label(total === 1 ? "oneVote" : "votes", { n: total });
   if (!open) return total > 0 ? votes : label("noVotes");
-  const hint = label("voteHint", { max: optionCount, votes });
-  // On its own line (.hint keeps line breaks), so neither sentence is cut mid-way.
-  return champion ? `${hint}\n${label("voteTie")}` : hint;
+  return label("voteHint", { max: optionCount, votes });
 }
 
 function renderVoteRow(row, option, count, total, isWinner, crowned) {

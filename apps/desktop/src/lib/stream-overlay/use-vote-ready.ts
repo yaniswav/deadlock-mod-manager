@@ -14,6 +14,10 @@ export const useVoteReady = () => {
       state.streamTikTok.enabled ||
       socialStreamTargetOf(state.streamSocialStream) !== null,
   );
+  const tikTokOn = usePersistedStore((state) => state.streamTikTok.enabled);
+  const socialStreamOn = usePersistedStore(
+    (state) => state.streamSocialStream.enabled,
+  );
   const voteWidget = usePersistedStore(
     (state) => state.streamOverlayWidgets.vote,
   );
@@ -28,6 +32,8 @@ export const useVoteReady = () => {
   return {
     overlayRunning,
     chatSet,
+    tikTokOn,
+    socialStreamOn,
     voteWidget,
     /** The overlay runs with a chat source and the vote widget on. */
     overlayReady,

@@ -27,6 +27,9 @@ export const voteBlocker = ({
 type VoteGapInput = {
   overlayRunning: boolean;
   chatSet: boolean;
+  /** Turned on, working or not: a missing chat opens its step first. */
+  tikTokOn: boolean;
+  socialStreamOn: boolean;
   voteWidget: boolean;
   gameRunning: boolean;
   picksApply: boolean;
@@ -40,9 +43,14 @@ export type VoteGap = {
 
 /** Everything still missing before chat can vote, in set-up order. */
 export const voteGaps = (input: VoteGapInput): VoteGap[] => {
+  const chatPlace = input.socialStreamOn
+    ? "socialStream"
+    : input.tikTokOn
+      ? "tiktok"
+      : "twitch";
   const gaps: [boolean, VoteGap][] = [
     [input.overlayRunning, { gap: "overlay", place: "overlay" }],
-    [input.chatSet, { gap: "chat", place: "twitch" }],
+    [input.chatSet, { gap: "chat", place: chatPlace }],
     [input.voteWidget, { gap: "voteWidget", place: "look" }],
     [input.gameRunning, { gap: "game", place: "game" }],
     [input.picksApply, { gap: "nextMatch", place: "game" }],

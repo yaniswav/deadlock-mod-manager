@@ -14,6 +14,7 @@ import {
 } from "@/lib/stream-overlay/vote-tallies";
 
 const CANCELLED_TOAST_ID = "stream-vote-cancelled";
+const UNDO_MS = 8000;
 
 type StreamVoteProgressProps = {
   vote: OpenVote;
@@ -32,8 +33,23 @@ export const StreamVoteProgress = ({ vote }: StreamVoteProgressProps) => {
 
   const cancel = () => {
     useStreamVote.setState({ vote: null });
+    const cancelledAt = Date.now();
+    let latestStartedId = vote.id;
+    const stopWatching = useStreamVote.subscribe(({ vote: next }) => {
+      if (next) latestStartedId = next.id;
+    });
+    // A hovered toast outlives UNDO_MS, and the overlay keeps chat's ballots only about that long.
+    const restorable = () =>
+      Date.now() - cancelledAt < UNDO_MS &&
+      canRestoreVote(vote, {
+        current: useStreamVote.getState().vote,
+        latestStartedId,
+        overlayOn: usePersistedStore.getState().streamOverlayEnabled,
+        now: Date.now(),
+      });
     const undo = () => {
-      if (canRestoreVote(vote, useStreamVote.getState().vote, Date.now())) {
+      stopWatching();
+      if (restorable()) {
         useStreamVote.setState({ vote });
       } else {
         toast.error(t("streamOverlay.vote.undoTooLate"));
@@ -41,8 +57,10 @@ export const StreamVoteProgress = ({ vote }: StreamVoteProgressProps) => {
     };
     toast(t("streamOverlay.vote.cancelled", { hero: vote.heroKey }), {
       id: CANCELLED_TOAST_ID,
-      duration: 8000,
-      action: canRestoreVote(vote, null, Date.now())
+      duration: UNDO_MS,
+      onDismiss: stopWatching,
+      onAutoClose: stopWatching,
+      action: restorable()
         ? { label: t("streamOverlay.vote.undo"), onClick: undo }
         : undefined,
     });
@@ -122,13 +140,18 @@ export const StreamVoteProgress = ({ vote }: StreamVoteProgressProps) => {
               {t("streamOverlay.vote.endNow")}
             </Button>
           )}
-          <Button
-            className='text-destructive hover:text-destructive'
-            onClick={cancel}
-            size='sm'
-            variant='ghost'>
-            {t("streamOverlay.vote.cancel")}
-          </Button>
+          {/* Counting takes seconds, and a cancel there could not be undone:
+              the page has already sent the result. A restored vote can count
+              for minutes, so it keeps a way out. */}
+          {(open || vote.restored) && (
+            <Button
+              className='text-destructive hover:text-destructive'
+              onClick={cancel}
+              size='sm'
+              variant='ghost'>
+              {t("streamOverlay.vote.cancel")}
+            </Button>
+          )}
         </div>
       </div>
     </div>

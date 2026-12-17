@@ -51,6 +51,7 @@ const skin = (overrides: Partial<OverlaySkin> = {}): OverlaySkin => ({
 
 /** Each label names its key, so a swapped or dropped one shows. */
 const labels: OverlayLabels = {
+  thisHero: "label thisHero",
   rank: "label rank",
   session: "label session",
   wins: "label wins",

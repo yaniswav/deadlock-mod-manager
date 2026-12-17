@@ -29,6 +29,8 @@ describe("voteGaps", () => {
   const ready = {
     overlayRunning: true,
     chatSet: true,
+    tikTokOn: false,
+    socialStreamOn: false,
     voteWidget: true,
     gameRunning: true,
     picksApply: true,
@@ -43,6 +45,8 @@ describe("voteGaps", () => {
       voteGaps({
         overlayRunning: false,
         chatSet: false,
+        tikTokOn: false,
+        socialStreamOn: false,
         voteWidget: false,
         gameRunning: false,
         picksApply: false,
@@ -53,6 +57,16 @@ describe("voteGaps", () => {
       { gap: "voteWidget", place: "look" },
       { gap: "game", place: "game" },
       { gap: "nextMatch", place: "game" },
+    ]);
+  });
+
+  it("sends a missing chat to the chat source the streamer turned on", () => {
+    const chatGap = (tikTokOn: boolean, socialStreamOn: boolean) =>
+      voteGaps({ ...ready, chatSet: false, tikTokOn, socialStreamOn });
+    expect(chatGap(false, false)).toEqual([{ gap: "chat", place: "twitch" }]);
+    expect(chatGap(true, false)).toEqual([{ gap: "chat", place: "tiktok" }]);
+    expect(chatGap(true, true)).toEqual([
+      { gap: "chat", place: "socialStream" },
     ]);
   });
 });
