@@ -6,6 +6,8 @@ import { groupModsByHero } from "@/lib/mods/hero-mods";
 import { usePersistedStore } from "@/lib/store";
 import {
   autoVoteHeroes,
+  autoVoteMatchMode,
+  backInHideout,
   currentSkinId,
   leastShown,
   matchEnded,
@@ -56,11 +58,11 @@ const useSettledPhase = (next: OverlayPhase) => {
 
 /**
  * Tallies the hero of each finished match and, with auto votes on, opens a
- * skin vote for it the way the manual Start vote does.
+ * skin vote for it back in the hideout, the way the manual Start vote does.
  */
 export const useAutoVote = () => {
   const { t } = useTranslation();
-  const { status, gameRunning, heroKey } = useLiveHero();
+  const { status, gameRunning, heroKey, matchMode } = useLiveHero();
   const livePhase = overlayPhase(status, gameRunning);
   const phase = useSettledPhase(livePhase);
   const { ready } = useVoteReady();
@@ -77,22 +79,23 @@ export const useAutoVote = () => {
       phase: livePhase,
       lobbyId: status?.current?.lobbyId,
       heroKey,
+      mode: matchMode,
       now: Date.now(),
     });
     prevLivePhase.current = livePhase;
-  }, [livePhase, heroKey, status]);
+  }, [livePhase, heroKey, matchMode, status]);
 
   useEffect(() => {
     const prev = prevPhase.current;
     prevPhase.current = phase;
-    if (!matchEnded(prev, phase)) return;
+    if (prev === phase) return;
 
     const at = Date.now();
-    const { hero, matchId, startedAt } = played.current;
+    const { hero, matchId, startedAt, mode, endedAt } = played.current;
     // Without a lobby id, the start time tells this match from the next one.
     const matchKey = matchId ?? `started:${startedAt ?? at}`;
     const store = usePersistedStore.getState();
-    if (hero && countedMatch.current !== matchKey) {
+    if (matchEnded(prev, phase) && hero && countedMatch.current !== matchKey) {
       countedMatch.current = matchKey;
       store.recordStreamHeroPlayed(hero, at);
       // Its reveal had this match; a new vote banks the next one.
@@ -100,7 +103,7 @@ export const useAutoVote = () => {
     }
 
     const settings = store.streamAutoVote;
-    if (!settings.enabled) return;
+    if (!settings.enabled || !backInHideout(prev, phase)) return;
     const groups = groupModsByHero(store.localMods, {
       includeExtras: false,
       hidden: NO_HIDDEN,
@@ -129,6 +132,9 @@ export const useAutoVote = () => {
           groups.get(key)?.activeSkins[0]?.remoteId,
         ),
       options: settings.options,
+      mode: autoVoteMatchMode(mode),
+      modes: settings.modes,
+      playedMs: startedAt === null ? null : (endedAt ?? at) - startedAt,
       pick: preferSuggestion(
         readySuggestionIds(
           store.streamSuggestions,

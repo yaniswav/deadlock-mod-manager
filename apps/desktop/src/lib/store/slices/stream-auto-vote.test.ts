@@ -9,13 +9,14 @@ const createTestStore = () =>
   create<StreamAutoVoteState>()(createStreamAutoVoteSlice);
 
 describe("automatic vote settings", () => {
-  it("starts off, guessing the hero from what the streamer plays", () => {
+  it("starts off, guessing the hero, after real matches only", () => {
     expect(createTestStore().getState().streamAutoVote).toEqual({
       enabled: false,
       durationS: 60,
       options: 3,
       heroes: [],
       heroMode: "predicted",
+      modes: ["standard", "streetBrawl", "unknown"],
     });
   });
 

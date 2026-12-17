@@ -22,5 +22,6 @@ export const useLiveHero = () => {
     heroKey:
       (gameRunning ? normalizeHero(activity?.heroKey) : null) ??
       normalizeHero(me?.heroName),
+    matchMode: gameRunning ? (activity?.matchMode ?? null) : null,
   };
 };

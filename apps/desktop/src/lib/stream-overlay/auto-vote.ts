@@ -1,8 +1,26 @@
+import type { GameActivityMatchMode } from "@/types/generated/GameActivityMatchMode";
 import { VOTE_MAX_OPTIONS, VOTE_MIN_OPTIONS } from "./constants";
 import { type HeroTally, topHero } from "./hero-tally";
 import type { OverlayPhase } from "./types";
 
 export type AutoVoteHeroMode = "predicted" | "list";
+
+/** "unknown": a match the log never named, usually a 6v6 read before everyone loaded in. */
+export const AUTO_VOTE_MATCH_MODES = [
+  "standard",
+  "streetBrawl",
+  "botMatch",
+  "unknown",
+] as const;
+export type AutoVoteMatchMode = (typeof AUTO_VOTE_MATCH_MODES)[number];
+
+export const isAutoVoteMatchMode = (
+  value: string,
+): value is AutoVoteMatchMode =>
+  AUTO_VOTE_MATCH_MODES.some((mode) => mode === value);
+
+/** Shorter matches (a dodge, a quick leave) don't count as a game played. */
+export const REAL_MATCH_MIN_MS = 5 * 60_000;
 
 export type StreamAutoVote = {
   enabled: boolean;
@@ -11,6 +29,8 @@ export type StreamAutoVote = {
   /** Hero keys the "list" mode votes for. */
   heroes: string[];
   heroMode: AutoVoteHeroMode;
+  /** Matches that open a vote; practice never does. */
+  modes: AutoVoteMatchMode[];
 };
 
 const AUTO_VOTE_DURATION_S = { min: 30, max: 180 };
@@ -26,6 +46,7 @@ export const DEFAULT_STREAM_AUTO_VOTE: StreamAutoVote = {
   options: 3,
   heroes: [],
   heroMode: "predicted",
+  modes: ["standard", "streetBrawl", "unknown"],
 };
 
 const clampInt = (
@@ -51,6 +72,7 @@ export const clampAutoVote = (settings: StreamAutoVote): StreamAutoVote => ({
   ),
   heroes: [...new Set(settings.heroes)],
   heroMode: settings.heroMode === "list" ? "list" : "predicted",
+  modes: [...new Set(settings.modes.filter(isAutoVoteMatchMode))],
 });
 
 /**
@@ -72,12 +94,18 @@ export type PlayedMatch = {
   matchId: string | null;
   /** Unix ms; tells matches apart when there is no lobby id. */
   startedAt: number | null;
+  /** The last mode the log named; the hideout forgets it, the match keeps it. */
+  mode: GameActivityMatchMode | null;
+  /** Unix ms the end screen opened or the match was left, as it happened. */
+  endedAt: number | null;
 };
 
 export const NO_PLAYED_MATCH: PlayedMatch = {
   hero: null,
   matchId: null,
   startedAt: null,
+  mode: null,
+  endedAt: null,
 };
 
 /**
@@ -91,15 +119,25 @@ export const trackPlayedMatch = (
     phase,
     lobbyId,
     heroKey,
+    mode,
     now,
   }: {
     prev: OverlayPhase;
     phase: OverlayPhase;
     lobbyId: string | null | undefined;
     heroKey: string | null;
+    mode: GameActivityMatchMode | null;
     now: number;
   },
 ): PlayedMatch => {
+  const left = prev === "match" && (phase === "menu" || phase === "queue");
+  if (phase === "postgame" || left) {
+    const nextMode = (phase === "postgame" && mode) || played.mode;
+    const endedAt = played.endedAt ?? now;
+    return nextMode === played.mode && endedAt === played.endedAt
+      ? played
+      : { ...played, mode: nextMode, endedAt };
+  }
   if (phase !== "loading" && phase !== "match") return played;
   // An empty or "0" id would make every later match look already handled.
   const id = lobbyId && Number(lobbyId) ? lobbyId : null;
@@ -111,6 +149,9 @@ export const trackPlayedMatch = (
     hero: (phase === "match" ? heroKey : null) ?? known.hero,
     matchId: id ?? known.matchId,
     startedAt: known.startedAt ?? now,
+    mode: mode ?? known.mode,
+    // Back in the match after a disconnect: it has not ended.
+    endedAt: null,
   };
 };
 
@@ -118,6 +159,17 @@ export const trackPlayedMatch = (
 export const matchEnded = (prev: OverlayPhase, next: OverlayPhase) =>
   (next === "postgame" && (prev === "match" || prev === "loading")) ||
   ((next === "menu" || next === "queue") && prev === "match");
+
+/** The player left the end screen, or a match without one, for the hideout. */
+export const backInHideout = (prev: OverlayPhase, next: OverlayPhase) =>
+  (next === "menu" || next === "queue") &&
+  (prev === "postgame" || prev === "match");
+
+/** Practice (sandbox, tutorial, labs, private lobby) is never a match to vote after. */
+export const autoVoteMatchMode = (
+  mode: GameActivityMatchMode | null,
+): AutoVoteMatchMode | null =>
+  mode === "practice" ? null : (mode ?? "unknown");
 
 /** The hero just played, else the one played most and most lately. */
 export const predictedHero = (
@@ -218,6 +270,11 @@ export type AutoVoteContext = {
   /** Rows in the vote, champion included. */
   options: number;
   pick: (count: number, remoteIds: readonly string[]) => string[];
+  /** From `autoVoteMatchMode`; null for practice. */
+  mode: AutoVoteMatchMode | null;
+  modes: readonly AutoVoteMatchMode[];
+  /** Loading to end screen; null when the start was not seen, which never votes. */
+  playedMs: number | null;
 };
 
 type AutoVoteBlocker = "notReady" | "voteOpen" | "noHero" | "tooFewSkins";
@@ -232,17 +289,20 @@ const blocked = (
 ): AutoVotePlan => ({ kind: "blocked", reason, hero });
 
 /**
- * The vote to open as a match ends, or why none can; null when no match just
- * ended or this one already had its vote. A clean current skin leads as the
- * champion chat may keep, so one challenger is enough.
+ * The vote to open once back in the hideout after a real match, or why none
+ * can; null when no match just ended, it was not one to vote after, or it
+ * already had its vote. A clean current skin leads as the champion chat may
+ * keep, so one challenger is enough.
  */
 export const planAutoVote = (
   prev: OverlayPhase,
   next: OverlayPhase,
   ctx: AutoVoteContext,
 ): AutoVotePlan | null => {
-  if (!matchEnded(prev, next)) return null;
+  if (!backInHideout(prev, next)) return null;
   if (ctx.matchKey === ctx.lastAutoVoteMatchKey) return null;
+  if (ctx.mode === null || !ctx.modes.includes(ctx.mode)) return null;
+  if (ctx.playedMs === null || ctx.playedMs < REAL_MATCH_MIN_MS) return null;
   if (!ctx.ready) return blocked("notReady");
   if (ctx.voteOpen) return blocked("voteOpen");
   for (const heroKey of ctx.heroes) {

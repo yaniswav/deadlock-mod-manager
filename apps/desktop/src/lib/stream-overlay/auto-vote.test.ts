@@ -3,6 +3,7 @@ import {
   type AutoVoteContext,
   type AutoVotePlan,
   autoVoteHeroes,
+  backInHideout,
   clampAutoVote,
   currentSkinId,
   DEFAULT_STREAM_AUTO_VOTE,
@@ -10,6 +11,7 @@ import {
   matchEnded,
   NO_PLAYED_MATCH,
   leastShown,
+  REAL_MATCH_MIN_MS,
   phaseSettleDelay,
   planAutoVote,
   predictedHero,
@@ -47,6 +49,9 @@ const context = (
   current: () => null,
   options: 3,
   pick: (count, ids) => ids.slice(0, count),
+  mode: "standard",
+  modes: ["standard", "streetBrawl", "unknown"],
+  playedMs: REAL_MATCH_MIN_MS,
   ...overrides,
 });
 
@@ -78,6 +83,7 @@ describe("trackPlayedMatch", () => {
     phase: "match",
     lobbyId: "77",
     heroKey: "Haze",
+    mode: null,
     now: 5,
   };
 
@@ -86,23 +92,53 @@ describe("trackPlayedMatch", () => {
       hero: "Haze",
       matchId: "77",
       startedAt: 5,
+      mode: null,
+      endedAt: null,
     });
   });
 
   it("keeps the match while its lobby is gone, whatever hero the board shows", () => {
     const played = trackPlayedMatch(NO_PLAYED_MATCH, step);
+    const left = trackPlayedMatch(played, {
+      ...step,
+      prev: "match",
+      phase: "menu",
+      lobbyId: undefined,
+      heroKey: "Mina",
+      now: 7,
+    });
+    expect(left).toEqual({ ...played, endedAt: 7 });
     expect(
-      trackPlayedMatch(played, {
+      trackPlayedMatch(left, { ...step, prev: "menu", phase: "menu" }),
+    ).toBe(left);
+  });
+
+  it("stamps the end as it happens, and clears it on a reconnect", () => {
+    const played = trackPlayedMatch(NO_PLAYED_MATCH, step);
+    const ended = trackPlayedMatch(played, {
+      ...step,
+      prev: "match",
+      phase: "postgame",
+      now: 400,
+    });
+    expect(ended.endedAt).toBe(400);
+    expect(
+      trackPlayedMatch(ended, {
         ...step,
-        prev: "match",
-        phase: "menu",
-        lobbyId: undefined,
-        heroKey: "Mina",
+        prev: "postgame",
+        phase: "postgame",
+        now: 900,
       }),
-    ).toBe(played);
-    expect(trackPlayedMatch(played, { ...step, prev: "menu", now: 9 })).toEqual(
-      played,
-    );
+    ).toBe(ended);
+    const left = trackPlayedMatch(played, {
+      ...step,
+      prev: "match",
+      phase: "menu",
+      now: 300,
+    });
+    expect(
+      trackPlayedMatch(left, { ...step, prev: "menu", now: 320 }).endedAt,
+    ).toBeNull();
   });
 
   it("starts over on a new lobby, and ignores a zero id", () => {
@@ -115,16 +151,69 @@ describe("trackPlayedMatch", () => {
         heroKey: null,
         now: 9,
       }),
-    ).toEqual({ hero: null, matchId: "78", startedAt: 9 });
+    ).toEqual({
+      hero: null,
+      matchId: "78",
+      startedAt: 9,
+      mode: null,
+      endedAt: null,
+    });
     expect(
       trackPlayedMatch(NO_PLAYED_MATCH, { ...step, lobbyId: "0" }).matchId,
     ).toBeNull();
   });
+
+  it("keeps the last detected mode, through the end screen", () => {
+    let played = trackPlayedMatch(NO_PLAYED_MATCH, {
+      ...step,
+      mode: "streetBrawl",
+    });
+    // The parser upgrades Street Brawl to 6v6 once more players load in.
+    played = trackPlayedMatch(played, {
+      ...step,
+      prev: "match",
+      mode: "standard",
+    });
+    played = trackPlayedMatch(played, {
+      ...step,
+      prev: "match",
+      phase: "postgame",
+      mode: null,
+    });
+    expect(played.mode).toBe("standard");
+    // The hideout clears the mode in the log; the match keeps it.
+    expect(
+      trackPlayedMatch(played, { ...step, prev: "postgame", phase: "menu" })
+        .mode,
+    ).toBe("standard");
+  });
+
+  it("forgets the mode on the next match", () => {
+    const played = trackPlayedMatch(NO_PLAYED_MATCH, {
+      ...step,
+      mode: "botMatch",
+    });
+    expect(
+      trackPlayedMatch(played, { ...step, prev: "menu", phase: "loading" })
+        .mode,
+    ).toBeNull();
+  });
+});
+
+describe("backInHideout", () => {
+  it("fires on leaving the end screen, or a match left without one", () => {
+    expect(backInHideout("postgame", "menu")).toBe(true);
+    expect(backInHideout("postgame", "queue")).toBe(true);
+    expect(backInHideout("match", "menu")).toBe(true);
+    expect(backInHideout("match", "postgame")).toBe(false);
+    expect(backInHideout("loading", "menu")).toBe(false);
+    expect(backInHideout("postgame", "offline")).toBe(false);
+  });
 });
 
 describe("planAutoVote", () => {
-  it("opens a vote on the hero just played as the match ends", () => {
-    expect(planAutoVote("match", "postgame", context())).toEqual(
+  it("opens a vote on the hero just played once back in the hideout", () => {
+    expect(planAutoVote("postgame", "menu", context())).toEqual(
       open("Haze", ["1", "2", "3"]),
     );
   });
@@ -133,28 +222,57 @@ describe("planAutoVote", () => {
     expect(planAutoVote("match", "menu", context())?.kind).toBe("open");
   });
 
-  it("fires once per match, and says nothing outside a match end", () => {
+  it("fires once per match, and waits out the end screen", () => {
     const voted = context({ lastAutoVoteMatchKey: "match-1" });
-    expect(planAutoVote("match", "postgame", voted)).toBeNull();
-    expect(planAutoVote("postgame", "menu", context())).toBeNull();
+    expect(planAutoVote("postgame", "menu", voted)).toBeNull();
+    expect(planAutoVote("match", "postgame", context())).toBeNull();
+  });
+
+  it("skips modes the streamer left out, and practice", () => {
+    expect(
+      planAutoVote("postgame", "menu", context({ mode: "botMatch" })),
+    ).toBeNull();
+    expect(
+      planAutoVote("postgame", "menu", context({ mode: null })),
+    ).toBeNull();
+    expect(
+      planAutoVote("postgame", "menu", context({ mode: "unknown", modes: [] })),
+    ).toBeNull();
+    expect(
+      planAutoVote("postgame", "menu", context({ mode: "unknown" }))?.kind,
+    ).toBe("open");
+  });
+
+  it("skips a match too short to be a real game", () => {
+    expect(
+      planAutoVote(
+        "postgame",
+        "menu",
+        context({ playedMs: REAL_MATCH_MIN_MS - 1 }),
+      ),
+    ).toBeNull();
+    // The app never saw it start: it may have been a dodge.
+    expect(
+      planAutoVote("postgame", "menu", context({ playedMs: null })),
+    ).toBeNull();
   });
 
   it("says why no vote opened", () => {
-    expect(planAutoVote("match", "postgame", context({ heroes: [] }))).toEqual({
+    expect(planAutoVote("postgame", "menu", context({ heroes: [] }))).toEqual({
       kind: "blocked",
       reason: "noHero",
       hero: null,
     });
     expect(
-      planAutoVote("match", "postgame", context({ voteOpen: true })),
+      planAutoVote("postgame", "menu", context({ voteOpen: true })),
     ).toEqual({ kind: "blocked", reason: "voteOpen", hero: null });
-    expect(
-      planAutoVote("match", "postgame", context({ ready: false })),
-    ).toEqual({ kind: "blocked", reason: "notReady", hero: null });
+    expect(planAutoVote("postgame", "menu", context({ ready: false }))).toEqual(
+      { kind: "blocked", reason: "notReady", hero: null },
+    );
     expect(
       planAutoVote(
-        "match",
         "postgame",
+        "menu",
         context({ heroes: ["Wraith", "Mina"], approved: { Mina: ["5"] } }),
       ),
     ).toEqual({ kind: "blocked", reason: "tooFewSkins", hero: "Wraith" });
@@ -162,8 +280,8 @@ describe("planAutoVote", () => {
 
   it("puts the hero's current skin first as the champion", () => {
     const plan = planAutoVote(
-      "match",
       "postgame",
+      "menu",
       context({ current: (hero) => (hero === "Haze" ? "2" : null) }),
     );
     expect(plan).toEqual(open("Haze", ["2", "1", "3"], true));
@@ -171,8 +289,8 @@ describe("planAutoVote", () => {
 
   it("keeps the champion out of the allowlist and unreviewed checks", () => {
     const plan = planAutoVote(
-      "match",
       "postgame",
+      "menu",
       context({
         current: () => "2",
         approved: { Haze: ["4"] },
@@ -184,8 +302,8 @@ describe("planAutoVote", () => {
 
   it("drops a champion that is no clean candidate, making the round all challengers", () => {
     const plan = planAutoVote(
-      "match",
       "postgame",
+      "menu",
       context({ current: () => "nsfw-or-critical" }),
     );
     expect(plan).toEqual(open("Haze", ["1", "2", "3"]));
@@ -193,17 +311,17 @@ describe("planAutoVote", () => {
 
   it("needs one challenger with a champion, two without", () => {
     const mina = context({ heroes: ["Mina"], current: () => "5" });
-    expect(planAutoVote("match", "postgame", mina)).toEqual(
+    expect(planAutoVote("postgame", "menu", mina)).toEqual(
       open("Mina", ["5", "6"], true),
     );
     const one = context({ approved: { Haze: ["4"] } });
-    expect(planAutoVote("match", "postgame", one)?.kind).toBe("blocked");
+    expect(planAutoVote("postgame", "menu", one)?.kind).toBe("blocked");
   });
 
   it("offers only the streamer's approved skins", () => {
     const plan = planAutoVote(
-      "match",
       "postgame",
+      "menu",
       context({ approved: { Haze: ["4", "2", "gone"] } }),
     );
     expect(plan).toEqual(open("Haze", ["2", "4"]));
@@ -211,8 +329,8 @@ describe("planAutoVote", () => {
 
   it("never offers a chat suggestion the streamer has not reviewed", () => {
     const plan = planAutoVote(
-      "match",
       "postgame",
+      "menu",
       context({ unreviewed: new Set(["1"]) }),
     );
     expect(plan).toEqual(open("Haze", ["2", "3", "4"]));
@@ -220,8 +338,8 @@ describe("planAutoVote", () => {
 
   it("falls through to the next hero with enough skins", () => {
     const plan = planAutoVote(
-      "match",
       "postgame",
+      "menu",
       context({ heroes: ["Wraith", "Mina"] }),
     );
     expect(plan).toEqual(open("Mina", ["5", "6"]));
@@ -330,6 +448,15 @@ describe("clampAutoVote", () => {
         options: 2.6,
       }),
     ).toMatchObject({ durationS: 60, options: 3 });
+  });
+
+  it("keeps each match mode once", () => {
+    expect(
+      clampAutoVote({
+        ...DEFAULT_STREAM_AUTO_VOTE,
+        modes: ["standard", "botMatch", "standard"],
+      }).modes,
+    ).toEqual(["standard", "botMatch"]);
   });
 
   it("drops repeated heroes", () => {

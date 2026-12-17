@@ -10780,9 +10780,18 @@
     },
     "autoVote": {
       "title": "Automatic votes",
-      "description": "When a match ends, chat votes on a skin for one of your heroes. Choose which in Setup.",
+      "description": "Back in the hideout after a match, chat votes on a skin for one of your heroes. Choose which in Setup.",
       "toggle": "Start votes automatically",
-      "setupDescription": "When a match ends, chat votes on a skin for one hero, and the winner goes on the next time you play that hero. Turn votes on or off in Live.",
+      "setupDescription": "Back in the hideout after a match, chat votes on a skin for one hero, and the winner goes on the next time you play that hero. Turn votes on or off in Live.",
+      "matchModes": "Matches that start a vote",
+      "matchModeNames": {
+        "standard": "Standard 6v6",
+        "streetBrawl": "Street Brawl",
+        "botMatch": "Bot match",
+        "unknown": "Mode not detected"
+      },
+      "matchModesHint": "The vote starts once you are back in the hideout. Ranked counts as Standard 6v6. DMM sometimes cannot tell the mode of a real match, so keep Mode not detected on unless it starts votes you do not want. Sandbox and matches under 5 minutes never start one.",
+      "matchModesEmpty": "Pick at least one kind of match, or no vote starts.",
       "options": "Skins per vote",
       "mode": "Which hero chat votes on",
       "modePredicted": "The hero I just played",

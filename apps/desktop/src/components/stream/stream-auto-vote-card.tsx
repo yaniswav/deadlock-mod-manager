@@ -15,6 +15,7 @@ import {
 } from "@/lib/stream-overlay/auto-vote";
 import { usePredictedHero } from "@/lib/stream-overlay/use-hero-tally";
 import { voteCandidates } from "@/lib/stream-overlay/vote-candidates";
+import { StreamAutoVoteMatchModes } from "./stream-auto-vote-match-modes";
 import { StreamAutoVoteMode } from "./stream-auto-vote-mode";
 import { StreamAutoVoteSkins } from "./stream-auto-vote-skins";
 import { StreamSection } from "./stream-section";
@@ -42,6 +43,7 @@ export const StreamAutoVoteCard = () => {
     <StreamSection
       description={t("streamOverlay.autoVote.setupDescription")}
       title={t("streamOverlay.autoVote.title")}>
+      <StreamAutoVoteMatchModes />
       <StreamAutoVoteMode predicted={predicted} votable={votable} />
       <StreamAutoVoteSkins
         candidates={candidates}

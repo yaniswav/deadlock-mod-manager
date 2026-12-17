@@ -9,8 +9,8 @@ use ts_rs::TS;
 
 pub(crate) use deadlock_discord_presence::GamePresenceWatcher;
 use deadlock_discord_presence::{
-  GameExitCallback, GamePhase, GameState, HeroDataStore, MatchEndCallback, PresenceBuildConfig,
-  PresencePhase, PresenceStatusCallback, console_log_path,
+  GameExitCallback, GamePhase, GameState, HeroDataStore, MatchEndCallback, MatchMode,
+  PresenceBuildConfig, PresencePhase, PresenceStatusCallback, console_log_path,
 };
 
 use crate::commands::state::MANAGER;
@@ -95,13 +95,41 @@ pub enum GameActivityPhase {
   Unknown,
 }
 
-/// What squads may see of the game: the phase and, in a match, the hero. Nothing else.
+/// The match kinds the console log tells apart. Ranked and unranked both read as 6v6.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub enum GameActivityMatchMode {
+  Standard,
+  StreetBrawl,
+  BotMatch,
+  Practice,
+}
+
+impl GameActivityMatchMode {
+  fn from_mode(mode: MatchMode) -> Option<Self> {
+    match mode {
+      MatchMode::Unranked | MatchMode::Ranked | MatchMode::Calibration => Some(Self::Standard),
+      MatchMode::StreetBrawl => Some(Self::StreetBrawl),
+      MatchMode::BotMatch => Some(Self::BotMatch),
+      // Labs and private lobbies are no match to vote after either.
+      MatchMode::Sandbox | MatchMode::Tutorial | MatchMode::HeroLabs | MatchMode::PrivateLobby => {
+        Some(Self::Practice)
+      }
+      MatchMode::Unknown => None,
+    }
+  }
+}
+
+/// The phase and, in a match, the hero and mode. Squads may see the phase and
+/// hero only; the stream overlay also reads the mode.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
 pub struct GameActivityDto {
   pub phase: GameActivityPhase,
   pub hero_key: Option<String>,
+  pub match_mode: Option<GameActivityMatchMode>,
 }
 
 impl GameActivityDto {
@@ -109,6 +137,7 @@ impl GameActivityDto {
     Self {
       phase: GameActivityPhase::Unknown,
       hero_key: None,
+      match_mode: None,
     }
   }
 
@@ -128,7 +157,14 @@ impl GameActivityDto {
       .hero_key
       .clone()
       .filter(|key| in_match && !key.is_empty() && key.len() <= MAX_HERO_KEY_LEN);
-    Self { phase, hero_key }
+    let match_mode = (phase == GameActivityPhase::Match)
+      .then(|| GameActivityMatchMode::from_mode(state.match_mode))
+      .flatten();
+    Self {
+      phase,
+      hero_key,
+      match_mode,
+    }
   }
 }
 
@@ -452,7 +488,37 @@ mod tests {
     GameActivityDto {
       phase,
       hero_key: hero_key.map(str::to_string),
+      match_mode: None,
     }
+  }
+
+  #[test]
+  fn reports_the_match_mode_only_in_a_match() {
+    let in_match = |phase, mode| {
+      GameActivityDto::from_state(&GameState {
+        match_mode: mode,
+        ..state(phase, "haze")
+      })
+      .match_mode
+    };
+    assert_eq!(
+      in_match(GamePhase::InMatch, MatchMode::Ranked),
+      Some(GameActivityMatchMode::Standard)
+    );
+    assert_eq!(
+      in_match(GamePhase::PostMatch, MatchMode::StreetBrawl),
+      Some(GameActivityMatchMode::StreetBrawl)
+    );
+    assert_eq!(
+      in_match(GamePhase::InMatch, MatchMode::Sandbox),
+      Some(GameActivityMatchMode::Practice)
+    );
+    assert_eq!(
+      in_match(GamePhase::InMatch, MatchMode::HeroLabs),
+      Some(GameActivityMatchMode::Practice)
+    );
+    assert_eq!(in_match(GamePhase::InMatch, MatchMode::Unknown), None);
+    assert_eq!(in_match(GamePhase::Hideout, MatchMode::BotMatch), None);
   }
 
   #[test]
