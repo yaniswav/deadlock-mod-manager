@@ -29,34 +29,27 @@ export const StreamBackdropEditor = memo(() => {
     setBackdrop({ custom: { ...custom, ...look } });
 
   return (
-    <div className='space-y-5 rounded-lg border bg-card p-4'>
+    <div className='space-y-4 rounded-lg border bg-card p-4'>
       <div className='space-y-1'>
-        <h3 className='font-semibold'>{t("streamOverlay.backdrop.title")}</h3>
+        <div className='flex items-center justify-between gap-2'>
+          <h3 className='font-semibold'>{t("streamOverlay.backdrop.title")}</h3>
+          <Button
+            icon={<ArrowCounterClockwiseIcon />}
+            onClick={reset}
+            size='sm'
+            variant='ghost'>
+            {t("streamOverlay.backdrop.reset")}
+          </Button>
+        </div>
         <p className='text-muted-foreground text-sm'>
           {t("streamOverlay.backdrop.description")}
         </p>
       </div>
-      <div className='flex items-start justify-between gap-2'>
-        <div className='space-y-2'>
-          <p className='font-medium text-sm'>
-            {t("streamOverlay.backdrop.style")}
-          </p>
-          <StreamBackdropStylePicker
-            accent={accent}
-            backdrop={backdrop}
-            onPick={(preset) =>
-              setBackdrop(withBackdropPreset(backdrop, preset))
-            }
-          />
-        </div>
-        <Button
-          icon={<ArrowCounterClockwiseIcon />}
-          onClick={reset}
-          size='sm'
-          variant='ghost'>
-          {t("streamOverlay.backdrop.reset")}
-        </Button>
-      </div>
+      <StreamBackdropStylePicker
+        accent={accent}
+        backdrop={backdrop}
+        onPick={(preset) => setBackdrop(withBackdropPreset(backdrop, preset))}
+      />
       {backdrop.preset === "custom" && (
         <div className='space-y-4 rounded-md border p-3'>
           <p className='text-muted-foreground text-xs'>
@@ -98,7 +91,8 @@ export const StreamBackdropEditor = memo(() => {
           value={backdrop.motion}
         />
         <p className='text-muted-foreground text-xs'>
-          {t("streamOverlay.backdrop.motionHint")}
+          {t("streamOverlay.backdrop.motionHint")}{" "}
+          {t("streamOverlay.backdrop.pulseHint")}
         </p>
       </div>
       <SettingToggleRow
@@ -109,9 +103,6 @@ export const StreamBackdropEditor = memo(() => {
         onCheckedChange={(frame) => setBackdrop({ frame })}
         title={t("streamOverlay.backdrop.frame")}
       />
-      <p className='text-muted-foreground text-xs'>
-        {t("streamOverlay.backdrop.pulseHint")}
-      </p>
       <StreamBackdropCode />
     </div>
   );
