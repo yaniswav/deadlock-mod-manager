@@ -13,6 +13,7 @@ import {
 } from "@deadlock-mods/ui/components/tooltip";
 import {
   CheckIcon,
+  ProhibitIcon,
   SparkleIcon,
   UsersThreeIcon,
   XIcon,
@@ -29,6 +30,7 @@ import { useSelectableHeroes } from "@/components/squads/use-selectable-heroes";
 import { heroesByTier } from "@/lib/squads/main-priorities";
 import { useSuggestedMainHeroes } from "@/lib/squads/use-suggested-main-heroes";
 import { usePersistedStore } from "@/lib/store";
+import { cn } from "@/lib/utils";
 
 type StreamAutoVoteHeroesDialogProps = {
   open: boolean;
@@ -184,10 +186,23 @@ export const StreamAutoVoteHeroesDialog = ({
                             <span className='absolute -bottom-[5px] -left-[5px] z-[3] grid h-[17px] min-w-[19px] place-items-center rounded-[2px_7px_2px_2px] bg-[hsl(var(--tier))] px-1 font-bold font-mono text-[11px] text-[hsl(var(--main-tier-ink))] leading-none'>
                               {turn}
                             </span>
+                          ) : blocked ? (
+                            <span
+                              aria-hidden
+                              className='absolute -bottom-[5px] -left-[5px] z-[3] grid h-[17px] w-[19px] place-items-center rounded-[2px_7px_2px_2px] bg-muted text-muted-foreground'>
+                              <ProhibitIcon className='size-3' />
+                            </span>
                           ) : (
-                            !blocked && <HeroSelectAddHint />
+                            <HeroSelectAddHint />
                           )
                         }
+                        className={cn(
+                          // Pickable heroes stay readable; heroes without enough skins sink back.
+                          blocked
+                            ? "border-dashed opacity-100 disabled:opacity-100 [&>span:first-child]:brightness-[0.18]"
+                            : !picked &&
+                                "[&>span:first-child]:brightness-[0.7] [&>span:first-child]:grayscale-[0.25] hover:[&>span:first-child]:brightness-100 hover:[&>span:first-child]:grayscale-0",
+                        )}
                         disabled={blocked}
                         glow={HERO_CARD_PICKED_GLOW}
                         hero={hero}
