@@ -450,12 +450,18 @@ const sourcesOf = async (client: ObsClient, scene: SceneRef) =>
 
 /**
  * A scene set-up made holds one of its helper sources, or the streamer's
- * Deadlock capture it placed, and nothing else; a scene holding anything
- * else of the streamer's stays.
+ * Deadlock capture it placed next to DMM's widgets, and nothing else; a scene
+ * holding anything else of the streamer's, or only their capture, stays.
  */
-const ownsScene = (sources: readonly string[], game: string | undefined) =>
-  sources.some((name) => DMM_SCENE_MARKERS.has(name) || name === game) &&
-  sources.every((name) => DMM_SOURCES.has(name) || name === game);
+const ownsScene = (sources: readonly string[], game: string | undefined) => {
+  const dmm = sources.filter((name) => DMM_SOURCES.has(name));
+  return (
+    dmm.length > 0 &&
+    (dmm.some((name) => DMM_SCENE_MARKERS.has(name)) ||
+      (game !== undefined && sources.includes(game))) &&
+    sources.every((name) => DMM_SOURCES.has(name) || name === game)
+  );
+};
 
 const READ_REQUEST = /^Get/;
 

@@ -1056,6 +1056,15 @@ describe("prudent set-up", () => {
     expect(obs.sceneNamed(OBS_SCENES.game)?.items).toContain("My game");
   });
 
+  it("keeps a scene of the streamer's that shares a DMM name and holds only their capture", async () => {
+    const obs = withStreamerCapture(["Gameplay", OBS_SCENES.post]);
+    await setUp(obs);
+
+    await setUp(obs, { rebuild: true });
+
+    expect(obs.sceneNamed(OBS_SCENES.post)?.uuid).toBe(OBS_SCENES.post);
+  });
+
   it("keeps the scenes that are the last to show the streamer's game capture", async () => {
     const obs = withStreamerCapture([]);
     await setUp(obs);
