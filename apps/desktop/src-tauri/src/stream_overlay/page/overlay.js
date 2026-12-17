@@ -38,6 +38,49 @@ const DEFAULT_THEME = {
   font: "sans",
   animations: true,
 };
+// keep in sync with OverlayLabelKey (types.ts). The English the page shows
+// when a snapshot has no label (an older app, the editor); {name} is filled in.
+const DEFAULT_LABELS = {
+  rank: "Rank",
+  session: "Session",
+  wins: "W",
+  losses: "L",
+  kills: "Kills",
+  deaths: "Deaths",
+  assists: "Assists",
+  souls: "Souls",
+  teamLead: "Team lead",
+  chatVote: "Chat vote",
+  momentDeath: "Death",
+  momentKill: "Kill",
+  momentAssist: "Assist",
+  momentMultiKill: "Multi-kill",
+  momentMatchStart: "Match start",
+  momentMatchEnd: "GG",
+  doubleKill: "Double kill",
+  tripleKill: "Triple kill",
+  quadKill: "Quad kill",
+  wearing: "Wearing",
+  currentSkin: "Current skin",
+  chatsPick: "Chat's pick",
+  nextMatch: "Next match",
+  nextInHideout: "Next in hideout",
+  rankDelta: "Rank {delta}",
+  inMatch: "In match",
+  level: "Lv {level}",
+  even: "Even",
+  hiddenSkin: "Hidden skin",
+  defaultLook: "Default look",
+  byAuthor: "by {author}",
+  keepOrSwap: "{hero}: keep or swap?",
+  nextHeroSkin: "Next {hero} skin",
+  closed: "Closed",
+  voteHint: "Type !1 to !{max} in chat ({votes})",
+  voteTie: "Tie: current skin stays",
+  oneVote: "{n} vote",
+  votes: "{n} votes",
+  noVotes: "No votes",
+};
 // ---------------------------------------------------------------------------
 
 // "tiktok" is the editor's read-only view of DMM's TikTok scene: 16:9 widgets
@@ -153,17 +196,17 @@ const MOMENT_EVENTS = new Map([
 const EVENT_SHOW_MS = 8000;
 // Moment banners: label, and the live stat a count-less test moment reads.
 const MOMENTS = new Map([
-  ["death", { label: "Death", stat: "deaths" }],
-  ["kill", { label: "Kill", stat: "kills" }],
-  ["assist", { label: "Assist", stat: "assists" }],
-  ["multiKill", { label: "Multi-kill", stat: null }],
-  ["matchStart", { label: "Match start", stat: null }],
-  ["matchEnd", { label: "GG", stat: null }],
+  ["death", { label: "momentDeath", stat: "deaths" }],
+  ["kill", { label: "momentKill", stat: "kills" }],
+  ["assist", { label: "momentAssist", stat: "assists" }],
+  ["multiKill", { label: "momentMultiKill", stat: null }],
+  ["matchStart", { label: "momentMatchStart", stat: null }],
+  ["matchEnd", { label: "momentMatchEnd", stat: null }],
 ]);
 const MULTI_KILL_NAMES = new Map([
-  [2, "Double kill"],
-  [3, "Triple kill"],
-  [4, "Quad kill"],
+  [2, "doubleKill"],
+  [3, "tripleKill"],
+  [4, "quadKill"],
 ]);
 // keep in sync with VOTE_RECOVERY_MS: how long the app takes a restored vote's result.
 const VOTE_RETRY_MS = 3000;
@@ -189,6 +232,7 @@ const ui = collectUi();
 
 let layouts = sanitizeLayouts(null);
 let theme = sanitizeTheme(null);
+let labels = DEFAULT_LABELS;
 let appliedTheme = "";
 let stageScale = 1;
 let editFlags = null;
@@ -462,6 +506,30 @@ function sanitizeTheme(value) {
   };
 }
 
+function sanitizeLabels(value) {
+  const given = isRecord(value) ? value : {};
+  return Object.fromEntries(
+    Object.entries(DEFAULT_LABELS).map(([key, english]) => {
+      const text = given[key];
+      return [key, typeof text === "string" && text.trim() ? text : english];
+    }),
+  );
+}
+
+function label(key, values = {}) {
+  return labels[key].replace(/\{(\w+)\}/g, (token, name) =>
+    Object.prototype.hasOwnProperty.call(values, name)
+      ? String(values[name])
+      : token,
+  );
+}
+
+function renderLabels() {
+  for (const element of document.querySelectorAll("[data-label]")) {
+    setText(element, label(element.dataset.label));
+  }
+}
+
 function rgb(hex) {
   return [1, 3, 5].map((start) =>
     Number.parseInt(hex.slice(start, start + 2), 16),
@@ -651,6 +719,7 @@ function applySnapshot(next) {
   const shown = next === null ? null : withTest(next);
   snapshot = shown;
   if (shown !== null) {
+    labels = sanitizeLabels(shown.labels);
     if (wants("vote")) syncVoteSession(shown.vote);
     syncScene(next);
     if (!editMode) {
@@ -706,13 +775,14 @@ function renderShown() {
 function renderWidgets() {
   noteEventMoment();
   renderShown();
+  renderLabels();
   renderRank(widgetData("rank"));
   renderSession(widgetData("session"));
   renderLive(widgetData("live"));
-  renderSkin(ui.skin, widgetData("skin"), "Wearing");
+  renderSkin(ui.skin, widgetData("skin"), label("wearing"));
   renderNextSkin(widgetData("nextSkin"));
   renderVote();
-  if (editMode) renderSkin(ui.popup, popupSkin(), "Current skin");
+  if (editMode) renderSkin(ui.popup, popupSkin(), label("currentSkin"));
   else if (popupSkin() === null && !popupHoldsChatPick) hidePopup();
 }
 
@@ -731,7 +801,9 @@ function renderSession(session) {
   const delta = session.rankDelta;
   setOptionalText(
     ui.sessionDelta,
-    Number.isFinite(delta) ? `Rank ${formatSigned(delta)}` : null,
+    Number.isFinite(delta)
+      ? label("rankDelta", { delta: formatSigned(delta) })
+      : null,
   );
   ui.sessionDelta.dataset.trend = trend(delta);
   renderSessionTime();
@@ -748,10 +820,10 @@ function renderSessionTime() {
 function renderLive(live) {
   ui.live.hidden = live === null;
   if (live === null) return;
-  setText(ui.liveHero, String(live.heroName ?? "In match"));
+  setText(ui.liveHero, String(live.heroName ?? label("inMatch")));
   setOptionalText(
     ui.liveLevel,
-    Number.isFinite(live.level) ? `Lv ${live.level}` : null,
+    Number.isFinite(live.level) ? label("level", { level: live.level }) : null,
   );
   setOptionalText(
     ui.liveClock,
@@ -779,14 +851,14 @@ function activeMoment() {
 }
 
 function momentText(moment, live) {
-  const { label, stat } = MOMENTS.get(moment.kind);
+  const { label: key, stat } = MOMENTS.get(moment.kind);
   // The KDA row's number, which keeps up when the top bar catches up mid-banner.
   const count = stat && Number.isFinite(live[stat]) ? live[stat] : moment.count;
   if (moment.kind === "multiKill") {
     const name = MULTI_KILL_NAMES.get(count);
-    return name ? [name, null] : [label, count];
+    return name ? [label(name), null] : [label(key), count];
   }
-  return [label, stat && Number.isFinite(count) ? count : null];
+  return [label(key), stat && Number.isFinite(count) ? count : null];
 }
 
 function renderMoment(live) {
@@ -796,8 +868,8 @@ function renderMoment(live) {
   // Above a !skin popup placed over the live widget.
   ui.slots.get("live").classList.toggle("has-moment", moment !== null);
   if (moment === null) return;
-  const [label, count] = momentText(moment, live);
-  setText(ui.liveMomentLabel, label);
+  const [text, count] = momentText(moment, live);
+  setText(ui.liveMomentLabel, text);
   setOptionalText(
     ui.liveMomentCount,
     count === null ? null : formatCount(count),
@@ -820,33 +892,37 @@ function renderSoulLead(lead) {
   const sign = lead > 0 ? "+" : "−";
   setText(
     ui.liveLead,
-    lead === 0 ? "Even" : `${sign}${formatSouls(Math.abs(lead))}`,
+    lead === 0 ? label("even") : `${sign}${formatSouls(Math.abs(lead))}`,
   );
   ui.liveLead.dataset.trend = trend(lead);
 }
 
-function fillSkinCard(card, skin, label) {
+function fillSkinCard(card, skin, title) {
   const heroName = skin.heroName ? `: ${skin.heroName}` : "";
-  setText(card.label, `${label}${heroName}`);
+  setText(card.label, `${title}${heroName}`);
   setText(
     card.name,
-    skin.nsfw ? "Hidden skin" : String(skin.name ?? "Default look"),
+    skin.nsfw ? label("hiddenSkin") : String(skin.name ?? label("defaultLook")),
   );
   setOptionalText(
     card.author,
-    !skin.nsfw && skin.author ? `by ${skin.author}` : null,
+    !skin.nsfw && skin.author
+      ? label("byAuthor", { author: skin.author })
+      : null,
   );
   setImage(card.image, skin.nsfw ? null : skin.image);
 }
 
-function renderSkin(card, skin, label) {
+function renderSkin(card, skin, title) {
   card.root.hidden = skin === null;
-  if (skin !== null) fillSkinCard(card, skin, label);
+  if (skin !== null) fillSkinCard(card, skin, title);
 }
 
 function renderNextSkin(skin) {
-  const label = skin?.timing === "hideout" ? "Next in hideout" : "Next match";
-  renderSkin(ui.nextSkin, skin, label);
+  const title = label(
+    skin?.timing === "hideout" ? "nextInHideout" : "nextMatch",
+  );
+  renderSkin(ui.nextSkin, skin, title);
 }
 
 function popupSkin() {
@@ -857,15 +933,15 @@ function showSkinPopup() {
   const skin = popupSkin();
   const now = Date.now();
   if (skin === null || now - popupShownAt < POPUP_COOLDOWN_MS) return;
-  openPopup(skin, "Current skin", false);
+  openPopup(skin, label("currentSkin"), false);
 }
 
-function openPopup(skin, label, chatPick) {
+function openPopup(skin, title, chatPick) {
   const now = Date.now();
   popupShownAt = now;
   popupHideAt = now + POPUP_MS;
   popupHoldsChatPick = chatPick;
-  fillSkinCard(ui.popup, skin, label);
+  fillSkinCard(ui.popup, skin, title);
   ui.popup.root.classList.remove("is-leaving");
   ui.popup.root.hidden = false;
 }
@@ -877,7 +953,7 @@ function showChatPick() {
   const id = String(pick.id);
   if (shownChatPicks.has(id)) return;
   shownChatPicks.add(id);
-  openPopup(pick, "Chat's pick", true);
+  openPopup(pick, label("chatsPick"), true);
 }
 
 function hidePopup() {
@@ -1017,7 +1093,7 @@ function renderVote() {
   const hero = session.heroName ?? "hero";
   setText(
     ui.voteTitle,
-    session.champion ? `${hero}: keep or swap?` : `Next ${hero} skin`,
+    label(session.champion ? "keepOrSwap" : "nextHeroSkin", { hero }),
   );
   ui.voteRows.forEach((row, index) => {
     const option = index < session.optionCount ? session.options[index] : null;
@@ -1033,7 +1109,9 @@ function renderVote() {
   });
   setText(
     ui.voteClock,
-    open ? formatClock(Math.ceil((session.endsAt - now) / 1000)) : "Closed",
+    open
+      ? formatClock(Math.ceil((session.endsAt - now) / 1000))
+      : label("closed"),
   );
   ui.vote.classList.toggle("is-decided", winner !== -1);
   ui.voteClock.dataset.urgent = String(
@@ -1045,11 +1123,13 @@ function renderVote() {
   );
 }
 
+// shortcut: one and many only, not every language's plural forms; send i18next plurals if a locale needs them.
 function voteHint(open, total, optionCount, champion) {
-  const votes = `${total} ${total === 1 ? "vote" : "votes"}`;
-  const ties = champion ? ". Ties keep" : "";
-  if (open) return `Type !1 to !${optionCount} in chat (${votes})${ties}`;
-  return total > 0 ? votes : "No votes";
+  const votes = label(total === 1 ? "oneVote" : "votes", { n: total });
+  if (!open) return total > 0 ? votes : label("noVotes");
+  const hint = label("voteHint", { max: optionCount, votes });
+  // On its own line (.hint keeps line breaks), so neither sentence is cut mid-way.
+  return champion ? `${hint}\n${label("voteTie")}` : hint;
 }
 
 function renderVoteRow(row, option, count, total, isWinner, crowned) {

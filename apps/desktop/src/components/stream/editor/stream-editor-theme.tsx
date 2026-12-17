@@ -11,8 +11,12 @@ import {
   THEME_RADIUS,
 } from "@/lib/stream-overlay/constants";
 import { DEFAULT_OVERLAY_THEME } from "@/lib/stream-overlay/layout-defaults";
+import { StreamWarningLine } from "../stream-warning-line";
 import { StreamEditorColor } from "./stream-editor-color";
 import { StreamEditorSlider } from "./stream-editor-slider";
+
+/** Below this, panel text can get lost over a busy game frame. */
+const LEGIBLE_PANEL_OPACITY = 50;
 
 export const StreamEditorTheme = () => {
   const { t } = useTranslation();
@@ -68,6 +72,9 @@ export const StreamEditorTheme = () => {
           value: theme.panelOpacity,
         })}
       />
+      {theme.panelOpacity < LEGIBLE_PANEL_OPACITY && (
+        <StreamWarningLine text={t("streamOverlay.editor.panelOpacityLow")} />
+      )}
       <StreamEditorSlider
         label={t("streamOverlay.editor.radius")}
         max={THEME_RADIUS.max}

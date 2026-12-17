@@ -20,7 +20,7 @@
             decoding="async"
             hidden />
           <div>
-            <p class="eyebrow">Rank</p>
+            <p class="eyebrow" data-label="rank">Rank</p>
             <p id="rank-label" class="rank-label"></p>
           </div>
         </section>
@@ -28,12 +28,18 @@
       <div class="slot" data-widget="session">
         <section id="session" class="widget panel session" hidden>
           <p class="eyebrow session-head">
-            <span>Session</span>
+            <span data-label="session">Session</span>
             <span id="session-time"></span>
           </p>
           <p class="record">
-            <span><span id="session-wins"></span><small>W</small></span>
-            <span><span id="session-losses"></span><small>L</small></span>
+            <span
+              ><span id="session-wins"></span
+              ><small data-label="wins">W</small></span
+            >
+            <span
+              ><span id="session-losses"></span
+              ><small data-label="losses">L</small></span
+            >
           </p>
           <p id="session-delta" class="delta" hidden></p>
         </section>
@@ -52,25 +58,25 @@
           </header>
           <dl class="kda">
             <div>
-              <dt>Kills</dt>
+              <dt data-label="kills">Kills</dt>
               <dd id="live-kills"></dd>
             </div>
             <div>
-              <dt>Deaths</dt>
+              <dt data-label="deaths">Deaths</dt>
               <dd id="live-deaths"></dd>
             </div>
             <div>
-              <dt>Assists</dt>
+              <dt data-label="assists">Assists</dt>
               <dd id="live-assists"></dd>
             </div>
           </dl>
           <dl class="live-foot">
             <div>
-              <dt>Souls</dt>
+              <dt data-label="souls">Souls</dt>
               <dd id="live-souls"></dd>
             </div>
             <div id="live-lead-row" class="live-lead" hidden>
-              <dt>Team lead</dt>
+              <dt data-label="teamLead">Team lead</dt>
               <dd id="live-lead"></dd>
             </div>
           </dl>
@@ -91,7 +97,7 @@
         <section id="vote" class="widget panel vote" hidden>
           <header class="vote-head">
             <div>
-              <p class="eyebrow">Chat vote</p>
+              <p class="eyebrow" data-label="chatVote">Chat vote</p>
               <h2 id="vote-title" class="title"></h2>
             </div>
             <span id="vote-clock" class="clock"></span>

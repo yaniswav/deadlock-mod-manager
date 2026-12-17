@@ -18,7 +18,7 @@ import {
 import { overlayPhase } from "./phase";
 import { sessionSummary } from "./session";
 import { DEFAULT_STREAM_SOCIAL_STREAM } from "./social-stream-settings";
-import type { OverlayInputs, OverlaySkin } from "./types";
+import type { OverlayInputs, OverlayLabels, OverlaySkin } from "./types";
 
 const player = (
   overrides: Partial<LiveScoreboardPlayer>,
@@ -48,6 +48,49 @@ const skin = (overrides: Partial<OverlaySkin> = {}): OverlaySkin => ({
   isNSFW: false,
   ...overrides,
 });
+
+/** Each label names its key, so a swapped or dropped one shows. */
+const labels: OverlayLabels = {
+  rank: "label rank",
+  session: "label session",
+  wins: "label wins",
+  losses: "label losses",
+  kills: "label kills",
+  deaths: "label deaths",
+  assists: "label assists",
+  souls: "label souls",
+  teamLead: "label teamLead",
+  chatVote: "label chatVote",
+  momentDeath: "label momentDeath",
+  momentKill: "label momentKill",
+  momentAssist: "label momentAssist",
+  momentMultiKill: "label momentMultiKill",
+  momentMatchStart: "label momentMatchStart",
+  momentMatchEnd: "label momentMatchEnd",
+  doubleKill: "label doubleKill",
+  tripleKill: "label tripleKill",
+  quadKill: "label quadKill",
+  wearing: "label wearing",
+  currentSkin: "label currentSkin",
+  chatsPick: "label chatsPick",
+  nextMatch: "label nextMatch",
+  nextInHideout: "label nextInHideout",
+  rankDelta: "label rankDelta",
+  inMatch: "label inMatch",
+  level: "label level",
+  even: "label even",
+  hiddenSkin: "label hiddenSkin",
+  defaultLook: "label defaultLook",
+  byAuthor: "label byAuthor",
+  keepOrSwap: "label keepOrSwap",
+  nextHeroSkin: "label nextHeroSkin",
+  closed: "label closed",
+  voteHint: "label voteHint",
+  voteTie: "label voteTie",
+  oneVote: "label oneVote",
+  votes: "label votes",
+  noVotes: "label noVotes",
+};
 
 const inputs = (overrides: Partial<OverlayInputs> = {}): OverlayInputs => ({
   phase: "match",
@@ -106,6 +149,7 @@ const inputs = (overrides: Partial<OverlayInputs> = {}): OverlayInputs => ({
   socialStream: DEFAULT_STREAM_SOCIAL_STREAM,
   hiddenSkinLabel: "Hidden skin",
   chatPick: null,
+  labels,
   ...overrides,
 });
 
@@ -140,6 +184,10 @@ describe("buildOverlayState", () => {
       teamSouls: 21_000,
       enemySouls: 15_500,
     });
+  });
+
+  it("passes the app's viewer labels through to the page", () => {
+    expect(buildOverlayState(inputs()).labels).toEqual(labels);
   });
 
   it("never carries another player's name or id, or a vote's mod ids", () => {

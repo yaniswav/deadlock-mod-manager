@@ -198,6 +198,51 @@ export type OverlayVote = {
   champion: boolean;
 };
 
+/** keep in sync with DEFAULT_LABELS (overlay.js), which holds each label's English. */
+type OverlayLabelKey =
+  | "rank"
+  | "session"
+  | "wins"
+  | "losses"
+  | "kills"
+  | "deaths"
+  | "assists"
+  | "souls"
+  | "teamLead"
+  | "chatVote"
+  | "momentDeath"
+  | "momentKill"
+  | "momentAssist"
+  | "momentMultiKill"
+  | "momentMatchStart"
+  | "momentMatchEnd"
+  | "doubleKill"
+  | "tripleKill"
+  | "quadKill"
+  | "wearing"
+  | "currentSkin"
+  | "chatsPick"
+  | "nextMatch"
+  | "nextInHideout"
+  | "rankDelta"
+  | "inMatch"
+  | "level"
+  | "even"
+  | "hiddenSkin"
+  | "defaultLook"
+  | "byAuthor"
+  | "keepOrSwap"
+  | "nextHeroSkin"
+  | "closed"
+  | "voteHint"
+  | "voteTie"
+  | "oneVote"
+  | "votes"
+  | "noVotes";
+
+/** Viewer-facing text in the app's language; `{name}` marks a value the page fills in. */
+export type OverlayLabels = Record<OverlayLabelKey, string>;
+
 /** What the overlay page receives. Never carries other players' names or ids. */
 export type StreamOverlayState = {
   v: 1;
@@ -223,6 +268,7 @@ export type StreamOverlayState = {
   test: OverlayTest | null;
   moment: OverlayMoment | null;
   show: OverlayShowConditions;
+  labels: OverlayLabels;
 };
 
 /** What DMM posts to the editor frame; it carries no token or player data. */
@@ -291,6 +337,7 @@ export type OverlayInputs = {
   hiddenSkinLabel: string;
   /** The hero's banked pick when a chat vote chose it. */
   chatPick: { id: string; skin: OverlaySkin } | null;
+  labels: OverlayLabels;
 };
 
 /** A chat vote DMM has opened; only labels and images leave the app. */

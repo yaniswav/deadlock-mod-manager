@@ -113,6 +113,7 @@ export const buildOverlayState = ({
   socialStream,
   hiddenSkinLabel,
   chatPick,
+  labels,
 }: OverlayInputs): StreamOverlayState => {
   const hero = phase === "offline" ? null : heroKey;
   return {
@@ -162,5 +163,6 @@ export const buildOverlayState = ({
         ? moment
         : null,
     show,
+    labels,
   };
 };

@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useWardrobeCatalog } from "@/components/wardrobe/use-wardrobe-catalog";
@@ -14,7 +15,12 @@ import { buildOverlayState } from "./build-state";
 import { overlayPhase } from "./phase";
 import { sessionSummary } from "./session";
 import { heroSkinLooks } from "./skin-looks";
-import type { OverlayPhase, OverlayRank, StreamOverlayState } from "./types";
+import type {
+  OverlayLabels,
+  OverlayPhase,
+  OverlayRank,
+  StreamOverlayState,
+} from "./types";
 import { useLiveHero } from "./use-live-hero";
 import { useRefreshSessionStats } from "./use-refresh-session-stats";
 import { useStreamVote } from "./vote-store";
@@ -44,6 +50,48 @@ const useLiveMoments = (
     if (first) showStreamMoment(first);
   }, [phase, kills, streak, deaths]);
 };
+
+const overlayLabels = (t: TFunction): OverlayLabels => ({
+  rank: t("streamOverlay.page.rank"),
+  session: t("streamOverlay.page.session"),
+  wins: t("streamOverlay.page.wins"),
+  losses: t("streamOverlay.page.losses"),
+  kills: t("streamOverlay.page.kills"),
+  deaths: t("streamOverlay.page.deaths"),
+  assists: t("streamOverlay.page.assists"),
+  souls: t("streamOverlay.page.souls"),
+  teamLead: t("streamOverlay.page.teamLead"),
+  chatVote: t("streamOverlay.page.chatVote"),
+  momentDeath: t("streamOverlay.page.momentDeath"),
+  momentKill: t("streamOverlay.page.momentKill"),
+  momentAssist: t("streamOverlay.page.momentAssist"),
+  momentMultiKill: t("streamOverlay.page.momentMultiKill"),
+  momentMatchStart: t("streamOverlay.page.momentMatchStart"),
+  momentMatchEnd: t("streamOverlay.page.momentMatchEnd"),
+  doubleKill: t("streamOverlay.page.doubleKill"),
+  tripleKill: t("streamOverlay.page.tripleKill"),
+  quadKill: t("streamOverlay.page.quadKill"),
+  wearing: t("streamOverlay.page.wearing"),
+  currentSkin: t("streamOverlay.page.currentSkin"),
+  chatsPick: t("streamOverlay.page.chatsPick"),
+  nextMatch: t("streamOverlay.page.nextMatch"),
+  nextInHideout: t("streamOverlay.page.nextInHideout"),
+  rankDelta: t("streamOverlay.page.rankDelta"),
+  inMatch: t("streamOverlay.page.inMatch"),
+  level: t("streamOverlay.page.level"),
+  even: t("streamOverlay.page.even"),
+  hiddenSkin: t("streamOverlay.hiddenSkin"),
+  defaultLook: t("streamOverlay.page.defaultLook"),
+  byAuthor: t("streamOverlay.page.byAuthor"),
+  keepOrSwap: t("streamOverlay.page.keepOrSwap"),
+  nextHeroSkin: t("streamOverlay.page.nextHeroSkin"),
+  closed: t("streamOverlay.page.closed"),
+  voteHint: t("streamOverlay.page.voteHint"),
+  voteTie: t("streamOverlay.page.voteTie"),
+  oneVote: t("streamOverlay.page.oneVote"),
+  votes: t("streamOverlay.page.votes"),
+  noVotes: t("streamOverlay.page.noVotes"),
+});
 
 let sessionSince: number | null = null;
 /** Session W/L counts from the first time the overlay ran this app session. */
@@ -151,5 +199,6 @@ export const useOverlaySnapshot = (): StreamOverlayState => {
     hiddenSkinLabel: t("streamOverlay.hiddenSkin"),
     chatPick:
       chatPick && chatPickSkin ? { id: chatPick.id, skin: chatPickSkin } : null,
+    labels: overlayLabels(t),
   });
 };
