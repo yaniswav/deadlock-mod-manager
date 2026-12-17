@@ -1,9 +1,7 @@
-import { DeadlockHeroes } from "@deadlock-mods/shared";
-import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { useIsHeroAvailable } from "@/hooks/use-player-stats";
 import type { MainRoster } from "@/lib/squads/main-priorities";
 import { MainHeroCard } from "./main-hero-card";
+import { useSelectableHeroes } from "./use-selectable-heroes";
 
 type MainHeroesGridProps = {
   roster: MainRoster;
@@ -13,18 +11,7 @@ type MainHeroesGridProps = {
 /** Every hero, select-screen style; a click opens the hero's tier menu. */
 export const MainHeroesGrid = ({ roster, onChange }: MainHeroesGridProps) => {
   const { t } = useTranslation();
-  const isHeroAvailable = useIsHeroAvailable();
-  // A picked hero stays listed even when the catalog hides it, so it can be unpicked.
-  const heroes = useMemo(
-    () =>
-      [
-        ...new Set([
-          ...Object.values(DeadlockHeroes).filter(isHeroAvailable),
-          ...roster.heroes,
-        ]),
-      ].sort((a, b) => a.localeCompare(b)),
-    [isHeroAvailable, roster.heroes],
-  );
+  const heroes = useSelectableHeroes(roster.heroes);
 
   return (
     <div

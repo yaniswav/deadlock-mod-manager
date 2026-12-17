@@ -10800,6 +10800,18 @@
       "modeListHint": "If you just played one of them, the vote is for that hero. Otherwise chat votes on the next hero in your list, taking turns.",
       "heroes": "Heroes chat can vote on",
       "heroesEmpty": "Pick at least one hero, or no vote starts.",
+      "chooseHeroes": "Choose heroes",
+      "heroesDialog": {
+        "title": "Heroes chat votes on",
+        "description": "After a match, chat votes on the hero you just played if it is in your list. Otherwise it votes on the next hero here, in this order.",
+        "list": "Your list, in order",
+        "useMains": "Same as my Squads mains",
+        "gridHint": "Click a hero to add or remove it",
+        "notVotable": "{{hero}} needs at least 2 skins that are not NSFW",
+        "picked": "{{hero}}, number {{turn}} in your list",
+        "out": "{{hero}}, not in your list",
+        "remove": "Remove {{hero}}"
+      },
       "predicted": "Next vote: {{hero}}, the hero you just played or play most.",
       "noPrediction": "Play a match with the overlay on, or link a stats account, so DMM knows your hero.",
       "notEnoughSkins": "{{hero}} needs at least 2 skins that are not NSFW for a vote. Download more, or pick heroes instead.",
