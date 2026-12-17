@@ -10957,7 +10957,7 @@
       "resetTheme": "Reset theme",
       "panelOpacityLow": "Below 50%, panel text can be hard to read over the game.",
       "details": "Click a widget to select it, then press + or − to resize it. Each widget keeps its place when others are hidden or empty, so leave room for a longer vote.",
-      "tiktokHelper": "9:16 with TikTok's own buttons shown, so you can keep widgets clear of them."
+      "tiktokHelper": "TikTok's own buttons are drawn on top, so you can see what they cover on a phone."
     },
     "test": {
       "title": "Test the overlay",
