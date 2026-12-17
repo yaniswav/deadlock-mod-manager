@@ -10608,7 +10608,7 @@
         "transformed": "Rotated or cropped in OBS, so left as they are: {{sources}}.",
         "duplicates": "In the scene more than once, so only the first copy moves: {{sources}}."
       },
-      "reload":"Reload OBS sources",
+      "reload": "Reload OBS sources",
       "reloaded_one": "Reloaded {{count}} OBS source.",
       "reloaded_other": "Reloaded {{count}} OBS sources.",
       "reloadedNone": "No DMM source in OBS yet. Set up scenes first.",
@@ -10730,13 +10730,10 @@
       "title": "Chat skin vote",
       "description": "Chat picks your hero's skin for the next match.",
       "hero": "Hero",
-      "duration": "Duration",
       "seconds": "{{count}} s",
       "options": "Choose 2 to 4 skins",
       "start": "Start vote",
       "blocked": {
-        "game": "Start Deadlock to open a vote.",
-        "nextMatch": "Turn on next-match skins so the winner can go on.",
         "pick": "Pick {{min}} to {{max}} skins."
       },
       "cancel": "Cancel vote",
@@ -10749,7 +10746,6 @@
       "endNow": "End now",
       "nobodyCounts": "No page that counts votes is open, so chat's votes are not counted. Open the full overlay or the DMM vote source in OBS, or reload it if it is already open.",
       "noHeroes": "No hero has two skins chat can choose from yet.",
-      "needsOverlay": "To start a vote, turn the overlay on, enter your Twitch channel or turn on TikTok chat or Social Stream Ninja, and turn on Skin votes in Look.",
       "appliesNextMatch": "The winner goes on from your next match, so the game must be running with next-match skins on.",
       "won": "Chat picked {{name}} for {{hero}}.",
       "wonWithProblem": "Chat picked {{name}} for {{hero}}. {{problem}}",
@@ -10761,7 +10757,19 @@
         "notNextMatch": "Chat's pick was not put on. Start the game with next-match skins on, then vote again.",
         "notASkin": "Chat's pick is no longer one of that hero's skins, so nothing changed.",
         "unavailable": "Chat's pick cannot go on from the next match, so nothing changed."
-      }
+      },
+      "missing": {
+        "title": "Before chat can vote",
+        "overlay": "The overlay is not running yet.",
+        "chat": "Connect a chat: Twitch, TikTok or Social Stream Ninja.",
+        "voteWidget": "Turn on Skin votes in Look.",
+        "game": "Start Deadlock.",
+        "nextMatch": "Turn on next-match skins so the winner can go on."
+      },
+      "durationShared": "Duration (all votes)",
+      "cancelled": "Vote on {{hero}} cancelled.",
+      "undo": "Undo",
+      "undoTooLate": "That vote can no longer come back."
     },
     "nextPicks": {
       "title": "Waiting for your next match",
@@ -10914,7 +10922,8 @@
       },
       "animations": "Animations",
       "animationsDescription": "Widgets slide in when they appear.",
-      "resetTheme": "Reset theme"
+      "resetTheme": "Reset theme",
+      "panelOpacityLow": "Below 50%, panel text can be hard to read over the game."
     },
     "test": {
       "title": "Test the overlay",
@@ -11036,6 +11045,46 @@
       "bridge": "The live match and skin widgets need the Live Scoreboard Bridge from Stats → Live, and the game started with -condebug.",
       "obsPermission": "Scene switching needs the Browser Source's page permissions set to Advanced access in OBS.",
       "local": "The overlay only listens on this computer."
+    },
+    "page": {
+      "rank": "Rank",
+      "session": "Session",
+      "wins": "W",
+      "losses": "L",
+      "kills": "Kills",
+      "deaths": "Deaths",
+      "assists": "Assists",
+      "souls": "Souls",
+      "teamLead": "Team lead",
+      "chatVote": "Chat vote",
+      "momentDeath": "Death",
+      "momentKill": "Kill",
+      "momentAssist": "Assist",
+      "momentMultiKill": "Multi-kill",
+      "momentMatchStart": "Match start",
+      "momentMatchEnd": "GG",
+      "doubleKill": "Double kill",
+      "tripleKill": "Triple kill",
+      "quadKill": "Quad kill",
+      "wearing": "Wearing",
+      "currentSkin": "Current skin",
+      "chatsPick": "Chat's pick",
+      "nextMatch": "Next match",
+      "nextInHideout": "Next in hideout",
+      "rankDelta": "Rank {delta}",
+      "inMatch": "In match",
+      "level": "Lv {level}",
+      "even": "Even",
+      "defaultLook": "Default look",
+      "byAuthor": "by {author}",
+      "keepOrSwap": "{hero}: keep or swap?",
+      "nextHeroSkin": "Next {hero} skin",
+      "closed": "Closed",
+      "voteHint": "Type !1 to !{max} in chat ({votes})",
+      "voteTie": "Tie: current skin stays",
+      "oneVote": "{n} vote",
+      "votes": "{n} votes",
+      "noVotes": "No votes"
     }
   }
 }

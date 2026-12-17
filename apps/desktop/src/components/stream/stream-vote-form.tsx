@@ -168,7 +168,7 @@ export const StreamVoteForm = ({
         </div>
         <div className='space-y-1.5'>
           <Label htmlFor='stream-vote-duration'>
-            {t("streamOverlay.vote.duration")}
+            {t("streamOverlay.vote.durationShared")}
           </Label>
           <Select
             onValueChange={(value) => setAutoVote({ durationS: Number(value) })}
@@ -210,9 +210,9 @@ export const StreamVoteForm = ({
         <Button disabled={!canStart} onClick={start}>
           {t("streamOverlay.vote.start")}
         </Button>
-        {blocker !== null && blocker !== "overlay" && (
+        {blocker === "pick" && (
           <p className='text-muted-foreground text-sm'>
-            {t(`streamOverlay.vote.blocked.${blocker}`, {
+            {t("streamOverlay.vote.blocked.pick", {
               min: VOTE_MIN_OPTIONS,
               max: VOTE_MAX_OPTIONS,
             })}

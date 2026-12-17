@@ -1,4 +1,5 @@
 import { Button } from "@deadlock-mods/ui/components/button";
+import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useTranslation } from "react-i18next";
 import { useNow } from "@/hooks/use-now";
 import { formatClock } from "@/lib/stats/format";
@@ -6,10 +7,13 @@ import { usePersistedStore } from "@/lib/store";
 import { findLocalMod } from "@/lib/store/selectors";
 import type { OpenVote } from "@/lib/stream-overlay/types";
 import { useStreamVote } from "@/lib/stream-overlay/vote-store";
+import { canRestoreVote } from "@/lib/stream-overlay/vote-undo";
 import {
   totalVotes,
   useStreamVoteTallies,
 } from "@/lib/stream-overlay/vote-tallies";
+
+const CANCELLED_TOAST_ID = "stream-vote-cancelled";
 
 type StreamVoteProgressProps = {
   vote: OpenVote;
@@ -25,6 +29,24 @@ export const StreamVoteProgress = ({ vote }: StreamVoteProgressProps) => {
   const tallies = counted?.tallies ?? [];
   const total = totalVotes(tallies);
   const open = now < vote.endsAt;
+
+  const cancel = () => {
+    useStreamVote.setState({ vote: null });
+    const undo = () => {
+      if (canRestoreVote(vote, useStreamVote.getState().vote, Date.now())) {
+        useStreamVote.setState({ vote });
+      } else {
+        toast.error(t("streamOverlay.vote.undoTooLate"));
+      }
+    };
+    toast(t("streamOverlay.vote.cancelled", { hero: vote.heroKey }), {
+      id: CANCELLED_TOAST_ID,
+      duration: 8000,
+      action: canRestoreVote(vote, null, Date.now())
+        ? { label: t("streamOverlay.vote.undo"), onClick: undo }
+        : undefined,
+    });
+  };
 
   return (
     <div className='space-y-3'>
@@ -87,7 +109,7 @@ export const StreamVoteProgress = ({ vote }: StreamVoteProgressProps) => {
             ? t("streamOverlay.vote.total", { count: total })
             : t("streamOverlay.vote.noCountYet")}
         </p>
-        <div className='flex gap-2'>
+        <div className='flex items-center gap-4'>
           {open && (
             <Button
               onClick={() =>
@@ -101,9 +123,10 @@ export const StreamVoteProgress = ({ vote }: StreamVoteProgressProps) => {
             </Button>
           )}
           <Button
-            onClick={() => useStreamVote.setState({ vote: null })}
+            className='text-destructive hover:text-destructive'
+            onClick={cancel}
             size='sm'
-            variant='outline'>
+            variant='ghost'>
             {t("streamOverlay.vote.cancel")}
           </Button>
         </div>

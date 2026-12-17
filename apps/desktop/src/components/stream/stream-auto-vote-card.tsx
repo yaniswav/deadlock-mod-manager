@@ -52,7 +52,7 @@ export const StreamAutoVoteCard = () => {
       <div className='flex flex-wrap gap-4'>
         <div className='space-y-1.5'>
           <Label htmlFor='stream-auto-vote-duration'>
-            {t("streamOverlay.vote.duration")}
+            {t("streamOverlay.vote.durationShared")}
           </Label>
           <Select
             onValueChange={(value) => setAutoVote({ durationS: Number(value) })}

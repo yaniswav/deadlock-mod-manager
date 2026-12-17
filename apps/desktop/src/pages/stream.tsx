@@ -4,7 +4,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@deadlock-mods/ui/components/tabs";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import PageTitle from "@/components/shared/page-title";
 import { StreamEditor } from "@/components/stream/editor/stream-editor";
@@ -13,6 +13,7 @@ import { StreamSetup } from "@/components/stream/stream-setup";
 import { StreamStatusBar } from "@/components/stream/stream-status-bar";
 import { useStreamReadyRows } from "@/components/stream/use-stream-ready-rows";
 import { usePersistedStore } from "@/lib/store";
+import type { VoteGap } from "@/lib/stream-overlay/vote-blocker";
 import {
   firstSetupStep,
   pillStep,
@@ -37,6 +38,11 @@ const Stream = () => {
     enabled ? null : firstSetupStep(ready.rows),
   );
   const step = pickedStep ?? "obs";
+  // Stable so the memoised Live tab does not re-render with the page.
+  const openPlace = useCallback((place: VoteGap["place"]) => {
+    if (place !== "look") setStep(place);
+    setTab(place === "look" ? "look" : "setup");
+  }, []);
 
   return (
     <div className='flex h-full w-full min-h-0 flex-col gap-4 overflow-hidden px-5 pb-5'>
@@ -72,7 +78,7 @@ const Stream = () => {
         <TabsContent
           className='mt-4 min-h-0 flex-1 overflow-y-auto'
           value='live'>
-          <StreamLive />
+          <StreamLive onOpen={openPlace} />
         </TabsContent>
         <TabsContent
           className='mt-4 min-h-0 flex-1 data-[state=active]:flex'

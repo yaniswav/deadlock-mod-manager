@@ -2,6 +2,7 @@ import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { useElementAtLeast } from "@/hooks/use-element-at-least";
 import { usePersistedStore } from "@/lib/store";
+import type { VoteGap } from "@/lib/stream-overlay/vote-blocker";
 import { cn } from "@/lib/utils";
 import { StreamActivityList } from "./stream-activity-list";
 import { StreamNextPicks } from "./stream-next-picks";
@@ -13,8 +14,13 @@ import { StreamVotePanel } from "./stream-vote-panel";
 /** Below this width the two columns stack and the page scrolls instead. */
 const TWO_COLUMNS_MIN_PX = 860;
 
+type StreamLiveProps = {
+  /** Opens the place that fixes what keeps chat from voting. */
+  onOpen: (place: VoteGap["place"]) => void;
+};
+
 // Memoised: the Stream page re-renders on every download progress tick.
-export const StreamLive = memo(() => {
+export const StreamLive = memo(({ onOpen }: StreamLiveProps) => {
   const { t } = useTranslation();
   const enabled = usePersistedStore((state) => state.streamOverlayEnabled);
   const { ref, atLeast } = useElementAtLeast(TWO_COLUMNS_MIN_PX);
@@ -33,7 +39,7 @@ export const StreamLive = memo(() => {
         <>
           <div className={cn("min-h-0", twoColumns && "overflow-y-auto")}>
             <div className='flex flex-col gap-4'>
-              <StreamVotePanel />
+              <StreamVotePanel onOpen={onOpen} />
               <StreamNextPicks />
             </div>
           </div>

@@ -1,4 +1,5 @@
 import { VOTE_MIN_OPTIONS } from "./constants";
+import type { SetupStep } from "./stream-steps";
 
 export type VoteBlocker = "overlay" | "game" | "nextMatch" | "pick";
 
@@ -21,4 +22,30 @@ export const voteBlocker = ({
   if (!picksApply) return "nextMatch";
   if (picked < VOTE_MIN_OPTIONS) return "pick";
   return null;
+};
+
+type VoteGapInput = {
+  overlayRunning: boolean;
+  chatSet: boolean;
+  voteWidget: boolean;
+  gameRunning: boolean;
+  picksApply: boolean;
+};
+
+export type VoteGap = {
+  gap: "overlay" | "chat" | "voteWidget" | "game" | "nextMatch";
+  /** The Setup step, or the Look tab, where the streamer fixes it. */
+  place: SetupStep | "look";
+};
+
+/** Everything still missing before chat can vote, in set-up order. */
+export const voteGaps = (input: VoteGapInput): VoteGap[] => {
+  const gaps: [boolean, VoteGap][] = [
+    [input.overlayRunning, { gap: "overlay", place: "overlay" }],
+    [input.chatSet, { gap: "chat", place: "twitch" }],
+    [input.voteWidget, { gap: "voteWidget", place: "look" }],
+    [input.gameRunning, { gap: "game", place: "game" }],
+    [input.picksApply, { gap: "nextMatch", place: "game" }],
+  ];
+  return gaps.filter(([ok]) => !ok).map(([, gap]) => gap);
 };

@@ -23,8 +23,12 @@ export const useVoteReady = () => {
   const picksApply = usePersistedStore(
     (state) => nextMatchSkinsOn(state) && !state.isSwitching,
   );
-  const overlayReady = enabled && !!status && voteWidget && chatSet;
+  const overlayRunning = enabled && !!status;
+  const overlayReady = overlayRunning && voteWidget && chatSet;
   return {
+    overlayRunning,
+    chatSet,
+    voteWidget,
     /** The overlay runs with a chat source and the vote widget on. */
     overlayReady,
     /** And the game runs with next-match skins on, so the winner can go on. */
