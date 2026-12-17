@@ -13,7 +13,7 @@ import {
 } from "./suggestion-rules";
 import { challengers, openVote } from "./vote";
 import { voteCandidates } from "./vote-candidates";
-import { type QueuedVote, startVoteQueue } from "./vote-queue";
+import { type QueuedVote, startVoteQueue, type VoteQueue } from "./vote-queue";
 import { advanceStreamVoteQueue, useStreamVoteQueue } from "./vote-queue-store";
 import { useStreamVote } from "./vote-store";
 
@@ -102,4 +102,14 @@ export const startStreamVoteQueue = (
 ) => {
   useStreamVoteQueue.setState({ queue: startVoteQueue(votes, auto) });
   openQueuedVote(t);
+};
+
+/** Empties the vote slot; a queue whose vote this was stops. Returns that queue, for an undo. */
+export const cancelStreamVote = (voteId: string): VoteQueue | null => {
+  const queue = useStreamVoteQueue.getState().queue;
+  const ownQueue = queue?.voteId === voteId ? queue : null;
+  // Before the vote: emptying its slot would otherwise read as a close and move the queue on.
+  if (ownQueue) advanceStreamVoteQueue({ kind: "cancel" });
+  useStreamVote.setState({ vote: null });
+  return ownQueue;
 };

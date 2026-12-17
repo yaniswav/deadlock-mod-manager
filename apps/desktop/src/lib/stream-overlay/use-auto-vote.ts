@@ -109,7 +109,7 @@ export const useAutoVote = () => {
     };
     const inTurn = settings.format === "queue";
     const heroes = inTurn
-      ? voteQueueHeroes(heroArgs)
+      ? voteQueueHeroes({ list: settings.heroes, predicted: hero })
       : autoVoteHeroes(heroArgs);
     const skinContext = storeVoteSkinContext(store);
     const plan = planAutoVote(prev, phase, {

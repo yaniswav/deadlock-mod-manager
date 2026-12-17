@@ -68,6 +68,7 @@ const loadVoteQueueLines = (): ((step?: VoteStep) => {
     ${slice("function label(", "\n}")}
     ${slice("function voteQueueLines(", "\n}")}
     ${slice("function voteStepOf(", "\n}")}
+    ${slice("function isText(", "\n}")}
     return voteQueueLines;
   `);
   return build();
@@ -153,5 +154,45 @@ describe("overlay page vote queue lines", () => {
 
   it("draws nothing for a vote outside a queue", () => {
     expect(queueLines(undefined)).toEqual({ step: "", next: "" });
+  });
+});
+
+/** How many of the vote's optional lines (next hero, tie rule, hint's second line) the page hides. */
+const loadVoteTrimLevel = (): ((
+  overflow: number,
+  nextHeight: number,
+  tieHeight: number,
+) => number) => {
+  const source = readFileSync(OVERLAY_JS, "utf8");
+  const start = source.indexOf("function voteTrimLevel(");
+  expect(start).toBeGreaterThan(-1);
+  // oxlint-disable-next-line no-new-func
+  const build = new Function(`
+    ${source.slice(start, source.indexOf("\n}", start) + 2)}
+    return voteTrimLevel;
+  `);
+  return build();
+};
+
+describe("overlay page vote fit", () => {
+  const trimLevel = loadVoteTrimLevel();
+
+  it("hides nothing when the vote fits", () => {
+    expect(trimLevel(0, 30, 30)).toBe(0);
+    expect(trimLevel(-40, 30, 30)).toBe(0);
+  });
+
+  it("hides the next hero line first", () => {
+    expect(trimLevel(20, 30, 30)).toBe(1);
+  });
+
+  it("hides the tie rule when the next line is not enough", () => {
+    expect(trimLevel(50, 30, 30)).toBe(2);
+    expect(trimLevel(20, 0, 30)).toBe(2);
+  });
+
+  it("clamps the hint to one line as a last resort", () => {
+    expect(trimLevel(61, 30, 30)).toBe(3);
+    expect(trimLevel(500, 30, 30)).toBe(3);
   });
 });

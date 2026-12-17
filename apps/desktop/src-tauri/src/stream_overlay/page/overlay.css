@@ -745,6 +745,17 @@ body[data-bd-motion="still"] .moment {
   display: none;
 }
 
+/* overlay.js trims the vote to its source's height, next hero line first. */
+.vote[data-trim="1"] .hint > :nth-child(3),
+.vote[data-trim="2"] .hint > :not(:first-child),
+.vote[data-trim="3"] .hint > :not(:first-child) {
+  display: none;
+}
+
+.vote[data-trim="3"] .hint > :first-child {
+  -webkit-line-clamp: 1;
+}
+
 :root[data-animations="off"] .widget,
 :root[data-animations="off"] .moment,
 :root[data-animations="off"] .card-popup.is-leaving {

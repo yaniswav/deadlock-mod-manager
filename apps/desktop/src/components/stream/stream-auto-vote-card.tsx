@@ -38,7 +38,7 @@ export const StreamAutoVoteCard = () => {
   );
   const votable = useMemo(() => [...candidates.keys()], [candidates]);
   const predicted = usePredictedHero();
-  const listMode = settings.heroMode === "list";
+  const listMode = settings.format === "queue" || settings.heroMode === "list";
 
   return (
     <StreamSection

@@ -33,12 +33,7 @@ export const StreamVoteQueueStart = ({
   const start = () => {
     const store = usePersistedStore.getState();
     const votes = buildVoteQueue(
-      voteQueueHeroes({
-        mode: store.streamAutoVote.heroMode,
-        list: store.streamAutoVote.heroes,
-        predicted,
-        lastVoted: store.streamLastVotedHero,
-      }),
+      voteQueueHeroes({ list: store.streamAutoVote.heroes, predicted }),
       storeVoteSkinContext(store),
     );
     if (votes.length === 0) {

@@ -10835,6 +10835,7 @@
       "modePredicted": "The hero I just played",
       "modeList": "Heroes I pick",
       "modeListHint": "Votes on the hero you just played if it's listed, otherwise on the next hero in your list.",
+      "queueFirst": "The hero you just played goes first if it's in your list.",
       "heroes": "Heroes chat can vote on",
       "heroesEmpty": "Pick at least one hero, or no vote starts.",
       "chooseHeroes": "Choose heroes",

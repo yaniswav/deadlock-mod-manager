@@ -7,10 +7,8 @@ import { usePersistedStore } from "@/lib/store";
 import { findLocalMod } from "@/lib/store/selectors";
 import type { OpenVote } from "@/lib/stream-overlay/types";
 import { useStreamVote } from "@/lib/stream-overlay/vote-store";
-import {
-  advanceStreamVoteQueue,
-  useStreamVoteQueue,
-} from "@/lib/stream-overlay/vote-queue-store";
+import { cancelStreamVote } from "@/lib/stream-overlay/vote-queue-actions";
+import { useStreamVoteQueue } from "@/lib/stream-overlay/vote-queue-store";
 import { canRestoreVote } from "@/lib/stream-overlay/vote-undo";
 import {
   totalVotes,
@@ -36,11 +34,7 @@ export const StreamVoteProgress = ({ vote }: StreamVoteProgressProps) => {
   const open = now < vote.endsAt;
 
   const cancel = () => {
-    const queue = useStreamVoteQueue.getState().queue;
-    const ownQueue = queue?.voteId === vote.id ? queue : null;
-    // Before the vote: emptying its slot would otherwise read as a close and move the queue on.
-    if (ownQueue) advanceStreamVoteQueue({ kind: "cancel" });
-    useStreamVote.setState({ vote: null });
+    const ownQueue = cancelStreamVote(vote.id);
     const cancelledAt = Date.now();
     let latestStartedId = vote.id;
     const stopWatching = useStreamVote.subscribe(({ vote: next }) => {

@@ -1,9 +1,4 @@
-import {
-  type AutoVoteHeroMode,
-  autoVoteHeroes,
-  heroVoteSkins,
-  type VoteSkinContext,
-} from "./auto-vote";
+import { heroVoteSkins, type VoteSkinContext } from "./auto-vote";
 import type { VoteStep } from "./types";
 
 /** Between one hero's vote closing and the next one opening. */
@@ -36,14 +31,17 @@ export type VoteQueueEvent =
   | { kind: "leftHideout" }
   | { kind: "nobodyListening" };
 
-/** The list in turn, from the hero just played; without a list, the single vote's heroes. */
-export const voteQueueHeroes = (args: {
-  mode: AutoVoteHeroMode;
+/** The list in its order, the hero just played first; no list, no queue. */
+export const voteQueueHeroes = ({
+  list,
+  predicted,
+}: {
   list: readonly string[];
   predicted: string | null;
-  lastVoted: string | null;
 }): string[] =>
-  autoVoteHeroes({ ...args, mode: args.list.length ? "list" : args.mode });
+  predicted && list.includes(predicted)
+    ? [predicted, ...list.filter((hero) => hero !== predicted)]
+    : [...list];
 
 /** Each hero's vote, in order; heroes without enough clean skins are left out. */
 export const buildVoteQueue = (

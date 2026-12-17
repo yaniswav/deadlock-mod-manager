@@ -1,12 +1,14 @@
+import { Label } from "@deadlock-mods/ui/components/label";
 import {
-  RadioGroup,
-  RadioGroupItem,
-} from "@deadlock-mods/ui/components/radio-group";
-import { useId } from "react";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@deadlock-mods/ui/components/select";
 import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
 import type { AutoVoteHeroMode } from "@/lib/stream-overlay/auto-vote";
-import { cn } from "@/lib/utils";
 import { StreamAutoVoteHeroes } from "./stream-auto-vote-heroes";
 import { StreamWarningLine } from "./stream-warning-line";
 
@@ -19,18 +21,43 @@ type StreamAutoVoteModeProps = {
 const isMode = (value: string): value is AutoVoteHeroMode =>
   value === "predicted" || value === "list";
 
-/** Which hero a vote is for, each choice spelled out as what will happen. */
+/** Which hero a vote is for. Heroes in turn always walk the list, so it shows the list alone. */
 export const StreamAutoVoteMode = ({
   votable,
   predicted,
 }: StreamAutoVoteModeProps) => {
   const { t } = useTranslation();
-  const labelId = useId();
+  const inTurn = usePersistedStore(
+    (state) => state.streamAutoVote.format === "queue",
+  );
   const mode = usePersistedStore((state) => state.streamAutoVote.heroMode);
   const listed = usePersistedStore(
     (state) => state.streamAutoVote.heroes.length,
   );
   const setAutoVote = usePersistedStore((state) => state.setStreamAutoVote);
+
+  const heroList = (
+    <>
+      <StreamAutoVoteHeroes votable={votable} />
+      {listed === 0 && (
+        <StreamWarningLine text={t("streamOverlay.autoVote.heroesEmpty")} />
+      )}
+    </>
+  );
+
+  if (inTurn) {
+    return (
+      <div className='space-y-2'>
+        <p className='font-medium text-sm'>
+          {t("streamOverlay.autoVote.heroes")}
+        </p>
+        <p className='text-muted-foreground text-sm'>
+          {t("streamOverlay.autoVote.queueFirst")}
+        </p>
+        {heroList}
+      </div>
+    );
+  }
 
   const predictedLine = !predicted ? (
     <p className='text-muted-foreground text-sm'>
@@ -46,62 +73,42 @@ export const StreamAutoVoteMode = ({
     />
   );
 
-  const rows = [
-    { value: "predicted", title: t("streamOverlay.autoVote.modePredicted") },
-    { value: "list", title: t("streamOverlay.autoVote.modeList") },
-  ] as const;
-
   return (
     <div className='space-y-2'>
-      <p className='font-medium text-sm' id={labelId}>
-        {t("streamOverlay.autoVote.mode")}
-      </p>
-      <RadioGroup
-        aria-labelledby={labelId}
-        className='gap-2'
-        onValueChange={(value) => {
-          if (isMode(value)) setAutoVote({ heroMode: value });
-        }}
-        value={mode}>
-        {rows.map(({ value, title }) => {
-          const selected = mode === value;
-          const itemId = `${labelId}-${value}`;
-          return (
-            <div
-              className={cn(
-                "space-y-2 rounded-md border px-3 py-2.5",
-                selected && "border-primary bg-primary/[0.059]",
-              )}
-              key={value}>
-              <label
-                className='flex cursor-pointer items-center gap-2.5 font-semibold text-sm'
-                htmlFor={itemId}>
-                <RadioGroupItem id={itemId} value={value} />
-                {title}
-              </label>
-              {selected && (
-                <div className='space-y-2 pl-6'>
-                  {value === "predicted" ? (
-                    predictedLine
-                  ) : (
-                    <>
-                      <p className='text-muted-foreground text-sm'>
-                        {t("streamOverlay.autoVote.modeListHint")}
-                      </p>
-                      <StreamAutoVoteHeroes votable={votable} />
-                      {listed === 0 && (
-                        <StreamWarningLine
-                          text={t("streamOverlay.autoVote.heroesEmpty")}
-                        />
-                      )}
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </RadioGroup>
+      <div className='flex flex-wrap items-center gap-3'>
+        <Label htmlFor='stream-auto-vote-mode'>
+          {t("streamOverlay.autoVote.mode")}
+        </Label>
+        <Select
+          onValueChange={(value) => {
+            if (isMode(value)) setAutoVote({ heroMode: value });
+          }}
+          value={mode}>
+          <SelectTrigger
+            className='w-56 normal-case'
+            id='stream-auto-vote-mode'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value='predicted'>
+              {t("streamOverlay.autoVote.modePredicted")}
+            </SelectItem>
+            <SelectItem value='list'>
+              {t("streamOverlay.autoVote.modeList")}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      {mode === "list" ? (
+        <>
+          <p className='text-muted-foreground text-sm'>
+            {t("streamOverlay.autoVote.modeListHint")}
+          </p>
+          {heroList}
+        </>
+      ) : (
+        predictedLine
+      )}
     </div>
   );
 };

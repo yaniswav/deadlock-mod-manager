@@ -525,7 +525,7 @@ function sanitizeLabels(value) {
   return Object.fromEntries(
     Object.entries(DEFAULT_LABELS).map(([key, english]) => {
       const text = given[key];
-      return [key, typeof text === "string" && text.trim() ? text : english];
+      return [key, isText(text) && text.trim() ? text : english];
     }),
   );
 }
@@ -1153,6 +1153,29 @@ function renderVote() {
   const queue = voteQueueLines(session.step);
   setText(ui.voteStep, queue.step);
   setText(ui.voteNext, queue.next);
+  fitVote();
+}
+
+// The widget page's source has a fixed height: drop the optional lines, least
+// needed first, until the vote fits. One layout read per render.
+function fitVote() {
+  if (soloWidget !== "vote") return;
+  delete ui.vote.dataset.trim;
+  const room = window.innerHeight / stageScale;
+  const overflow = widgetSize("vote")[1] - room;
+  const level = voteTrimLevel(
+    overflow,
+    ui.voteNext.offsetHeight,
+    ui.voteTie.offsetHeight,
+  );
+  if (level > 0) ui.vote.dataset.trim = String(level);
+}
+
+// 1 hides the next hero, 2 the tie rule too, 3 also clamps the hint to one line.
+function voteTrimLevel(overflow, nextHeight, tieHeight) {
+  if (overflow <= 0) return 0;
+  if (overflow <= nextHeight) return 1;
+  return overflow <= nextHeight + tieHeight ? 2 : 3;
 }
 
 // A vote in a hero queue shows its place ("1/3") and the hero after it.
@@ -1169,7 +1192,7 @@ function voteStepOf(step) {
   if (!isRecord(step)) return null;
   if (!Number.isInteger(step.index) || !Number.isInteger(step.total))
     return null;
-  const next = typeof step.next === "string" ? step.next : null;
+  const next = isText(step.next) ? step.next : null;
   return { index: step.index, total: step.total, next };
 }
 
@@ -1423,7 +1446,7 @@ function decodeEntity(entity, ref) {
 }
 
 function isText(value) {
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Chat frames are untyped JSON, parsed here at the boundary.
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Chat frames and snapshots are untyped JSON, parsed here at the boundary.
   return typeof value === "string" && value !== "";
 }
 
@@ -2302,7 +2325,7 @@ function applyBackdrop(backdrop) {
 // One pulse of the band when a vote opens; a snapshot that only updates the
 // same vote, or the vote already open at connect, does not pulse.
 function pulseOnNewVote(vote) {
-  const id = isRecord(vote) && typeof vote.id === "string" ? vote.id : null;
+  const id = isRecord(vote) && isText(vote.id) ? vote.id : null;
   const first = backdropVoteId === undefined;
   if (id === backdropVoteId) return;
   backdropVoteId = id;
@@ -2362,6 +2385,7 @@ function startOverlay() {
   placeWidgets();
   fitStage();
   window.addEventListener("resize", fitStage);
+  window.addEventListener("resize", renderVote);
   window.setInterval(tick, TICK_MS);
   if (editMode) startEditor();
 

@@ -58,26 +58,20 @@ describe("buildVoteQueue", () => {
 });
 
 describe("voteQueueHeroes", () => {
-  it("goes round the list whatever hero mode single votes use", () => {
+  it("starts with the hero just played, then keeps the list's order", () => {
     expect(
-      voteQueueHeroes({
-        mode: "predicted",
-        list: ["Haze", "Mina", "Seven"],
-        predicted: "Seven",
-        lastVoted: "Haze",
-      }),
-    ).toEqual(["Seven", "Mina", "Haze"]);
+      voteQueueHeroes({ list: ["Haze", "Mina", "Seven"], predicted: "Seven" }),
+    ).toEqual(["Seven", "Haze", "Mina"]);
   });
 
-  it("falls back to the predicted hero without a list", () => {
+  it("keeps the list's order when the hero just played is not in it", () => {
     expect(
-      voteQueueHeroes({
-        mode: "predicted",
-        list: [],
-        predicted: "Mina",
-        lastVoted: null,
-      }),
-    ).toEqual(["Mina"]);
+      voteQueueHeroes({ list: ["Haze", "Mina", "Seven"], predicted: "Paige" }),
+    ).toEqual(["Haze", "Mina", "Seven"]);
+  });
+
+  it("runs no queue without a list, whatever the hidden hero mode", () => {
+    expect(voteQueueHeroes({ list: [], predicted: "Mina" })).toEqual([]);
   });
 });
 
