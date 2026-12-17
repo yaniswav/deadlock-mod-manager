@@ -1,6 +1,7 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { Input } from "@deadlock-mods/ui/components/input";
 import { Label } from "@deadlock-mods/ui/components/label";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
 import { twitchChannelOf } from "@/lib/stream-overlay/channel";
@@ -13,9 +14,18 @@ export const StreamTwitchChannel = () => {
   const { t } = useTranslation();
   const channel = usePersistedStore((state) => state.twitchChannel);
   const setChannel = usePersistedStore((state) => state.setTwitchChannel);
+  // The channel saves on blur or Enter: each saved value switches the overlay chat.
+  const [draft, setDraft] = useState<string | null>(null);
+  const value = draft ?? channel;
+  const invalid = value.trim() !== "" && twitchChannelOf(value) === null;
   const login = twitchChannelOf(channel);
-  const invalid = channel.trim() !== "" && login === null;
   const { check, messages, listening } = useChatCheck(login, checkTwitchChat);
+
+  const save = () => {
+    if (draft === null || invalid) return;
+    setChannel(draft);
+    setDraft(null);
+  };
 
   return (
     <StreamSection
@@ -31,10 +41,14 @@ export const StreamTwitchChannel = () => {
           autoComplete='off'
           className='max-w-xs'
           id='stream-overlay-twitch'
-          onChange={(event) => setChannel(event.target.value)}
+          onBlur={save}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") save();
+          }}
           placeholder={t("streamOverlay.twitch.placeholder")}
           spellCheck={false}
-          value={channel}
+          value={value}
         />
         <Button
           disabled={login === null}
