@@ -5,8 +5,20 @@ import type { OverlayPhase } from "./types";
 
 export type AutoVoteHeroMode = "predicted" | "list";
 
-/** "queue": one short vote per listed hero, one after another. */
-export type AutoVoteFormat = "single" | "queue";
+/** "queue": one short vote per listed hero, one after another; "all": one vote on several listed heroes at once. */
+export type AutoVoteFormat = "single" | "queue" | "all";
+
+export const AUTO_VOTE_FORMATS: readonly AutoVoteFormat[] = [
+  "single",
+  "queue",
+  "all",
+];
+
+export const isAutoVoteFormat = (value: string): value is AutoVoteFormat =>
+  AUTO_VOTE_FORMATS.some((format) => format === value);
+
+/** Heroes in turn and all at once walk the hero list, whatever the hero mode says. */
+export const walksHeroList = (format: AutoVoteFormat) => format !== "single";
 
 /** "unknown": a match the log never named, usually a 6v6 read before everyone loaded in. */
 export const AUTO_VOTE_MATCH_MODES = [
@@ -78,7 +90,7 @@ export const clampAutoVote = (settings: StreamAutoVote): StreamAutoVote => ({
   heroes: [...new Set(settings.heroes)],
   heroMode: settings.heroMode === "list" ? "list" : "predicted",
   modes: [...new Set(settings.modes.filter(isAutoVoteMatchMode))],
-  format: settings.format === "queue" ? "queue" : "single",
+  format: isAutoVoteFormat(settings.format) ? settings.format : "single",
 });
 
 /**

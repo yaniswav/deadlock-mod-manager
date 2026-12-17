@@ -55,9 +55,7 @@ export const StreamEditorFrame = ({
   const widgets = usePersistedStore((state) => state.streamOverlayWidgets);
   const show = usePersistedStore((state) => state.streamOverlayShowWhen);
   const backdrop = usePersistedStore((state) => state.streamOverlayBackdrop);
-  const inTurn = usePersistedStore(
-    (state) => state.streamAutoVote.format === "queue",
-  );
+  const voteFormat = usePersistedStore((state) => state.streamAutoVote.format);
   const tiktok = view === "tiktok";
   const layout = tiktok ? "vertical" : view;
   const config = useMemo<EditorConfigMessage>(() => {
@@ -70,7 +68,8 @@ export const StreamEditorFrame = ({
       widgets,
       show,
       selected,
-      voteStep: inTurn ? SAMPLE_VOTE_STEP : null,
+      voteStep: voteFormat === "queue" ? SAMPLE_VOTE_STEP : null,
+      voteAll: voteFormat === "all",
       tiktok: tiktok
         ? {
             placements: backdropAlone
@@ -88,7 +87,7 @@ export const StreamEditorFrame = ({
     widgets,
     show,
     selected,
-    inTurn,
+    voteFormat,
     tiktok,
     backdropAlone,
     backdrop,

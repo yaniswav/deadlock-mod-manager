@@ -5,12 +5,18 @@ import { restoreVote } from "./vote";
 
 const SAVED_VOTE_KEY = "dmm-stream-open-vote";
 
-const savedVoteSchema = z.object({
-  id: z.string(),
+const heroVoteSchema = z.object({
   heroKey: z.string(),
   remoteIds: z.array(z.string()),
-  endsAt: z.number(),
   champion: z.boolean(),
+});
+
+const savedVoteSchema = heroVoteSchema.extend({
+  id: z.string(),
+  endsAt: z.number(),
+  group: z
+    .object({ heroes: z.array(heroVoteSchema), done: z.array(z.string()) })
+    .optional(),
 });
 
 const savedVote = (): OpenVote | null => {

@@ -96,6 +96,8 @@ const overlayLabels = (t: TFunction): OverlayLabels => ({
   noVotes: t("streamOverlay.page.noVotes"),
   voteStep: t("streamOverlay.page.voteStep"),
   voteNext: t("streamOverlay.page.voteNext"),
+  voteAllTitle: t("streamOverlay.page.voteAllTitle"),
+  voteAllHint: t("streamOverlay.page.voteAllHint"),
 });
 
 let sessionSince: number | null = null;

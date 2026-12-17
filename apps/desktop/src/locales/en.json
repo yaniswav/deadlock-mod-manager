@@ -10798,7 +10798,11 @@
       "queueStart": "Vote on my heroes in turn",
       "queueNext": "Next vote: {{hero}} ({{index}}/{{total}})",
       "queueStopped": "Heroes in turn stopped: the next vote could not start.",
-      "queueTooFew": "No hero in your list has enough skins chat can vote on."
+      "queueTooFew": "No hero in your list has enough skins chat can vote on.",
+      "allStart": "Vote on my heroes at once",
+      "allTitle": "Chat is picking skins for {{heroes}}",
+      "heroNoVotes": "Nobody voted for {{hero}}.",
+      "cancelledAll": "Vote on {{heroes}} cancelled."
     },
     "nextPicks": {
       "title": "Waiting for your next match",
@@ -10873,7 +10877,10 @@
       "formatSingle": "One hero",
       "formatSingleHint": "Chat votes on one hero after each match.",
       "formatQueue": "Heroes in turn",
-      "formatQueueHint": "One short vote per hero in your list, one after another, with a short pause. Stops when you leave the hideout."
+      "formatQueueHint": "One short vote per hero in your list, one after another, with a short pause. Stops when you leave the hideout.",
+      "formatAll": "All at once",
+      "formatAllHint": "One vote on several heroes from your list. Chat types the hero and a number, like !haze 2.",
+      "allFirst": "Chat votes on up to {{max}} heroes from your list, the hero you just played first."
     },
     "suggestions": {
       "title": "Chat suggestions",
@@ -11138,7 +11145,9 @@
       "noVotes": "No votes",
       "thisHero": "hero",
       "voteStep": "{index}/{total}",
-      "voteNext": "Next: {hero}"
+      "voteNext": "Next: {hero}",
+      "voteAllTitle": "Chat picks the skins",
+      "voteAllHint": "Type !{example} 2 to vote ({votes})"
     },
     "details": "More details"
   }

@@ -13,7 +13,8 @@ import {
 } from "./suggestion-rules";
 import { challengers, openVote } from "./vote";
 import { voteCandidates } from "./vote-candidates";
-import { type QueuedVote, startVoteQueue, type VoteQueue } from "./vote-queue";
+import type { HeroVote } from "./types";
+import { startVoteQueue, type VoteQueue } from "./vote-queue";
 import { advanceStreamVoteQueue, useStreamVoteQueue } from "./vote-queue-store";
 import { useStreamVote } from "./vote-store";
 
@@ -96,7 +97,7 @@ export const openQueuedVote = (t: TFunction) => {
 };
 
 export const startStreamVoteQueue = (
-  votes: QueuedVote[],
+  votes: HeroVote[],
   auto: boolean,
   t: TFunction,
 ) => {

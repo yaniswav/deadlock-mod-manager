@@ -12,6 +12,7 @@ import { findLocalMod } from "@/lib/store/selectors";
 import { isGameRunning } from "@/lib/tauri-commands";
 import type { StreamOverlayVote } from "@/types/generated/StreamOverlayVote";
 import { acceptVoteResult } from "./vote";
+import { heroVoteOf, withHeroResult } from "./vote-group";
 import { useStreamVote } from "./vote-store";
 import { logStreamActivity } from "./stream-activity";
 import { totalVotes } from "./vote-tallies";
@@ -20,19 +21,21 @@ const logger = createLogger("stream-overlay");
 
 /**
  * Puts chat's winner on for the next match, the way the wardrobe does. Any
- * result for the open vote closes it at once, so a second overlay page posting
- * the same result finds nothing to apply.
+ * result for the open vote closes it at once (one hero's part of an "all at
+ * once" vote), so a second overlay page posting the same result finds nothing
+ * to apply.
  */
 export const applyVoteResult = async (
   result: StreamOverlayVote,
   t: TFunction,
 ) => {
-  const vote = useStreamVote.getState().vote;
-  if (!vote || vote.id !== result.voteId) {
+  const open = useStreamVote.getState().vote;
+  const vote = open ? heroVoteOf(open, result.voteId) : null;
+  if (!open || !vote) {
     logger.debug("Ignored a vote result for no open vote");
     return;
   }
-  useStreamVote.setState({ vote: null });
+  useStreamVote.setState({ vote: withHeroResult(open, result.voteId) });
 
   // Outside next-match mode the same pick would change installed files.
   const gameRunning = await isGameRunning().catch(() => false);

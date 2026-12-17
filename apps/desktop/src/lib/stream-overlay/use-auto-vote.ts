@@ -14,6 +14,7 @@ import {
   planAutoVote,
   predictedHero,
   trackPlayedMatch,
+  walksHeroList,
 } from "./auto-vote";
 import { overlayPhase } from "./phase";
 import type { OverlayPhase } from "./types";
@@ -26,6 +27,7 @@ import {
   startStreamVoteQueue,
   storeVoteSkinContext,
 } from "./vote-queue-actions";
+import { startStreamGroupVote } from "./vote-group-actions";
 import { useStreamVote } from "./vote-store";
 import { useVoteQueue } from "./use-vote-queue";
 import { logStreamActivity } from "./stream-activity";
@@ -107,8 +109,7 @@ export const useAutoVote = () => {
         settings.heroMode === "list" ? hero : predictedHero(hero, tally, at),
       lastVoted: store.streamLastVotedHero,
     };
-    const inTurn = settings.format === "queue";
-    const heroes = inTurn
+    const heroes = walksHeroList(settings.format)
       ? voteQueueHeroes({ list: settings.heroes, predicted: hero })
       : autoVoteHeroes(heroArgs);
     const skinContext = storeVoteSkinContext(store);
@@ -137,9 +138,13 @@ export const useAutoVote = () => {
     }
 
     votedMatch.current = matchKey;
-    if (inTurn) {
-      // The plan's hero leads: the same rule picked it from the same heroes.
+    // The plan's hero leads: the same rule picked it from the same heroes.
+    if (settings.format === "queue") {
       startStreamVoteQueue(buildVoteQueue(heroes, skinContext), true, t);
+      return;
+    }
+    if (settings.format === "all") {
+      startStreamGroupVote(buildVoteQueue(heroes, skinContext), true, t);
       return;
     }
     store.setStreamLastVotedHero(plan.heroKey);

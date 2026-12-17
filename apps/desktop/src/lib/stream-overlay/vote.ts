@@ -36,7 +36,7 @@ export const withChampion = (
     : { remoteIds: [...picked], champion: false };
 
 /** The options that are not the current skin. */
-export const challengers = (vote: OpenVote) =>
+export const challengers = (vote: Pick<OpenVote, "champion" | "remoteIds">) =>
   vote.champion ? vote.remoteIds.slice(1) : vote.remoteIds;
 
 /** Past this, no result can still arrive for the vote. */

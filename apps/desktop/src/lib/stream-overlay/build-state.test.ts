@@ -93,6 +93,8 @@ const labels: OverlayLabels = {
   noVotes: "label noVotes",
   voteStep: "label voteStep",
   voteNext: "label voteNext",
+  voteAllTitle: "label voteAllTitle",
+  voteAllHint: "label voteAllHint",
 };
 
 const inputs = (overrides: Partial<OverlayInputs> = {}): OverlayInputs => ({
@@ -236,6 +238,43 @@ describe("buildOverlayState", () => {
       base.vote &&
         buildOverlayState({ ...base, vote: { ...base.vote, step } }).vote?.step,
     ).toEqual(step);
+  });
+
+  it("sends each hero of an all-at-once vote with its command, hiding NSFW skins", () => {
+    const base = inputs();
+    const open = base.vote && {
+      ...base.vote.open,
+      group: {
+        heroes: [
+          { heroKey: "Abrams", remoteIds: ["rid-alpha"], champion: true },
+          { heroKey: "Lady Geist", remoteIds: ["rid-beta"], champion: false },
+        ],
+        done: [],
+      },
+    };
+    const vote =
+      base.vote && open
+        ? buildOverlayState({ ...base, vote: { ...base.vote, open } }).vote
+        : null;
+    expect(vote?.heroes).toEqual([
+      {
+        id: "vote-1:Abrams",
+        heroName: "Abrams",
+        command: "abrams",
+        options: [
+          { label: "Alpha", image: "https://images.example.test/thumb.webp" },
+        ],
+        champion: true,
+      },
+      {
+        id: "vote-1:Lady Geist",
+        heroName: "Lady Geist",
+        command: "ladygeist",
+        options: [{ label: base.hiddenSkinLabel, image: null }],
+        champion: false,
+      },
+    ]);
+    expect(buildOverlayState(base).vote).not.toHaveProperty("heroes");
   });
 
   it("reveals chat's pick during a match on its hero, never an NSFW one", () => {

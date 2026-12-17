@@ -83,6 +83,8 @@ const DEFAULT_LABELS = {
   noVotes: "No votes",
   voteStep: "{index}/{total}",
   voteNext: "Next: {hero}",
+  voteAllTitle: "Chat picks the skins",
+  voteAllHint: "Type !{example} 2 to vote ({votes})",
 };
 // ---------------------------------------------------------------------------
 
@@ -182,6 +184,8 @@ const CHAT_APP_MIN_BACKOFF_MS = 2000;
 const MAX_CHAT_CHARS = 500;
 const MAX_NAME_CHARS = 100;
 const VOTE_COMMAND = /^!([1-4])$/;
+// "!haze 2", "!haze2" or "!lady geist 2" in a vote on several heroes.
+const HERO_VOTE_COMMAND = /^!(.+?)\s*([1-4])$/;
 // Chat clients append these so that a repeated "!1" passes the duplicate
 // filter; they must not break a vote.
 const INVISIBLE_CHARS = /[\u034F\u200B\u{E0000}]/gu;
@@ -356,6 +360,8 @@ function collectUi() {
     voteStep: byId("vote-step"),
     ...voteHintLines(byId("vote-hint")),
     voteRows: [0, 1, 2, 3].map(voteRow),
+    voteOptions: byId("vote-options"),
+    voteHeroes: byId("vote-heroes"),
   };
 }
 
@@ -1028,6 +1034,7 @@ function syncVoteSession(vote) {
             endsAt: vote.endsAt,
             optionCount: Math.min(vote.options.length, MAX_VOTE_OPTIONS),
             ballots: new Map(),
+            heroes: voteHeroesOf(vote.heroes),
             finished: false,
           };
   }
@@ -1038,12 +1045,57 @@ function syncVoteSession(vote) {
   voteSession.step = vote.step;
 }
 
-function castVote(user, option) {
+// Each hero of a vote on several heroes counts on its own, under its own id.
+function voteHeroesOf(value) {
+  if (!Array.isArray(value)) return null;
+  const heroes = value
+    .filter(
+      (hero) =>
+        isRecord(hero) &&
+        isText(hero.id) &&
+        isText(hero.command) &&
+        Array.isArray(hero.options),
+    )
+    .map((hero) => ({
+      id: hero.id,
+      heroName: isText(hero.heroName) ? hero.heroName : hero.command,
+      command: hero.command,
+      options: hero.options,
+      champion: hero.champion === true,
+      optionCount: Math.min(hero.options.length, MAX_VOTE_OPTIONS),
+      ballots: new Map(),
+    }));
+  return heroes.length > 1 ? heroes : null;
+}
+
+// What a chat line votes for in a vote on several heroes, by the hero's command.
+function parseHeroVote(command, commands) {
+  const match = HERO_VOTE_COMMAND.exec(command);
+  if (match === null) return null;
+  const hero = match[1].replace(/[^a-z0-9]/g, "");
+  return commands.includes(hero)
+    ? { command: hero, option: Number(match[2]) - 1 }
+    : null;
+}
+
+// The single vote, or each hero of a vote on several heroes.
+function countedParts(session) {
+  return session.heroes ?? [session];
+}
+
+// A plain "!2" counts in a single vote only; a vote on several heroes needs the hero.
+function votePart(session, command) {
+  if (session.heroes === null) return command === null ? session : null;
+  return session.heroes.find((hero) => hero.command === command) ?? null;
+}
+
+function castVote(user, option, command = null) {
   const session = voteSession;
   if (session === null || !flagOn("vote")) return;
   if (session.finished || Date.now() >= session.endsAt) return;
-  if (option >= session.optionCount) return;
-  session.ballots.set(user, option);
+  const part = votePart(session, command);
+  if (part === null || option >= part.optionCount) return;
+  part.ballots.set(user, option);
   renderVote();
   queueVoteProgress();
 }
@@ -1058,8 +1110,13 @@ function queueVoteProgress() {
     progressTimer = 0;
     const session = voteSession;
     if (session === null || session.finished) return;
-    const counts = tallies(session);
-    postVote(session.id, leadingOption(counts), counts, true);
+    for (const part of countedParts(session)) {
+      const counts = tallies(part);
+      const key = counts.join(",");
+      if (part.progressPosted === key) continue;
+      part.progressPosted = key;
+      postVote(part.id, leadingOption(counts), counts, true);
+    }
   }, PROGRESS_EVERY_MS);
 }
 
@@ -1069,13 +1126,16 @@ function finishVoteIfDue() {
     return;
   }
   session.finished = true;
-  const counts = tallies(session);
-  if (demo || isTestVote(session) || counts.every((count) => count === 0)) {
-    return;
+  if (demo || isTestVote(session)) return;
+  // Nothing posts for a hero without votes, so an empty page never beats a
+  // counting one; the app closes that hero when the vote times out.
+  for (const part of countedParts(session)) {
+    const counts = tallies(part);
+    if (counts.every((count) => count === 0)) continue;
+    if (postedVoteIds.has(part.id)) continue;
+    postedVoteIds.add(part.id);
+    postVote(part.id, leadingOption(counts), counts);
   }
-  if (postedVoteIds.has(session.id)) return;
-  postedVoteIds.add(session.id);
-  postVote(session.id, leadingOption(counts), counts);
 }
 
 // A final result retries on network errors and 5xx; a progress post is replaced by the next.
@@ -1118,6 +1178,12 @@ function renderVote() {
   if (!visible) return;
 
   const open = now < session.endsAt;
+  ui.voteOptions.hidden = session.heroes !== null;
+  ui.voteHeroes.hidden = session.heroes === null;
+  if (session.heroes !== null) {
+    renderHeroVotes(session, open);
+    return;
+  }
   const counts = tallies(session);
   const total = counts.reduce((sum, count) => sum + count, 0);
   const winner = !open && total > 0 ? leadingOption(counts) : -1;
@@ -1138,22 +1204,113 @@ function renderVote() {
       crowned,
     );
   });
-  setText(
-    ui.voteClock,
-    open
-      ? formatClock(Math.ceil((session.endsAt - now) / 1000))
-      : label("closed"),
-  );
+  renderVoteClock(session, open, now);
   ui.vote.classList.toggle("is-decided", winner !== -1);
-  ui.voteClock.dataset.urgent = String(
-    open && session.endsAt - now <= VOTE_URGENT_MS,
-  );
   setText(ui.voteHint, voteHint(open, total, session.optionCount));
   setText(ui.voteTie, open && session.champion ? label("voteTie") : "");
   const queue = voteQueueLines(session.step);
   setText(ui.voteStep, queue.step);
   setText(ui.voteNext, queue.next);
   fitVote();
+}
+
+function renderVoteClock(session, open, now) {
+  setText(
+    ui.voteClock,
+    open
+      ? formatClock(Math.ceil((session.endsAt - now) / 1000))
+      : label("closed"),
+  );
+  ui.voteClock.dataset.urgent = String(
+    open && session.endsAt - now <= VOTE_URGENT_MS,
+  );
+}
+
+// A vote on several heroes: one block per hero, its options side by side.
+function renderHeroVotes(session, open) {
+  if (ui.voteHeroes.dataset.session !== session.id) {
+    ui.voteHeroes.dataset.session = session.id;
+    ui.voteHeroes.replaceChildren(...session.heroes.map(heroVoteBlock));
+  }
+  let total = 0;
+  for (const hero of session.heroes) {
+    const counts = tallies(hero);
+    const heroTotal = counts.reduce((sum, count) => sum + count, 0);
+    total += heroTotal;
+    const winner = !open && heroTotal > 0 ? leadingOption(counts) : -1;
+    hero.block.classList.toggle("is-decided", winner !== -1);
+    hero.tiles.forEach((tile, index) => {
+      renderVoteRow(
+        tile,
+        hero.options[index],
+        counts[index] ?? 0,
+        heroTotal,
+        index === winner,
+        hero.champion && index === 0,
+      );
+    });
+  }
+  setText(ui.voteTitle, label("voteAllTitle"));
+  renderVoteClock(session, open, Date.now());
+  ui.vote.classList.remove("is-decided");
+  setText(
+    ui.voteHint,
+    open
+      ? label("voteAllHint", {
+          example: session.heroes[0].command,
+          votes: votesText(total),
+        })
+      : voteHint(false, total, 0),
+  );
+  setText(ui.voteTie, "");
+  setText(ui.voteStep, "");
+  setText(ui.voteNext, "");
+}
+
+// Built once per vote; the hero keeps its tiles, which renderVoteRow fills like the single vote's rows.
+function heroVoteBlock(hero) {
+  const block = document.createElement("div");
+  block.className = "vote-hero";
+  const head = document.createElement("span");
+  head.className = "vote-key vote-hero-key";
+  head.textContent = `!${hero.command}`;
+  const list = document.createElement("ol");
+  list.className = "vote-tiles";
+  list.style.setProperty("--tiles", String(hero.optionCount));
+  hero.tiles = Array.from({ length: hero.optionCount }, (_, index) =>
+    voteTile(index),
+  );
+  list.append(...hero.tiles.map((tile) => tile.root));
+  block.append(head, list);
+  hero.block = block;
+  return block;
+}
+
+function voteTile(index) {
+  const root = document.createElement("li");
+  root.className = "vote-tile";
+  const art = document.createElement("span");
+  art.className = "art vote-tile-art";
+  const image = document.createElement("img");
+  image.alt = "";
+  image.decoding = "async";
+  image.hidden = true;
+  wireImage(image);
+  const number = document.createElement("span");
+  number.className = "vote-tile-number";
+  number.textContent = String(index + 1);
+  const count = document.createElement("span");
+  count.className = "vote-count";
+  art.append(image, number, count);
+  const label = document.createElement("span");
+  label.className = "vote-tile-label";
+  const bar = document.createElement("span");
+  bar.className = "vote-bar";
+  const fill = document.createElement("span");
+  fill.className = "vote-fill";
+  bar.append(fill);
+  root.append(art, label, bar);
+  return { root, image, label, count, fill };
 }
 
 // The widget page's source has a fixed height: drop the optional lines, least
@@ -1198,9 +1355,13 @@ function voteStepOf(step) {
 
 // shortcut: one and many only, not every language's plural forms; send i18next plurals if a locale needs them.
 function voteHint(open, total, optionCount) {
-  const votes = label(total === 1 ? "oneVote" : "votes", { n: total });
+  const votes = votesText(total);
   if (!open) return total > 0 ? votes : label("noVotes");
   return label("voteHint", { max: optionCount, votes });
+}
+
+function votesText(total) {
+  return label(total === 1 ? "oneVote" : "votes", { n: total });
 }
 
 function renderVoteRow(row, option, count, total, isWinner, crowned) {
@@ -1472,7 +1633,17 @@ function onChatMessage(user, text) {
     return;
   }
   const pick = VOTE_COMMAND.exec(command);
-  if (pick !== null) castVote(user, Number(pick[1]) - 1);
+  if (pick !== null) {
+    castVote(user, Number(pick[1]) - 1);
+    return;
+  }
+  const heroes = voteSession?.heroes;
+  if (!heroes) return;
+  const heroPick = parseHeroVote(
+    command,
+    heroes.map((hero) => hero.command),
+  );
+  if (heroPick !== null) castVote(user, heroPick.option, heroPick.command);
 }
 
 function applyFrame(data) {
@@ -1646,7 +1817,7 @@ function onEditorMessage(event) {
   );
   editShow = isRecord(config.show) ? config.show : null;
   selected = WIDGET_IDS.includes(config.selected) ? config.selected : null;
-  showEditVoteStep(voteStepOf(config.voteStep));
+  showEditVote(voteStepOf(config.voteStep), config.voteAll === true);
   if (view !== layout) {
     layout = view;
     stage.dataset.layout = layout;
@@ -1657,15 +1828,31 @@ function onEditorMessage(event) {
   placeWidgets();
 }
 
-// The Look preview's sample vote shows the queue's "1/3" when the streamer picked that format.
-function showEditVoteStep(step) {
+// The Look preview's vote follows the vote format: a queue step, or several heroes at once.
+function showEditVote(step, all) {
   const vote = snapshot?.vote;
   if (!isRecord(vote)) return;
-  if (JSON.stringify(vote.step ?? null) === JSON.stringify(step)) return;
+  const sameStep = JSON.stringify(vote.step ?? null) === JSON.stringify(step);
+  if (sameStep && Array.isArray(vote.heroes) === all) return;
   applySnapshot({
     ...snapshot,
-    vote: { ...vote, id: `demo-${Date.now()}`, step: step ?? undefined },
+    vote: {
+      ...vote,
+      id: `demo-${Date.now()}`,
+      step: step ?? undefined,
+      heroes: all ? demoVoteHeroes(vote.options) : undefined,
+    },
   });
+}
+
+function demoVoteHeroes(options) {
+  return ["Haze", "Mina", "Violet"].map((heroName) => ({
+    id: `demo:${heroName}`,
+    heroName,
+    command: heroName.toLowerCase().replace(/[^a-z0-9]/g, ""),
+    champion: true,
+    options,
+  }));
 }
 
 function tiktokPlacements(value) {
@@ -1914,7 +2101,10 @@ function demoChatter() {
   }
   const roll = Math.random();
   const option = DEMO_VOTE_WEIGHTS.findIndex((weight) => roll < weight);
-  onChatMessage(`viewer${Math.floor(Math.random() * 60)}`, `!${option + 1}`);
+  const heroes = Array.isArray(vote.heroes) ? vote.heroes : [];
+  const hero = heroes[Math.floor(Math.random() * heroes.length)];
+  const command = hero ? `!${hero.command} ${option + 1}` : `!${option + 1}`;
+  onChatMessage(`viewer${Math.floor(Math.random() * 60)}`, command);
   if (roll < 0.04) onChatMessage("viewer0", "!skin");
 }
 

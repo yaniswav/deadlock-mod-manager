@@ -201,6 +201,18 @@ export type OverlayVote = {
   champion: boolean;
   /** Set while the vote is one of several heroes' in turn. */
   step?: VoteStep;
+  /** Set when chat votes on several heroes at once, typing `!{command} 2`. */
+  heroes?: OverlayHeroVote[];
+};
+
+/** One hero of an "all at once" vote, as the page shows and counts it. */
+type OverlayHeroVote = {
+  /** The page posts this hero's result under it. */
+  id: string;
+  heroName: string;
+  command: string;
+  options: OverlayVoteOption[];
+  champion: boolean;
 };
 
 /** keep in sync with DEFAULT_LABELS (overlay.js), which holds each label's English. */
@@ -246,7 +258,9 @@ type OverlayLabelKey =
   | "votes"
   | "noVotes"
   | "voteStep"
-  | "voteNext";
+  | "voteNext"
+  | "voteAllTitle"
+  | "voteAllHint";
 
 /** Viewer-facing text in the app's language; `{name}` marks a value the page fills in. */
 export type OverlayLabels = Record<OverlayLabelKey, string>;
@@ -291,6 +305,8 @@ export type EditorConfigMessage = {
   selected: OverlayWidgetId | null;
   /** The sample vote's place in "Heroes in turn", null for one-hero votes. */
   voteStep: VoteStep | null;
+  /** The sample vote is on several heroes at once. */
+  voteAll: boolean;
   /** The TikTok view: the scene's widget places over the background. */
   tiktok: {
     placements: TikTokPlacements;
@@ -354,7 +370,19 @@ export type OverlayInputs = {
   labels: OverlayLabels;
 };
 
-/** A chat vote DMM has opened; only labels and images leave the app. */
+/** One hero's rows in a vote. */
+export type HeroVote = {
+  heroKey: string;
+  remoteIds: string[];
+  /** `remoteIds[0]` is the current skin; its win changes nothing. */
+  champion: boolean;
+};
+
+/**
+ * A chat vote DMM has opened; only labels and images leave the app. With
+ * `group`, chat votes on several heroes at once, and the top-level hero is the
+ * group's first.
+ */
 export type OpenVote = {
   id: string;
   heroKey: string;
@@ -364,6 +392,8 @@ export type OpenVote = {
   champion: boolean;
   /** Brought back after an app restart; its result may come late. */
   restored?: boolean;
+  /** "All at once": each hero counts and closes on its own. */
+  group?: { heroes: HeroVote[]; done: string[] };
 };
 
 export type VoteDecision =

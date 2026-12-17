@@ -8,7 +8,11 @@ import {
 } from "@deadlock-mods/ui/components/select";
 import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
-import type { AutoVoteHeroMode } from "@/lib/stream-overlay/auto-vote";
+import {
+  type AutoVoteHeroMode,
+  walksHeroList,
+} from "@/lib/stream-overlay/auto-vote";
+import { MAX_GROUP_HEROES } from "@/lib/stream-overlay/constants";
 import { StreamAutoVoteHeroes } from "./stream-auto-vote-heroes";
 import { StreamWarningLine } from "./stream-warning-line";
 
@@ -21,15 +25,13 @@ type StreamAutoVoteModeProps = {
 const isMode = (value: string): value is AutoVoteHeroMode =>
   value === "predicted" || value === "list";
 
-/** Which hero a vote is for. Heroes in turn always walk the list, so it shows the list alone. */
+/** Which hero a vote is for. Heroes in turn and all at once always walk the list, so it shows the list alone. */
 export const StreamAutoVoteMode = ({
   votable,
   predicted,
 }: StreamAutoVoteModeProps) => {
   const { t } = useTranslation();
-  const inTurn = usePersistedStore(
-    (state) => state.streamAutoVote.format === "queue",
-  );
+  const format = usePersistedStore((state) => state.streamAutoVote.format);
   const mode = usePersistedStore((state) => state.streamAutoVote.heroMode);
   const listed = usePersistedStore(
     (state) => state.streamAutoVote.heroes.length,
@@ -45,14 +47,16 @@ export const StreamAutoVoteMode = ({
     </>
   );
 
-  if (inTurn) {
+  if (walksHeroList(format)) {
     return (
       <div className='space-y-2'>
         <p className='font-medium text-sm'>
           {t("streamOverlay.autoVote.heroes")}
         </p>
         <p className='text-muted-foreground text-sm'>
-          {t("streamOverlay.autoVote.queueFirst")}
+          {format === "all"
+            ? t("streamOverlay.autoVote.allFirst", { max: MAX_GROUP_HEROES })
+            : t("streamOverlay.autoVote.queueFirst")}
         </p>
         {heroList}
       </div>

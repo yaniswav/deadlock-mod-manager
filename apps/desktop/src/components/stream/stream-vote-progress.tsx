@@ -4,16 +4,22 @@ import { useTranslation } from "react-i18next";
 import { useNow } from "@/hooks/use-now";
 import { formatClock } from "@/lib/stats/format";
 import { usePersistedStore } from "@/lib/store";
-import { findLocalMod } from "@/lib/store/selectors";
 import type { OpenVote } from "@/lib/stream-overlay/types";
 import { useStreamVote } from "@/lib/stream-overlay/vote-store";
 import { cancelStreamVote } from "@/lib/stream-overlay/vote-queue-actions";
 import { useStreamVoteQueue } from "@/lib/stream-overlay/vote-queue-store";
 import { canRestoreVote } from "@/lib/stream-overlay/vote-undo";
 import {
+  heroCommand,
+  heroVoteId,
+  listHeroes,
+} from "@/lib/stream-overlay/vote-group";
+import {
+  talliesOf,
   totalVotes,
   useStreamVoteTallies,
 } from "@/lib/stream-overlay/vote-tallies";
+import { StreamVoteRows } from "./stream-vote-rows";
 
 const CANCELLED_TOAST_ID = "stream-vote-cancelled";
 const UNDO_MS = 8000;
@@ -24,13 +30,19 @@ type StreamVoteProgressProps = {
 
 /** The open vote as chat sees it, with the count the overlay reports. */
 export const StreamVoteProgress = ({ vote }: StreamVoteProgressProps) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const now = useNow();
-  const localMods = usePersistedStore((state) => state.localMods);
-  const reported = useStreamVoteTallies((state) => state.current);
-  const counted = reported?.voteId === vote.id ? reported : null;
-  const tallies = counted?.tallies ?? [];
-  const total = totalVotes(tallies);
+  const counted = useStreamVoteTallies((state) => state.counted);
+  // One entry per hero chat votes on, each with its live count.
+  const parts = (vote.group?.heroes ?? [vote]).map((hero) => {
+    const id = vote.group ? heroVoteId(vote.id, hero.heroKey) : vote.id;
+    return { hero, reported: id in counted, tallies: talliesOf(counted, id) };
+  });
+  const total = totalVotes(parts.flatMap((part) => part.tallies));
+  const heroes = listHeroes(
+    parts.map((part) => part.hero.heroKey),
+    i18n.language,
+  );
   const open = now < vote.endsAt;
 
   const cancel = () => {
@@ -58,22 +70,29 @@ export const StreamVoteProgress = ({ vote }: StreamVoteProgressProps) => {
         toast.error(t("streamOverlay.vote.undoTooLate"));
       }
     };
-    toast(t("streamOverlay.vote.cancelled", { hero: vote.heroKey }), {
-      id: CANCELLED_TOAST_ID,
-      duration: UNDO_MS,
-      onDismiss: stopWatching,
-      onAutoClose: stopWatching,
-      action: restorable()
-        ? { label: t("streamOverlay.vote.undo"), onClick: undo }
-        : undefined,
-    });
+    toast(
+      vote.group
+        ? t("streamOverlay.vote.cancelledAll", { heroes })
+        : t("streamOverlay.vote.cancelled", { hero: vote.heroKey }),
+      {
+        id: CANCELLED_TOAST_ID,
+        duration: UNDO_MS,
+        onDismiss: stopWatching,
+        onAutoClose: stopWatching,
+        action: restorable()
+          ? { label: t("streamOverlay.vote.undo"), onClick: undo }
+          : undefined,
+      },
+    );
   };
 
   return (
     <div className='space-y-3'>
       <div className='flex flex-wrap items-baseline justify-between gap-2'>
         <p className='font-semibold text-sm'>
-          {t("streamOverlay.vote.progressTitle", { hero: vote.heroKey })}
+          {vote.group
+            ? t("streamOverlay.vote.allTitle", { heroes })
+            : t("streamOverlay.vote.progressTitle", { hero: vote.heroKey })}
         </p>
         <p
           aria-live='off'
@@ -85,48 +104,28 @@ export const StreamVoteProgress = ({ vote }: StreamVoteProgressProps) => {
             : t("streamOverlay.vote.counting")}
         </p>
       </div>
-      <ol className='space-y-2'>
-        {vote.remoteIds.map((remoteId, index) => {
-          const mod = findLocalMod(localMods, remoteId);
-          const shown = mod && !mod.isNSFW ? mod : null;
-          const image = shown ? shown.thumbnailUrl || shown.images[0] : null;
-          const count = tallies[index] ?? 0;
-          const share = total > 0 ? count / total : 0;
-          return (
-            <li className='flex items-center gap-2.5' key={remoteId}>
-              <span className='w-7 shrink-0 font-semibold text-primary text-sm tabular-nums'>
-                !{index + 1}
-              </span>
-              {image ? (
-                <img
-                  alt=''
-                  className='h-8 w-12 shrink-0 rounded object-cover'
-                  src={image}
-                />
-              ) : (
-                <span className='h-8 w-12 shrink-0 rounded bg-muted' />
-              )}
-              <div className='min-w-0 flex-1 space-y-1'>
-                <div className='flex items-baseline justify-between gap-2 text-sm'>
-                  <span className='truncate'>
-                    {shown?.name ?? t("streamOverlay.hiddenSkin")}
-                  </span>
-                  <span className='shrink-0 tabular-nums'>{count}</span>
-                </div>
-                <div className='h-1.5 overflow-hidden rounded-full bg-muted'>
-                  <div
-                    className='h-full origin-left rounded-full bg-primary transition-transform duration-300'
-                    style={{ transform: `scaleX(${share})` }}
-                  />
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+      {vote.group ? (
+        parts.map(({ hero, tallies }) => (
+          <div className='space-y-1.5' key={hero.heroKey}>
+            <p className='font-medium text-muted-foreground text-xs'>
+              {hero.heroKey}
+            </p>
+            <StreamVoteRows
+              command={heroCommand(hero.heroKey)}
+              remoteIds={hero.remoteIds}
+              tallies={tallies}
+            />
+          </div>
+        ))
+      ) : (
+        <StreamVoteRows
+          remoteIds={vote.remoteIds}
+          tallies={parts[0]?.tallies ?? []}
+        />
+      )}
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <p className='text-muted-foreground text-xs'>
-          {counted
+          {parts.some((part) => part.reported)
             ? t("streamOverlay.vote.total", { count: total })
             : t("streamOverlay.vote.noCountYet")}
         </p>

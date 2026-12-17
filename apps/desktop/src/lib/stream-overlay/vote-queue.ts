@@ -1,19 +1,13 @@
 import { heroVoteSkins, type VoteSkinContext } from "./auto-vote";
-import type { VoteStep } from "./types";
+import type { HeroVote, VoteStep } from "./types";
 
 /** Between one hero's vote closing and the next one opening. */
 export const QUEUE_PAUSE_MS = 6000;
 
-export type QueuedVote = {
-  heroKey: string;
-  remoteIds: string[];
-  champion: boolean;
-};
-
 // shortcut: the queue lives in memory and a restart drops its remaining heroes, persist it if streamers ask
 /** "Heroes in turn": one vote per hero, one after another. */
 export type VoteQueue = {
-  votes: QueuedVote[];
+  votes: HeroVote[];
   /** The open vote's, or during the pause the next one's. */
   index: number;
   /** The open vote's id; null before the first opens and during the pause. */
@@ -47,14 +41,14 @@ export const voteQueueHeroes = ({
 export const buildVoteQueue = (
   heroes: readonly string[],
   ctx: VoteSkinContext,
-): QueuedVote[] =>
+): HeroVote[] =>
   heroes.flatMap((heroKey) => {
     const skins = heroVoteSkins(heroKey, ctx);
     return skins ? [{ heroKey, ...skins }] : [];
   });
 
 export const startVoteQueue = (
-  votes: QueuedVote[],
+  votes: HeroVote[],
   auto: boolean,
 ): VoteQueue => ({ votes, index: 0, voteId: null, nextAt: null, auto });
 

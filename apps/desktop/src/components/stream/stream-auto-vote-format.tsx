@@ -8,17 +8,31 @@ import {
 } from "@deadlock-mods/ui/components/select";
 import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
-import type { AutoVoteFormat } from "@/lib/stream-overlay/auto-vote";
+import {
+  AUTO_VOTE_FORMATS,
+  type AutoVoteFormat,
+  isAutoVoteFormat,
+} from "@/lib/stream-overlay/auto-vote";
 
-const isFormat = (value: string): value is AutoVoteFormat =>
-  value === "single" || value === "queue";
+const FORMATS = {
+  single: {
+    label: "streamOverlay.autoVote.formatSingle",
+    hint: "streamOverlay.autoVote.formatSingleHint",
+  },
+  queue: {
+    label: "streamOverlay.autoVote.formatQueue",
+    hint: "streamOverlay.autoVote.formatQueueHint",
+  },
+  all: {
+    label: "streamOverlay.autoVote.formatAll",
+    hint: "streamOverlay.autoVote.formatAllHint",
+  },
+} as const satisfies Record<AutoVoteFormat, { label: string; hint: string }>;
 
-/** One hero per match, or each listed hero in turn. */
+/** One hero per match, each listed hero in turn, or all of them at once. */
 export const StreamAutoVoteFormat = () => {
   const { t } = useTranslation();
-  const inTurn = usePersistedStore(
-    (state) => state.streamAutoVote.format === "queue",
-  );
+  const format = usePersistedStore((state) => state.streamAutoVote.format);
   const setAutoVote = usePersistedStore((state) => state.setStreamAutoVote);
 
   return (
@@ -29,31 +43,24 @@ export const StreamAutoVoteFormat = () => {
         </Label>
         <Select
           onValueChange={(value) => {
-            if (isFormat(value)) setAutoVote({ format: value });
+            if (isAutoVoteFormat(value)) setAutoVote({ format: value });
           }}
-          value={inTurn ? "queue" : "single"}>
+          value={format}>
           <SelectTrigger
             className='w-48 normal-case'
             id='stream-auto-vote-format'>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value='single'>
-              {t("streamOverlay.autoVote.formatSingle")}
-            </SelectItem>
-            <SelectItem value='queue'>
-              {t("streamOverlay.autoVote.formatQueue")}
-            </SelectItem>
+            {AUTO_VOTE_FORMATS.map((value) => (
+              <SelectItem key={value} value={value}>
+                {t(FORMATS[value].label)}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
-      <p className='text-muted-foreground text-sm'>
-        {t(
-          inTurn
-            ? "streamOverlay.autoVote.formatQueueHint"
-            : "streamOverlay.autoVote.formatSingleHint",
-        )}
-      </p>
+      <p className='text-muted-foreground text-sm'>{t(FORMATS[format].hint)}</p>
     </div>
   );
 };

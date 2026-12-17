@@ -721,6 +721,97 @@ body[data-bd-motion="still"] .moment {
   transition: transform 500ms var(--ease-out);
 }
 
+/* A vote on several heroes: a row per hero, its command then its options. */
+/* The heroes share one column for their commands, so their options line up. */
+.vote-heroes {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 6px 8px;
+}
+
+.vote-hero {
+  display: contents;
+}
+
+.vote-hero-key {
+  min-width: 0;
+  font-size: max(15px, calc(15px * var(--font-scale)));
+}
+
+.vote-tiles {
+  display: grid;
+  grid-template-columns: repeat(var(--tiles, 3), minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vote-tile {
+  display: grid;
+  row-gap: 2px;
+  min-width: 0;
+  padding: 2px;
+  border-radius: 4px;
+}
+
+.vote-tile.is-winner {
+  background: var(--cream-wash);
+}
+
+.vote-hero.is-decided .vote-tile:not(.is-winner) {
+  opacity: 0.45;
+}
+
+.vote-tile-art {
+  aspect-ratio: 2 / 1;
+  max-height: 52px;
+}
+
+.vote-tile-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.vote-tile-number,
+.vote-tile .vote-count {
+  position: absolute;
+  bottom: 2px;
+  min-width: 1.3em;
+  padding: 2px 3px 1px;
+  border-radius: 3px;
+  font: 700 max(13px, calc(13px * var(--font-scale))) / 1 var(--display);
+  text-align: center;
+  text-shadow: none;
+}
+
+.vote-tile-number {
+  left: 2px;
+  background: var(--cream);
+  color: var(--on-accent);
+}
+
+.vote-tile .vote-count {
+  right: 2px;
+  background: rgba(0, 0, 0, 0.6);
+  color: var(--cream-text);
+}
+
+.vote-tile-label {
+  overflow: hidden;
+  font-size: max(12px, calc(12px * var(--font-scale)));
+  line-height: 1.15;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.vote-tile .vote-bar {
+  display: block;
+  height: 3px;
+}
+
 /* Chat's call to action: full ink, up to two lines, then the tie rule and the
    queue's next hero on one line each. */
 .hint {

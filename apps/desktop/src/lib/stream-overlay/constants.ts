@@ -153,6 +153,8 @@ export const STREAM_OVERLAY_STATUS_KEY = ["stream-overlay-status"];
 
 export const VOTE_MIN_OPTIONS = 2;
 export const VOTE_MAX_OPTIONS = 4;
+/** Past three heroes the vote widget no longer fits its OBS source. */
+export const MAX_GROUP_HEROES = 3;
 /** The page posts once the timer ends; chat and loopback latency land after it. */
 export const VOTE_GRACE_MS = 10_000;
 /** How long after its end a vote restored after an app restart still takes its result. */

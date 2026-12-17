@@ -50,6 +50,20 @@ describe("StreamAutoVoteMode", () => {
     expect(html).not.toContain("streamOverlay.autoVote.mode</label>");
   });
 
+  it("shows the hero list with its own rule for all heroes at once", () => {
+    state.streamAutoVote = {
+      format: "all",
+      heroMode: "predicted",
+      heroes: [""],
+    };
+
+    const html = render();
+
+    expect(html).toContain("hero-list");
+    expect(html).toContain("streamOverlay.autoVote.allFirst");
+    expect(html).not.toContain("streamOverlay.autoVote.mode</label>");
+  });
+
   it("keeps the hero choice for one hero", () => {
     state.streamAutoVote = {
       format: "single",

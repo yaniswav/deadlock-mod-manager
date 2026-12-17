@@ -4,6 +4,7 @@ import { DEFAULT_OVERLAY_SCENES } from "./constants";
 import { backdropView, clampLayouts, clampTheme } from "./overlay-style";
 import { socialStreamTargetOf } from "./social-stream-settings";
 import { testAllowed } from "./stream-test";
+import { heroCommand, heroVoteId } from "./vote-group";
 import type {
   OverlayBoard,
   OverlayInputs,
@@ -77,19 +78,33 @@ const overlayLive = (
 const overlayVote = (
   vote: NonNullable<OverlayInputs["vote"]>,
   hiddenSkinLabel: string,
-): OverlayVote => ({
-  id: vote.open.id,
-  heroName: vote.open.heroKey,
-  endsAt: vote.open.endsAt,
-  options: vote.open.remoteIds.map((remoteId) => {
-    const skin = vote.skins.get(remoteId);
-    return !skin || skin.isNSFW
-      ? { label: hiddenSkinLabel, image: null }
-      : { label: skin.name, image: coverImage(skin) };
-  }),
-  champion: vote.open.champion,
-  ...(vote.step && { step: vote.step }),
-});
+): OverlayVote => {
+  const options = (remoteIds: readonly string[]) =>
+    remoteIds.map((remoteId) => {
+      const skin = vote.skins.get(remoteId);
+      return !skin || skin.isNSFW
+        ? { label: hiddenSkinLabel, image: null }
+        : { label: skin.name, image: coverImage(skin) };
+    });
+  const { open } = vote;
+  return {
+    id: open.id,
+    heroName: open.heroKey,
+    endsAt: open.endsAt,
+    options: options(open.remoteIds),
+    champion: open.champion,
+    ...(vote.step && { step: vote.step }),
+    ...(open.group && {
+      heroes: open.group.heroes.map((hero) => ({
+        id: heroVoteId(open.id, hero.heroKey),
+        heroName: hero.heroKey,
+        command: heroCommand(hero.heroKey),
+        options: options(hero.remoteIds),
+        champion: hero.champion,
+      })),
+    }),
+  };
+};
 
 /** The snapshot the overlay page renders. A widget that is off sends nothing. */
 export const buildOverlayState = ({

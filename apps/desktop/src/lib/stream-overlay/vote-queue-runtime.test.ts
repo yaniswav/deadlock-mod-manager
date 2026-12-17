@@ -9,7 +9,7 @@ import {
   setSystemTime,
 } from "bun:test";
 import { createInstance } from "i18next";
-import type { QueuedVote } from "./vote-queue";
+import type { HeroVote } from "./types";
 
 const noop = () => undefined;
 const loggerMock = {
@@ -62,7 +62,7 @@ await i18n.init({ resources: {} });
 const t = i18n.t;
 
 const START = 1_000_000;
-const queued = (heroKey: string): QueuedVote => ({
+const queued = (heroKey: string): HeroVote => ({
   heroKey,
   remoteIds: ["1", "2"],
   champion: false,

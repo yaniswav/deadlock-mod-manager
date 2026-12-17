@@ -12,6 +12,7 @@ import { usePersistedStore } from "@/lib/store";
 import {
   AUTO_VOTE_DURATIONS_S,
   AUTO_VOTE_OPTIONS,
+  walksHeroList,
 } from "@/lib/stream-overlay/auto-vote";
 import { usePredictedHero } from "@/lib/stream-overlay/use-hero-tally";
 import { voteCandidates } from "@/lib/stream-overlay/vote-candidates";
@@ -38,7 +39,8 @@ export const StreamAutoVoteCard = () => {
   );
   const votable = useMemo(() => [...candidates.keys()], [candidates]);
   const predicted = usePredictedHero();
-  const listMode = settings.format === "queue" || settings.heroMode === "list";
+  const listMode =
+    walksHeroList(settings.format) || settings.heroMode === "list";
 
   return (
     <StreamSection

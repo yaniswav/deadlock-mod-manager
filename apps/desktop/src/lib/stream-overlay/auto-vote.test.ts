@@ -494,6 +494,9 @@ describe("clampAutoVote", () => {
     expect(
       clampAutoVote({ ...DEFAULT_STREAM_AUTO_VOTE, format: "queue" }).format,
     ).toBe("queue");
+    expect(
+      clampAutoVote({ ...DEFAULT_STREAM_AUTO_VOTE, format: "all" }).format,
+    ).toBe("all");
     // A value saved by a later version.
     const saved = Object.fromEntries([["format", "poll"]]);
     expect(
