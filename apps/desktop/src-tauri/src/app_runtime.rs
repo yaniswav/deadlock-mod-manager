@@ -1,3 +1,8 @@
+#[cfg(target_os = "linux")]
+pub(crate) mod keyboard_focus;
+#[cfg(target_os = "linux")]
+mod nix_store;
+
 pub type AppRuntime = tauri_runtime_cef::CefRuntime;
 
 pub type AppHandle = tauri::AppHandle<AppRuntime>;
@@ -72,6 +77,17 @@ pub fn cef_runtime(identifier: &str) -> tauri_runtime_cef::Cef {
       "TranslateRankerQuery",
       "TranslateRankerEnforcement",
     ]);
+  #[cfg(target_os = "linux")]
+  let runtime = if nix_store::sandbox_unavailable() {
+    // The log plugin isn't up before the runtime starts.
+    eprintln!(
+      "[CEF] Running without the Chromium sandbox: this Nix build has no setuid chrome-sandbox \
+       helper and this system blocks unprivileged user namespaces"
+    );
+    runtime.sandbox(SandboxPolicy::Disabled)
+  } else {
+    runtime
+  };
   // Isolated CI containers may lack both user namespaces and a setuid helper.
   #[cfg(all(target_os = "linux", feature = "e2e-harness", debug_assertions))]
   let runtime = if crate::runtime_environment::current().e2e().is_some()
@@ -82,7 +98,7 @@ pub fn cef_runtime(identifier: &str) -> tauri_runtime_cef::Cef {
     runtime
   };
   #[cfg(debug_assertions)]
-  let runtime = {
+  let (runtime, remote_debugging) = {
     let variable = if crate::runtime_environment::current().e2e().is_some() {
       "DMM_E2E_CDP_PORT"
     } else {
@@ -92,19 +108,27 @@ pub fn cef_runtime(identifier: &str) -> tauri_runtime_cef::Cef {
       .ok()
       .and_then(|value| value.parse::<u16>().ok())
     {
-      Some(port @ 1024..) => runtime.remote_debugging(tauri_runtime_cef::RemoteDebugging::Port {
-        port,
-        allowed_origins: Vec::new(),
-      }),
-      _ => runtime,
+      Some(port @ 1024..) => (
+        runtime.remote_debugging(tauri_runtime_cef::RemoteDebugging::Port {
+          port,
+          allowed_origins: Vec::new(),
+        }),
+        true,
+      ),
+      _ => (runtime, false),
     }
   };
   if let Some(configuration) = crate::runtime_environment::current().e2e() {
+    let profile = configuration.roots.webview_data.join("cef");
+    #[cfg(debug_assertions)]
+    if remote_debugging {
+      allow_remote_debugging(&profile);
+    }
     // Chromium's own background services would otherwise contact Google during
     // fixture-only tests. Windows Chromium ignores the HTTP_PROXY environment.
     let proxy = configuration.endpoint(crate::runtime_environment::ServiceName::DmmApi);
     return runtime
-      .root_cache_path(configuration.roots.webview_data.join("cef"))
+      .root_cache_path(profile)
       .command_line_arg("--proxy-server", Some(proxy))
       .component_updates(false)
       // Chromium still checks components on demand when periodic updates are off.
@@ -127,7 +151,36 @@ pub fn cef_runtime(identifier: &str) -> tauri_runtime_cef::Cef {
   if let Some(hostname) = sysinfo::System::host_name() {
     remove_stale_profile_lock(&profile, &hostname);
   }
+  #[cfg(debug_assertions)]
+  if remote_debugging {
+    allow_remote_debugging(&profile);
+  }
   runtime.root_cache_path(profile)
+}
+
+/// tauri-runtime-cef 3.0.0-alpha.8 writes `devtools.remote_debugging.allowed =
+/// false` into the profile's `Local State` on every run without a CDP transport
+/// and never writes it back when one is configured. Chromium reads it while
+/// starting the DevTools server, before `Cef::global_preference` would apply, so
+/// the stale value has to be cleared on disk before CEF starts.
+#[cfg(debug_assertions)]
+fn allow_remote_debugging(profile: &std::path::Path) {
+  let path = profile.join("Local State");
+  let Ok(contents) = std::fs::read(&path) else {
+    return;
+  };
+  let Ok(mut state) = serde_json::from_slice::<serde_json::Value>(&contents) else {
+    return;
+  };
+  match state.pointer_mut("/devtools/remote_debugging/allowed") {
+    Some(allowed) if allowed.as_bool() == Some(false) => *allowed = true.into(),
+    _ => return,
+  }
+  // The log plugin isn't up before the runtime starts.
+  match std::fs::write(&path, state.to_string()) {
+    Ok(()) => eprintln!("[CEF] Re-allowed remote debugging in {}", path.display()),
+    Err(error) => eprintln!("[CEF] Could not update {}: {error}", path.display()),
+  }
 }
 
 /// Chromium refuses a profile whose `SingletonLock` names another host, and
@@ -211,5 +264,31 @@ mod tests {
     let _instance = UnixListener::bind(profile.path().join("SingletonSocket")).unwrap();
     remove_stale_profile_lock(profile.path(), "new-host");
     assert!(locked(&profile));
+  }
+}
+
+#[cfg(all(test, debug_assertions))]
+mod remote_debugging_tests {
+  use super::allow_remote_debugging;
+
+  #[test]
+  fn re_allows_remote_debugging_a_previous_run_disallowed() {
+    let profile = tempfile::tempdir().unwrap();
+    let local_state = profile.path().join("Local State");
+    std::fs::write(
+      &local_state,
+      r#"{"browser":{"enabled_labs_experiments":[]},"devtools":{"remote_debugging":{"allowed":false}}}"#,
+    )
+    .unwrap();
+
+    allow_remote_debugging(profile.path());
+
+    let state: serde_json::Value =
+      serde_json::from_slice(&std::fs::read(&local_state).unwrap()).unwrap();
+    assert_eq!(
+      state.pointer("/devtools/remote_debugging/allowed"),
+      Some(&serde_json::Value::Bool(true))
+    );
+    assert!(state.pointer("/browser/enabled_labs_experiments").is_some());
   }
 }

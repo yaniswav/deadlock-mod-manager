@@ -16,7 +16,7 @@ crate-type = ["rlib"]
 
 [features]
 default = ["match-sync", "plugins"]
-e2e-harness = ["dep:libc"]
+e2e-harness = []
 # Recovers match salts through the user's Steam account (opt-in at runtime).
 match-sync = ["dep:deadlock-match-sync"]
 plugins = ["dep:dmm-plugin-runtime"]
@@ -111,6 +111,11 @@ dmm-plugin-runtime = { path = "../../../packages/plugin-runtime", optional = tru
 [dev-dependencies]
 tempfile = "3.27.0"
 
+# Already in the tree; gives the CEF browser X11 keyboard focus.
+[target.'cfg(target_os = "linux")'.dependencies]
+raw-window-handle = "0.6"
+x11rb = { version = "0.14", default-features = false }
+
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
 tauri-plugin-single-instance = { version = "3.0.0-alpha.3", features = [
   "deep-link",
@@ -124,9 +129,9 @@ tauri = { version = "3.0.0-alpha.7", default-features = false, features = [
   "tray-icon",
 ] }
 
-# Lets E2E crash checkpoints skip normal process shutdown.
+# Probes the Chromium sandbox on Linux and lets E2E crash checkpoints skip normal shutdown.
 [target.'cfg(unix)'.dependencies]
-libc = { version = "0.2", optional = true }
+libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 junction = "1"
