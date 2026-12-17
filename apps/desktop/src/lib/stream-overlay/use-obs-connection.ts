@@ -40,23 +40,38 @@ export const useObsConnection = create<ObsConnection>()(() => ({
 
 const RECONNECT_MS = 10_000;
 
+// Module-level so the auto-connect and the Connect button, each with its own mutation, share it.
+let latestAttempt = 0;
+
 /** Connects with the port and password in the session store, replacing any earlier connection. */
 export const useConnectObs = () =>
   useMutation({
     onMutate: () => useObsConnection.getState().status,
     mutationFn: async () => {
+      const attempt = ++latestAttempt;
       const { port, password, client: previous } = useObsConnection.getState();
       useObsConnection.setState({ status: "connecting", client: null });
       previous?.close();
-      const client: ObsClient = await connectObs({ port, password }, () => {
-        if (useObsConnection.getState().client === client)
-          useObsConnection.setState({ status: "closed", client: null });
-      });
-      return client;
+      try {
+        const client: ObsClient = await connectObs({ port, password }, () => {
+          if (useObsConnection.getState().client === client)
+            useObsConnection.setState({ status: "closed", client: null });
+        });
+        return { attempt, client, port, password };
+      } catch (error) {
+        // A newer attempt owns the status now.
+        if (attempt !== latestAttempt) return null;
+        throw error;
+      }
     },
-    onSuccess: (client) => {
+    onSuccess: (result) => {
+      if (!result) return;
+      const { attempt, client, port, password } = result;
+      if (attempt !== latestAttempt) {
+        client.close();
+        return;
+      }
       useObsConnection.setState({ status: "connected", client });
-      const { port, password } = useObsConnection.getState();
       const { streamObsSaved, setStreamObsSaved } =
         usePersistedStore.getState();
       // A remembered connection follows the last port and password that worked.

@@ -41,7 +41,7 @@ export const StreamObsCard = () => {
         className='flex flex-wrap items-end gap-2'
         onSubmit={(event) => {
           event.preventDefault();
-          // A second attempt would orphan the first one's socket.
+          // One click, one attempt; a newer attempt still supersedes an auto-connect.
           if (connect.isPending) return;
           savePort();
           connect.mutate();
