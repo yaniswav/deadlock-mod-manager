@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { ReadyCheck } from "@/components/squads/squads-ready-card-types";
 import { useLiveBridge } from "@/hooks/use-live-bridge";
+import { useGameRunning } from "@/hooks/use-mod-health";
 import {
   nextMatchSkinsOn,
   nextMatchSkinsSupported,
@@ -56,6 +57,8 @@ export const useStreamReadyRows = () => {
   const obsConnected = useObsConnection((state) =>
     state.status === "idle" ? null : state.status === "connected",
   );
+  // The vote checklist reads the same query through useLiveHero.
+  const gameRunning = useGameRunning();
   const rows = streamReadyRows({
     overlayRunning,
     twitchChannelSet,
@@ -69,6 +72,7 @@ export const useStreamReadyRows = () => {
     streamSafeMode,
     nsfwSkinsOn,
     obsConnected,
+    gameRunning,
   });
 
   const checkOf = (row: StreamReadyRow): Omit<ReadyCheck, "id"> =>

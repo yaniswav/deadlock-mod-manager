@@ -60,12 +60,14 @@ describe("streamReadyRows", () => {
     streamSafeMode: true,
     nsfwSkinsOn: 0,
     obsConnected: null,
+    gameRunning: true,
   };
 
   it("is all ok when everything is set up", () => {
     expect(states(ready)).toEqual([
       "overlay:ok",
       "twitch:ok",
+      "gameRunning:ok",
       "bridge:ok",
       "nextMatchSkins:ok",
       "nsfw:ok",
@@ -87,10 +89,12 @@ describe("streamReadyRows", () => {
         streamSafeMode: true,
         nsfwSkinsOn: 2,
         obsConnected: null,
+        gameRunning: true,
       }),
     ).toEqual([
       "overlay:warn",
       "twitch:warn",
+      "gameRunning:ok",
       "bridge:warn",
       "nextMatchSkins:warn",
       "nsfw:warn",
@@ -123,6 +127,7 @@ describe("streamReadyRows", () => {
       "overlay:ok",
       "twitch:ok",
       "tiktok:ok",
+      "gameRunning:ok",
       "bridge:ok",
       "nextMatchSkins:ok",
       "nsfw:ok",
@@ -142,6 +147,7 @@ describe("streamReadyRows", () => {
       "twitch:ok",
       "tiktok:ok",
       "socialStream:ok",
+      "gameRunning:ok",
       "bridge:ok",
       "nextMatchSkins:ok",
       "nsfw:ok",
@@ -167,8 +173,19 @@ describe("streamReadyRows", () => {
       states({ ...ready, streamSafeMode: false, nsfwSkinsOn: 3 }),
     ).not.toContain("nsfw:warn");
     expect(streamReadyRows({ ...ready, streamSafeMode: false })).toHaveLength(
-      4,
+      5,
     );
+  });
+
+  it("informs while Deadlock is closed, apart from the set-up rows", () => {
+    expect(states({ ...ready, gameRunning: false })).toEqual([
+      "overlay:ok",
+      "twitch:ok",
+      "gameRunning:info",
+      "bridge:ok",
+      "nextMatchSkins:ok",
+      "nsfw:ok",
+    ]);
   });
 
   it("lists OBS only once the streamer tried to connect", () => {

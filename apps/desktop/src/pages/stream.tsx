@@ -20,7 +20,7 @@ import {
   type SetupStep,
 } from "@/lib/stream-overlay/stream-steps";
 
-const STREAM_TABS = ["live", "setup", "look", "background"] as const;
+const STREAM_TABS = ["live", "setup", "look"] as const;
 type StreamTab = (typeof STREAM_TABS)[number];
 
 const isStreamTab = (value: string): value is StreamTab =>
@@ -37,7 +37,7 @@ const Stream = () => {
   const [pickedStep, setStep] = useState<SetupStep | null>(() =>
     enabled ? null : firstSetupStep(ready.rows),
   );
-  const step = pickedStep ?? "obs";
+  const step = pickedStep ?? "overlay";
   // Stable so the memoised Live tab does not re-render with the page.
   const openPlace = useCallback((place: VoteGap["place"]) => {
     if (place !== "look") setStep(place);
@@ -52,6 +52,7 @@ const Stream = () => {
         title={t("streamOverlay.title")}
       />
       <StreamStatusBar
+        checkOf={ready.checkOf}
         onOpen={(pill) => {
           setStep(pillStep(ready.rows, pill));
           setTab("setup");
@@ -88,12 +89,7 @@ const Stream = () => {
         <TabsContent
           className='mt-4 min-h-0 flex-1 overflow-y-auto xl:overflow-hidden'
           value='look'>
-          <StreamEditor mode='look' />
-        </TabsContent>
-        <TabsContent
-          className='mt-4 min-h-0 flex-1 overflow-y-auto xl:overflow-hidden'
-          value='background'>
-          <StreamEditor mode='background' />
+          <StreamEditor />
         </TabsContent>
       </Tabs>
     </div>

@@ -14,10 +14,15 @@ import {
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ReadyToneIcon } from "@/components/squads/ready-tone-icon";
-import { SettingsNavItem } from "@/components/shared/settings-nav";
 import {
+  SettingsNavGroup,
+  SettingsNavItem,
+} from "@/components/shared/settings-nav";
+import {
+  SETUP_GROUPS,
   SETUP_STEPS,
   type SetupStep,
+  stepRow,
   stepRows,
   stepState,
   toneOf,
@@ -92,27 +97,43 @@ export const StreamSetup = ({
       orientation='vertical'
       value={step}>
       <TabsList className='h-fit max-h-full w-52 shrink-0 flex-col [&>*]:shrink-0 items-stretch gap-0.5 overflow-y-auto bg-transparent p-0'>
-        {SETUP_STEPS.map((value) => {
-          const state = stepState(rows, value);
-          const tone = state && toneOf(state);
-          return (
-            <SettingsNavItem
-              icon={STEP_ICON[value]}
-              key={value}
-              label={t(`streamOverlay.steps.${value}`)}
-              status={
-                tone && (
-                  <ReadyToneIcon
-                    className='size-4'
-                    label={t(`streamOverlay.pills.state.${tone}`)}
-                    tone={tone}
-                  />
-                )
-              }
-              value={value}
-            />
-          );
-        })}
+        {SETUP_GROUPS.map((group) => (
+          <SettingsNavGroup
+            key={group.id}
+            label={t(`streamOverlay.steps.groups.${group.id}`)}>
+            {group.steps.map((value) => {
+              const row = stepRow(rows, value);
+              return (
+                <SettingsNavItem
+                  icon={STEP_ICON[value]}
+                  key={value}
+                  label={t(`streamOverlay.steps.${value}`)}
+                  status={
+                    <>
+                      {value === "obs" && (
+                        <span className='rounded border px-1.5 py-px font-normal text-[10px] text-muted-foreground'>
+                          {t("streamOverlay.steps.optional")}
+                        </span>
+                      )}
+                      {row && (
+                        <ReadyToneIcon
+                          className='size-4'
+                          label={
+                            row.state === "ok"
+                              ? t("streamOverlay.pills.state.ok")
+                              : checkOf(row).title
+                          }
+                          tone={toneOf(row.state)}
+                        />
+                      )}
+                    </>
+                  }
+                  value={value}
+                />
+              );
+            })}
+          </SettingsNavGroup>
+        ))}
       </TabsList>
       {SETUP_STEPS.map((value) => (
         <TabsContent

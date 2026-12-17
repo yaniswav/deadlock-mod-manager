@@ -1,7 +1,12 @@
+import { Button } from "@deadlock-mods/ui/components/button";
+import { CopyIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
+import { overlayUrl } from "@/lib/stream-overlay/overlay-url";
+import { useCopyOverlayLink } from "@/lib/stream-overlay/use-copy-overlay-link";
 import { useOverlayListeners } from "@/lib/stream-overlay/use-overlay-listeners";
 import { usePredictedHero } from "@/lib/stream-overlay/use-hero-tally";
+import { useRunningOverlay } from "@/lib/stream-overlay/use-running-overlay";
 import { useVoteReady } from "@/lib/stream-overlay/use-vote-ready";
 import { type VoteGap, voteGaps } from "@/lib/stream-overlay/vote-blocker";
 import { useStreamVote } from "@/lib/stream-overlay/vote-store";
@@ -24,6 +29,8 @@ export const StreamVotePanel = ({ onOpen }: StreamVotePanelProps) => {
   const listeners = useOverlayListeners(
     voteReady.overlayReady && (vote !== null || autoVote),
   );
+  const running = useRunningOverlay();
+  const copy = useCopyOverlayLink();
   const gaps = voteGaps(voteReady);
   const nobodyCounts =
     voteReady.overlayReady && listeners === 0 && (vote !== null || autoVote);
@@ -33,7 +40,26 @@ export const StreamVotePanel = ({ onOpen }: StreamVotePanelProps) => {
       description={t("streamOverlay.vote.description")}
       title={t("streamOverlay.vote.title")}>
       {nobodyCounts && (
-        <StreamWarningLine text={t("streamOverlay.vote.nobodyCounts")} />
+        <div className='flex flex-wrap items-center gap-2'>
+          <StreamWarningLine text={t("streamOverlay.vote.nobodyCounts")} />
+          {running && (
+            <Button
+              disabled={copy.isPending}
+              icon={<CopyIcon />}
+              // The layout OBS set-up gives its widget sources.
+              onClick={() =>
+                copy.mutate(
+                  overlayUrl(running.status.port, running.token, "horizontal", {
+                    widget: "vote",
+                  }),
+                )
+              }
+              size='sm'
+              variant='outline'>
+              {t("streamOverlay.vote.copyVoteLink")}
+            </Button>
+          )}
+        </div>
       )}
       {vote ? (
         <StreamVoteProgress vote={vote} />

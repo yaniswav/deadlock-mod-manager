@@ -13,46 +13,31 @@ import { StreamEditorWidgetList } from "./stream-editor-widget-list";
 
 const LOOK_VIEWS: readonly EditorView[] = [...OVERLAY_LAYOUTS, "tiktok"];
 
-type StreamEditorProps = {
-  /** Look edits the widgets; background edits the TikTok scene's background. */
-  mode: "look" | "background";
-};
-
 // Memoised: the Stream page re-renders on every download progress tick.
-export const StreamEditor = memo(({ mode }: StreamEditorProps) => {
+export const StreamEditor = memo(() => {
   const { t } = useTranslation();
-  const [lookView, setLookView] = useState<EditorView>("horizontal");
+  const [view, setView] = useState<EditorView>("horizontal");
   const [selected, setSelected] = useState<OverlayWidgetId | null>(null);
   const [backdropAlone, setBackdropAlone] = useState(false);
   const running = useRunningOverlay();
-  const look = mode === "look";
-  const view = look ? lookView : "tiktok";
   const tiktok = view === "tiktok";
 
   return (
     <div className='grid gap-6 xl:h-full xl:grid-cols-[minmax(0,1fr)_420px] xl:grid-rows-[minmax(0,1fr)]'>
       <StreamSection
         className='xl:flex xl:min-h-0 xl:flex-col'
-        description={t(
-          look
-            ? "streamOverlay.editor.description"
-            : "streamOverlay.backdrop.description",
-        )}
-        details={look ? [t("streamOverlay.editor.details")] : undefined}
-        title={t(
-          look ? "streamOverlay.editor.title" : "streamOverlay.backdrop.title",
-        )}>
-        {look && (
-          <FilterTabs
-            ariaLabel={t("streamOverlay.editor.layout")}
-            onValueChange={setLookView}
-            tabs={LOOK_VIEWS.map((value) => ({
-              value,
-              label: t(`streamOverlay.editor.${value}`),
-            }))}
-            value={lookView}
-          />
-        )}
+        description={t("streamOverlay.editor.description")}
+        details={[t("streamOverlay.editor.details")]}
+        title={t("streamOverlay.editor.title")}>
+        <FilterTabs
+          ariaLabel={t("streamOverlay.editor.layout")}
+          onValueChange={setView}
+          tabs={LOOK_VIEWS.map((value) => ({
+            value,
+            label: t(`streamOverlay.editor.${value}`),
+          }))}
+          value={view}
+        />
         {tiktok && (
           <div className='flex flex-wrap items-center justify-between gap-2'>
             <p className='text-muted-foreground text-xs'>
@@ -75,24 +60,26 @@ export const StreamEditor = memo(({ mode }: StreamEditorProps) => {
           selected={selected}
           view={view}
         />
+        {tiktok && (
+          <p className='text-muted-foreground text-xs'>
+            {t("streamOverlay.editor.tiktokHelper")}
+          </p>
+        )}
       </StreamSection>
       <div className='space-y-6 xl:min-h-0 xl:overflow-y-auto xl:pr-1'>
-        {look ? (
-          <div className='space-y-6 rounded-lg border bg-card p-4'>
-            <StreamEditorWidgetList
-              // The TikTok scene's widgets are the 16:9 Browser Sources.
-              layout={lookView === "tiktok" ? "horizontal" : lookView}
-              onSelect={setSelected}
-              resettable={!tiktok}
-              running={running}
-              // No row opens its size and position controls in the read-only view.
-              selected={tiktok ? null : selected}
-            />
-            <StreamEditorTheme />
-          </div>
-        ) : (
-          <StreamBackdropEditor />
-        )}
+        {tiktok && <StreamBackdropEditor />}
+        <div className='space-y-6 rounded-lg border bg-card p-4'>
+          <StreamEditorWidgetList
+            // The TikTok scene's widgets are the 16:9 Browser Sources.
+            layout={tiktok ? "horizontal" : view}
+            onSelect={setSelected}
+            resettable={!tiktok}
+            running={running}
+            // No row opens its size and position controls in the read-only view.
+            selected={tiktok ? null : selected}
+          />
+          <StreamEditorTheme />
+        </div>
       </div>
     </div>
   );

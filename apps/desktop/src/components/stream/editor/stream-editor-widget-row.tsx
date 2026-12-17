@@ -93,6 +93,9 @@ export const StreamEditorWidgetRow = ({
           onCheckedChange={(on) => setVisible(flag, on)}
         />
       </div>
+      <p className='mt-0.5 text-muted-foreground text-xs'>
+        {t(`streamOverlay.widgets.when.${widget}`)}
+      </p>
       <div className='mt-2 flex flex-wrap items-center gap-2'>
         <Select
           onValueChange={(value) => {

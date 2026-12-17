@@ -30,6 +30,12 @@ export const StreamBackdropEditor = memo(() => {
 
   return (
     <div className='space-y-5 rounded-lg border bg-card p-4'>
+      <div className='space-y-1'>
+        <h3 className='font-semibold'>{t("streamOverlay.backdrop.title")}</h3>
+        <p className='text-muted-foreground text-sm'>
+          {t("streamOverlay.backdrop.description")}
+        </p>
+      </div>
       <div className='flex items-start justify-between gap-2'>
         <div className='space-y-2'>
           <p className='font-medium text-sm'>

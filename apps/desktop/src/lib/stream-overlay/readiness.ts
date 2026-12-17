@@ -34,6 +34,7 @@ type StreamReadyId =
   | "twitch"
   | "tiktok"
   | "socialStream"
+  | "gameRunning"
   | "bridge"
   | "nextMatchSkins"
   | "nsfw"
@@ -41,7 +42,7 @@ type StreamReadyId =
 
 export type StreamReadyRow = {
   id: StreamReadyId;
-  /** "checking" only while the bridge status is still unknown; "info" where next-match skins can't run. */
+  /** "checking" only while the bridge status is still unknown; "info" while Deadlock is closed or where next-match skins can't run. */
   state: "ok" | "warn" | "checking" | "info";
 };
 
@@ -60,6 +61,7 @@ export type StreamReadyInput = {
   nsfwSkinsOn: number;
   /** Null until the streamer tries to connect to OBS this session. */
   obsConnected: boolean | null;
+  gameRunning: boolean;
 };
 
 const row = (id: StreamReadyId, ok: boolean): StreamReadyRow => ({
@@ -84,6 +86,8 @@ export const streamReadyRows = (input: StreamReadyInput): StreamReadyRow[] => [
     ? [row("socialStream", input.socialStreamReady)]
     : []),
   ...(input.obsConnected === null ? [] : [row("obs", input.obsConnected)]),
+  // Not a set-up problem: the Game pill stays neutral until Deadlock starts.
+  { id: "gameRunning", state: input.gameRunning ? "ok" : "info" },
   bridgeRow(input),
   input.nextMatchSkinsSupported
     ? row("nextMatchSkins", input.nextMatchSkinsOn)
