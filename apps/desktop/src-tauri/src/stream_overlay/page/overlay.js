@@ -1501,8 +1501,8 @@ function showEditBackdrop(tiktok) {
     game.setAttribute("aria-hidden", "true");
     stage.before(game);
   }
-  document.querySelector(".backdrop-game").textContent =
-    typeof tiktok.gameLabel === "string" ? tiktok.gameLabel : "";
+  // textContent renders any value as plain text.
+  document.querySelector(".backdrop-game").textContent = tiktok.gameLabel ?? "";
   const shown = sanitizeBackdrop(tiktok.backdrop);
   document.body.style.setProperty("--bd-game-top", String(shown.gameTop));
   applyBackdrop(shown);
