@@ -54,6 +54,11 @@ export type OverlayLayoutPlacements = Record<OverlayWidgetId, WidgetPlacement>;
 
 export type OverlayLayouts = Record<OverlayLayout, OverlayLayoutPlacements>;
 
+/** The editor also shows DMM's TikTok scene, read only; it is no saved layout. */
+export type EditorView = OverlayLayout | "tiktok";
+
+export type TikTokPlacements = Partial<OverlayLayoutPlacements>;
+
 export type OverlayFont = "sans" | "serif" | "mono";
 
 export type OverlayTestKind =
@@ -225,6 +230,13 @@ export type EditorConfigMessage = {
   /** Marked on the preview, which shows every widget whatever the phase. */
   show: OverlayShowConditions;
   selected: OverlayWidgetId | null;
+  /** The TikTok view: the scene's widget places over the background. */
+  tiktok: {
+    placements: TikTokPlacements;
+    backdrop: OverlayBackdropView;
+    /** Where the game capture sits. */
+    gameLabel: string;
+  } | null;
 };
 
 /** The server is up and the links can carry this token. */

@@ -12,13 +12,14 @@ const postConfig = (
 /**
  * Keeps the editor frame on the store's layouts and theme, and stores the
  * places it reports. Only the frame DMM embedded, on the overlay's own origin,
- * is heard.
+ * is heard, and not at all in the read-only TikTok view.
  */
 export const useEditorFrame = (
   origin: string,
   config: EditorConfigMessage,
   onSelect: (widget: OverlayWidgetId | null) => void,
 ) => {
+  const readOnly = config.tiktok !== null;
   const frameRef = useRef<HTMLIFrameElement>(null);
   const setWidgetPlacement = usePersistedStore(
     (state) => state.setWidgetPlacement,
@@ -32,6 +33,7 @@ export const useEditorFrame = (
 
   useEffect(() => {
     const listener = (event: MessageEvent) => {
+      if (readOnly) return;
       const message = editorMessageFrom(event, {
         origin,
         window: frameRef.current?.contentWindow ?? null,
@@ -45,7 +47,7 @@ export const useEditorFrame = (
     };
     window.addEventListener("message", listener);
     return () => window.removeEventListener("message", listener);
-  }, [origin, onSelect, setWidgetPlacement]);
+  }, [origin, onSelect, setWidgetPlacement, readOnly]);
 
   return {
     frameRef,

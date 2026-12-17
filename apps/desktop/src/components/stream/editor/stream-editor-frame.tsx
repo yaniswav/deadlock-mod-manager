@@ -2,14 +2,21 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
 import { OVERLAY_CANVAS } from "@/lib/stream-overlay/constants";
-import { clampLayouts, clampTheme } from "@/lib/stream-overlay/overlay-style";
+import {
+  backdropView,
+  clampLayouts,
+  clampTheme,
+} from "@/lib/stream-overlay/overlay-style";
 import { editorUrl, overlayOrigin } from "@/lib/stream-overlay/overlay-url";
+import { tiktokPlacements } from "@/lib/stream-overlay/tiktok-view";
 import type {
   EditorConfigMessage,
-  OverlayLayout,
+  EditorView,
   OverlayWidgetId,
 } from "@/lib/stream-overlay/types";
 import { useEditorFrame } from "@/lib/stream-overlay/use-editor-frame";
+import { cn } from "@/lib/utils";
+import { StreamTikTokChrome } from "./stream-tiktok-chrome";
 
 // The frame keeps its loopback origin, which the message checks rely on; that
 // origin is not the app's, so the frame still cannot reach the app.
@@ -23,7 +30,9 @@ const CHECKER =
 
 type StreamEditorFrameProps = {
   port: number;
-  layout: OverlayLayout;
+  view: EditorView;
+  /** The TikTok view without widgets or TikTok's UI. */
+  backdropAlone: boolean;
   scale: number;
   selected: OverlayWidgetId | null;
   onSelect: (widget: OverlayWidgetId | null) => void;
@@ -31,7 +40,8 @@ type StreamEditorFrameProps = {
 
 export const StreamEditorFrame = ({
   port,
-  layout,
+  view,
+  backdropAlone,
   scale,
   selected,
   onSelect,
@@ -41,18 +51,41 @@ export const StreamEditorFrame = ({
   const theme = usePersistedStore((state) => state.streamOverlayTheme);
   const widgets = usePersistedStore((state) => state.streamOverlayWidgets);
   const show = usePersistedStore((state) => state.streamOverlayShowWhen);
-  const config = useMemo<EditorConfigMessage>(
-    () => ({
+  const backdrop = usePersistedStore((state) => state.streamOverlayBackdrop);
+  const tiktok = view === "tiktok";
+  const layout = tiktok ? "vertical" : view;
+  const config = useMemo<EditorConfigMessage>(() => {
+    const clamped = clampTheme(theme);
+    return {
       type: "dmm-overlay-config",
       layout,
       layouts: clampLayouts(layouts),
-      theme: clampTheme(theme),
+      theme: clamped,
       widgets,
       show,
       selected,
-    }),
-    [layout, layouts, theme, widgets, show, selected],
-  );
+      tiktok: tiktok
+        ? {
+            placements: backdropAlone
+              ? {}
+              : tiktokPlacements(clamped.fontScale),
+            backdrop: backdropView(backdrop),
+            gameLabel: t("streamOverlay.backdrop.game"),
+          }
+        : null,
+    };
+  }, [
+    layout,
+    layouts,
+    theme,
+    widgets,
+    show,
+    selected,
+    tiktok,
+    backdropAlone,
+    backdrop,
+    t,
+  ]);
   const { frameRef, onLoad } = useEditorFrame(
     overlayOrigin(port),
     config,
@@ -71,7 +104,10 @@ export const StreamEditorFrame = ({
       {/* Sized, not CSS-scaled: the page fits its stage to the frame and keeps
           its edit outlines one screen pixel thick at that zoom. */}
       <iframe
-        className='absolute inset-0 size-full border-0'
+        className={cn(
+          "absolute inset-0 size-full border-0",
+          tiktok && "pointer-events-none",
+        )}
         onLoad={onLoad}
         ref={frameRef}
         sandbox={FRAME_SANDBOX}
@@ -79,6 +115,7 @@ export const StreamEditorFrame = ({
         style={{ colorScheme: FRAME_COLOR_SCHEME }}
         title={t("streamOverlay.editor.frame")}
       />
+      {tiktok && !backdropAlone && <StreamTikTokChrome />}
     </div>
   );
 };

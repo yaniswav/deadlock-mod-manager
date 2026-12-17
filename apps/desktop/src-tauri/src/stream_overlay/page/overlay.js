@@ -40,7 +40,13 @@ const DEFAULT_THEME = {
 };
 // ---------------------------------------------------------------------------
 
-const STAGE_SIZE = { horizontal: [1920, 1080], vertical: [1080, 1920] };
+// "tiktok" is the editor's read-only view of DMM's TikTok scene: 16:9 widgets
+// where Set up places them on a 9:16 canvas, over the background.
+const STAGE_SIZE = {
+  horizontal: [1920, 1080],
+  vertical: [1080, 1920],
+  tiktok: [1080, 1920],
+};
 const LAYOUTS = ["horizontal", "vertical"];
 const WIDGET_IDS = [
   "rank",
@@ -528,17 +534,25 @@ function placeWidgets() {
       element.hidden = id !== soloWidget;
       continue;
     }
-    const { x, y, scale } = layouts[layout][id];
+    const placement = layouts[layout][id];
+    const preview = layout === "tiktok";
+    // The TikTok view shows only what the scene shows.
+    element.classList.toggle(
+      "is-gone",
+      preview && (!placement || editFlags?.[flagOf(id)] !== true),
+    );
+    if (!placement) continue;
+    const { x, y, scale } = placement;
     element.style.left = `${x}%`;
     element.style.top = `${y}%`;
     element.style.transform = `scale(${scale})`;
     if (!editMode) continue;
     element.classList.toggle(
       "is-off",
-      editFlags !== null && editFlags[flagOf(id)] !== true,
+      !preview && editFlags !== null && editFlags[flagOf(id)] !== true,
     );
-    element.classList.toggle("is-selected", id === selected);
-    const when = editShow?.[id];
+    element.classList.toggle("is-selected", !preview && id === selected);
+    const when = preview ? null : editShow?.[id];
     element.dataset.when =
       when === "inMatch" || when === "outOfMatch" ? when : "";
   }
@@ -1428,25 +1442,70 @@ function onEditorMessage(event) {
   const config = event.data;
   if (!isRecord(config) || config.type !== "dmm-overlay-config") return;
   if (!LAYOUTS.includes(config.layout)) return;
+  const tiktok = isRecord(config.tiktok) ? config.tiktok : null;
+  const view = tiktok === null ? config.layout : "tiktok";
   if (![config.layouts, config.theme, config.widgets].every(isRecord)) return;
+  if (view !== layout) {
+    // A move or resize under way belongs to the view being left.
+    flushPlacement();
+    if (drag !== null) {
+      ui.slots.get(drag.widget).classList.remove("is-dragging");
+      drag = null;
+    }
+  }
   // The widget being moved keeps its local place: the parent echoes older ones.
   const busy = drag?.widget ?? placeQueue.widget;
   const kept = busy === null ? null : layouts[layout][busy];
   layouts = sanitizeLayouts(config.layouts);
-  if (kept !== null && config.layout === layout) layouts[layout][busy] = kept;
+  if (kept !== null && view === layout) layouts[layout][busy] = kept;
+  if (tiktok !== null) layouts.tiktok = tiktokPlacements(tiktok.placements);
   theme = sanitizeTheme(config.theme);
   editFlags = Object.fromEntries(
     WIDGET_IDS.map(flagOf).map((flag) => [flag, config.widgets[flag] === true]),
   );
   editShow = isRecord(config.show) ? config.show : null;
   selected = WIDGET_IDS.includes(config.selected) ? config.selected : null;
-  if (config.layout !== layout) {
-    layout = config.layout;
+  if (view !== layout) {
+    layout = view;
     stage.dataset.layout = layout;
     fitStage();
   }
   applyTheme();
+  showEditBackdrop(tiktok);
   placeWidgets();
+}
+
+function tiktokPlacements(value) {
+  const given = isRecord(value) ? value : {};
+  return Object.fromEntries(
+    WIDGET_IDS.filter((id) => isRecord(given[id])).map((id) => [
+      id,
+      sanitizePlacement(given[id], DEFAULT_LAYOUTS.vertical[id]),
+    ]),
+  );
+}
+
+// The TikTok view draws the background and the game band behind the widgets.
+function showEditBackdrop(tiktok) {
+  if (tiktok === null) {
+    document.querySelector(".backdrop-art")?.remove();
+    document.querySelector(".backdrop-game")?.remove();
+    document.body.classList.remove("backdrop");
+    backdropDrawn = "";
+    return;
+  }
+  if (!document.querySelector(".backdrop-art")) {
+    mountBackdrop();
+    const game = document.createElement("div");
+    game.className = "backdrop-game";
+    game.setAttribute("aria-hidden", "true");
+    stage.before(game);
+  }
+  document.querySelector(".backdrop-game").textContent =
+    typeof tiktok.gameLabel === "string" ? tiktok.gameLabel : "";
+  const shown = sanitizeBackdrop(tiktok.backdrop);
+  document.body.style.setProperty("--bd-game-top", String(shown.gameTop));
+  applyBackdrop(shown);
 }
 
 function select(widget) {
@@ -1486,7 +1545,7 @@ function flushPlacement() {
 }
 
 function onEditPointerDown(event) {
-  if (event.button !== 0) return;
+  if (event.button !== 0 || layout === "tiktok") return;
   const element = event.target.closest(".slot");
   const widget = element === null ? null : element.dataset.widget;
   select(widget);
@@ -1533,7 +1592,7 @@ function onEditPointerUp(event) {
 }
 
 function rescale(step) {
-  if (selected === null) return;
+  if (selected === null || layout === "tiktok") return;
   const current = layouts[layout][selected];
   const scale = clamp(
     Math.round((current.scale + step) * 100) / 100,
@@ -2085,8 +2144,8 @@ function pulseOnNewVote(vote) {
   art.classList.add("is-pulsing");
 }
 
-function startBackdrop() {
-  stage.hidden = true;
+// Before the stage, so the editor's widgets draw over it.
+function mountBackdrop() {
   document.body.classList.add("backdrop");
   const art = document.createElement("div");
   art.className = "backdrop-art";
@@ -2096,8 +2155,13 @@ function startBackdrop() {
       art.classList.remove("is-pulsing");
     }
   });
-  document.body.append(art);
+  stage.before(art);
   window.addEventListener("resize", drawBackdrop);
+}
+
+function startBackdrop() {
+  stage.hidden = true;
+  mountBackdrop();
   applyBackdrop(DEFAULT_BACKDROP);
   if (token === "") return;
   // Reads only the theme, the background and whether a vote is open: this page never joins chat or votes.

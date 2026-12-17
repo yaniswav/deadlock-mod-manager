@@ -10481,7 +10481,8 @@
     "tabs": {
       "live": "Live",
       "setup": "Setup",
-      "look": "Look"
+      "look": "Look",
+      "background": "Background"
     },
     "pills": {
       "overlay": "Overlay",
@@ -10856,6 +10857,8 @@
       "layout": "Canvas",
       "horizontal": "16:9",
       "vertical": "9:16",
+      "tiktok": "TikTok",
+      "tiktokNote": "Your TikTok scene the way Set up and Arrange lay it out in OBS. This view is read only.",
       "frame": "Overlay editor",
       "off": "Turn the overlay on to edit it here.",
       "widgetsTitle": "Widgets",
@@ -10914,7 +10917,7 @@
     "backdrop": {
       "title": "TikTok background",
       "description": "The background behind the game in DMM's TikTok landscape scene. Changes show on stream right away.",
-      "preview": "TikTok background preview",
+      "game": "Game",
       "previewOff": "A sketch of the style. Turn on Stream overlay to see the real background here.",
       "reset": "Reset background",
       "style": "Style",
@@ -10938,10 +10941,6 @@
       "color": "Color",
       "frame": "Frame",
       "frameDescription": "Lit rails above and below the game, so it stands out in dark scenes. They frame where DMM puts the game; if you move it in OBS, they stay put.",
-      "zones": {
-        "game": "Game",
-        "widgets": "Widgets"
-      },
       "layoutHide": "Show the background alone",
       "layoutShow": "Show it as viewers see it",
       "share": "Share",

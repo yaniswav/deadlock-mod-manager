@@ -17,6 +17,8 @@ type StreamEditorWidgetListProps = {
   layout: OverlayLayout;
   selected: OverlayWidgetId | null;
   onSelect: (widget: OverlayWidgetId | null) => void;
+  /** False in the TikTok view, where Set up places the widgets. */
+  resettable: boolean;
 };
 
 export const StreamEditorWidgetList = ({
@@ -24,6 +26,7 @@ export const StreamEditorWidgetList = ({
   layout,
   selected,
   onSelect,
+  resettable,
 }: StreamEditorWidgetListProps) => {
   const { t } = useTranslation();
   const resetLayout = usePersistedStore(
@@ -55,15 +58,17 @@ export const StreamEditorWidgetList = ({
         <h3 className='font-semibold text-sm'>
           {t("streamOverlay.editor.widgetsTitle")}
         </h3>
-        <Button
-          icon={<ArrowCounterClockwiseIcon />}
-          onClick={() => resetLayout(layout)}
-          size='sm'
-          variant='ghost'>
-          {t("streamOverlay.editor.resetLayout", {
-            layout: t(`streamOverlay.editor.${layout}`),
-          })}
-        </Button>
+        {resettable && (
+          <Button
+            icon={<ArrowCounterClockwiseIcon />}
+            onClick={() => resetLayout(layout)}
+            size='sm'
+            variant='ghost'>
+            {t("streamOverlay.editor.resetLayout", {
+              layout: t(`streamOverlay.editor.${layout}`),
+            })}
+          </Button>
+        )}
       </div>
       <ul className='grid gap-1 md:grid-cols-2 xl:grid-cols-1'>
         {OVERLAY_WIDGET_IDS.map((widget) => (

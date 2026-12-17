@@ -75,9 +75,14 @@ ol {
   transform-origin: 0 0;
 }
 
-.stage[data-layout="vertical"] {
+.stage[data-layout="vertical"],
+.stage[data-layout="tiktok"] {
   width: 1080px;
   height: 1920px;
+}
+
+.slot.is-gone {
+  display: none;
 }
 
 /* overlay.js places each slot (left/top in % of the stage, transform scale);
@@ -696,6 +701,23 @@ body.backdrop {
 
 body.backdrop-no-frame .bd-frame {
   display: none;
+}
+
+/* The editor's TikTok view: where the game capture sits in the scene. */
+.backdrop-game {
+  position: fixed;
+  top: calc(var(--bd-game-top) * 1%);
+  left: 0;
+  width: 100%;
+  height: calc(100vw * 9 / 16);
+  display: grid;
+  place-items: center;
+  background: linear-gradient(#64748b, #1e293b);
+  color: rgb(255 255 255 / 0.8);
+  font:
+    600 4vw / 1 system-ui,
+    sans-serif;
+  pointer-events: none;
 }
 
 /* Shared: neon, bulbs, the frame. Neon cores are cream; the accent glows. */

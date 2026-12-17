@@ -19,7 +19,7 @@ import {
   type SetupStep,
 } from "@/lib/stream-overlay/stream-steps";
 
-const STREAM_TABS = ["live", "setup", "look"] as const;
+const STREAM_TABS = ["live", "setup", "look", "background"] as const;
 type StreamTab = (typeof STREAM_TABS)[number];
 
 const isStreamTab = (value: string): value is StreamTab =>
@@ -82,7 +82,12 @@ const Stream = () => {
         <TabsContent
           className='mt-4 min-h-0 flex-1 overflow-y-auto xl:overflow-hidden'
           value='look'>
-          <StreamEditor />
+          <StreamEditor mode='look' />
+        </TabsContent>
+        <TabsContent
+          className='mt-4 min-h-0 flex-1 overflow-y-auto xl:overflow-hidden'
+          value='background'>
+          <StreamEditor mode='background' />
         </TabsContent>
       </Tabs>
     </div>
