@@ -40,9 +40,10 @@ export const StreamEditor = memo(() => {
         />
         {tiktok && (
           <div className='flex flex-wrap items-center justify-between gap-2'>
-            <p className='text-muted-foreground text-xs'>
-              {t("streamOverlay.editor.tiktokNote")}
-            </p>
+            <div className='text-muted-foreground text-xs'>
+              <p>{t("streamOverlay.editor.tiktokNote")}</p>
+              <p>{t("streamOverlay.editor.tiktokHelper")}</p>
+            </div>
             <Button
               onClick={() => setBackdropAlone((alone) => !alone)}
               size='sm'
@@ -60,11 +61,6 @@ export const StreamEditor = memo(() => {
           selected={selected}
           view={view}
         />
-        {tiktok && (
-          <p className='text-muted-foreground text-xs'>
-            {t("streamOverlay.editor.tiktokHelper")}
-          </p>
-        )}
       </StreamSection>
       <div className='space-y-6 xl:min-h-0 xl:overflow-y-auto xl:pr-1'>
         {tiktok && <StreamBackdropEditor />}

@@ -46,7 +46,11 @@ export const StreamSuggestionsCard = () => {
         t("streamOverlay.suggestions.details"),
         t("streamOverlay.suggestions.autoApproveWaits"),
       ]}
-      title={t("streamOverlay.suggestions.title")}>
+      title={t(
+        queue.length === 0
+          ? "streamOverlay.suggestions.titleEmpty"
+          : "streamOverlay.suggestions.title",
+      )}>
       <SettingToggleRow
         checked={autoApprove}
         compact
@@ -55,11 +59,7 @@ export const StreamSuggestionsCard = () => {
         onCheckedChange={setAutoApprove}
         title={t("streamOverlay.suggestions.autoApprove")}
       />
-      {queue.length === 0 ? (
-        <p className='text-muted-foreground text-sm'>
-          {t("streamOverlay.suggestions.empty")}
-        </p>
-      ) : (
+      {queue.length > 0 && (
         <ul className='divide-y rounded-md border'>
           {mostAsked.map((suggestion) => (
             <StreamSuggestionRow

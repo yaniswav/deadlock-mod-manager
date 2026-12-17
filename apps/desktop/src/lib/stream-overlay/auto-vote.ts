@@ -251,6 +251,43 @@ export const leastShown =
       .slice(0, count)
       .map((entry) => entry.id);
 
+/**
+ * A vote's skins for one hero, or null when too few are clean. A current skin
+ * among the candidates leads as the champion chat may keep, so one challenger
+ * is enough; challengers skip unreviewed suggestions and, when the hero has an
+ * approved list, skins off it.
+ */
+export const pickVoteSkins = ({
+  candidates,
+  current,
+  approved,
+  unreviewed,
+  options,
+  pick,
+}: {
+  candidates: readonly string[];
+  current: string | null;
+  /** None listed allows them all. */
+  approved: readonly string[];
+  unreviewed: ReadonlySet<string>;
+  /** Rows in the vote, champion included. */
+  options: number;
+  pick: (count: number, remoteIds: readonly string[]) => string[];
+}): { remoteIds: string[]; champion: boolean } | null => {
+  const champion =
+    current !== null && candidates.includes(current) ? current : null;
+  const pool = candidates.filter(
+    (remoteId) =>
+      remoteId !== current &&
+      !unreviewed.has(remoteId) &&
+      (approved.length === 0 || approved.includes(remoteId)),
+  );
+  if (pool.length < (champion ? 1 : VOTE_MIN_OPTIONS)) return null;
+  return champion
+    ? { remoteIds: [champion, ...pick(options - 1, pool)], champion: true }
+    : { remoteIds: pick(options, pool), champion: false };
+};
+
 export type AutoVoteContext = {
   matchKey: string;
   lastAutoVoteMatchKey: string | null;
@@ -291,8 +328,7 @@ const blocked = (
 /**
  * The vote to open once back in the hideout after a real match, or why none
  * can; null when no match just ended, it was not one to vote after, or it
- * already had its vote. A clean current skin leads as the champion chat may
- * keep, so one challenger is enough.
+ * already had its vote.
  */
 export const planAutoVote = (
   prev: OverlayPhase,
@@ -306,29 +342,17 @@ export const planAutoVote = (
   if (!ctx.ready) return blocked("notReady");
   if (ctx.voteOpen) return blocked("voteOpen");
   for (const heroKey of ctx.heroes) {
-    const approved = ctx.approved[heroKey] ?? [];
-    const candidates = (ctx.candidates.get(heroKey) ?? []).map(
-      (skin) => skin.remoteId,
-    );
-    const current = ctx.current(heroKey);
-    const champion =
-      current !== null && candidates.includes(current) ? current : null;
-    const pool = candidates.filter(
-      (remoteId) =>
-        remoteId !== current &&
-        !ctx.unreviewed.has(remoteId) &&
-        (approved.length === 0 || approved.includes(remoteId)),
-    );
-    if (pool.length >= (champion ? 1 : VOTE_MIN_OPTIONS)) {
-      return {
-        kind: "open",
-        heroKey,
-        remoteIds: champion
-          ? [champion, ...ctx.pick(ctx.options - 1, pool)]
-          : ctx.pick(ctx.options, pool),
-        champion: champion !== null,
-      };
-    }
+    const skins = pickVoteSkins({
+      candidates: (ctx.candidates.get(heroKey) ?? []).map(
+        (skin) => skin.remoteId,
+      ),
+      current: ctx.current(heroKey),
+      approved: ctx.approved[heroKey] ?? [],
+      unreviewed: ctx.unreviewed,
+      options: ctx.options,
+      pick: ctx.pick,
+    });
+    if (skins) return { kind: "open", heroKey, ...skins };
   }
   return blocked(
     ctx.heroes.length ? "tooFewSkins" : "noHero",

@@ -13,6 +13,7 @@ import {
   leastShown,
   REAL_MATCH_MIN_MS,
   phaseSettleDelay,
+  pickVoteSkins,
   planAutoVote,
   predictedHero,
   recordSkinOffers,
@@ -343,6 +344,45 @@ describe("planAutoVote", () => {
       context({ heroes: ["Wraith", "Mina"] }),
     );
     expect(plan).toEqual(open("Mina", ["5", "6"]));
+  });
+});
+
+describe("pickVoteSkins", () => {
+  const base = {
+    candidates: ["1", "2", "3", "4"],
+    current: null,
+    approved: [],
+    unreviewed: new Set<string>(),
+    options: 3,
+    pick: (count: number, ids: readonly string[]) => ids.slice(0, count),
+  };
+
+  it("fills the vote from the clean pool, the champion first", () => {
+    expect(pickVoteSkins(base)).toEqual({
+      remoteIds: ["1", "2", "3"],
+      champion: false,
+    });
+    expect(pickVoteSkins({ ...base, current: "2" })).toEqual({
+      remoteIds: ["2", "1", "3"],
+      champion: true,
+    });
+  });
+
+  it("leaves out unreviewed suggestions and unapproved skins", () => {
+    expect(
+      pickVoteSkins({
+        ...base,
+        approved: ["2", "3", "4"],
+        unreviewed: new Set(["3"]),
+      })?.remoteIds,
+    ).toEqual(["2", "4"]);
+  });
+
+  it("is null when the pool is too small", () => {
+    expect(pickVoteSkins({ ...base, approved: ["4"] })).toBeNull();
+    expect(
+      pickVoteSkins({ ...base, current: "1", approved: ["4"] })?.remoteIds,
+    ).toEqual(["1", "4"]);
   });
 });
 

@@ -15,6 +15,8 @@ import { usePersistedStore } from "@/lib/store";
 import {
   AUTO_VOTE_DURATIONS_S,
   currentSkinId,
+  leastShown,
+  pickVoteSkins,
 } from "@/lib/stream-overlay/auto-vote";
 import { logStreamActivity } from "@/lib/stream-overlay/stream-activity";
 import {
@@ -23,7 +25,9 @@ import {
 } from "@/lib/stream-overlay/constants";
 import {
   libraryStatuses,
+  preferSuggestion,
   readySuggestionIds,
+  unreviewedSuggestionIds,
 } from "@/lib/stream-overlay/suggestion-rules";
 import type { useVoteReady } from "@/lib/stream-overlay/use-vote-ready";
 import { challengers, openVote, withChampion } from "@/lib/stream-overlay/vote";
@@ -76,6 +80,9 @@ export const StreamVoteForm = ({
   const recordOffers = usePersistedStore(
     (state) => state.recordStreamSkinOffers,
   );
+  const options = usePersistedStore((state) => state.streamAutoVote.options);
+  const approved = usePersistedStore((state) => state.streamVoteSkins);
+  const offers = usePersistedStore((state) => state.streamSkinOffers);
 
   const heroes = [...candidates.keys()].sort();
   const hero =
@@ -104,6 +111,22 @@ export const StreamVoteForm = ({
     );
   }
 
+  const current = currentSkinId(
+    ownSkinPicks,
+    profileId,
+    hero,
+    groups.get(hero)?.activeSkins[0]?.remoteId,
+  );
+  // The automatic vote's rule, so "Pick for me" offers what it would.
+  const suggestion = pickVoteSkins({
+    candidates: skins.map((mod) => mod.remoteId),
+    current,
+    approved: approved[hero] ?? [],
+    unreviewed: unreviewedSuggestionIds(streamSuggestions),
+    options,
+    pick: preferSuggestion(suggested, leastShown(offers, Math.random)),
+  });
+
   const toggle = (remoteId: string, on: boolean) =>
     useStreamVoteDraft.setState({
       selected: on
@@ -118,15 +141,7 @@ export const StreamVoteForm = ({
       heroKey: hero,
       durationS: duration,
       now: Date.now(),
-      ...withChampion(
-        picked,
-        currentSkinId(
-          ownSkinPicks,
-          profileId,
-          hero,
-          groups.get(hero)?.activeSkins[0]?.remoteId,
-        ),
-      ),
+      ...withChampion(picked, current),
     });
     useStreamVote.setState({ vote });
     recordOffers(challengers(vote), Date.now());
@@ -189,8 +204,26 @@ export const StreamVoteForm = ({
         </div>
       </div>
       <fieldset className='grid gap-2 sm:grid-cols-2'>
-        <legend className='mb-2 font-medium text-sm'>
+        <legend className='mb-2 flex w-full items-center justify-between gap-2 font-medium text-sm'>
           {t("streamOverlay.vote.options")}
+          <span
+            title={
+              suggestion ? undefined : t("streamOverlay.vote.pickForMeTooFew")
+            }>
+            <Button
+              disabled={!suggestion}
+              onClick={() =>
+                suggestion &&
+                useStreamVoteDraft.setState({
+                  hero,
+                  selected: suggestion.remoteIds,
+                })
+              }
+              size='sm'
+              variant='outline'>
+              {t("streamOverlay.vote.pickForMe")}
+            </Button>
+          </span>
         </legend>
         {skins.map((mod) => {
           const checked = picked.includes(mod.remoteId);

@@ -10515,7 +10515,7 @@
       "optional": "Optional",
       "groups": {
         "onScreen": "On screen",
-        "chat": "Chat",
+        "chat": "Chat (one is enough)",
         "game": "Game",
         "votes": "Votes and safety"
       }
@@ -10755,6 +10755,8 @@
       "seconds": "{{count}} s",
       "options": "Choose 2 to 4 skins",
       "start": "Start vote",
+      "pickForMe": "Pick for me",
+      "pickForMeTooFew": "Too few skins chat can vote on for this hero. Untick fewer skins in Automatic votes, or approve more suggestions.",
       "blocked": {
         "pick": "Pick {{min}} to {{max}} skins."
       },
@@ -10837,7 +10839,7 @@
         "description": "Chat votes on the hero you just played if it's listed, otherwise on the next hero here, in order.",
         "list": "Your list, in order",
         "useMains": "Same as my Squads mains",
-        "gridHint": "Click a hero to add or remove it",
+        "gridHint": "Click a hero to add or remove it. Crossed out: not enough clean skins yet",
         "notVotable": "{{hero}} needs at least 2 skins that are not NSFW",
         "picked": "{{hero}}, number {{turn}} in your list",
         "out": "{{hero}}, not in your list",
@@ -10865,10 +10867,10 @@
     },
     "suggestions": {
       "title": "Chat suggestions",
+      "titleEmpty": "Chat suggestions (none yet)",
       "description": "Viewers type !suggest with a GameBanana link or mod id. Only hero skins that are not NSFW get in.",
       "autoApprove": "Approve automatically",
       "autoApproveDescription": "Downloads suggestions that pass the checks, up to 10 at once. Votes skip them until you approve them.",
-      "empty": "No suggestions yet.",
       "by": "{{hero}}, suggested by {{name}} on {{platform}}",
       "asked": "Asked {{count}} times",
       "askedOver": "Asked {{count}} times over {{streams}} streams",
@@ -10931,6 +10933,7 @@
       "dragToObsHint": "Drag onto OBS's preview to add this widget as a Browser Source. Doesn't work while OBS runs as administrator.",
       "copyLinkFor": "Copy link for {{widget}} alone",
       "sourceSize": "Size in OBS {{width}} × {{height}}",
+      "sourceSizeShort": "{{width}} × {{height}}",
       "sizesNote": "Each link shows one widget, fitted to the Browser Source's width. The sizes are suggestions.",
       "scale": "Size",
       "percent": "{{value}}%",

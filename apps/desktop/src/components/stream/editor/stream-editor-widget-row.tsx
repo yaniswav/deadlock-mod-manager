@@ -64,10 +64,12 @@ export const StreamEditorWidgetRow = ({
     (state) => state.setStreamOverlayShowWhen,
   );
 
+  const whenText = t(`streamOverlay.widgets.when.${widget}`);
+
   return (
     <li
       className={cn(
-        "rounded-md border px-3 py-2",
+        "rounded-md border px-3 py-1.5",
         selected ? "border-primary/60 bg-muted/50" : "border-transparent",
       )}>
       <div className='flex items-center gap-3'>
@@ -83,8 +85,21 @@ export const StreamEditorWidgetRow = ({
             )}>
             {name}
           </span>
-          <span className='shrink-0 whitespace-nowrap text-muted-foreground text-xs tabular-nums'>
-            {t("streamOverlay.editor.sourceSize", WIDGET_SOURCE_SIZES[widget])}
+          <span
+            className='shrink-0 whitespace-nowrap text-muted-foreground text-xs tabular-nums'
+            title={t(
+              "streamOverlay.editor.sourceSize",
+              WIDGET_SOURCE_SIZES[widget],
+            )}>
+            {t(
+              "streamOverlay.editor.sourceSizeShort",
+              WIDGET_SOURCE_SIZES[widget],
+            )}
+          </span>
+          <span
+            className='min-w-0 flex-1 truncate text-muted-foreground text-xs'
+            title={whenText}>
+            {whenText}
           </span>
         </button>
         <Switch
@@ -93,10 +108,7 @@ export const StreamEditorWidgetRow = ({
           onCheckedChange={(on) => setVisible(flag, on)}
         />
       </div>
-      <p className='mt-0.5 text-muted-foreground text-xs'>
-        {t(`streamOverlay.widgets.when.${widget}`)}
-      </p>
-      <div className='mt-2 flex flex-wrap items-center gap-2'>
+      <div className='mt-1.5 flex flex-wrap items-center gap-2'>
         <Select
           onValueChange={(value) => {
             const when = OVERLAY_SHOW_WHEN.find((option) => option === value);
@@ -122,9 +134,9 @@ export const StreamEditorWidgetRow = ({
           icon={<CopyIcon />}
           onClick={() => onCopyLink?.(widget)}
           size='sm'
-          variant='outline'>
-          {t("streamOverlay.editor.copyLink")}
-        </Button>
+          title={t("streamOverlay.editor.copyLink")}
+          variant='outline'
+        />
         {widgetUrl && (
           <StreamObsDragHandle
             // Set-up's own name, so set-up and reload find this source too.
@@ -138,7 +150,7 @@ export const StreamEditorWidgetRow = ({
         )}
       </div>
       {selected && (
-        <div className='mt-3 flex items-end gap-3'>
+        <div className='mt-2 flex items-end gap-3'>
           <StreamEditorSlider
             label={t("streamOverlay.editor.scale")}
             max={WIDGET_SCALE.max * 100}

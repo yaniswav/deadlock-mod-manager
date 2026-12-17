@@ -137,12 +137,12 @@ export const StreamSetup = ({
       </TabsList>
       {SETUP_STEPS.map((value) => (
         <TabsContent
-          className='mt-0 min-h-0 min-w-0 flex-1 overflow-y-auto pb-2'
+          className='mt-0 min-h-0 min-w-0 max-w-4xl flex-1 overflow-y-auto pb-2'
           key={value}
           value={value}>
           {/* Other panels show their own state; an empty channel field says nothing. */}
           {value === "twitch" && stepState(rows, value) !== null && (
-            <div className='mb-4 rounded-lg border bg-card p-4'>
+            <div className='mb-3 rounded-lg border bg-card p-4'>
               <StreamReadyList checkOf={checkOf} rows={stepRows(rows, value)} />
             </div>
           )}
