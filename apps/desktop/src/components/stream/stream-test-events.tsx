@@ -35,6 +35,7 @@ export const StreamTestEvents = () => {
   return (
     <StreamSection
       description={t("streamOverlay.test.description")}
+      details={[t("streamOverlay.test.details")]}
       title={t("streamOverlay.test.title")}>
       <div className='grid grid-cols-2 gap-2 sm:grid-cols-3'>
         {TEST_KINDS.map((kind) => (

@@ -47,18 +47,16 @@ export const StreamOverlayLinks = () => {
           {t("streamOverlay.links.off")}
         </p>
       ) : !running ? (
-        <p
-          className={
-            startFailed
-              ? "text-destructive text-sm"
-              : "text-muted-foreground text-sm"
-          }>
-          {t(
-            startFailed
-              ? "streamOverlay.startFailed"
-              : "streamOverlay.links.starting",
-          )}
-        </p>
+        startFailed ? (
+          <p className='text-destructive text-sm'>
+            {t("streamOverlay.startFailed")}
+          </p>
+        ) : (
+          <div className='space-y-1 text-muted-foreground'>
+            <p className='text-sm'>{t("streamOverlay.links.starting")}</p>
+            <p className='text-xs'>{t("streamOverlay.links.startingHint")}</p>
+          </div>
+        )
       ) : (
         <>
           <p className='text-sm'>

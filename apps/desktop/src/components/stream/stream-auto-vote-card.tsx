@@ -42,6 +42,8 @@ export const StreamAutoVoteCard = () => {
   return (
     <StreamSection
       description={t("streamOverlay.autoVote.setupDescription")}
+      details={[t("streamOverlay.autoVote.toggleInLive")]}
+      detailsLabel={t("streamOverlay.autoVote.aboutCard")}
       title={t("streamOverlay.autoVote.title")}>
       <StreamAutoVoteMatchModes />
       <StreamAutoVoteMode predicted={predicted} votable={votable} />

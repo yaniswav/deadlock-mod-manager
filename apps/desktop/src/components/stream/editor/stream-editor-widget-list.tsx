@@ -10,6 +10,7 @@ import type {
   RunningOverlay,
 } from "@/lib/stream-overlay/types";
 import { useCopyOverlayLink } from "@/lib/stream-overlay/use-copy-overlay-link";
+import { StreamDetails } from "../stream-details";
 import { StreamEditorWidgetRow } from "./stream-editor-widget-row";
 
 type StreamEditorWidgetListProps = {
@@ -83,12 +84,12 @@ export const StreamEditorWidgetList = ({
           />
         ))}
       </ul>
-      <p className='text-muted-foreground text-xs'>
-        {t("streamOverlay.editor.sizesNote")}
-      </p>
-      <p className='text-muted-foreground text-xs'>
-        {t("streamOverlay.editor.showWhenNote")}
-      </p>
+      <StreamDetails
+        lines={[
+          t("streamOverlay.editor.sizesNote"),
+          t("streamOverlay.editor.showWhenNote"),
+        ]}
+      />
     </div>
   );
 };

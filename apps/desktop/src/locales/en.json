@@ -10477,7 +10477,7 @@
   },
   "streamOverlay": {
     "title": "Stream Overlay",
-    "subtitle": "Show your match, skins, rank and session on stream with an OBS Browser Source, and let chat vote on your next skin.",
+    "subtitle": "Show your match, skins and rank on stream, and let chat vote on your next skin.",
     "tabs": {
       "live": "Live",
       "setup": "Setup",
@@ -10522,9 +10522,10 @@
     },
     "links": {
       "title": "OBS Browser Source",
-      "description": "Add a Browser Source in OBS and paste a link. Keep the links private: anyone with one can vote in your polls.",
+      "description": "Paste a link into an OBS Browser Source. Keep links private: anyone with one can vote in your polls.",
       "off": "Turn the overlay on to get its links.",
       "starting": "Starting the overlay…",
+      "startingHint": "If it never starts, turn Stream overlay off and on again.",
       "running": "Running on this computer, port {{port}}.",
       "portWarning": "The usual port was busy, so the overlay uses port {{port}}. Paste the new link into OBS if it changed.",
       "copyHorizontal": "Copy 1920×1080 link",
@@ -10533,18 +10534,18 @@
       "copyFailed": "Could not copy the link",
       "regenerate": "Make new links",
       "regenerateTitle": "Make new overlay links?",
-      "regenerateBody": "Every Browser Source that uses the current links stops working. Paste the new links into OBS, or run Set up scenes again if DMM is connected to OBS.",
+      "regenerateBody": "Every Browser Source using the current links stops working. Paste the new links into OBS. If DMM is connected to OBS, click Update links in the OBS step instead.",
       "regenerated": "The old links stopped working. Paste a new link into OBS."
     },
     "obs": {
       "title": "OBS",
-      "description": "Connect DMM to OBS to create your Deadlock scenes, with one Browser Source per widget.",
+      "description": "Connect DMM to OBS to create your Deadlock scenes.",
       "port": "Port",
       "password": "Password",
       "connect": "Connect",
       "reconnect": "Reconnect",
       "remember": "Remember on this PC",
-      "rememberHint": "DMM saves the port and password unencrypted in its settings file and connects when you open this page. Otherwise the password stays in memory until you close DMM.",
+      "rememberHint": "Saves the port and password unencrypted on this PC, and connects when you open this page.",
       "status": {
         "connected": "Connected to OBS.",
         "auth": "Wrong password. Copy it from OBS > Tools > WebSocket Server Settings > Show Connect Info.",
@@ -10552,7 +10553,7 @@
         "closed": "OBS closed the connection. Connect again."
       },
       "setUp": "Set up scenes",
-      "setUpHint": "Adds the Deadlock scenes and one Browser Source per widget to your current scene collection. It only adds: scenes and sources you already have are never changed or removed, even when they share a name with DMM's.",
+      "setUpHint": "Adds DMM's scenes and sources to your scene collection. Yours are never changed or removed.",
       "planTitle": "Add DMM's scenes to OBS?",
       "planCreate": "DMM adds: {{scenes}}.",
       "planKeep": "Already there, left exactly as they are: {{scenes}}.",
@@ -10560,7 +10561,7 @@
       "planSafe": "With a vertical canvas, the missing TikTok scenes are added too, and DMM's TikTok landscape scene gets any DMM source it lacks. Nothing else in your scene collection changes.",
       "planConfirm": "Add scenes",
       "updateLinks": "Update links",
-      "updateLinksHint": "Points DMM's widget sources at the overlay's current link, and lets the !skin popup switch scenes only if scene switching is on. Sizes never change.",
+      "updateLinksHint": "Points DMM's OBS sources at the current overlay link and applies your scene switching setting. Sizes never change.",
       "linksUpdated_one": "Updated the link of {{count}} OBS source.",
       "linksUpdated_other": "Updated the links of {{count}} OBS sources.",
       "linksFailed": "Couldn't update the OBS links.",
@@ -10576,13 +10577,13 @@
       "notReady": "OBS is still loading after 60 s. Look for an open dialog in OBS, or restart OBS, then try again.",
       "rebuild": "Rebuild",
       "rebuildTitle": "Rebuild DMM's scenes?",
-      "rebuildBody": "DMM removes and recreates these scenes, which hold only DMM's sources: {{scenes}}. Changes you made to them are lost, and so are filters and settings on DMM's sources used only there. TikTok scenes are never removed.",
+      "rebuildBody": "DMM removes and recreates these scenes: {{scenes}}. Your changes to them are lost, along with filters and settings on DMM's sources used only there. TikTok scenes are never removed.",
       "rebuildIncomplete": "The rebuild stopped partway. These scenes were removed and not made again: {{scenes}}. Click Set up scenes to add them back.",
       "rebuildKeep": "Kept as they are, since they hold something of yours or sit inside another scene: {{scenes}}.",
       "rebuildNothing": "No scene holds only DMM's sources, so there is nothing to rebuild.",
       "rebuildConfirm": "Rebuild",
       "arrange": "Arrange TikTok widgets",
-      "arrangeHint": "Moves and resizes DMM's widget sources in DMM's TikTok landscape scene to fit between TikTok's top bar, the game, the comments and the side buttons. Nothing else in the scene changes.",
+      "arrangeHint": "Fits DMM's widgets around TikTok's top bar, comments and side buttons in the TikTok landscape scene.",
       "arrangeTitle": "Arrange DMM's TikTok widgets?",
       "arrangeBody": "DMM moves and resizes these sources in its TikTok landscape scene: {{sources}}. Nothing is added or removed, and your own sources there stay where they are. If your vertical canvas is live, viewers see the widgets move.",
       "arrangeConfirm": "Arrange",
@@ -10649,30 +10650,32 @@
     },
     "tiktok": {
       "title": "TikTok chat",
-      "description": "Reads your TikTok LIVE chat through TikFinity, a free Windows app: install it, connect it to your TikTok username and keep it open while you are live.",
+      "description": "Reads your TikTok LIVE chat through TikFinity. Keep TikFinity open while you are live.",
       "toggle": "Read TikTok chat",
       "port": "TikFinity port",
       "test": "Test",
       "testOk": "TikFinity is running.",
       "testListening": "Chat appears here while you are live.",
-      "testNotRunning": "TikFinity is not running on port {{port}}."
+      "testNotRunning": "TikFinity is not running on port {{port}}.",
+      "setup": "TikFinity is a free Windows app: install it and connect it to your TikTok username."
     },
     "socialStream": {
       "title": "Social Stream Ninja",
-      "description": "Reads chat from the platforms Social Stream Ninja captures, such as YouTube, Kick or TikTok, so those viewers can vote and use !skin too.",
+      "description": "Lets viewers on YouTube, Kick and other platforms Social Stream Ninja captures vote and use !skin.",
       "toggle": "Read chat from Social Stream Ninja",
       "mode": "Connection",
       "modeHosted": "socialstream.ninja server",
       "modeLocal": "Local app server",
-      "hostedNote": "Chat goes through socialstream.ninja's server. In Social Stream, turn on “Send chat messages to API server” (Global settings and tools > Mechanics - Connections & Integrations). Anyone who has your session ID can read this chat and post in it, votes included, so keep it private.",
-      "localNote": "Reads the Social Stream Ninja desktop app on this PC, with no outside server. In the app, turn on File > Enable Local Server, and “Send chat messages to API server” in Global settings and tools > Mechanics - Connections & Integrations.",
-      "otherOverlaysNote": "That setting sends chat through the API server, so your other Social Stream dock and overlay links can stop showing chat: copy them again from Social Stream and replace them in OBS. If one still stays empty, also turn on “also send API-routed chat to normal dock/overlay connections” just below it.",
+      "hostedNote": "Anyone with your session ID can read this chat and post in it, votes included. Keep it private.",
+      "localNote": "Local mode reads the desktop app on this PC, with no outside server. In the app, also turn on File > Enable Local Server.",
+      "otherOverlaysNote": "Your other Social Stream dock and overlay links may stop showing chat: copy them again and replace them in OBS. If one stays empty, also turn on “also send API-routed chat to normal dock/overlay connections”.",
       "session": "Session ID",
       "showSession": "Show session ID",
       "hideSession": "Hide session ID",
       "sessionInvalid": "Paste the session ID only: letters, digits, _ and -, up to 80 characters.",
-      "sessionHelp": "Find your session ID in Social Stream's Global settings and tools > Session Options, or after ?session= in its overlay links.",
-      "directNote": "Twitch and TikTok messages from Social Stream are skipped while DMM's own Twitch or TikTok chat is enabled, so nobody votes twice.",
+      "apiSettingRequired": "Social Stream also needs “Send chat messages to API server” turned on.",
+      "sessionHelp": "Your session ID is in Global settings and tools > Session Options, or after ?session= in Social Stream's overlay links.",
+      "directNote": "While DMM's own Twitch or TikTok chat is on, those messages from Social Stream are skipped so nobody votes twice.",
       "port": "Local server port",
       "test": "Test",
       "testHostedOk": "Connected to socialstream.ninja's server.",
@@ -10680,7 +10683,8 @@
       "testListening": "Chat appears here for a minute.",
       "testNoChat": "No chat yet? Check the session ID, that Social Stream is switched on and that “Send chat messages to API server” is on, then write something in your chat.",
       "testHostedUnreachable": "Could not reach socialstream.ninja's server.",
-      "testLocalUnreachable": "Nothing answers on port {{port}}. In the Social Stream Ninja app, turn on File > Enable Local Server and check its port."
+      "testLocalUnreachable": "Nothing answers on port {{port}}. In the Social Stream Ninja app, turn on File > Enable Local Server and check its port.",
+      "apiSetting": "In Social Stream, turn on “Send chat messages to API server” in Global settings and tools > Mechanics - Connections & Integrations."
     },
     "widgets": {
       "title": "Widgets",
@@ -10714,12 +10718,13 @@
       },
       "scenes": {
         "title": "Scene switching",
-        "description": "Switches OBS scenes as you queue, load in, play and finish. If DMM's sources are already in OBS, click Update links in the OBS step after turning this on, so the !skin popup page may switch scenes."
+        "description": "Switches OBS scenes as you queue, load in, play and finish.",
+        "updateLinks": "If DMM's sources are already in OBS, click Update links in the OBS step after turning this on."
       }
     },
     "scenes": {
       "title": "OBS scenes",
-      "description": "The scene to switch to in each phase. Leave a name empty to stay on the current scene.",
+      "description": "The scene for each phase. Leave a name empty to stay on the current scene.",
       "menu": "Menu",
       "queue": "Queue",
       "loading": "Loading",
@@ -10789,9 +10794,9 @@
     },
     "autoVote": {
       "title": "Automatic votes",
-      "description": "Back in the hideout after a match, chat votes on a skin for one of your heroes. Choose which in Setup.",
+      "description": "After a match, chat votes on a skin for one of your heroes.",
       "toggle": "Start votes automatically",
-      "setupDescription": "Back in the hideout after a match, chat votes on a skin for one hero, and the winner goes on the next time you play that hero. Turn votes on or off in Live.",
+      "setupDescription": "After a match, chat picks the skin one hero wears the next time you play it.",
       "matchModes": "Matches that start a vote",
       "matchModeNames": {
         "standard": "Standard 6v6",
@@ -10799,19 +10804,19 @@
         "botMatch": "Bot match",
         "unknown": "Mode not detected"
       },
-      "matchModesHint": "The vote starts once you are back in the hideout. Ranked counts as Standard 6v6. DMM sometimes cannot tell the mode of a real match, so keep Mode not detected on unless it starts votes you do not want. Sandbox and matches under 5 minutes never start one.",
+      "matchModesHint": "The vote starts once you are back in the hideout.",
       "matchModesEmpty": "Pick at least one kind of match, or no vote starts.",
       "options": "Skins per vote",
       "mode": "Which hero chat votes on",
       "modePredicted": "The hero I just played",
       "modeList": "Heroes I pick",
-      "modeListHint": "If you just played one of them, the vote is for that hero. Otherwise chat votes on the next hero in your list, taking turns.",
+      "modeListHint": "Votes on the hero you just played if it's listed, otherwise on the next hero in your list.",
       "heroes": "Heroes chat can vote on",
       "heroesEmpty": "Pick at least one hero, or no vote starts.",
       "chooseHeroes": "Choose heroes",
       "heroesDialog": {
         "title": "Heroes chat votes on",
-        "description": "After a match, chat votes on the hero you just played if it is in your list. Otherwise it votes on the next hero here, in this order.",
+        "description": "Chat votes on the hero you just played if it's listed, otherwise on the next hero here, in order.",
         "list": "Your list, in order",
         "useMains": "Same as my Squads mains",
         "gridHint": "Click a hero to add or remove it",
@@ -10824,20 +10829,27 @@
       "noPrediction": "Play a match with the overlay on, or link a stats account, so DMM knows your hero.",
       "notEnoughSkins": "{{hero}} needs at least 2 skins that are not NSFW for a vote. Download more, or pick heroes instead.",
       "skins": "Skins chat can vote for, per hero",
-      "skinsHint": "Untick skins you never want offered. The skin you wear now leads each vote as the one to keep, so 1 other ticked skin is enough. NSFW skins never appear, and chat suggestions show up here once you approve them.",
+      "skinsHint": "Untick skins you never want offered. NSFW skins never appear.",
       "started": "Auto vote started for {{hero}}",
       "blocked": {
         "notReady": "No automatic vote: the overlay, chat, game or next-match skins are not ready.",
         "voteOpen": "No automatic vote: another vote is still open.",
         "noHero": "No automatic vote: DMM does not know which hero to vote on.",
         "tooFewSkins": "No automatic vote: {{hero}} has too few skins chat can vote on."
-      }
+      },
+      "toggleInLive": "Turn automatic votes on or off in Live.",
+      "matchModesRanked": "Ranked counts as Standard 6v6. Sandbox and matches under 5 minutes never start a vote.",
+      "matchModesUnknown": "DMM sometimes can't tell a real match's mode, so keep Mode not detected on unless it starts votes you don't want.",
+      "skinsDetails": "The skin you wear leads each vote as the one to keep, so 1 other ticked skin is enough. Chat suggestions show up here once you approve them.",
+      "aboutCard": "About automatic votes",
+      "aboutMatchModes": "About match modes",
+      "aboutSkins": "About skin choices"
     },
     "suggestions": {
       "title": "Chat suggestions",
-      "description": "Viewers type !suggest followed by a GameBanana link or mod id. Only hero skins that are not NSFW get in, one per viewer every 10 minutes. Approving downloads the skin without installing it, and your votes can then offer it.",
+      "description": "Viewers type !suggest with a GameBanana link or mod id. Only hero skins that are not NSFW get in.",
       "autoApprove": "Approve automatically",
-      "autoApproveDescription": "Downloads suggestions that pass the checks, up to 10 in the list at once. Votes leave these skins out until you approve them. Mods with several files or no listed size still wait for you.",
+      "autoApproveDescription": "Downloads suggestions that pass the checks, up to 10 at once. Votes skip them until you approve them.",
       "empty": "No suggestions yet.",
       "by": "{{hero}}, suggested by {{name}} on {{platform}}",
       "asked": "Asked {{count}} times",
@@ -10870,16 +10882,18 @@
       "chooseFile": "This mod has several files: pick one on its page.",
       "noLongerAllowed": "This mod no longer passes the checks, so it was dismissed.",
       "noLongerAllowedDownloaded": "This mod no longer passes the checks. Votes keep leaving it out; delete it in My Mods.",
-      "approveFailed": "Could not reach the mod catalog. Try again."
+      "approveFailed": "Could not reach the mod catalog. Try again.",
+      "details": "One suggestion per viewer every 10 minutes. Approving downloads the skin without installing it, so your votes can offer it.",
+      "autoApproveWaits": "Mods with several files or no listed size always wait for you, even with Approve automatically on."
     },
     "editor": {
       "title": "Overlay editor",
-      "description": "Click a widget to select it, drag it to move it, and scroll over it or press + and − to resize it. Each widget keeps its place when others are hidden or empty, so leave room for a longer vote. OBS follows your changes live, so the links stay the same.",
+      "description": "Drag a widget to move it and scroll over it to resize it. OBS follows your changes live.",
       "layout": "Canvas",
       "horizontal": "16:9",
       "vertical": "9:16",
       "tiktok": "TikTok",
-      "tiktokNote": "Your TikTok scene the way Set up and Arrange lay it out in OBS. This view is read only.",
+      "tiktokNote": "Read only: your TikTok scene as Set up and Arrange lay it out in OBS.",
       "frame": "Overlay editor",
       "off": "Turn the overlay on to edit it here.",
       "widgetsTitle": "Widgets",
@@ -10892,11 +10906,11 @@
         "onKill": "On my kill",
         "onDeath": "On my death"
       },
-      "showWhenNote": "In match covers the loading screen through the end screen. Out of match covers the menus and the queue. On my kill and On my death show the widget for 8 seconds after it happens, up to 2 seconds late. The preview marks widgets that only show at those times.",
+      "showWhenNote": "In match runs from the loading screen to the end screen; Out of match covers menus and the queue. On my kill and On my death show the widget for 8 seconds, up to 2 seconds late, and the preview marks them.",
       "copyLink": "Copy link",
       "dragToObs": "Drag into OBS",
       "dragToObsFor": "Drag {{widget}} into OBS",
-      "dragToObsHint": "Drag this onto OBS's preview to add the widget as a Browser Source with the right name and size. It does not work while OBS runs as administrator.",
+      "dragToObsHint": "Drag onto OBS's preview to add this widget as a Browser Source. Doesn't work while OBS runs as administrator.",
       "copyLinkFor": "Copy link for {{widget}} alone",
       "sourceSize": "Source {{width}} × {{height}}",
       "sizesNote": "Each link shows one widget, fitted to the Browser Source's width. The sizes are suggestions.",
@@ -10923,11 +10937,12 @@
       "animations": "Animations",
       "animationsDescription": "Widgets slide in when they appear.",
       "resetTheme": "Reset theme",
-      "panelOpacityLow": "Below 50%, panel text can be hard to read over the game."
+      "panelOpacityLow": "Below 50%, panel text can be hard to read over the game.",
+      "details": "Click a widget to select it, then press + or − to resize it. Each widget keeps its place when others are hidden or empty, so leave room for a longer vote."
     },
     "test": {
       "title": "Test the overlay",
-      "description": "Shows a sample event on stream for 20 seconds, 30 for a vote. Nothing reaches the game, chat or your real votes. Match and kill tests wait while you are in a match; a vote test waits while a real vote is open.",
+      "description": "Shows a sample event on stream. Nothing reaches the game, chat or your real votes.",
       "blocked": "Not shown: a real match or vote is on screen.",
       "kinds": {
         "match": "Sample match",
@@ -10936,7 +10951,8 @@
         "kill": "Kill",
         "assist": "Assist",
         "death": "Death"
-      }
+      },
+      "details": "A test lasts 20 seconds, 30 for a vote. Match and kill tests wait while you are in a match; a vote test waits while a real vote is open."
     },
     "backdrop": {
       "title": "TikTok background",
@@ -10964,7 +10980,7 @@
       "pulseHint": "Every style pulses once when a vote opens.",
       "color": "Color",
       "frame": "Frame",
-      "frameDescription": "Lit rails above and below the game, so it stands out in dark scenes. They frame where DMM puts the game; if you move it in OBS, they stay put.",
+      "frameDescription": "Lit rails above and below the game so it stands out in dark scenes. They stay put if you move the game in OBS.",
       "layoutHide": "Show the background alone",
       "layoutShow": "Show it as viewers see it",
       "share": "Share",
@@ -10977,36 +10993,20 @@
       "codeInvalid": "That isn't a valid background code."
     },
     "ready": {
-      "overlay": {
-        "ok": "The overlay is running",
-        "warn": "The overlay is off",
-        "hint": "Turn on Stream overlay.",
-        "hintNotRunning": "It didn't start yet. If it stays off, turn Stream overlay off and on again."
-      },
       "twitch": {
         "ok": "Twitch channel is set",
         "warn": "No Twitch channel",
         "hint": "Enter your channel so chat can vote."
-      },
-      "tiktok": {
-        "ok": "TikTok chat via TikFinity",
-        "hint": "Keep TikFinity open while you are live, and test it with the button below."
-      },
-      "socialStream": {
-        "ok": "Chat via Social Stream Ninja",
-        "warn": "Social Stream Ninja has no session ID",
-        "hint": "Add your session ID below.",
-        "hintOk": "Keep Social Stream running with “Send chat messages to API server” on, and test it with the button below."
       },
       "bridge": {
         "ok": "Live Scoreboard Bridge is up to date",
         "checking": "Checking the Live Scoreboard Bridge",
         "warn": "Live Scoreboard Bridge isn't ready",
         "hint": {
-          "notInstalled": "Install it from Stats → Live.",
+          "notInstalled": "Install it from Stats > Live.",
           "outdated": "It rebuilds from your game files when Deadlock closes.",
           "incompatible": "This game version broke it. Turn it off in My Mods until DMM is updated, or the top bar may not show correctly.",
-          "failed": "DMM couldn't check it. Open Stats → Live to see its state."
+          "failed": "DMM couldn't check it. Open Stats > Live to see its state."
         }
       },
       "nextMatchSkins": {
@@ -11015,34 +11015,25 @@
         "info": "Next-match skins are Windows only",
         "hint": "Vote winners wait for your next launch. Turn on changing skins between matches in Hero Skins settings.",
         "hintInfo": "Vote winners wait for your next launch."
-      },
-      "nsfw": {
-        "ok": "No NSFW skin is on",
-        "warn_one": "{{count}} NSFW skin is on",
-        "warn_other": "{{count}} NSFW skins are on",
-        "hint": "Disable them below."
-      },
-      "obs": {
-        "ok": "OBS is connected",
-        "warn": "OBS isn't connected",
-        "hint": "Connect again in the OBS card."
       }
     },
     "safe": {
       "title": "Stream safe",
       "toggle": "Stream-safe mode",
-      "setupDescription": "While the overlay is on, friends' NSFW skins are never applied and DMM lists the NSFW skins you have on, because the game shows them on stream. A friend's NSFW skin already on while the game runs comes off once the game closes. Turn it on or off in Live.",
+      "setupDescription": "Holds back friends' NSFW skins while the overlay is on. Your own show on stream, so they're listed here.",
       "toggleHint": "Holds back friends' NSFW skins while you stream. Your own are listed in Setup.",
       "empty": "No NSFW skin is on.",
       "row": "{{hero}}: NSFW skin",
       "rowNoHero": "NSFW mod",
       "blocksSquads": "Stream-safe mode holds them back while the stream overlay is on.",
       "disable": "Disable",
-      "disableAll": "Disable all"
+      "disableAll": "Disable all",
+      "friendAlreadyOn": "A friend's NSFW skin already on while the game runs comes off once the game closes.",
+      "toggleInLive": "Turn Stream-safe mode on or off in Live."
     },
     "notes": {
       "title": "Before you go live",
-      "bridge": "The live match and skin widgets need the Live Scoreboard Bridge from Stats → Live, and the game started with -condebug.",
+      "bridge": "The live match and skin widgets need the Live Scoreboard Bridge from Stats > Live, and the game started with -condebug.",
       "obsPermission": "Scene switching needs the Browser Source's page permissions set to Advanced access in OBS.",
       "local": "The overlay only listens on this computer."
     },
@@ -11084,7 +11075,9 @@
       "voteTie": "Tie: current skin stays",
       "oneVote": "{n} vote",
       "votes": "{n} votes",
-      "noVotes": "No votes"
-    }
+      "noVotes": "No votes",
+      "thisHero": "hero"
+    },
+    "details": "More details"
   }
 }

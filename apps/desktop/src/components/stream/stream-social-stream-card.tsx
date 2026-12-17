@@ -10,6 +10,7 @@ import { usePersistedStore } from "@/lib/store";
 import { checkSocialStream } from "@/lib/stream-overlay/social-stream-chat-check";
 import { socialStreamTargetOf } from "@/lib/stream-overlay/social-stream-settings";
 import { useChatCheck } from "@/lib/stream-overlay/use-chat-check";
+import { StreamDetails } from "./stream-details";
 import { StreamSection } from "./stream-section";
 import { StreamSocialStreamPort } from "./stream-social-stream-port";
 import { StreamSocialStreamSession } from "./stream-social-stream-session";
@@ -62,12 +63,11 @@ export const StreamSocialStreamCard = () => {
               {t(`${PREFIX}.modeLocal`)}
             </ToggleGroupItem>
           </ToggleGroup>
-          <p className='text-muted-foreground text-sm'>
-            {mode === "hosted"
-              ? t(`${PREFIX}.hostedNote`)
-              : t(`${PREFIX}.localNote`)}{" "}
-            {t(`${PREFIX}.otherOverlaysNote`)}
-          </p>
+          {mode === "hosted" && (
+            <p className='text-muted-foreground text-sm'>
+              {t(`${PREFIX}.hostedNote`)}
+            </p>
+          )}
           <div className='flex flex-wrap items-end gap-2'>
             <StreamSocialStreamSession />
             {mode === "local" && <StreamSocialStreamPort />}
@@ -81,9 +81,18 @@ export const StreamSocialStreamCard = () => {
               {t(`${PREFIX}.test`)}
             </Button>
           </div>
-          <p className='text-muted-foreground text-xs'>
-            {t(`${PREFIX}.sessionHelp`)} {t(`${PREFIX}.directNote`)}
+          <p className='text-muted-foreground text-sm'>
+            {t(`${PREFIX}.apiSettingRequired`)}
           </p>
+          <StreamDetails
+            lines={[
+              t(`${PREFIX}.sessionHelp`),
+              ...(mode === "local" ? [t(`${PREFIX}.localNote`)] : []),
+              t(`${PREFIX}.apiSetting`),
+              t(`${PREFIX}.otherOverlaysNote`),
+              t(`${PREFIX}.directNote`),
+            ]}
+          />
           {check.data && check.variables !== undefined && (
             <StreamSocialStreamTestResult
               listening={listening}

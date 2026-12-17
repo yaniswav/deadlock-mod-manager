@@ -9,6 +9,7 @@ import {
   AUTO_VOTE_MATCH_MODES,
   isAutoVoteMatchMode,
 } from "@/lib/stream-overlay/auto-vote";
+import { StreamDetails } from "./stream-details";
 import { StreamWarningLine } from "./stream-warning-line";
 
 /** Which kinds of match open a vote once back in the hideout. */
@@ -44,6 +45,13 @@ export const StreamAutoVoteMatchModes = () => {
       <p className='text-muted-foreground text-sm'>
         {t("streamOverlay.autoVote.matchModesHint")}
       </p>
+      <StreamDetails
+        label={t("streamOverlay.autoVote.aboutMatchModes")}
+        lines={[
+          t("streamOverlay.autoVote.matchModesRanked"),
+          t("streamOverlay.autoVote.matchModesUnknown"),
+        ]}
+      />
       {modes.length === 0 && (
         <StreamWarningLine text={t("streamOverlay.autoVote.matchModesEmpty")} />
       )}

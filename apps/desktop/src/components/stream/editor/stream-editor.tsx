@@ -38,6 +38,7 @@ export const StreamEditor = memo(({ mode }: StreamEditorProps) => {
             ? "streamOverlay.editor.description"
             : "streamOverlay.backdrop.description",
         )}
+        details={look ? [t("streamOverlay.editor.details")] : undefined}
         title={t(
           look ? "streamOverlay.editor.title" : "streamOverlay.backdrop.title",
         )}>

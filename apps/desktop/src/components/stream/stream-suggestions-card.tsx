@@ -42,6 +42,10 @@ export const StreamSuggestionsCard = () => {
   return (
     <StreamSection
       description={t("streamOverlay.suggestions.description")}
+      details={[
+        t("streamOverlay.suggestions.details"),
+        t("streamOverlay.suggestions.autoApproveWaits"),
+      ]}
       title={t("streamOverlay.suggestions.title")}>
       <SettingToggleRow
         checked={autoApprove}

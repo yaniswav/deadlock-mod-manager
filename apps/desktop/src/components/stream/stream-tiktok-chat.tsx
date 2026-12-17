@@ -31,6 +31,7 @@ export const StreamTikTokChat = () => {
   return (
     <StreamSection
       description={t("streamOverlay.tiktok.description")}
+      details={[t("streamOverlay.tiktok.setup")]}
       title={t("streamOverlay.tiktok.title")}>
       <SettingToggleRow
         checked={enabled}

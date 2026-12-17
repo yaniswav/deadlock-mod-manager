@@ -18,6 +18,7 @@ export const StreamSceneNames = () => {
   return (
     <StreamSection
       description={t("streamOverlay.scenes.description")}
+      details={[t("streamOverlay.widgets.scenes.updateLinks")]}
       title={t("streamOverlay.scenes.title")}>
       <SettingToggleRow
         checked={switching}

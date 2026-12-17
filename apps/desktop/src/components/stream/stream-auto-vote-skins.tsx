@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
 import { unreviewedSuggestionIds } from "@/lib/stream-overlay/suggestion-rules";
 import type { LocalMod } from "@/types/mods";
+import { StreamDetails } from "./stream-details";
 import { StreamSkinCheckbox } from "./stream-skin-checkbox";
 
 type StreamAutoVoteSkinsProps = {
@@ -80,6 +81,10 @@ export const StreamAutoVoteSkins = ({
       <p className='text-muted-foreground text-xs'>
         {t("streamOverlay.autoVote.skinsHint")}
       </p>
+      <StreamDetails
+        label={t("streamOverlay.autoVote.aboutSkins")}
+        lines={[t("streamOverlay.autoVote.skinsDetails")]}
+      />
       <div className='grid gap-2 sm:grid-cols-2'>
         {skins.map((mod) => {
           const checked = allowed.includes(mod.remoteId);

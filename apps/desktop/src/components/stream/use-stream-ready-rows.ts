@@ -24,28 +24,17 @@ const hintOf = (
   t: TFunction,
   { id, state }: StreamReadyRow,
   bridge: BridgeStatus | null,
-  overlayEnabled: boolean,
 ): string | undefined => {
-  if (id === "tiktok") return t(`${PREFIX}.tiktok.hint`);
-  if (id === "socialStream" && state === "ok") {
-    return t(`${PREFIX}.socialStream.hintOk`);
-  }
   if (state === "ok" || state === "checking") return undefined;
   if (id === "bridge") return t(`${PREFIX}.bridge.hint.${bridge ?? "failed"}`);
-  if (id === "overlay" && overlayEnabled) {
-    return t(`${PREFIX}.overlay.hintNotRunning`);
-  }
   if (state === "info") return t(`${PREFIX}.${id}.hintInfo`);
   return t(`${PREFIX}.${id}.hint`);
 };
 
-/** The stream checklist rows, and how each one reads. */
+/** The stream checklist rows, and how the Twitch and game rows read in Setup. */
 export const useStreamReadyRows = () => {
   const { t } = useTranslation();
   const overlayRunning = useRunningOverlay() !== null;
-  const overlayEnabled = usePersistedStore(
-    (state) => state.streamOverlayEnabled,
-  );
   const { status: bridge, statusFailed } = useLiveBridge();
   const twitchChannelSet = usePersistedStore(
     (state) => twitchChannelOf(state.twitchChannel) !== null,
@@ -87,8 +76,8 @@ export const useStreamReadyRows = () => {
       ? { tone: "busy", title: t(`${PREFIX}.bridge.checking`) }
       : {
           tone: row.state,
-          title: t(`${PREFIX}.${row.id}.${row.state}`, { count: nsfwSkinsOn }),
-          detail: hintOf(t, row, bridge, overlayEnabled),
+          title: t(`${PREFIX}.${row.id}.${row.state}`),
+          detail: hintOf(t, row, bridge),
         };
 
   return { rows, checkOf };

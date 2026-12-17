@@ -29,6 +29,10 @@ export const StreamSafeMode = () => {
   return (
     <StreamSection
       description={t("streamOverlay.safe.setupDescription")}
+      details={[
+        t("streamOverlay.safe.friendAlreadyOn"),
+        t("streamOverlay.safe.toggleInLive"),
+      ]}
       title={t("streamOverlay.safe.title")}>
       {skins.length === 0 ? (
         <p className='text-muted-foreground text-sm'>
