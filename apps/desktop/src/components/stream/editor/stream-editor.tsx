@@ -8,6 +8,7 @@ import type {
 } from "@/lib/stream-overlay/types";
 import { useRunningOverlay } from "@/lib/stream-overlay/use-running-overlay";
 import { StreamSection } from "../stream-section";
+import { StreamBackdropEditor } from "./stream-backdrop-editor";
 import { StreamEditorCanvas } from "./stream-editor-canvas";
 import { StreamEditorTheme } from "./stream-editor-theme";
 import { StreamEditorWidgetList } from "./stream-editor-widget-list";
@@ -20,26 +21,29 @@ export const StreamEditor = memo(() => {
   const running = useRunningOverlay();
 
   return (
-    <StreamSection
-      description={t("streamOverlay.editor.description")}
-      title={t("streamOverlay.editor.title")}>
-      <FilterTabs
-        ariaLabel={t("streamOverlay.editor.layout")}
-        onValueChange={setLayout}
-        tabs={OVERLAY_LAYOUTS.map((value) => ({
-          value,
-          label: t(`streamOverlay.editor.${value}`),
-        }))}
-        value={layout}
-      />
-      <div className='grid gap-6 2xl:grid-cols-[minmax(0,1fr)_380px]'>
+    <div className='grid gap-6 xl:h-full xl:grid-cols-[minmax(0,1fr)_420px] xl:grid-rows-[minmax(0,1fr)]'>
+      <StreamSection
+        className='xl:flex xl:min-h-0 xl:flex-col'
+        description={t("streamOverlay.editor.description")}
+        title={t("streamOverlay.editor.title")}>
+        <FilterTabs
+          ariaLabel={t("streamOverlay.editor.layout")}
+          onValueChange={setLayout}
+          tabs={OVERLAY_LAYOUTS.map((value) => ({
+            value,
+            label: t(`streamOverlay.editor.${value}`),
+          }))}
+          value={layout}
+        />
         <StreamEditorCanvas
           layout={layout}
           onSelect={setSelected}
           running={running}
           selected={selected}
         />
-        <div className='space-y-6'>
+      </StreamSection>
+      <div className='space-y-6 xl:min-h-0 xl:overflow-y-auto xl:pr-1'>
+        <div className='space-y-6 rounded-lg border bg-card p-4'>
           <StreamEditorWidgetList
             layout={layout}
             onSelect={setSelected}
@@ -48,7 +52,8 @@ export const StreamEditor = memo(() => {
           />
           <StreamEditorTheme />
         </div>
+        <StreamBackdropEditor />
       </div>
-    </StreamSection>
+    </div>
   );
 });

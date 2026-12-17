@@ -35,7 +35,7 @@ export const StreamBackdropEditor = memo(() => {
     <StreamSection
       description={t("streamOverlay.backdrop.description")}
       title={t("streamOverlay.backdrop.title")}>
-      <div className='grid gap-6 md:grid-cols-[280px_minmax(0,1fr)]'>
+      <div className='grid gap-6 md:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-1'>
         <StreamBackdropPreview accent={accent} view={backdropView(backdrop)} />
         <div className='space-y-5'>
           <div className='flex items-start justify-between gap-2'>

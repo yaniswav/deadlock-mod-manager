@@ -7,7 +7,6 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import PageTitle from "@/components/shared/page-title";
-import { StreamBackdropEditor } from "@/components/stream/editor/stream-backdrop-editor";
 import { StreamEditor } from "@/components/stream/editor/stream-editor";
 import { StreamLive } from "@/components/stream/stream-live";
 import { StreamSetup } from "@/components/stream/stream-setup";
@@ -81,12 +80,9 @@ const Stream = () => {
           <StreamSetup onStep={setStep} step={step} {...ready} />
         </TabsContent>
         <TabsContent
-          className='mt-4 min-h-0 flex-1 overflow-y-auto'
+          className='mt-4 min-h-0 flex-1 overflow-y-auto xl:overflow-hidden'
           value='look'>
-          <div className='space-y-6'>
-            <StreamEditor />
-            <StreamBackdropEditor />
-          </div>
+          <StreamEditor />
         </TabsContent>
       </Tabs>
     </div>

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { useElementWidth } from "@/hooks/use-element-width";
+import { useElementSize } from "@/hooks/use-element-size";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePersistedStore } from "@/lib/store";
 import { OVERLAY_CANVAS } from "@/lib/stream-overlay/constants";
 import { useOverlayStartFailed } from "@/lib/stream-overlay/use-overlay-server";
@@ -12,6 +13,9 @@ import { StreamEditorFrame } from "./stream-editor-frame";
 
 /** Keeps a 9:16 canvas from growing taller than a screen. */
 const MAX_FRAME_HEIGHT = 640;
+
+// Tailwind's xl: from there the Look tab pins the preview in its own pane.
+const TWO_PANE = "(min-width: 80rem)";
 
 type StreamEditorCanvasProps = {
   running: RunningOverlay | null;
@@ -27,7 +31,9 @@ export const StreamEditorCanvas = ({
   onSelect,
 }: StreamEditorCanvasProps) => {
   const { t } = useTranslation();
-  const { ref, width } = useElementWidth();
+  const { ref, width, height } = useElementSize();
+  // In its own pane the canvas fills the pane's height; stacked, its height follows the frame.
+  const twoPane = useMediaQuery(TWO_PANE);
   const canvas = OVERLAY_CANVAS[layout];
   const enabled = usePersistedStore((state) => state.streamOverlayEnabled);
   const startFailed = useOverlayStartFailed((state) => state.failed);
@@ -38,11 +44,11 @@ export const StreamEditorCanvas = ({
       : "streamOverlay.links.starting";
   const scale = Math.min(
     width / canvas.width,
-    MAX_FRAME_HEIGHT / canvas.height,
+    (twoPane && height > 0 ? height : MAX_FRAME_HEIGHT) / canvas.height,
   );
 
   return (
-    <div className='min-w-0' ref={ref}>
+    <div className='min-w-0 xl:min-h-0 xl:flex-1 xl:overflow-hidden' ref={ref}>
       {running ? (
         <StreamEditorFrame
           layout={layout}
