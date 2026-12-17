@@ -80,7 +80,7 @@ export const StreamEditor = memo(({ mode }: StreamEditorProps) => {
           <div className='space-y-6 rounded-lg border bg-card p-4'>
             <StreamEditorWidgetList
               // The TikTok scene's widgets are the 16:9 Browser Sources.
-              layout={tiktok ? "horizontal" : lookView}
+              layout={lookView === "tiktok" ? "horizontal" : lookView}
               onSelect={setSelected}
               resettable={!tiktok}
               running={running}

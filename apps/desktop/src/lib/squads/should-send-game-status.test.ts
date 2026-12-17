@@ -182,11 +182,17 @@ describe("shouldSendGameStatus", () => {
 });
 
 const SNAPSHOTS: [GameActivitySnapshot, GameActivity | null][] = [
-  [{ phase: "unknown", heroKey: null }, null],
-  [{ phase: "notRunning", heroKey: null }, null],
-  [{ phase: "hideout", heroKey: "haze" }, { phase: "hideout" }],
-  [{ phase: "match", heroKey: null }, { phase: "match" }],
-  [{ phase: "match", heroKey: "haze" }, MATCH_HAZE],
+  [{ phase: "unknown", heroKey: null, matchMode: null }, null],
+  [{ phase: "notRunning", heroKey: null, matchMode: null }, null],
+  [
+    { phase: "hideout", heroKey: "haze", matchMode: null },
+    { phase: "hideout" },
+  ],
+  [
+    { phase: "match", heroKey: null, matchMode: "standard" },
+    { phase: "match" },
+  ],
+  [{ phase: "match", heroKey: "haze", matchMode: "standard" }, MATCH_HAZE],
 ];
 
 describe("shouldSendGameStatus teammates", () => {
