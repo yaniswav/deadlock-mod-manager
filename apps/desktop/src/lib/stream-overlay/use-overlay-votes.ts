@@ -9,11 +9,15 @@ import { voteClosesAt } from "./vote";
 import { useStreamVote } from "./vote-store";
 import { logStreamActivity } from "./stream-activity";
 import { isTestVote } from "./stream-test";
-import { mergeTallies, useStreamVoteTallies } from "./vote-tallies";
+import {
+  closedVoteOutcome,
+  mergeTallies,
+  useStreamVoteTallies,
+} from "./vote-tallies";
 
 /**
- * Applies results the overlay page posts, and closes a vote nobody voted in:
- * the page only posts when chat voted.
+ * Applies results the overlay page posts, and closes a vote whose result never
+ * came: the page only posts when chat voted, or the post was lost.
  */
 export const useOverlayVotes = () => {
   const { t } = useTranslation();
@@ -45,10 +49,14 @@ export const useOverlayVotes = () => {
       () => {
         if (useStreamVote.getState().vote?.id !== vote.id) return;
         useStreamVote.setState({ vote: null });
-        toast.info(t("streamOverlay.vote.noVotes"));
+        const outcome = closedVoteOutcome(
+          vote.id,
+          useStreamVoteTallies.getState().current,
+        );
+        toast.info(t(`streamOverlay.vote.${outcome}`));
         logStreamActivity({
           at: Date.now(),
-          kind: "voteNoVotes",
+          kind: outcome === "noVotes" ? "voteNoVotes" : "voteRejected",
           hero: vote.heroKey,
         });
       },

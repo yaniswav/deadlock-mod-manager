@@ -19,3 +19,12 @@ export const mergeTallies = (
 export const useStreamVoteTallies = create<{ current: VoteTallies | null }>()(
   () => ({ current: null }),
 );
+
+/** A vote that closed without a final result: a non-zero count means chat voted but the result was lost. */
+export const closedVoteOutcome = (
+  voteId: string,
+  counted: VoteTallies | null,
+): "noVotes" | "resultLost" =>
+  counted?.voteId === voteId && totalVotes(counted.tallies) > 0
+    ? "resultLost"
+    : "noVotes";
