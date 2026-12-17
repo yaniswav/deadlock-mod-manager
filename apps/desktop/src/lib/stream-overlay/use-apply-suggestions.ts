@@ -1,24 +1,32 @@
 import { toast } from "@deadlock-mods/ui/components/sonner";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useWardrobePick } from "@/components/wardrobe/use-wardrobe-pick";
 import { createLogger } from "@/lib/logger";
 import { groupModsByHero } from "@/lib/mods/hero-mods";
 import { nextMatchSkinsOn } from "@/lib/next-match-skins";
+import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { swappableOwnSkins } from "@/lib/squads/hot-swap";
 import { setStoredTreeChoice } from "@/lib/squads/squad-skin-tree";
-import { wardrobeMode } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
 import { findLocalMod } from "@/lib/store/selectors";
 import { isGameRunning } from "@/lib/tauri-commands";
 import type { LocalMod } from "@/types/mods";
-import { libraryStatuses, suggestionStatus } from "./suggestion-rules";
+import {
+  libraryStatuses,
+  suggestionApplyStep,
+  suggestionStatus,
+} from "./suggestion-rules";
 import { needsFileChoice } from "./vote-candidates";
 
 const logger = createLogger("stream-overlay");
 
 // Told once per mod and app run; the row keeps offering the choice.
 const toldToChoose = new Set<string>();
+const toldToWait = new Set<string>();
+// Still "toApply" while checked, so a render meanwhile must not start it again.
+const checking = new Set<string>();
 
 /** The hero the library puts the skin on; it can differ from the catalog's. */
 const libraryHero = (mod: LocalMod) => {
@@ -42,6 +50,14 @@ export const useApplySuggestions = () => {
   const isSwitching = usePersistedStore((state) => state.isSwitching);
   const fileChoices = usePersistedStore((state) => state.streamSkinFileChoices);
   const { mutateAsync: pick } = useWardrobePick(profileId).pick;
+  const gamePath = usePersistedStore((state) => state.gamePath);
+  // Only a retry trigger: a suggestion waiting for the game to close goes on once it does.
+  const { data: gameRunning } = useQuery({
+    queryKey: ["is-game-running"],
+    queryFn: isGameRunning,
+    staleTime: STALE_TIME_POLL,
+    enabled: !!gamePath,
+  });
 
   // The next-match apply and the install at game close read the streamer's file picks.
   useEffect(() => {
@@ -57,12 +73,16 @@ export const useApplySuggestions = () => {
     const library = libraryStatuses(localMods);
     const ready = queue.filter(
       (item) =>
-        item.status === "toApply" &&
-        suggestionStatus(item, library.get(item.remoteId)) === "ready",
+        !checking.has(item.remoteId) &&
+        suggestionStatus(item, library.get(item.remoteId)) === "waitingToApply",
     );
     for (const { remoteId, name } of ready) {
       const mod = findLocalMod(localMods, remoteId);
       if (!mod) continue;
+      const giveUp = () =>
+        usePersistedStore
+          .getState()
+          .setStreamSuggestionStatus(remoteId, "approved");
       // Stays "toApply": choosing the files in the row puts it on.
       if (needsFileChoice(mod, fileChoices)) {
         if (!toldToChoose.has(remoteId)) {
@@ -71,12 +91,9 @@ export const useApplySuggestions = () => {
         }
         continue;
       }
-      // Marked first so the next render does not apply it twice.
-      usePersistedStore
-        .getState()
-        .setStreamSuggestionStatus(remoteId, "approved");
       // Like the wardrobe: a mod touching critical game files never swaps.
       if (mod.usesCriticalPaths) {
+        giveUp();
         toast.warning(
           t("streamOverlay.suggestions.applyUnavailable", { name }),
         );
@@ -84,42 +101,48 @@ export const useApplySuggestions = () => {
       }
       const hero = libraryHero(mod);
       if (!hero) {
+        giveUp();
         toast.warning(t("streamOverlay.suggestions.applyNoHero", { name }));
         continue;
       }
+      checking.add(remoteId);
       void (async () => {
-        const running = await isGameRunning().catch((error) => {
-          logger.withError(error).warn("Could not tell whether the game runs");
-          return true;
+        const step = await suggestionApplyStep(remoteId, {
+          gameRunning: () =>
+            isGameRunning().catch((error) => {
+              logger
+                .withError(error)
+                .warn("Could not tell whether the game runs");
+              return null;
+            }),
+          nextMatchOn: () => nextMatchSkinsOn(usePersistedStore.getState()),
+          swappable: (remoteIds) =>
+            swappableOwnSkins(remoteIds).catch((error) => {
+              logger
+                .withMetadata({ remoteId })
+                .withError(error)
+                .warn("Could not check a chat suggestion's files");
+              return null;
+            }),
         });
-        const mode = wardrobeMode(
-          running,
-          nextMatchSkinsOn(usePersistedStore.getState()),
-        );
-        if (mode === "view") {
-          toast.warning(t("streamOverlay.suggestions.applyLater", { hero }));
+        if (step.kind === "wait") {
+          if (step.reason === "gameRunning" && !toldToWait.has(remoteId)) {
+            toldToWait.add(remoteId);
+            toast.warning(t("streamOverlay.suggestions.applyLater", { hero }));
+          }
           return;
         }
-        // The wardrobe only offers skins a next-match apply can read.
-        if (mode === "nextMatch") {
-          const sources = await swappableOwnSkins([remoteId]).catch((error) => {
-            logger
-              .withMetadata({ remoteId })
-              .withError(error)
-              .warn("Could not check a chat suggestion's files");
-            return null;
-          });
-          const source = sources?.get(remoteId);
-          if (!source || source.source === "unavailable") {
-            logger
-              .withMetadata({ remoteId, source: source?.source })
-              .warn("Chat suggestion cannot go on from the next match");
-            toast.warning(
-              t("streamOverlay.suggestions.applyUnavailable", { name }),
-            );
-            return;
-          }
+        giveUp();
+        if (step.kind === "unavailable") {
+          logger
+            .withMetadata({ remoteId })
+            .warn("Chat suggestion cannot go on from the next match");
+          toast.warning(
+            t("streamOverlay.suggestions.applyUnavailable", { name }),
+          );
+          return;
         }
+        const { mode } = step;
         // The wardrobe pick toasts its own problems.
         const status = await pick({ hero, remoteId, mode }).catch((error) => {
           logger
@@ -138,7 +161,7 @@ export const useApplySuggestions = () => {
             ),
           );
         }
-      })();
+      })().finally(() => checking.delete(remoteId));
     }
-  }, [queue, localMods, isSwitching, fileChoices, pick, t]);
+  }, [queue, localMods, isSwitching, fileChoices, gameRunning, pick, t]);
 };

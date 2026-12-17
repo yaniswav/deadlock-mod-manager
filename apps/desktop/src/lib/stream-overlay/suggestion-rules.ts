@@ -2,6 +2,7 @@ import type { ModDto } from "@deadlock-mods/shared";
 import { ModCategory } from "@/lib/constants";
 import { isDownloadFailed, isDownloadInProgress } from "@/lib/download/status";
 import { resolveModHero } from "@/lib/mods/hero-resolution";
+import { wardrobeMode } from "@/lib/squads/wardrobe";
 import type { WithholdNoticeDto } from "@/types/generated/WithholdNoticeDto";
 import type { LocalMod, ModDownloadItem, ModStatus } from "@/types/mods";
 
@@ -48,11 +49,13 @@ export type StreamSuggestion = {
 /**
  * "rejected" is the streamer's Dismiss: the mod is not suggested again until
  * Clear. "unreviewed" is an automatic download the streamer has not approved.
+ * "waitingToApply" is downloaded and waits to go on; votes still offer it.
  */
 export type SuggestionStatus =
   | "pending"
   | "downloading"
   | "ready"
+  | "waitingToApply"
   | "unreviewed"
   | "rejected"
   | "failed";
@@ -96,7 +99,8 @@ export const suggestionStatus = (
     return suggestion.status === "pending" ? "pending" : "failed";
   if (isDownloadInProgress(modStatus)) return "downloading";
   if (isDownloadFailed(modStatus)) return "failed";
-  return suggestion.status === "autoApproved" ? "unreviewed" : "ready";
+  if (suggestion.status === "autoApproved") return "unreviewed";
+  return suggestion.status === "toApply" ? "waitingToApply" : "ready";
 };
 
 const isOpen = (status: SuggestionStatus) =>
@@ -294,9 +298,10 @@ export const readySuggestionIds = (
   library: LibraryStatuses,
 ) =>
   queue
-    .filter(
-      (item) => suggestionStatus(item, library.get(item.remoteId)) === "ready",
-    )
+    .filter((item) => {
+      const status = suggestionStatus(item, library.get(item.remoteId));
+      return status === "ready" || status === "waitingToApply";
+    })
     .sort((a, b) => a.at - b.at)
     .map((item) => item.remoteId);
 
@@ -323,3 +328,41 @@ export const preferSuggestion =
       ),
     ];
   };
+
+export type SuggestionApplyStep =
+  | { kind: "pick"; mode: "now" | "nextMatch" }
+  | { kind: "wait"; reason: "gameRunning" | "unknown" }
+  | { kind: "unavailable" };
+
+type SuggestionApplyChecks = {
+  /** Null when the game state could not be read. */
+  gameRunning: () => Promise<boolean | null>;
+  nextMatchOn: () => boolean;
+  /** Null when the files could not be checked. */
+  swappable: (
+    remoteIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, { source: string }> | null>;
+};
+
+/**
+ * How a downloaded "toApply" suggestion goes on. A wait keeps it queued to
+ * retry; an unknown game state waits too, since putting it on now would
+ * rewrite files under a game that may be running.
+ */
+export const suggestionApplyStep = async (
+  remoteId: string,
+  checks: SuggestionApplyChecks,
+): Promise<SuggestionApplyStep> => {
+  const running = await checks.gameRunning();
+  if (running === null) return { kind: "wait", reason: "unknown" };
+  const mode = wardrobeMode(running, checks.nextMatchOn());
+  if (mode === "view") return { kind: "wait", reason: "gameRunning" };
+  if (mode === "now") return { kind: "pick", mode };
+  // The wardrobe only offers skins a next-match apply can read.
+  const sources = await checks.swappable([remoteId]);
+  if (sources === null) return { kind: "wait", reason: "unknown" };
+  const source = sources.get(remoteId);
+  return !source || source.source === "unavailable"
+    ? { kind: "unavailable" }
+    : { kind: "pick", mode };
+};

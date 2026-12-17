@@ -10544,7 +10544,7 @@
       "connect": "Connect",
       "reconnect": "Reconnect",
       "remember": "Remember on this PC",
-      "rememberHint": "DMM saves the port and password in its settings file and connects when you open this page. Otherwise the password stays in memory until you close DMM.",
+      "rememberHint": "DMM saves the port and password unencrypted in its settings file and connects when you open this page. Otherwise the password stays in memory until you close DMM.",
       "status": {
         "connected": "Connected to OBS.",
         "auth": "Wrong password. Copy it from OBS > Tools > WebSocket Server Settings > Show Connect Info.",
@@ -10664,7 +10664,7 @@
       "mode": "Connection",
       "modeHosted": "socialstream.ninja server",
       "modeLocal": "Local app server",
-      "hostedNote": "Chat goes through socialstream.ninja's server. In Social Stream, turn on “Send chat messages to API server” (Global settings and tools > Mechanics - Connections & Integrations). Anyone who has your session ID can read and post this chat, so keep it private.",
+      "hostedNote": "Chat goes through socialstream.ninja's server. In Social Stream, turn on “Send chat messages to API server” (Global settings and tools > Mechanics - Connections & Integrations). Anyone who has your session ID can read this chat and post in it, votes included, so keep it private.",
       "localNote": "Reads the Social Stream Ninja desktop app on this PC, with no outside server. In the app, turn on File > Enable Local Server, and “Send chat messages to API server” in Global settings and tools > Mechanics - Connections & Integrations.",
       "otherOverlaysNote": "That setting sends chat through the API server, so your other Social Stream dock and overlay links can stop showing chat: copy them again from Social Stream and replace them in OBS. If one still stays empty, also turn on “also send API-routed chat to normal dock/overlay connections” just below it.",
       "session": "Session ID",
@@ -10854,6 +10854,7 @@
       "status": {
         "downloading": "Downloading",
         "ready": "Downloaded",
+        "waitingToApply": "Waiting to apply, goes on while the overlay is on",
         "unreviewed": "Downloaded, not reviewed",
         "rejected": "Dismissed",
         "failed": "Download failed"

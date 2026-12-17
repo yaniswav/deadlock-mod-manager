@@ -72,7 +72,7 @@ export const StreamSuggestionRow = ({
   );
   const applyButton = (
     <Button
-      disabled={approve.isPending}
+      disabled={approve.isPending || status === "waitingToApply"}
       onClick={() =>
         status === "ready" ? setStatus(remoteId, "toApply") : onApprove(true)
       }
@@ -138,7 +138,9 @@ export const StreamSuggestionRow = ({
           </span>
           {/* No Dismiss: Clear would drop the entry that keeps this download out of votes. */}
           {status === "unreviewed" && approveButton}
-          {(status === "ready" || status === "unreviewed") &&
+          {(status === "ready" ||
+            status === "unreviewed" ||
+            status === "waitingToApply") &&
             (mod?.installedFileTree && needsFileChoice(mod, chosen) ? (
               <ChooseSharedVariantButton
                 label={t("streamOverlay.suggestions.chooseFiles")}

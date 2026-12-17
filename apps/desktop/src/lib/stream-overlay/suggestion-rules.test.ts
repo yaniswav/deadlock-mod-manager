@@ -17,6 +17,7 @@ import {
   SUGGESTION_LOOKUP_SPACING_MS,
   type SuggestionIntake,
   suggestionDenial,
+  suggestionApplyStep,
   suggestionStatus,
   unreviewedSuggestionIds,
 } from "./suggestion-rules";
@@ -253,7 +254,7 @@ describe("suggestionStatus", () => {
     expect(approvalDecision("autoApproved", false, false)).toBe("autoApproved");
   });
 
-  it("marks a mod to put on once downloaded, which then reads as ready", () => {
+  it("marks a mod to put on once downloaded, which then waits to go on", () => {
     expect(approvalDecision("pending", true, false, true)).toBe("toApply");
     expect(approvalDecision("autoApproved", true, false, true)).toBe("toApply");
     expect(approvalDecision("pending", false, false, true)).toBe("rejected");
@@ -261,7 +262,7 @@ describe("suggestionStatus", () => {
       "downloading",
     );
     expect(suggestionStatus({ status: "toApply" }, ModStatus.Downloaded)).toBe(
-      "ready",
+      "waitingToApply",
     );
   });
 
@@ -344,13 +345,19 @@ describe("votes and ready suggestions", () => {
       suggestion("old", { status: "approved", at: 1 }),
       suggestion("waiting", { at: 0 }),
       suggestion("auto", { status: "autoApproved", at: 0 }),
+      suggestion("toApply", { status: "toApply", at: 3 }),
     ];
     const library = new Map([
       ["new", ModStatus.Downloaded],
       ["old", ModStatus.Installed],
       ["auto", ModStatus.Downloaded],
+      ["toApply", ModStatus.Downloaded],
     ]);
-    expect(readySuggestionIds(queue, library)).toEqual(["old", "new"]);
+    expect(readySuggestionIds(queue, library)).toEqual([
+      "old",
+      "new",
+      "toApply",
+    ]);
     expect([...unreviewedSuggestionIds(queue)]).toEqual(["auto"]);
   });
 
@@ -377,5 +384,58 @@ describe("votes and ready suggestions", () => {
     ).toEqual(["s1", "s2"]);
     expect(pick(2, ["a", "b", "c"])).toEqual(["a", "b"]);
     expect(preferSuggestion([], firstN)(2, ["a", "b"])).toEqual(["a", "b"]);
+  });
+});
+
+const applyChecks = (
+  running: boolean | null,
+  nextMatchOn: boolean,
+  source: string | null = "library",
+) => ({
+  gameRunning: async () => running,
+  nextMatchOn: () => nextMatchOn,
+  swappable: async (remoteIds: readonly string[]) =>
+    source === null
+      ? null
+      : new Map(remoteIds.map((remoteId) => [remoteId, { source }])),
+});
+
+describe("suggestionApplyStep", () => {
+  it("puts it on now while the game is closed", async () => {
+    expect(await suggestionApplyStep("1", applyChecks(false, false))).toEqual({
+      kind: "pick",
+      mode: "now",
+    });
+  });
+
+  it("waits when it cannot tell whether the game runs, instead of guessing", async () => {
+    expect(await suggestionApplyStep("1", applyChecks(null, true))).toEqual({
+      kind: "wait",
+      reason: "unknown",
+    });
+  });
+
+  it("waits for the game to close when skins can't change between matches", async () => {
+    expect(await suggestionApplyStep("1", applyChecks(true, false))).toEqual({
+      kind: "wait",
+      reason: "gameRunning",
+    });
+  });
+
+  it("goes on from the next match only with files a swap can read", async () => {
+    expect(await suggestionApplyStep("1", applyChecks(true, true))).toEqual({
+      kind: "pick",
+      mode: "nextMatch",
+    });
+    expect(
+      await suggestionApplyStep("1", applyChecks(true, true, "unavailable")),
+    ).toEqual({ kind: "unavailable" });
+    // A check that failed is retried, not taken as unavailable.
+    expect(
+      await suggestionApplyStep("1", applyChecks(true, true, null)),
+    ).toEqual({
+      kind: "wait",
+      reason: "unknown",
+    });
   });
 });
