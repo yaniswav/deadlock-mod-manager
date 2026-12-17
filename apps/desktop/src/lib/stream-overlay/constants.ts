@@ -59,6 +59,8 @@ export const OVERLAY_SHOW_WHEN = [
   "always",
   "inMatch",
   "outOfMatch",
+  "onKill",
+  "onDeath",
 ] as const satisfies readonly OverlayShowWhen[];
 
 export const DEFAULT_OVERLAY_SHOW_WHEN: OverlayShowConditions = {

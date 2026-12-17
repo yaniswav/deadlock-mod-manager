@@ -260,6 +260,18 @@ describe("buildOverlayState", () => {
     expect(off.moment).toBeNull();
   });
 
+  it("sends a moment with the live widget off when a widget shows on kills or deaths", () => {
+    const moment = { id: "m1", kind: "kill" as const, until: 1, count: 2 };
+    const state = buildOverlayState(
+      inputs({
+        moment,
+        widgets: { ...DEFAULT_OVERLAY_WIDGETS, live: false },
+        show: { ...DEFAULT_OVERLAY_SHOW_WHEN, rank: "onKill" },
+      }),
+    );
+    expect(state.moment).toEqual(moment);
+  });
+
   it("sends layouts and theme only after clamping them", () => {
     const state = buildOverlayState(
       inputs({

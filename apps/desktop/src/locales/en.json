@@ -10880,9 +10880,11 @@
       "showWhenOptions": {
         "always": "Always shown",
         "inMatch": "In match",
-        "outOfMatch": "Out of match"
+        "outOfMatch": "Out of match",
+        "onKill": "On my kill",
+        "onDeath": "On my death"
       },
-      "showWhenNote": "In match covers the loading screen through the end screen. Out of match covers the menus and the queue. The preview marks widgets that only show at those times.",
+      "showWhenNote": "In match covers the loading screen through the end screen. Out of match covers the menus and the queue. On my kill and On my death show the widget for 8 seconds after it happens, up to 2 seconds late. The preview marks widgets that only show at those times.",
       "copyLink": "Copy link",
       "dragToObs": "Drag into OBS",
       "dragToObsFor": "Drag {{widget}} into OBS",

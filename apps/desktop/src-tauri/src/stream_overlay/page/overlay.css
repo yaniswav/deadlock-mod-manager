@@ -147,9 +147,17 @@ ol {
   cursor: grabbing;
 }
 
-/* Hidden by its show condition; it keeps its size, which a solo source fits to. */
+/* Hidden by its show condition; it keeps its size, which a solo source fits to.
+   Fading the slot, not the widget, leaves the widget's entrance animation alone. */
+.slot {
+  transition:
+    opacity 0.3s cubic-bezier(0.25, 1, 0.5, 1),
+    visibility 0.3s;
+}
+
 .slot.is-phase-off {
   visibility: hidden;
+  opacity: 0;
 }
 
 /* A filter, not opacity, which the entrance animation fill would override. */
@@ -159,7 +167,9 @@ ol {
 
 .slot.is-off::after,
 .slot:not(.is-off)[data-when="inMatch"]::after,
-.slot:not(.is-off)[data-when="outOfMatch"]::after {
+.slot:not(.is-off)[data-when="outOfMatch"]::after,
+.slot:not(.is-off)[data-when="onKill"]::after,
+.slot:not(.is-off)[data-when="onDeath"]::after {
   content: "Hidden";
   position: absolute;
   top: calc(8 * var(--edit-px));
@@ -181,6 +191,14 @@ ol {
 
 .slot:not(.is-off)[data-when="outOfMatch"]::after {
   content: "Out of match";
+}
+
+.slot:not(.is-off)[data-when="onKill"]::after {
+  content: "On kill";
+}
+
+.slot:not(.is-off)[data-when="onDeath"]::after {
+  content: "On death";
 }
 
 /* On the top border, clear of the widget's own corner text. */

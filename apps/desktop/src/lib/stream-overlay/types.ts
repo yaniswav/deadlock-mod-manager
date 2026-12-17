@@ -89,7 +89,12 @@ export type OverlayMoment = {
 };
 
 /** When a widget shows; "inMatch" runs from the loading screen to the end screen. */
-export type OverlayShowWhen = "always" | "inMatch" | "outOfMatch";
+export type OverlayShowWhen =
+  | "always"
+  | "inMatch"
+  | "outOfMatch"
+  | "onKill"
+  | "onDeath";
 
 export type OverlayShowConditions = Record<OverlayWidgetId, OverlayShowWhen>;
 

@@ -154,7 +154,13 @@ export const buildOverlayState = ({
       test && testAllowed(test.kind, { phase, voteOpen: vote !== null })
         ? test
         : null,
-    moment: widgets.live ? moment : null,
+    moment:
+      widgets.live ||
+      Object.values(show).some(
+        (when) => when === "onKill" || when === "onDeath",
+      )
+        ? moment
+        : null,
     show,
   };
 };

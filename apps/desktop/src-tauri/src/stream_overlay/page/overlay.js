@@ -142,6 +142,15 @@ const INVISIBLE_CHARS = /[\u034F\u200B\u{E0000}]/gu;
 const SCENE_PHASES = new Set(["menu", "queue", "loading", "match", "postgame"]);
 // keep in sync with OverlayShowWhen: "inMatch" covers these phases.
 const MATCH_PHASES = new Set(["loading", "match", "postgame"]);
+// keep in sync with OverlayShowWhen: the conditions the editor marks on a widget.
+const SHOW_CONDITIONS = new Set(["inMatch", "outOfMatch", "onKill", "onDeath"]);
+// Which moments raise "on kill" and "on death" widgets, and for how long.
+const MOMENT_EVENTS = new Map([
+  ["kill", "onKill"],
+  ["multiKill", "onKill"],
+  ["death", "onDeath"],
+]);
+const EVENT_SHOW_MS = 8000;
 // Moment banners: label, and the live stat a count-less test moment reads.
 const MOMENTS = new Map([
   ["death", { label: "Death", stat: "deaths" }],
@@ -212,6 +221,9 @@ const shownChatPicks = new Set();
 let popupHoldsChatPick = false;
 // The banner animates once per moment id, so a replayed frame never restarts it.
 let shownMomentId = null;
+// Until when widgets set to show on a kill or a death stay up.
+const eventShownUntil = { onKill: 0, onDeath: 0 };
+let eventMomentId = null;
 let eventsAttempts = 0;
 // Covers EventSource's own reconnect; a new connection gets the current frame
 // at once, which clears it.
@@ -553,8 +565,7 @@ function placeWidgets() {
     );
     element.classList.toggle("is-selected", !preview && id === selected);
     const when = preview ? null : editShow?.[id];
-    element.dataset.when =
-      when === "inMatch" || when === "outOfMatch" ? when : "";
+    element.dataset.when = SHOW_CONDITIONS.has(when) ? when : "";
   }
 }
 
@@ -661,10 +672,23 @@ function applySnapshot(next) {
   }
 }
 
+// A new kill or death moment keeps "on kill" or "on death" widgets up for EVENT_SHOW_MS from when it happened.
+function noteEventMoment() {
+  const moment = snapshot?.moment;
+  if (!isRecord(moment) || moment.id === eventMomentId) return;
+  eventMomentId = moment.id;
+  const when = MOMENT_EVENTS.get(moment.kind);
+  if (when === undefined || !Number.isFinite(moment.until)) return;
+  eventShownUntil[when] = moment.until - MOMENT_MS + EVENT_SHOW_MS;
+}
+
 // A widget's show condition; the editor shows every widget, and a match test counts as a match.
 function shownInPhase(id) {
   if (editMode || snapshot === null) return true;
   const when = isRecord(snapshot.show) ? snapshot.show[id] : undefined;
+  if (when === "onKill" || when === "onDeath") {
+    return Date.now() < eventShownUntil[when];
+  }
   if (when !== "inMatch" && when !== "outOfMatch") return true;
   const test = activeTest(lastReal)?.kind;
   // A vote or skin test shows its own widget whatever the phase.
@@ -673,10 +697,15 @@ function shownInPhase(id) {
   return inMatch === (when === "inMatch");
 }
 
-function renderWidgets() {
+function renderShown() {
   for (const [id, element] of ui.slots) {
     element.classList.toggle("is-phase-off", !shownInPhase(id));
   }
+}
+
+function renderWidgets() {
+  noteEventMoment();
+  renderShown();
   renderRank(widgetData("rank"));
   renderSession(widgetData("session"));
   renderLive(widgetData("live"));
@@ -1389,6 +1418,7 @@ function tick() {
   finishVoteIfDue();
   renderVote();
   renderSessionTime();
+  renderShown();
   if (!ui.liveMoment.hidden) renderMoment(widgetData("live"));
   if (!editMode && !ui.popup.root.hidden && Date.now() >= popupHideAt) {
     hidePopup();
