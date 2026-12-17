@@ -24,6 +24,7 @@ export const buildKnownAliases = (
       hero,
       DeadlockHeroesByAlias[hero],
       ...(definition.aliases ?? []),
+      ...(definition.codenames ?? []),
     ];
 
     for (const alias of aliasValues) {
