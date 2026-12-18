@@ -60,6 +60,8 @@ mock.module("@/lib/squads/hot-swap", () => ({
 }));
 
 const { applyVoteResult } = await import("./apply-vote-result");
+const { closeUnreportedVote } = await import("./close-unreported-vote");
+const { openGroupVote } = await import("./vote-group");
 const { usePersistedStore } = await import("@/lib/store");
 const { openVote } = await import("./vote");
 const { useStreamVote } = await import("./vote-store");
@@ -175,5 +177,58 @@ describe("applyVoteResult", () => {
     await apply([0, 4, 0]);
 
     expect(pickedSkin()).toEqual([]);
+    expect(toasts).toEqual(["streamOverlay.vote.rejected.notASkin"]);
+  });
+});
+
+describe("closeUnreportedVote", () => {
+  const heroVote = (heroKey: string) => ({
+    heroKey,
+    remoteIds: ["1", "2"],
+    champion: false,
+  });
+  const group = (restored: boolean) => {
+    const vote = openGroupVote({
+      id: "g",
+      lead: heroVote("Haze"),
+      heroes: [heroVote("Haze"), heroVote("Wraith")],
+      durationS: 60,
+      now: Date.now(),
+    });
+    return restored ? { ...vote, restored: true } : vote;
+  };
+
+  it.each([false, true])(
+    "applies the hero chat voted for and names the one without votes (restored: %p)",
+    async (restored) => {
+      const vote = group(restored);
+      useStreamVote.setState({ vote });
+      useStreamVoteTallies.setState({
+        counted: { "g:Haze": { voteId: "g:Haze", tallies: [1, 4] } },
+      });
+
+      closeUnreportedVote(vote, i18n.t);
+      await Bun.sleep(0);
+
+      expect(useStreamVote.getState().vote).toBeNull();
+      expect(pickedSkin()).toEqual(["2"]);
+      expect(toasts).toContain("streamOverlay.vote.heroNoVotes");
+      expect(toasts).not.toContain("streamOverlay.vote.rejected.expired");
+    },
+  );
+
+  it("applies a single vote's running count without saying nobody voted", async () => {
+    open();
+    useStreamVoteTallies.setState({
+      counted: { v: { voteId: "v", tallies: [0, 4, 1] } },
+    });
+    const { vote } = useStreamVote.getState();
+    if (!vote) throw new Error("No open vote");
+
+    closeUnreportedVote(vote, i18n.t);
+    await Bun.sleep(0);
+
+    expect(pickedSkin()).toEqual(["2"]);
+    expect(toasts).not.toContain("streamOverlay.vote.noVotes");
   });
 });
