@@ -15,16 +15,16 @@ use hyper::header::{CACHE_CONTROL, CONTENT_TYPE, HeaderValue, X_CONTENT_TYPE_OPT
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper::{Method, Request, Response, StatusCode};
-use hyper_util::rt::TokioIo;
+use hyper_util::rt::{TokioIo, TokioTimer};
 use serde::{Deserialize, Serialize};
 use std::convert::Infallible;
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
-use std::sync::LazyLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 use tauri::Emitter;
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::watch;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, Interval, interval_at};
 use ts_rs::TS;
@@ -42,6 +42,12 @@ const TOKEN_CHARS: std::ops::RangeInclusive<usize> = 43..=128;
 /// idle feed.
 const KEEPALIVE: Duration = Duration::from_secs(15);
 const KEEPALIVE_FRAME: &str = ": keepalive\n\n";
+
+/// For one request's headers, and for an idle connection to send the next one.
+const HEADER_TIMEOUT: Duration = Duration::from_secs(30);
+/// Each OBS source holds its feed for as long as it is open, plus a few short
+/// requests.
+const MAX_CONNECTIONS: usize = 256;
 
 const TOKEN_HEADER: &str = "x-overlay-token";
 const VOTE_EVENT: &str = "stream-overlay-vote";
@@ -395,6 +401,16 @@ async fn route(req: Request<Incoming>, relay: Relay) -> Response<OverlayBody> {
   }
 }
 
+/// The timeout runs only while a request's headers are awaited, so it never ends
+/// an open feed.
+fn http_server(header_timeout: Duration) -> http1::Builder {
+  let mut builder = http1::Builder::new();
+  builder
+    .timer(TokioTimer::new())
+    .header_read_timeout(header_timeout);
+  builder
+}
+
 /// Dropping the connection on stop also closes idle keep-alive connections,
 /// which would otherwise keep answering after the listener is gone.
 async fn serve_connection(stream: TcpStream, relay: Relay) {
@@ -403,7 +419,7 @@ async fn serve_connection(stream: TcpStream, relay: Relay) {
     let relay = relay.clone();
     async move { Ok::<_, Infallible>(route(req, relay).await) }
   });
-  let connection = http1::Builder::new().serve_connection(TokioIo::new(stream), service);
+  let connection = http_server(HEADER_TIMEOUT).serve_connection(TokioIo::new(stream), service);
   tokio::select! {
     result = connection => {
       if let Err(error) = result {
@@ -414,14 +430,30 @@ async fn serve_connection(stream: TcpStream, relay: Relay) {
   }
 }
 
+/// The next connection once fewer than the permitted number are open; until
+/// then it waits in the listener's backlog.
+async fn next_connection(
+  listener: &TcpListener,
+  slots: &Arc<Semaphore>,
+) -> Option<(TcpStream, OwnedSemaphorePermit)> {
+  let slot = Arc::clone(slots).acquire_owned().await.ok()?;
+  let (stream, _) = listener.accept().await.ok()?;
+  Some((stream, slot))
+}
+
 async fn accept_loop(listener: TcpListener, relay: Relay) {
   let mut shutdown = relay.shutdown.clone();
+  let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
   loop {
     tokio::select! {
       _ = shutdown.changed() => break,
-      accepted = listener.accept() => {
-        let Ok((stream, _)) = accepted else { continue };
-        tokio::spawn(serve_connection(stream, relay.clone()));
+      accepted = next_connection(&listener, &slots) => {
+        let Some((stream, slot)) = accepted else { continue };
+        let relay = relay.clone();
+        tokio::spawn(async move {
+          serve_connection(stream, relay).await;
+          drop(slot);
+        });
       }
     }
   }
@@ -517,6 +549,8 @@ pub fn publish(state: &str) -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use tokio::io::{AsyncReadExt, AsyncWriteExt};
+  use tokio::time::timeout;
 
   const PORT: u16 = 43130;
   const HOST: &str = "127.0.0.1:43130";
@@ -808,6 +842,68 @@ mod tests {
     let oversized = format!("\"{}\"", "a".repeat(MAX_STATE_BYTES));
     assert!(compact_state(&oversized).is_err());
     assert_eq!(compact_state("null").ok().as_deref(), Some("null"));
+  }
+
+  const SHORT: Duration = Duration::from_millis(50);
+  const LONG: Duration = Duration::from_secs(5);
+
+  #[tokio::test]
+  async fn drops_a_connection_that_never_finishes_its_headers_or_sits_idle() {
+    for sent in [
+      "GET / HTTP/1.1\r\n",
+      "GET / HTTP/1.1\r\nhost: 127.0.0.1\r\n\r\n",
+    ] {
+      let (mut client, server) = tokio::io::duplex(1024);
+      let service = service_fn(|_: Request<Incoming>| async {
+        Ok::<_, Infallible>(error_response(StatusCode::NOT_FOUND, "NOT_FOUND"))
+      });
+      tokio::spawn(http_server(SHORT).serve_connection(TokioIo::new(server), service));
+      client.write_all(sent.as_bytes()).await.unwrap();
+
+      let closed = timeout(LONG, client.read_to_end(&mut Vec::new())).await;
+      assert!(closed.is_ok(), "still open after {sent:?}");
+    }
+  }
+
+  #[tokio::test]
+  async fn the_header_timeout_leaves_an_open_feed_alone() {
+    let (_token, token) = watch::channel(TOKEN.to_string());
+    let (_stop, shutdown) = watch::channel(false);
+    let (mut client, server) = tokio::io::duplex(64 * 1024);
+    let service = service_fn(move |_: Request<Incoming>| {
+      let response = events_response(token.clone(), shutdown.clone(), None);
+      async { Ok::<_, Infallible>(response) }
+    });
+    tokio::spawn(http_server(SHORT).serve_connection(TokioIo::new(server), service));
+    client
+      .write_all(b"GET /api/events HTTP/1.1\r\nhost: 127.0.0.1\r\n\r\n")
+      .await
+      .unwrap();
+
+    let mut received = Vec::new();
+    let ended = timeout(SHORT * 10, client.read_to_end(&mut received)).await;
+    assert!(ended.is_err(), "the feed was closed");
+    assert!(String::from_utf8_lossy(&received).contains("data: "));
+  }
+
+  #[tokio::test]
+  async fn a_connection_past_the_cap_waits_for_a_free_slot() {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let slots = Arc::new(Semaphore::new(1));
+    let _first = TcpStream::connect(address).await.unwrap();
+    let _second = TcpStream::connect(address).await.unwrap();
+
+    let open = timeout(LONG, next_connection(&listener, &slots))
+      .await
+      .unwrap();
+    assert!(open.is_some());
+    let waiting = timeout(SHORT, next_connection(&listener, &slots)).await;
+    assert!(waiting.is_err(), "a connection went past the cap");
+
+    drop(open);
+    let next = timeout(LONG, next_connection(&listener, &slots)).await;
+    assert!(next.is_ok_and(|next| next.is_some()));
   }
 
   #[test]

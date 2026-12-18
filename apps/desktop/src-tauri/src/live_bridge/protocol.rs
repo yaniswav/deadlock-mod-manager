@@ -91,13 +91,22 @@ pub struct BridgeState {
   slots: [Vec<LiveScoreboardPlayer>; 2],
   clock_seconds: Option<u32>,
   reported_at: Option<i64>,
-  /// Account ids by name, from the versus screen.
-  accounts: HashMap<String, u32>,
-  /// Deaths seen live by name: the top bar's death count only refreshes now
-  /// and then, while its dead flag follows every death.
-  deaths_seen: HashMap<String, DeathsSeen>,
+  /// The versus screen's names and account ids. A name can be there twice.
+  roster: Vec<(String, Option<u32>)>,
+  /// Deaths seen live: the top bar's death count only refreshes now and then,
+  /// while its dead flag follows every death.
+  deaths_seen: HashMap<PlayerKey, DeathsSeen>,
   /// The same for kills: the top bar's count lags, the kill streak does not.
-  kills_seen: HashMap<String, KillsSeen>,
+  kills_seen: HashMap<PlayerKey, KillsSeen>,
+}
+
+/// One player in one match: the team slot, the name and the hero's name. Names
+/// repeat, but not on the same hero in one team. The panels' order is no help,
+/// as it changes until the match starts; so can the hero, before anything counts.
+type PlayerKey = (usize, String, Option<String>);
+
+fn player_key(slot: usize, player: &LiveScoreboardPlayer) -> PlayerKey {
+  (slot, player.name.clone(), player.hero_name.clone())
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -154,6 +163,22 @@ impl KillsSeen {
 }
 
 impl BridgeState {
+  /// The account behind `name`, unless two players share it: no id is better
+  /// than someone else's.
+  fn account_of(&self, name: &str) -> Option<u32> {
+    let on_board = self
+      .slots
+      .iter()
+      .flatten()
+      .filter(|player| player.name == name)
+      .count();
+    let mut listed = self.roster.iter().filter(|(listed, _)| listed == name);
+    match (on_board, listed.next(), listed.next()) {
+      (1, Some((_, id)), None) => *id,
+      _ => None,
+    }
+  }
+
   /// The board as the UI shows it: the local player's team first, with the
   /// roster's account ids filled in.
   pub fn board(&self) -> LiveScoreboard {
@@ -161,20 +186,19 @@ impl BridgeState {
     let with_accounts = |slot: usize| {
       self.slots[slot]
         .iter()
-        .map(|player| LiveScoreboardPlayer {
-          account_id: self.accounts.get(&player.name).copied(),
-          kills: player.kills.map(|shown| {
-            shown
-              + self
-                .kills_seen
-                .get(&player.name)
-                .map_or(0, |seen| seen.pending)
-          }),
-          deaths: match (player.deaths, self.deaths_seen.get(&player.name)) {
-            (Some(shown), Some(seen)) => Some(shown.max(seen.count)),
-            (shown, seen) => shown.or(seen.map(|seen| seen.count)),
-          },
-          ..player.clone()
+        .map(|player| {
+          let key = player_key(slot, player);
+          LiveScoreboardPlayer {
+            account_id: self.account_of(&player.name),
+            kills: player
+              .kills
+              .map(|shown| shown + self.kills_seen.get(&key).map_or(0, |seen| seen.pending)),
+            deaths: match (player.deaths, self.deaths_seen.get(&key)) {
+              (Some(shown), Some(seen)) => Some(shown.max(seen.count)),
+              (shown, seen) => shown.or(seen.map(|seen| seen.count)),
+            },
+            ..player.clone()
+          }
         })
         .collect()
     };
@@ -233,19 +257,21 @@ impl BridgeState {
         let state = state.get_or_insert_with(Self::default);
         let players: Vec<LiveScoreboardPlayer> =
           report.players.into_iter().map(Into::into).collect();
+        let slot = report.side.slot();
         for player in &players {
+          let key = player_key(slot, player);
           state
             .kills_seen
-            .entry(player.name.clone())
+            .entry(key.clone())
             .or_default()
             .update(player.kills, player.kill_streak);
           state
             .deaths_seen
-            .entry(player.name.clone())
+            .entry(key)
             .or_default()
             .update(player.deaths, player.is_dead);
         }
-        state.slots[report.side.slot()] = players;
+        state.slots[slot] = players;
         if let Some(seconds) = report.clock.as_deref().and_then(clock_seconds) {
           state.clock_seconds = Some(seconds);
         }
@@ -254,11 +280,11 @@ impl BridgeState {
         }
       }
       BridgeLine::Roster(report) => {
-        state.get_or_insert_with(Self::default).accounts = report
+        state.get_or_insert_with(Self::default).roster = report
           .teams
           .into_iter()
           .flat_map(|team| team.players)
-          .filter_map(|entry| Some((entry.n?, account_id(&entry.id?)?)))
+          .filter_map(|entry| Some((entry.n?, entry.id.as_deref().and_then(account_id))))
           .collect();
       }
       BridgeLine::Unreadable => {}
@@ -545,6 +571,86 @@ mod tests {
     BridgeState::apply(&mut state, kills_report(17, 7));
     BridgeState::apply(&mut state, kills_report(0, 0));
     assert_eq!(local_kills(&state), Some(0));
+  }
+
+  fn team_report(side: &str, players: &str) -> BridgeLine {
+    let line = format!(
+      r#"12/16 10:30:00 [PanoramaScript] [DMM-LIVE] {{"v":{BRIDGE_VERSION},"side":"{side}","players":[{players}]}}"#
+    );
+    parse_line(&line).expect("a bridge line")
+  }
+
+  #[test]
+  fn players_with_the_same_name_keep_their_own_counts() {
+    let mut state = None;
+    for (dead, streak) in [(false, 0), (true, 1), (false, 2), (true, 2)] {
+      BridgeState::apply(
+        &mut state,
+        team_report(
+          "friendly",
+          &format!(
+            r#"{{"n":"Sam","hn":"Haze","me":true,"k":3,"ks":{streak},"d":0,"dead":{dead}}},{{"n":"Sam","hn":"Abrams","k":1,"d":0,"dead":false}}"#
+          ),
+        ),
+      );
+      // The other team can have the same name on the same hero.
+      BridgeState::apply(
+        &mut state,
+        team_report(
+          "enemy",
+          r#"{"n":"Sam","hn":"Haze","k":0,"d":0,"dead":false}"#,
+        ),
+      );
+    }
+    let board = state.expect("a board").board();
+    let counts = |players: &[LiveScoreboardPlayer]| {
+      players
+        .iter()
+        .map(|player| (player.kills, player.deaths))
+        .collect::<Vec<_>>()
+    };
+    assert_eq!(
+      counts(&board.friendly),
+      [(Some(5), Some(2)), (Some(1), Some(0))]
+    );
+    assert_eq!(counts(&board.enemy), [(Some(0), Some(0))]);
+  }
+
+  #[test]
+  fn gives_no_account_to_a_name_two_players_share() {
+    let accounts = |roster: &str, players: &str| {
+      let line =
+        format!(r#"[DMM-LIVE-ROSTER] {{"v":{BRIDGE_VERSION},"teams":[{{"players":[{roster}]}}]}}"#);
+      let mut state = None;
+      BridgeState::apply(&mut state, parse_line(&line).expect("a roster line"));
+      BridgeState::apply(&mut state, team_report("friendly", players));
+      let board = state.expect("a board").board();
+      board
+        .friendly
+        .iter()
+        .map(|player| player.account_id)
+        .collect::<Vec<_>>()
+    };
+    let sam = r#"{"n":"Sam","id":"11"}"#;
+    let kim = r#"{"n":"Kim","id":"33"}"#;
+    let on_board = r#"{"n":"Sam","hn":"Haze"},{"n":"Kim","hn":"Seven"}"#;
+
+    assert_eq!(
+      accounts(&format!("{sam},{kim}"), on_board),
+      [Some(11), Some(33)]
+    );
+    // The other one may be a player, or a bot without an id.
+    for other in [r#"{"n":"Sam","id":"22"}"#, r#"{"n":"Sam","id":null}"#] {
+      assert_eq!(
+        accounts(&format!("{sam},{other},{kim}"), on_board),
+        [None, Some(33)]
+      );
+    }
+    // A player the roster missed.
+    assert_eq!(
+      accounts(sam, r#"{"n":"Sam","hn":"Haze"},{"n":"Sam","hn":"Abrams"}"#),
+      [None, None]
+    );
   }
 
   #[test]

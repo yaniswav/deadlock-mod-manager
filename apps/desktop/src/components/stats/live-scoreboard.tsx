@@ -47,6 +47,7 @@ import {
 import { resolveBoard, teamColor } from "@/lib/stats/live-teams";
 import { liveViewState } from "@/lib/stats/live-view";
 import type { StatsScope } from "@/lib/stats/scope";
+import { useLiveHero } from "@/lib/stream-overlay/use-live-hero";
 import type { LiveScoreboard as LiveBoard } from "@/types/generated/LiveScoreboard";
 import type { LiveScoreboardPlayer } from "@/types/generated/LiveScoreboardPlayer";
 
@@ -98,18 +99,12 @@ export const LiveScoreboard = ({
     (heroName: string) => heroByName(heroName)?.id,
     [heroByName],
   );
-  const renderView = (source: LiveSource) => (
-    <LiveView
-      heroFor={heroFor}
-      heroesById={heroesById}
-      rankAssets={rankAssets}
-      source={source}
-    />
-  );
   const live = (
     <RealLiveView
+      heroByName={heroByName}
+      heroesById={heroesById}
       heroFor={heroFor}
-      renderView={renderView}
+      rankAssets={rankAssets}
       scope={scope}
       you={you}
     />
@@ -122,7 +117,14 @@ export const LiveScoreboard = ({
           <LiveMockSwitch
             heroIdOf={heroIdOf}
             live={live}
-            renderView={renderView}
+            renderView={(source) => (
+              <LiveView
+                heroesById={heroesById}
+                heroFor={heroFor}
+                rankAssets={rankAssets}
+                source={source}
+              />
+            )}
           />
         </Suspense>
       ) : (
@@ -133,16 +135,33 @@ export const LiveScoreboard = ({
 };
 
 const RealLiveView = ({
-  heroFor,
-  renderView,
+  heroByName,
+  heroesById,
+  heroFor: heroOnBoard,
+  rankAssets,
   scope,
   you,
-}: {
+}: LiveScoreboardProps & {
+  heroByName: (name: string) => DeadlockHero | undefined;
   heroFor: HeroFor;
-  renderView: (source: LiveSource) => ReactNode;
-  scope: StatsScope;
-  you: LiveScoreboardYou;
-}) => renderView(useRealLiveSource({ you, scope, heroFor }));
+}) => {
+  const { boardHeroKey } = useLiveHero();
+  // A skin can rename the local player's hero on the top bar; the log knows it.
+  const heroFor = useCallback<HeroFor>(
+    (player) =>
+      heroOnBoard(player) ??
+      (player.isLocal && boardHeroKey ? heroByName(boardHeroKey) : undefined),
+    [boardHeroKey, heroByName, heroOnBoard],
+  );
+  return (
+    <LiveView
+      heroesById={heroesById}
+      heroFor={heroFor}
+      rankAssets={rankAssets}
+      source={useRealLiveSource({ you, scope, heroFor })}
+    />
+  );
+};
 
 interface LiveViewProps {
   source: LiveSource;
