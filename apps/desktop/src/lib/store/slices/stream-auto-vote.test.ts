@@ -30,16 +30,16 @@ describe("automatic vote settings", () => {
     });
   });
 
-  it("forgets a hero's approved skins once none is left", () => {
+  it("forgets a hero's unticked skins once none is left", () => {
     const store = createTestStore();
-    store.getState().setStreamVoteSkins("Haze", ["1", "2", "2"]);
-    store.getState().setStreamVoteSkins("Mina", ["3"]);
-    expect(store.getState().streamVoteSkins).toEqual({
+    store.getState().setStreamUntickedSkins("Haze", ["1", "2", "2"]);
+    store.getState().setStreamUntickedSkins("Mina", ["3"]);
+    expect(store.getState().streamUntickedSkins).toEqual({
       Haze: ["1", "2"],
       Mina: ["3"],
     });
-    store.getState().setStreamVoteSkins("Haze", []);
-    expect(store.getState().streamVoteSkins).toEqual({ Mina: ["3"] });
+    store.getState().setStreamUntickedSkins("Haze", []);
+    expect(store.getState().streamUntickedSkins).toEqual({ Mina: ["3"] });
   });
 
   it("tallies finished matches per hero", () => {

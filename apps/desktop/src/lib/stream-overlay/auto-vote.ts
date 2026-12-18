@@ -274,21 +274,19 @@ export const leastShown =
 /**
  * A vote's skins for one hero, or null when too few are clean. A current skin
  * among the candidates leads as the champion chat may keep, so one challenger
- * is enough; challengers skip unreviewed suggestions and, when the hero has an
- * approved list, skins off it.
+ * is enough; challengers skip unreviewed suggestions and unticked skins.
  */
 export const pickVoteSkins = ({
   candidates,
   current,
-  approved,
+  unticked,
   unreviewed,
   options,
   pick,
 }: {
   candidates: readonly string[];
   current: string | null;
-  /** None listed allows them all. */
-  approved: readonly string[];
+  unticked: readonly string[];
   unreviewed: ReadonlySet<string>;
   /** Rows in the vote, champion included. */
   options: number;
@@ -300,7 +298,7 @@ export const pickVoteSkins = ({
     (remoteId) =>
       remoteId !== current &&
       !unreviewed.has(remoteId) &&
-      (approved.length === 0 || approved.includes(remoteId)),
+      !unticked.includes(remoteId),
   );
   if (pool.length < (champion ? 1 : VOTE_MIN_OPTIONS)) return null;
   return champion
@@ -312,8 +310,8 @@ export const pickVoteSkins = ({
 export type VoteSkinContext = {
   /** `voteCandidates`, by hero. */
   candidates: ReadonlyMap<string, readonly { remoteId: string }[]>;
-  /** The streamer's approved skins per hero; none listed allows them all. */
-  approved: Readonly<Record<string, readonly string[]>>;
+  /** The skins the streamer unticked, per hero. */
+  unticked: Readonly<Record<string, readonly string[]>>;
   /** Chat suggestions downloaded without the streamer looking; never offered. */
   unreviewed: ReadonlySet<string>;
   /** The hero's banked pick, else the skin it wears; the vote's champion. */
@@ -330,7 +328,7 @@ export const heroVoteSkins = (heroKey: string, ctx: VoteSkinContext) =>
       (skin) => skin.remoteId,
     ),
     current: ctx.current(heroKey),
-    approved: ctx.approved[heroKey] ?? [],
+    unticked: ctx.unticked[heroKey] ?? [],
     unreviewed: ctx.unreviewed,
     options: ctx.options,
     pick: ctx.pick,

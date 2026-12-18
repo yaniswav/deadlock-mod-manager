@@ -10566,7 +10566,7 @@
       "planCreate": "DMM adds: {{scenes}}.",
       "planKeep": "Already there, left exactly as they are: {{scenes}}.",
       "planNothing": "All of DMM's main scenes are already there.",
-      "planSafe": "With a vertical canvas, the missing TikTok scenes are added too, and DMM's TikTok landscape scene gets any DMM source it lacks. Nothing else in your scene collection changes.",
+      "planSafe": "With a vertical canvas, the missing TikTok scenes are added too. Scenes already there stay exactly as they are, and nothing else in your scene collection changes.",
       "planConfirm": "Add scenes",
       "updateLinks": "Update links",
       "updateLinksHint": "Points DMM's OBS sources at the current overlay link and applies your scene switching setting. Sizes never change.",
@@ -10586,7 +10586,7 @@
       "rebuild": "Rebuild",
       "rebuildTitle": "Rebuild DMM's scenes?",
       "rebuildBody": "DMM removes and recreates these scenes: {{scenes}}. Your changes to them are lost, along with filters and settings on DMM's sources used only there. TikTok scenes are never removed.",
-      "rebuildIncomplete": "The rebuild stopped partway. These scenes were removed and not made again: {{scenes}}. Click Set up scenes to add them back.",
+      "rebuildIncomplete": "The rebuild stopped partway. These scenes were removed and not made again: {{scenes}}. If one is still in OBS, empty or half made, delete it there. Then click Set up scenes to add them back.",
       "rebuildKeep": "Kept as they are, since they hold something of yours or sit inside another scene: {{scenes}}.",
       "rebuildNothing": "No scene holds only DMM's sources, so there is nothing to rebuild.",
       "rebuildConfirm": "Rebuild",
@@ -10625,7 +10625,6 @@
       "result": {
         "made": "Created: {{scenes}}.",
         "existing": "Already there: {{scenes}}.",
-        "completed": "Added DMM's missing sources to: {{scenes}}.",
         "reused_one": "{{count}} DMM source was already in OBS and was reused as it is. If the overlay link changed since, click Update links.",
         "reused_other": "{{count}} DMM sources were already in OBS and were reused as they are. If the overlay link changed since, click Update links.",
         "switching": "Scene switching stays as you set it. To let DMM switch scenes as you play, turn it on in the Scenes step, then click Update links.",
@@ -10695,34 +10694,26 @@
       "apiSetting": "In Social Stream, turn on “Send chat messages to API server” in Global settings and tools > Mechanics - Connections & Integrations."
     },
     "widgets": {
-      "title": "Widgets",
       "live": {
-        "title": "Live match",
-        "description": "Hero, kills, deaths, assists, souls, level, clock and team soul lead."
+        "title": "Live match"
       },
       "skin": {
-        "title": "Current skin",
-        "description": "The skin your hero wears."
+        "title": "Current skin"
       },
       "nextSkin": {
-        "title": "Next skin",
-        "description": "The skin your hero wears from the next match."
+        "title": "Next skin"
       },
       "rank": {
-        "title": "Rank",
-        "description": "Your rank badge."
+        "title": "Rank"
       },
       "session": {
-        "title": "Session",
-        "description": "Wins, losses and rank change since the overlay started."
+        "title": "Session"
       },
       "chatSkin": {
-        "title": "!skin in chat",
-        "description": "Chat types !skin to see the skin you wear."
+        "title": "!skin in chat"
       },
       "vote": {
-        "title": "Skin votes",
-        "description": "Shows a running vote and counts chat's votes."
+        "title": "Skin votes"
       },
       "scenes": {
         "title": "Scene switching",
@@ -10803,7 +10794,8 @@
       "allStart": "Vote on my heroes at once",
       "allTitle": "Chat is picking skins for {{heroes}}",
       "heroNoVotes": "Nobody voted for {{hero}}.",
-      "cancelledAll": "Vote on {{heroes}} cancelled."
+      "cancelledAll": "Vote on {{heroes}} cancelled.",
+      "cancelledByOff": "Stream overlay turned off. Vote on {{heroes}} cancelled."
     },
     "nextPicks": {
       "title": "Waiting for your next match",
@@ -10823,9 +10815,9 @@
     },
     "autoVote": {
       "title": "Automatic votes",
-      "description": "After a match, chat votes on a skin for one of your heroes.",
+      "description": "After a match, chat votes on skins for one or more of your heroes.",
       "toggle": "Start votes automatically",
-      "setupDescription": "After a match, chat picks the skin one hero wears the next time you play it.",
+      "setupDescription": "After a match, chat picks the skins one or more of your heroes wear the next time you play them.",
       "matchModes": "Matches that start a vote",
       "matchModeNames": {
         "standard": "Standard 6v6",
@@ -10846,9 +10838,10 @@
       "chooseHeroes": "Choose heroes",
       "heroesDialog": {
         "title": "Heroes chat votes on",
-        "description": "Chat votes on the hero you just played if it's listed, otherwise on the next hero here, in order.",
+        "description": "The hero you just played goes first if it's listed, then the others in this order.",
         "list": "Your list, in order",
         "useMains": "Same as my Squads mains",
+        "useMainsNone": "None of your mains has enough skins chat can vote on yet.",
         "gridHint": "Click a hero to add or remove it. Crossed out: not enough clean skins yet",
         "notVotable": "{{hero}} needs at least 2 skins that are not NSFW",
         "picked": "{{hero}}, number {{turn}} in your list",
@@ -10871,7 +10864,6 @@
       "matchModesRanked": "Ranked counts as Standard 6v6. Sandbox and matches under 5 minutes never start a vote.",
       "matchModesUnknown": "DMM sometimes can't tell a real match's mode, so keep Mode not detected on unless it starts votes you don't want.",
       "skinsDetails": "The skin you wear leads each vote as the one to keep, so 1 other ticked skin is enough. Chat suggestions show up here once you approve them.",
-      "aboutCard": "About automatic votes",
       "aboutMatchModes": "About match modes",
       "aboutSkins": "About skin choices",
       "format": "Vote format",
@@ -10881,7 +10873,9 @@
       "formatQueueHint": "One short vote per hero in your list, one after another, with a short pause. Stops when you leave the hideout.",
       "formatAll": "All at once",
       "formatAllHint": "One vote on several heroes from your list. Chat types the hero and a number, like !haze 2.",
-      "allFirst": "Chat votes on up to {{max}} heroes from your list, the hero you just played first."
+      "allFirst": "Chat votes on up to {{max}} heroes from your list, the hero you just played first.",
+      "stateOn": "Automatic votes are on.",
+      "stateOff": "Automatic votes are off."
     },
     "suggestions": {
       "title": "Chat suggestions",
@@ -10978,7 +10972,9 @@
       "resetTheme": "Reset theme",
       "panelOpacityLow": "Below 50%, panel text can be hard to read over the game.",
       "details": "Click a widget to select it, then press + or − to resize it. Each widget keeps its place when others are hidden or empty, so leave room for a longer vote.",
-      "tiktokHelper": "TikTok's own buttons are drawn on top, so you can see what they cover on a phone."
+      "tiktokHelper": "TikTok's own buttons are drawn on top, so you can see what they cover on a phone.",
+      "layoutReset": "{{layout}} layout reset.",
+      "themeReset": "Theme reset."
     },
     "test": {
       "title": "Test the overlay",
@@ -11030,7 +11026,8 @@
       "pasteCode": "Paste code",
       "pastePlaceholder": "Paste a background code",
       "codeApplied": "Background applied",
-      "codeInvalid": "That isn't a valid background code."
+      "codeInvalid": "That isn't a valid background code.",
+      "resetDone": "Background reset."
     },
     "ready": {
       "twitch": {

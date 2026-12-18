@@ -1,14 +1,10 @@
 import { Button } from "@deadlock-mods/ui/components/button";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useTranslation } from "react-i18next";
 import { useNow } from "@/hooks/use-now";
 import { formatClock } from "@/lib/stats/format";
-import { usePersistedStore } from "@/lib/store";
 import type { OpenVote } from "@/lib/stream-overlay/types";
 import { useStreamVote } from "@/lib/stream-overlay/vote-store";
-import { cancelStreamVote } from "@/lib/stream-overlay/vote-queue-actions";
-import { useStreamVoteQueue } from "@/lib/stream-overlay/vote-queue-store";
-import { canRestoreVote } from "@/lib/stream-overlay/vote-undo";
+import { cancelVoteWithUndo } from "@/lib/stream-overlay/vote-queue-actions";
 import {
   heroCommand,
   heroVoteId,
@@ -20,9 +16,6 @@ import {
   useStreamVoteTallies,
 } from "@/lib/stream-overlay/vote-tallies";
 import { StreamVoteRows } from "./stream-vote-rows";
-
-const CANCELLED_TOAST_ID = "stream-vote-cancelled";
-const UNDO_MS = 8000;
 
 type StreamVoteProgressProps = {
   vote: OpenVote;
@@ -44,47 +37,6 @@ export const StreamVoteProgress = ({ vote }: StreamVoteProgressProps) => {
     i18n.language,
   );
   const open = now < vote.endsAt;
-
-  const cancel = () => {
-    const ownQueue = cancelStreamVote(vote.id);
-    const cancelledAt = Date.now();
-    let latestStartedId = vote.id;
-    const stopWatching = useStreamVote.subscribe(({ vote: next }) => {
-      if (next) latestStartedId = next.id;
-    });
-    // A hovered toast outlives UNDO_MS, and the overlay keeps chat's ballots only about that long.
-    const restorable = () =>
-      Date.now() - cancelledAt < UNDO_MS &&
-      canRestoreVote(vote, {
-        current: useStreamVote.getState().vote,
-        latestStartedId,
-        overlayOn: usePersistedStore.getState().streamOverlayEnabled,
-        now: Date.now(),
-      });
-    const undo = () => {
-      stopWatching();
-      if (restorable()) {
-        if (ownQueue) useStreamVoteQueue.setState({ queue: ownQueue });
-        useStreamVote.setState({ vote });
-      } else {
-        toast.error(t("streamOverlay.vote.undoTooLate"));
-      }
-    };
-    toast(
-      vote.group
-        ? t("streamOverlay.vote.cancelledAll", { heroes })
-        : t("streamOverlay.vote.cancelled", { hero: vote.heroKey }),
-      {
-        id: CANCELLED_TOAST_ID,
-        duration: UNDO_MS,
-        onDismiss: stopWatching,
-        onAutoClose: stopWatching,
-        action: restorable()
-          ? { label: t("streamOverlay.vote.undo"), onClick: undo }
-          : undefined,
-      },
-    );
-  };
 
   return (
     <div className='space-y-3'>
@@ -148,7 +100,7 @@ export const StreamVoteProgress = ({ vote }: StreamVoteProgressProps) => {
           {(open || vote.restored) && (
             <Button
               className='text-destructive hover:text-destructive'
-              onClick={cancel}
+              onClick={() => cancelVoteWithUndo(vote, t)}
               size='sm'
               variant='ghost'>
               {t("streamOverlay.vote.cancel")}

@@ -1,6 +1,7 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { create } from "zustand";
 import { FilterTabs } from "@/components/performance/filter-tabs";
 import { OVERLAY_LAYOUTS } from "@/lib/stream-overlay/constants";
 import type { EditorView, OverlayWidgetId } from "@/lib/stream-overlay/types";
@@ -13,10 +14,15 @@ import { StreamEditorWidgetList } from "./stream-editor-widget-list";
 
 const LOOK_VIEWS: readonly EditorView[] = [...OVERLAY_LAYOUTS, "tiktok"];
 
+/** Not persisted: the view stays chosen across tabs and pages until the app closes. */
+const useLookView = create<{ view: EditorView }>()(() => ({
+  view: "horizontal",
+}));
+
 // Memoised: the Stream page re-renders on every download progress tick.
 export const StreamEditor = memo(() => {
   const { t } = useTranslation();
-  const [view, setView] = useState<EditorView>("horizontal");
+  const view = useLookView((state) => state.view);
   const [selected, setSelected] = useState<OverlayWidgetId | null>(null);
   const [backdropAlone, setBackdropAlone] = useState(false);
   const running = useRunningOverlay();
@@ -31,7 +37,7 @@ export const StreamEditor = memo(() => {
         title={t("streamOverlay.editor.title")}>
         <FilterTabs
           ariaLabel={t("streamOverlay.editor.layout")}
-          onValueChange={setView}
+          onValueChange={(next) => useLookView.setState({ view: next })}
           tabs={LOOK_VIEWS.map((value) => ({
             value,
             label: t(`streamOverlay.editor.${value}`),

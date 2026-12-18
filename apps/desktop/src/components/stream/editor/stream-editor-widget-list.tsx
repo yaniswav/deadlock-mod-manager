@@ -11,6 +11,7 @@ import type {
 } from "@/lib/stream-overlay/types";
 import { useCopyOverlayLink } from "@/lib/stream-overlay/use-copy-overlay-link";
 import { StreamDetails } from "../stream-details";
+import { resetWithUndo } from "./reset-with-undo";
 import { StreamEditorWidgetRow } from "./stream-editor-widget-row";
 
 type StreamEditorWidgetListProps = {
@@ -33,6 +34,21 @@ export const StreamEditorWidgetList = ({
   const resetLayout = usePersistedStore(
     (state) => state.resetStreamOverlayLayout,
   );
+  const layoutName = t(`streamOverlay.editor.${layout}`);
+  const reset = () =>
+    resetWithUndo({
+      read: () => usePersistedStore.getState().streamOverlayLayouts[layout],
+      reset: () => resetLayout(layout),
+      restore: (before) =>
+        usePersistedStore.setState((state) => ({
+          streamOverlayLayouts: {
+            ...state.streamOverlayLayouts,
+            [layout]: before,
+          },
+        })),
+      message: t("streamOverlay.editor.layoutReset", { layout: layoutName }),
+      undoLabel: t("streamOverlay.vote.undo"),
+    });
   const scenesOn = usePersistedStore(
     (state) => state.streamOverlayWidgets.scenes,
   );
@@ -62,12 +78,10 @@ export const StreamEditorWidgetList = ({
         {resettable && (
           <Button
             icon={<ArrowCounterClockwiseIcon />}
-            onClick={() => resetLayout(layout)}
+            onClick={reset}
             size='sm'
             variant='ghost'>
-            {t("streamOverlay.editor.resetLayout", {
-              layout: t(`streamOverlay.editor.${layout}`),
-            })}
+            {t("streamOverlay.editor.resetLayout", { layout: layoutName })}
           </Button>
         )}
       </div>

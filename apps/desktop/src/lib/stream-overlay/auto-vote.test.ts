@@ -45,7 +45,7 @@ const context = (
     ["Haze", skins("1", "2", "3", "4")],
     ["Mina", skins("5", "6")],
   ]),
-  approved: {},
+  unticked: {},
   unreviewed: new Set(),
   current: () => null,
   options: 3,
@@ -278,7 +278,7 @@ describe("planAutoVote", () => {
       planAutoVote(
         "postgame",
         "menu",
-        context({ heroes: ["Wraith", "Mina"], approved: { Mina: ["5"] } }),
+        context({ heroes: ["Wraith", "Mina"], unticked: { Mina: ["6"] } }),
       ),
     ).toEqual({ kind: "blocked", reason: "tooFewSkins", hero: "Wraith" });
   });
@@ -298,7 +298,7 @@ describe("planAutoVote", () => {
       "menu",
       context({
         current: () => "2",
-        approved: { Haze: ["4"] },
+        unticked: { Haze: ["1", "3"] },
         unreviewed: new Set(["2"]),
       }),
     );
@@ -319,15 +319,15 @@ describe("planAutoVote", () => {
     expect(planAutoVote("postgame", "menu", mina)).toEqual(
       open("Mina", ["5", "6"], true),
     );
-    const one = context({ approved: { Haze: ["4"] } });
+    const one = context({ unticked: { Haze: ["1", "2", "3"] } });
     expect(planAutoVote("postgame", "menu", one)?.kind).toBe("blocked");
   });
 
-  it("offers only the streamer's approved skins", () => {
+  it("offers every skin the streamer did not untick, later downloads included", () => {
     const plan = planAutoVote(
       "postgame",
       "menu",
-      context({ approved: { Haze: ["4", "2", "gone"] } }),
+      context({ unticked: { Haze: ["1", "3", "gone"] } }),
     );
     expect(plan).toEqual(open("Haze", ["2", "4"]));
   });
@@ -355,7 +355,7 @@ describe("pickVoteSkins", () => {
   const base = {
     candidates: ["1", "2", "3", "4"],
     current: null,
-    approved: [],
+    unticked: [],
     unreviewed: new Set<string>(),
     options: 3,
     pick: (count: number, ids: readonly string[]) => ids.slice(0, count),
@@ -372,20 +372,21 @@ describe("pickVoteSkins", () => {
     });
   });
 
-  it("leaves out unreviewed suggestions and unapproved skins", () => {
+  it("leaves out unreviewed suggestions and unticked skins", () => {
     expect(
       pickVoteSkins({
         ...base,
-        approved: ["2", "3", "4"],
+        unticked: ["1"],
         unreviewed: new Set(["3"]),
       })?.remoteIds,
     ).toEqual(["2", "4"]);
   });
 
   it("is null when the pool is too small", () => {
-    expect(pickVoteSkins({ ...base, approved: ["4"] })).toBeNull();
+    expect(pickVoteSkins({ ...base, unticked: ["1", "2", "3"] })).toBeNull();
     expect(
-      pickVoteSkins({ ...base, current: "1", approved: ["4"] })?.remoteIds,
+      pickVoteSkins({ ...base, current: "1", unticked: ["1", "2", "3"] })
+        ?.remoteIds,
     ).toEqual(["1", "4"]);
   });
 });

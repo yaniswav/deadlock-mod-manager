@@ -321,7 +321,7 @@ describe("safeMigrate", () => {
   it("LATEST_VERSION matches the highest step target", () => {
     const max = Math.max(...MIGRATION_STEPS.map((s) => s.to));
     expect(LATEST_VERSION).toBe(max);
-    expect(LATEST_VERSION).toBe(54);
+    expect(LATEST_VERSION).toBe(55);
   });
 
   it.each([true, false])(
@@ -660,4 +660,54 @@ it("keeps plugins opt-in without changing other experiments or an existing choic
   expect(
     safeMigrate({ experimentalFeatures: { plugins: true } }, 40),
   ).toMatchObject({ experimentalFeatures: { plugins: true } });
+});
+
+describe("v55 (unticked vote skins)", () => {
+  const library = [{ remoteId: "1" }, { remoteId: "2" }, { remoteId: "3" }];
+
+  it("keeps an unticked skin unticked and counts one not in the library as new", () => {
+    const result = safeMigrate(
+      {
+        localMods: [...library, null, { remoteId: 4 }],
+        streamVoteSkins: { Haze: ["1", "gone"], Mina: ["3"] },
+      },
+      54,
+    );
+    expect(result).toMatchObject({
+      streamUntickedSkins: { Haze: ["2", "3"], Mina: ["1", "2"] },
+    });
+    expect(result).not.toHaveProperty("streamVoteSkins");
+    expect(safeMigrate(structuredClone(result), 54)).toEqual(result);
+  });
+
+  it("keeps a skin of another profile unticked", () => {
+    expect(
+      safeMigrate(
+        {
+          localMods: library.slice(0, 2),
+          profiles: { a: null, b: { mods: library } },
+          streamVoteSkins: { Haze: ["1", "2"] },
+        },
+        54,
+      ),
+    ).toMatchObject({ streamUntickedSkins: { Haze: ["3"] } });
+  });
+
+  it("leaves a hero with every skin ticked, or no list, alone", () => {
+    expect(
+      safeMigrate(
+        {
+          localMods: library,
+          streamVoteSkins: { Haze: ["1", "2", "3"], Mina: [], Seven: null },
+        },
+        54,
+      ),
+    ).toEqual({ localMods: library, streamUntickedSkins: {} });
+  });
+
+  it("adds nothing to a state saved without the list", () => {
+    expect(safeMigrate({ localMods: library }, 54)).toEqual({
+      localMods: library,
+    });
+  });
 });

@@ -81,7 +81,7 @@ export const StreamVoteForm = ({
     (state) => state.recordStreamSkinOffers,
   );
   const options = usePersistedStore((state) => state.streamAutoVote.options);
-  const approved = usePersistedStore((state) => state.streamVoteSkins);
+  const unticked = usePersistedStore((state) => state.streamUntickedSkins);
   const offers = usePersistedStore((state) => state.streamSkinOffers);
 
   const heroes = [...candidates.keys()].sort();
@@ -121,7 +121,7 @@ export const StreamVoteForm = ({
   const suggestion = pickVoteSkins({
     candidates: skins.map((mod) => mod.remoteId),
     current,
-    approved: approved[hero] ?? [],
+    unticked: unticked[hero] ?? [],
     unreviewed: unreviewedSuggestionIds(streamSuggestions),
     options,
     pick: preferSuggestion(suggested, leastShown(offers, Math.random)),

@@ -887,6 +887,40 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
       delete state.linuxGpuOptimization;
     },
   },
+  {
+    to: 55,
+    label: "ticked-to-unticked-vote-skins",
+    apply: (state) => {
+      const ticked = state.streamVoteSkins;
+      if (!isPlainObject(ticked)) return;
+      const profiles = isPlainObject(state.profiles)
+        ? Object.values(state.profiles)
+        : [];
+      // The ticked lists cover every profile, so the library does too.
+      const library = new Set<string>();
+      const collect = (mods: MutableState[string]) => {
+        if (!Array.isArray(mods)) return;
+        for (const mod of mods) {
+          if (isPlainObject(mod) && typeof mod.remoteId === "string")
+            library.add(mod.remoteId);
+        }
+      };
+      collect(state.localMods);
+      for (const profile of profiles)
+        if (isPlainObject(profile)) collect(profile.mods);
+      // Other heroes' mods may be listed too: votes only look up the hero's own
+      // skins, and a wrong hero guess here would bring an unticked one back.
+      state.streamUntickedSkins ??= Object.fromEntries(
+        Object.entries(ticked).flatMap(([hero, ids]) => {
+          // An empty list allowed every skin.
+          if (!Array.isArray(ids) || ids.length === 0) return [];
+          const unticked = [...library].filter((id) => !ids.includes(id));
+          return unticked.length > 0 ? [[hero, unticked]] : [];
+        }),
+      );
+      delete state.streamVoteSkins;
+    },
+  },
 ];
 
 const LEGACY_GAMEBANANA_ID = /^[1-9]\d*$/;

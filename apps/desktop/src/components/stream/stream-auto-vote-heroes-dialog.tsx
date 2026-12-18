@@ -71,6 +71,7 @@ export const StreamAutoVoteHeroesDialog = ({
     },
   });
   const mains = heroesByTier(mainHeroes, mainPriorities);
+  const votableMains = mains.filter((hero) => votable.includes(hero));
   const all = useSelectableHeroes(heroes);
   const toggle = (hero: string) =>
     setHeroes(
@@ -92,15 +93,21 @@ export const StreamAutoVoteHeroesDialog = ({
             </DialogDescription>
           </div>
           {mains.length > 0 && (
-            <Button
-              icon={<UsersThreeIcon />}
-              onClick={() =>
-                setHeroes(mains.filter((hero) => votable.includes(hero)))
-              }
-              size='sm'
-              variant='outline'>
-              {t("streamOverlay.autoVote.heroesDialog.useMains")}
-            </Button>
+            <span
+              title={
+                votableMains.length > 0
+                  ? undefined
+                  : t("streamOverlay.autoVote.heroesDialog.useMainsNone")
+              }>
+              <Button
+                disabled={votableMains.length === 0}
+                icon={<UsersThreeIcon />}
+                onClick={() => setHeroes(votableMains)}
+                size='sm'
+                variant='outline'>
+                {t("streamOverlay.autoVote.heroesDialog.useMains")}
+              </Button>
+            </span>
           )}
           <Button
             disabled={suggest.isPending}

@@ -1,5 +1,7 @@
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import type { TFunction } from "i18next";
+import { flushSync } from "react-dom";
+import i18n from "@/lib/i18n";
 import { createLogger } from "@/lib/logger";
 import { groupModsByHero } from "@/lib/mods/hero-mods";
 import { type State, usePersistedStore } from "@/lib/store";
@@ -13,12 +15,17 @@ import {
 } from "./suggestion-rules";
 import { challengers, openVote } from "./vote";
 import { voteCandidates } from "./vote-candidates";
-import type { HeroVote } from "./types";
+import type { HeroVote, OpenVote } from "./types";
+import { listHeroes } from "./vote-group";
 import { startVoteQueue, type VoteQueue } from "./vote-queue";
 import { advanceStreamVoteQueue, useStreamVoteQueue } from "./vote-queue-store";
 import { useStreamVote } from "./vote-store";
+import { canRestoreVote } from "./vote-undo";
 
 const logger = createLogger("stream-overlay");
+
+const CANCELLED_TOAST_ID = "stream-vote-cancelled";
+const UNDO_MS = 8000;
 
 const NO_HIDDEN: ReadonlySet<string> = new Set();
 
@@ -30,7 +37,7 @@ export const storeVoteSkinContext = (store: State): VoteSkinContext => {
   });
   return {
     candidates: voteCandidates(store.localMods, store.streamSkinFileChoices),
-    approved: store.streamVoteSkins,
+    unticked: store.streamUntickedSkins,
     unreviewed: unreviewedSuggestionIds(store.streamSuggestions),
     current: (key) =>
       currentSkinId(
@@ -113,4 +120,64 @@ export const cancelStreamVote = (voteId: string): VoteQueue | null => {
   if (ownQueue) advanceStreamVoteQueue({ kind: "cancel" });
   useStreamVote.setState({ vote: null });
   return ownQueue;
+};
+
+/** Cancels the vote with an Undo; `turnOff` turns the overlay off with it, and Undo back on. */
+export const cancelVoteWithUndo = (
+  vote: OpenVote,
+  t: TFunction,
+  { turnOff = false }: { turnOff?: boolean } = {},
+) => {
+  // Without the overlay the whole queue stops, even one paused behind this vote.
+  const runningQueue = useStreamVoteQueue.getState().queue;
+  const ownQueue = cancelStreamVote(vote.id);
+  const queue = turnOff ? runningQueue : ownQueue;
+  const setOverlay = usePersistedStore.getState().setStreamOverlayEnabled;
+  if (turnOff) setOverlay(false);
+
+  const cancelledAt = Date.now();
+  let latestStartedId = vote.id;
+  const stopWatching = useStreamVote.subscribe(({ vote: next }) => {
+    if (next) latestStartedId = next.id;
+  });
+  // A hovered toast outlives UNDO_MS, and the overlay keeps chat's ballots only about that long.
+  const restorable = () =>
+    Date.now() - cancelledAt < UNDO_MS &&
+    canRestoreVote(vote, {
+      current: useStreamVote.getState().vote,
+      latestStartedId,
+      overlayOn: turnOff || usePersistedStore.getState().streamOverlayEnabled,
+      now: Date.now(),
+    });
+  const undo = () => {
+    stopWatching();
+    if (!restorable()) {
+      toast.error(t("streamOverlay.vote.undoTooLate"));
+      return;
+    }
+    // Mounted first: StrictMode's extra unmount of the runtime empties the vote slot.
+    if (turnOff) flushSync(() => setOverlay(true));
+    if (queue) useStreamVoteQueue.setState({ queue });
+    useStreamVote.setState({ vote });
+  };
+  const heroes = listHeroes(
+    (vote.group?.heroes ?? [vote]).map((hero) => hero.heroKey),
+    i18n.language,
+  );
+  toast(
+    turnOff
+      ? t("streamOverlay.vote.cancelledByOff", { heroes })
+      : vote.group
+        ? t("streamOverlay.vote.cancelledAll", { heroes })
+        : t("streamOverlay.vote.cancelled", { hero: vote.heroKey }),
+    {
+      id: CANCELLED_TOAST_ID,
+      duration: UNDO_MS,
+      onDismiss: stopWatching,
+      onAutoClose: stopWatching,
+      action: restorable()
+        ? { label: t("streamOverlay.vote.undo"), onClick: undo }
+        : undefined,
+    },
+  );
 };

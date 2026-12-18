@@ -22,7 +22,6 @@ import { useHeroTally } from "./use-hero-tally";
 import { useLiveHero } from "./use-live-hero";
 import { useSettledPhase } from "./use-settled-phase";
 import { useVoteReady } from "./use-vote-ready";
-import { challengers, openVote } from "./vote";
 import { buildVoteQueue, voteQueueHeroes } from "./vote-queue";
 import {
   startStreamVoteQueue,
@@ -31,7 +30,6 @@ import {
 import { startStreamGroupVote } from "./vote-group-actions";
 import { useStreamVote } from "./vote-store";
 import { useVoteQueue } from "./use-vote-queue";
-import { logStreamActivity } from "./stream-activity";
 
 const logger = createLogger("stream-overlay");
 
@@ -130,26 +128,6 @@ export const useAutoVote = () => {
       startStreamGroupVote(buildVoteQueue(heroes, skinContext), true, t);
       return;
     }
-    store.setStreamLastVotedHero(plan.heroKey);
-    const vote = openVote({
-      id: crypto.randomUUID(),
-      heroKey: plan.heroKey,
-      remoteIds: plan.remoteIds,
-      durationS: settings.durationS,
-      now: at,
-      champion: plan.champion,
-    });
-    useStreamVote.setState({ vote });
-    store.recordStreamSkinOffers(challengers(vote), at);
-    logger
-      .withMetadata({ hero: plan.heroKey, options: plan.remoteIds.length })
-      .info("Automatic vote started");
-    toast.info(t("streamOverlay.autoVote.started", { hero: plan.heroKey }));
-    logStreamActivity({
-      at,
-      kind: "voteStarted",
-      hero: plan.heroKey,
-      auto: true,
-    });
+    startStreamGroupVote([plan], true, t);
   }, [phase, ready, tally, t]);
 };

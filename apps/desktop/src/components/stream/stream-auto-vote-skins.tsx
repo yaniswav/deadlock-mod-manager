@@ -26,8 +26,12 @@ export const StreamAutoVoteSkins = ({
   defaultHero,
 }: StreamAutoVoteSkinsProps) => {
   const { t } = useTranslation();
-  const approvedByHero = usePersistedStore((state) => state.streamVoteSkins);
-  const setVoteSkins = usePersistedStore((state) => state.setStreamVoteSkins);
+  const untickedByHero = usePersistedStore(
+    (state) => state.streamUntickedSkins,
+  );
+  const setUnticked = usePersistedStore(
+    (state) => state.setStreamUntickedSkins,
+  );
   const queue = usePersistedStore((state) => state.streamSuggestions);
   const [chosenHero, setChosenHero] = useState<string | null>(null);
 
@@ -45,19 +49,17 @@ export const StreamAutoVoteSkins = ({
   const skins = (candidates.get(hero) ?? []).filter(
     (mod) => !unreviewed.has(mod.remoteId),
   );
-  const ids = skins.map((mod) => mod.remoteId);
-  const approved = approvedByHero[hero] ?? [];
-  // Same reading as the planner: no list allows every skin.
-  const allowed = approved.length
-    ? ids.filter((id) => approved.includes(id))
-    : ids;
+  const unticked = untickedByHero[hero] ?? [];
+  const tickedCount = skins.filter(
+    (mod) => !unticked.includes(mod.remoteId),
+  ).length;
 
-  const toggle = (remoteId: string, on: boolean) => {
-    const next = on
-      ? [...allowed, remoteId]
-      : allowed.filter((id) => id !== remoteId);
-    setVoteSkins(hero, next.length === ids.length ? [] : next);
-  };
+  // Edits the saved list, so a skin not shown right now stays unticked.
+  const toggle = (remoteId: string, on: boolean) =>
+    setUnticked(
+      hero,
+      on ? unticked.filter((id) => id !== remoteId) : [...unticked, remoteId],
+    );
 
   return (
     <div className='space-y-2'>
@@ -87,12 +89,12 @@ export const StreamAutoVoteSkins = ({
       />
       <div className='grid gap-2 sm:grid-cols-2'>
         {skins.map((mod) => {
-          const checked = allowed.includes(mod.remoteId);
+          const checked = !unticked.includes(mod.remoteId);
           return (
             <StreamSkinCheckbox
               checked={checked}
               // The current skin leads each vote, so one challenger is enough.
-              disabled={checked && allowed.length <= 1}
+              disabled={checked && tickedCount <= 1}
               idPrefix='stream-auto-vote-skin'
               key={mod.remoteId}
               mod={mod}

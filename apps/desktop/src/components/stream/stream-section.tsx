@@ -7,7 +7,6 @@ type StreamSectionProps = {
   description?: string;
   /** Menu paths and edge cases, shown behind a disclosure. */
   details?: readonly string[];
-  detailsLabel?: string;
   className?: string;
   children: ReactNode;
 };
@@ -16,7 +15,6 @@ export const StreamSection = ({
   title,
   description,
   details,
-  detailsLabel,
   className,
   children,
 }: StreamSectionProps) => (
@@ -26,7 +24,7 @@ export const StreamSection = ({
       {description && (
         <p className='text-muted-foreground text-sm'>{description}</p>
       )}
-      {details && <StreamDetails label={detailsLabel} lines={details} />}
+      {details && <StreamDetails lines={details} />}
     </div>
     {children}
   </section>

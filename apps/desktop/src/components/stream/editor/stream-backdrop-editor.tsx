@@ -11,6 +11,7 @@ import {
   withBackdropPreset,
 } from "@/lib/stream-overlay/overlay-style";
 import type { OverlayBackdropCustom } from "@/lib/stream-overlay/types";
+import { resetWithUndo } from "./reset-with-undo";
 import { StreamBackdropCode } from "./stream-backdrop-code";
 import { StreamBackdropStylePicker } from "./stream-backdrop-style-picker";
 import { StreamEditorColor } from "./stream-editor-color";
@@ -23,7 +24,18 @@ export const StreamBackdropEditor = memo(() => {
   const setBackdrop = usePersistedStore(
     (state) => state.setStreamOverlayBackdrop,
   );
-  const reset = usePersistedStore((state) => state.resetStreamOverlayBackdrop);
+  const resetBackdrop = usePersistedStore(
+    (state) => state.resetStreamOverlayBackdrop,
+  );
+  const reset = () =>
+    resetWithUndo({
+      read: () => usePersistedStore.getState().streamOverlayBackdrop,
+      reset: resetBackdrop,
+      restore: (before) =>
+        usePersistedStore.setState({ streamOverlayBackdrop: before }),
+      message: t("streamOverlay.backdrop.resetDone"),
+      undoLabel: t("streamOverlay.vote.undo"),
+    });
   const { custom } = backdrop;
   const setCustom = (look: Partial<OverlayBackdropCustom>) =>
     setBackdrop({ custom: { ...custom, ...look } });

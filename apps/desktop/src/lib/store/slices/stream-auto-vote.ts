@@ -18,8 +18,8 @@ export type StreamAutoVoteState = {
   streamAutoVote: StreamAutoVote;
   /** Matches finished per hero while the overlay ran; predicts the next vote's hero. */
   streamHeroTally: HeroTally;
-  /** Per hero key, the skins chat may get in an auto vote; none listed allows every clean one. */
-  streamVoteSkins: Record<string, string[]>;
+  /** Per hero key, the skins the streamer unticked; every other clean one may be in a vote, new downloads included. */
+  streamUntickedSkins: Record<string, string[]>;
   /** Per remote id, how often votes offered the skin; challengers go least shown first. */
   streamSkinOffers: Record<string, SkinOffer>;
   /** Where the "list" mode rotation goes on from. */
@@ -28,7 +28,7 @@ export type StreamAutoVoteState = {
   streamChatPicks: Record<string, StreamChatPick>;
   setStreamAutoVote: (settings: Partial<StreamAutoVote>) => void;
   recordStreamHeroPlayed: (hero: string, at: number) => void;
-  setStreamVoteSkins: (hero: string, remoteIds: string[]) => void;
+  setStreamUntickedSkins: (hero: string, remoteIds: string[]) => void;
   recordStreamSkinOffers: (remoteIds: readonly string[], at: number) => void;
   setStreamLastVotedHero: (hero: string) => void;
   setStreamChatPick: (hero: string, pick: StreamChatPick) => void;
@@ -48,7 +48,7 @@ export const createStreamAutoVoteSlice: StateCreator<
 > = (set) => ({
   streamAutoVote: DEFAULT_STREAM_AUTO_VOTE,
   streamHeroTally: {},
-  streamVoteSkins: {},
+  streamUntickedSkins: {},
   streamSkinOffers: {},
   streamLastVotedHero: null,
   streamChatPicks: {},
@@ -63,11 +63,11 @@ export const createStreamAutoVoteSlice: StateCreator<
       streamHeroTally: recordHeroPlayed(state.streamHeroTally, hero, at),
     })),
 
-  setStreamVoteSkins: (hero, remoteIds) =>
+  setStreamUntickedSkins: (hero, remoteIds) =>
     set((state) => {
-      const { [hero]: _previous, ...rest } = state.streamVoteSkins;
+      const { [hero]: _previous, ...rest } = state.streamUntickedSkins;
       return {
-        streamVoteSkins: remoteIds.length
+        streamUntickedSkins: remoteIds.length
           ? { ...rest, [hero]: [...new Set(remoteIds)] }
           : rest,
       };

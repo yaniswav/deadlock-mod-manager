@@ -12,6 +12,7 @@ import {
 } from "@/lib/stream-overlay/constants";
 import { DEFAULT_OVERLAY_THEME } from "@/lib/stream-overlay/layout-defaults";
 import { StreamWarningLine } from "../stream-warning-line";
+import { resetWithUndo } from "./reset-with-undo";
 import { StreamEditorColor } from "./stream-editor-color";
 import { StreamEditorSlider } from "./stream-editor-slider";
 
@@ -25,6 +26,15 @@ export const StreamEditorTheme = () => {
   const resetTheme = usePersistedStore(
     (state) => state.resetStreamOverlayTheme,
   );
+  const reset = () =>
+    resetWithUndo({
+      read: () => usePersistedStore.getState().streamOverlayTheme,
+      reset: resetTheme,
+      restore: (before) =>
+        usePersistedStore.setState({ streamOverlayTheme: before }),
+      message: t("streamOverlay.editor.themeReset"),
+      undoLabel: t("streamOverlay.vote.undo"),
+    });
   const fontScale = Math.round(theme.fontScale * 100);
 
   return (
@@ -35,7 +45,7 @@ export const StreamEditorTheme = () => {
         </h3>
         <Button
           icon={<ArrowCounterClockwiseIcon />}
-          onClick={resetTheme}
+          onClick={reset}
           size='sm'
           variant='ghost'>
           {t("streamOverlay.editor.resetTheme")}

@@ -21,7 +21,7 @@ const context = (
     ["Abrams", skins("6")],
     ["Seven", skins("7", "8")],
   ]),
-  approved: {},
+  unticked: {},
   unreviewed: new Set(),
   current: () => null,
   options: 2,
