@@ -60,9 +60,10 @@ export const HERO_DEFINITIONS: HeroDefinitions = {
     regexSnippets: ["mo[^a-z0-9]*krill"],
   },
   // Codenames "nurse" (Nurse Harrow) and "artist" (Violet) are common words in
-  // mod titles, so they are not aliases.
+  // mod titles, so they are codenames, not aliases.
   [DeadlockHeroes.NurseHarrow]: {
     aliases: ["nurseharrow"],
+    codenames: ["nurse"],
     phrases: [["nurse", "harrow"]],
   },
   [DeadlockHeroes.Paige]: { aliases: ["bookworm"] },
@@ -86,7 +87,7 @@ export const HERO_DEFINITIONS: HeroDefinitions = {
   [DeadlockHeroes.Venator]: { aliases: ["priest"] },
   [DeadlockHeroes.Victor]: { aliases: ["frank", "frank v2", "viktor"] },
   [DeadlockHeroes.Vindicta]: { aliases: ["hornet", "hornet v3"] },
-  [DeadlockHeroes.Violet]: {},
+  [DeadlockHeroes.Violet]: { codenames: ["artist"] },
   [DeadlockHeroes.Viscous]: {},
   [DeadlockHeroes.Vyper]: { aliases: ["viper"] },
   [DeadlockHeroes.Warden]: {},

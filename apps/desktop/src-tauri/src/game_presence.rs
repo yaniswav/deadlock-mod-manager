@@ -121,14 +121,16 @@ impl GameActivityMatchMode {
   }
 }
 
-/// The phase and, in a match, the hero and mode. Squads may see the phase and
-/// hero only; the stream overlay also reads the mode.
+/// Squads may see only the phase and `hero_key`, the match's hero; the rest is
+/// for the stream overlay.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
 pub struct GameActivityDto {
   pub phase: GameActivityPhase,
   pub hero_key: Option<String>,
+  /// The hero walked around the hideout.
+  pub hideout_hero_key: Option<String>,
   pub match_mode: Option<GameActivityMatchMode>,
 }
 
@@ -137,6 +139,7 @@ impl GameActivityDto {
     Self {
       phase: GameActivityPhase::Unknown,
       hero_key: None,
+      hideout_hero_key: None,
       match_mode: None,
     }
   }
@@ -153,16 +156,18 @@ impl GameActivityDto {
       // Watching someone else's match is not playing one.
       GamePhase::Spectating => (GameActivityPhase::Unknown, false),
     };
-    let hero_key = state
+    let hero = state
       .hero_key
       .clone()
-      .filter(|key| in_match && !key.is_empty() && key.len() <= MAX_HERO_KEY_LEN);
+      .filter(|key| !key.is_empty() && key.len() <= MAX_HERO_KEY_LEN);
+    let in_hideout = matches!(phase, GameActivityPhase::Hideout | GameActivityPhase::Queue);
     let match_mode = (phase == GameActivityPhase::Match)
       .then(|| GameActivityMatchMode::from_mode(state.match_mode))
       .flatten();
     Self {
       phase,
-      hero_key,
+      hero_key: hero.clone().filter(|_| in_match),
+      hideout_hero_key: hero.filter(|_| in_hideout),
       match_mode,
     }
   }
@@ -488,6 +493,7 @@ mod tests {
     GameActivityDto {
       phase,
       hero_key: hero_key.map(str::to_string),
+      hideout_hero_key: None,
       match_mode: None,
     }
   }
@@ -522,43 +528,41 @@ mod tests {
   }
 
   #[test]
-  fn maps_every_game_phase_and_keeps_the_hero_only_in_a_match() {
+  fn keeps_the_match_hero_apart_from_the_hideout_hero() {
+    let haze = Some("haze");
     let cases = [
       (
         GamePhase::NotRunning,
-        activity(GameActivityPhase::NotRunning, None),
+        GameActivityPhase::NotRunning,
+        None,
+        None,
       ),
-      (GamePhase::MainMenu, activity(GameActivityPhase::Menu, None)),
-      (
-        GamePhase::Hideout,
-        activity(GameActivityPhase::Hideout, None),
-      ),
+      (GamePhase::MainMenu, GameActivityPhase::Menu, None, None),
+      (GamePhase::Hideout, GameActivityPhase::Hideout, None, haze),
       (
         GamePhase::PartyHideout,
-        activity(GameActivityPhase::Hideout, None),
+        GameActivityPhase::Hideout,
+        None,
+        haze,
       ),
-      (GamePhase::InQueue, activity(GameActivityPhase::Queue, None)),
-      (
-        GamePhase::MatchIntro,
-        activity(GameActivityPhase::Match, None),
-      ),
-      (
-        GamePhase::InMatch,
-        activity(GameActivityPhase::Match, Some("haze")),
-      ),
-      (
-        GamePhase::PostMatch,
-        activity(GameActivityPhase::Match, Some("haze")),
-      ),
+      (GamePhase::InQueue, GameActivityPhase::Queue, None, haze),
+      (GamePhase::MatchIntro, GameActivityPhase::Match, None, None),
+      (GamePhase::InMatch, GameActivityPhase::Match, haze, None),
+      (GamePhase::PostMatch, GameActivityPhase::Match, haze, None),
       (
         GamePhase::Spectating,
-        activity(GameActivityPhase::Unknown, None),
+        GameActivityPhase::Unknown,
+        None,
+        None,
       ),
     ];
-    for (phase, expected) in cases {
+    for (phase, expected, match_hero, hideout_hero) in cases {
       assert_eq!(
         GameActivityDto::from_state(&state(phase, "haze")),
-        expected,
+        GameActivityDto {
+          hideout_hero_key: hideout_hero.map(str::to_string),
+          ..activity(expected, match_hero)
+        },
         "{phase:?}"
       );
     }

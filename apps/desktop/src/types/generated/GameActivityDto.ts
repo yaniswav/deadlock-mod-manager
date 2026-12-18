@@ -3,11 +3,15 @@ import type { GameActivityMatchMode } from "./GameActivityMatchMode";
 import type { GameActivityPhase } from "./GameActivityPhase";
 
 /**
- * The phase and, in a match, the hero and mode. Squads may see the phase and
- * hero only; the stream overlay also reads the mode.
+ * Squads may see only the phase and `hero_key`, the match's hero; the rest is
+ * for the stream overlay.
  */
 export type GameActivityDto = {
   phase: GameActivityPhase;
   heroKey: string | null;
+  /**
+   * The hero walked around the hideout.
+   */
+  hideoutHeroKey: string | null;
   matchMode: GameActivityMatchMode | null;
 };
