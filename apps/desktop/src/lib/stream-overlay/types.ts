@@ -1,3 +1,4 @@
+import type { CountedVotes } from "./vote-tallies";
 import type { LiveScoreboard } from "@/types/generated/LiveScoreboard";
 import type { StreamOverlayStatus } from "@/types/generated/StreamOverlayStatus";
 import type { LocalMod } from "@/types/mods";
@@ -199,6 +200,8 @@ export type OverlayVote = {
   options: OverlayVoteOption[];
   /** Option 0 is the hero's current skin, which a win or a tie keeps. */
   champion: boolean;
+  /** The fullest count any page reported, for a page that reloaded mid-vote. */
+  counted?: readonly number[];
   /** Set while the vote is one of several heroes' in turn. */
   step?: VoteStep;
   /** Set when chat votes on several heroes at once, typing `!{command} 2`. */
@@ -213,6 +216,7 @@ type OverlayHeroVote = {
   command: string;
   options: OverlayVoteOption[];
   champion: boolean;
+  counted?: readonly number[];
 };
 
 /** keep in sync with DEFAULT_LABELS (overlay.js), which holds each label's English. */
@@ -352,6 +356,7 @@ export type OverlayInputs = {
     open: OpenVote;
     skins: ReadonlyMap<string, OverlaySkin>;
     step: VoteStep | null;
+    counted: CountedVotes;
   } | null;
   widgets: OverlayWidgets;
   scenes: OverlayScenes;

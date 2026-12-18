@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { leadingOption, mergeTallies } from "./vote-tallies";
+import { leadingOption, mergeTallies, savedCounts } from "./vote-tallies";
 
 describe("mergeTallies", () => {
   it("starts over for another vote", () => {
@@ -52,5 +52,17 @@ describe("leadingOption", () => {
 
   it("takes the first of the tied options without a current skin", () => {
     expect(leadingOption([1, 5, 5], false)).toBe(1);
+  });
+});
+
+describe("savedCounts", () => {
+  it("brings back the counts of a vote that outlives a restart", () => {
+    const counted = { "v:Haze": { voteId: "v:Haze", tallies: [4, 9] } };
+    expect(savedCounts(JSON.stringify(counted))).toEqual(counted);
+  });
+
+  it("starts empty on nothing or broken data", () => {
+    for (const raw of [null, "{", "[1]", '{"v":{"voteId":"v","tallies":"9"}}'])
+      expect(savedCounts(raw)).toEqual({});
   });
 });

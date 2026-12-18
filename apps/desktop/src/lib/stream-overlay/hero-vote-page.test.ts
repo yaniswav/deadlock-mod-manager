@@ -1,11 +1,5 @@
 import { describe, expect, it, setSystemTime, afterEach } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
-const OVERLAY_JS = join(
-  import.meta.dir,
-  "../../../src-tauri/src/stream_overlay/page/overlay.js",
-);
+import { slice } from "./overlay-page-chat.test-support";
 
 interface Posted {
   voteId: string;
@@ -33,7 +27,9 @@ interface PageVote {
     command: string;
     options: { label: string }[];
     champion: boolean;
+    counted?: unknown;
   }[];
+  counted?: unknown;
 }
 
 interface Harness {
@@ -41,21 +37,14 @@ interface Harness {
   chat: (user: string, text: string) => void;
   finish: () => void;
   session: () => Session | null;
+  /** The counts the page draws, for the vote or each of its heroes. */
+  shown: () => number[][];
   posted: Posted[];
   parse: (
     command: string,
     commands: string[],
   ) => { command: string; option: number } | null;
 }
-
-const source = readFileSync(OVERLAY_JS, "utf8");
-const slice = (from: string, to: string) => {
-  const start = source.indexOf(from);
-  const end = source.indexOf(to, start);
-  expect(start).toBeGreaterThan(-1);
-  expect(end).toBeGreaterThan(start);
-  return source.slice(start, end);
-};
 
 /** The page's vote session, chat parsing and final posts, run with stubbed neighbours. */
 const load = (): Harness => {
@@ -87,6 +76,7 @@ const load = (): Harness => {
       chat: onChatMessage,
       finish: finishVoteIfDue,
       session: () => voteSession,
+      shown: () => countedParts(voteSession).map(shownTallies),
       posted,
       parse: parseHeroVote,
     };
@@ -171,6 +161,44 @@ describe("a vote on several heroes", () => {
     expect(page.posted).toEqual([
       { voteId: "v:Haze", option: 1, counts: [0, 1, 0] },
     ]);
+  });
+
+  it("draws the app's fuller count after a reload, but posts only its own", () => {
+    setSystemTime(1_000);
+    const page = load();
+    const [haze, geist] = groupVote.heroes ?? [];
+    if (!haze || !geist) throw new Error("The vote needs two heroes");
+    page.sync({
+      ...groupVote,
+      heroes: [{ ...haze, counted: [1, 5, 0] }, geist],
+    });
+    page.chat("twitch:a", "!haze 3");
+    page.chat("twitch:a", "!ladygeist 2");
+    expect(page.shown()).toEqual([
+      [1, 5, 0],
+      [0, 1, 0],
+    ]);
+    setSystemTime(11_000);
+    page.finish();
+    expect(page.posted[0]).toEqual({
+      voteId: "v:Haze",
+      option: 2,
+      counts: [0, 0, 1],
+    });
+  });
+
+  it("follows the app's count of a single vote and ignores a broken one", () => {
+    setSystemTime(1_000);
+    const page = load();
+    const single = { id: "s", endsAt: 10_000, options };
+    page.sync(single);
+    page.chat("twitch:a", "!1");
+    page.sync({ ...single, counted: [0, 4, 0] });
+    expect(page.shown()).toEqual([[0, 4, 0]]);
+    for (const counted of [[0, 9], [0, -9, 99], ["9", 9, 9], "999", null]) {
+      page.sync({ ...single, counted });
+      expect(page.shown()).toEqual([[1, 0, 0]]);
+    }
   });
 
   it("posts the current skin when two others tie", () => {

@@ -141,6 +141,7 @@ const inputs = (overrides: Partial<OverlayInputs> = {}): OverlayInputs => ({
       ["rid-beta", skin({ name: "Beta", isNSFW: true })],
     ]),
     step: null,
+    counted: {},
   },
   widgets: DEFAULT_OVERLAY_WIDGETS,
   scenes: { ...DEFAULT_OVERLAY_SCENES, match: "In game" },
@@ -238,6 +239,17 @@ describe("buildOverlayState", () => {
       base.vote &&
         buildOverlayState({ ...base, vote: { ...base.vote, step } }).vote?.step,
     ).toEqual(step);
+  });
+
+  it("sends the count so far, for a page that reloaded mid-vote", () => {
+    const base = inputs();
+    const counted = { "vote-1": { voteId: "vote-1", tallies: [3, 1] } };
+    expect(buildOverlayState(base).vote).not.toHaveProperty("counted");
+    expect(
+      base.vote &&
+        buildOverlayState({ ...base, vote: { ...base.vote, counted } }).vote
+          ?.counted,
+    ).toEqual([3, 1]);
   });
 
   it("sends each hero of an all-at-once vote with its command, hiding NSFW skins", () => {

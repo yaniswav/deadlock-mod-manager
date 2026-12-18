@@ -999,6 +999,16 @@ function tallies(session) {
   return counts;
 }
 
+// What stream sees: after a reload the app's count is the fuller one, and the
+// one it decides by. Posts keep to this page's own ballots.
+function shownTallies(part) {
+  const own = tallies(part);
+  const total = (counts) => counts.reduce((sum, count) => sum + count, 0);
+  return part.counted !== null && total(part.counted) > total(own)
+    ? part.counted
+    : own;
+}
+
 // Keep in step with DMM's vote-tallies.ts: a tie keeps the current skin.
 function leadingOption(counts, champion) {
   const most = Math.max(...counts);
@@ -1049,6 +1059,11 @@ function syncVoteSession(vote) {
   voteSession.options = vote.options;
   voteSession.champion = vote.champion === true;
   voteSession.step = vote.step;
+  voteSession.counted = countedOf(vote.counted, voteSession.optionCount);
+  for (const hero of voteSession.heroes ?? []) {
+    const sent = vote.heroes?.find?.((entry) => entry?.id === hero.id);
+    hero.counted = countedOf(sent?.counted, hero.optionCount);
+  }
 }
 
 // Each hero of a vote on several heroes counts on its own, under its own id.
@@ -1072,6 +1087,14 @@ function voteHeroesOf(value) {
       ballots: new Map(),
     }));
   return heroes.length > 1 ? heroes : null;
+}
+
+function countedOf(value, optionCount) {
+  return Array.isArray(value) &&
+    value.length === optionCount &&
+    value.every((count) => Number.isInteger(count) && count >= 0)
+    ? value
+    : null;
 }
 
 // What a chat line votes for in a vote on several heroes, by the hero's command.
@@ -1191,7 +1214,7 @@ function renderVote() {
     return;
   }
   delete ui.vote.dataset.trim;
-  const counts = tallies(session);
+  const counts = shownTallies(session);
   const total = counts.reduce((sum, count) => sum + count, 0);
   const winner =
     !open && total > 0 ? leadingOption(counts, session.champion) : -1;
@@ -1242,7 +1265,7 @@ function renderHeroVotes(session, open) {
   }
   let total = 0;
   for (const hero of session.heroes) {
-    const counts = tallies(hero);
+    const counts = shownTallies(hero);
     const heroTotal = counts.reduce((sum, count) => sum + count, 0);
     total += heroTotal;
     const winner =

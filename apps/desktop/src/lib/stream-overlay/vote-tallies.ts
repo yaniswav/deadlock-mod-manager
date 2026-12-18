@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { create } from "zustand";
 import { voteSessionOf } from "./vote-group";
 
@@ -46,7 +47,37 @@ export const mergeTallies = (counted: CountedVotes, next: VoteTallies) => {
 export const talliesOf = (counted: CountedVotes, voteId: string) =>
   counted[voteId]?.tallies ?? [];
 
-/** Not persisted: the live count of the open vote, as the overlay reports it. */
+const SAVED_COUNTS_KEY = "dmm-stream-vote-counts";
+
+const savedCountsSchema = z.record(
+  z.string(),
+  z.object({ voteId: z.string(), tallies: z.array(z.number()) }),
+);
+
+export const savedCounts = (raw: string | null): CountedVotes => {
+  if (raw === null) return {};
+  try {
+    const parsed = savedCountsSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : {};
+  } catch {
+    return {};
+  }
+};
+
+/**
+ * The live count of the open vote, as the overlay reports it. Kept in
+ * localStorage like the vote, so after an app restart the first page to report
+ * cannot win with fewer votes than were already counted.
+ */
 export const useStreamVoteTallies = create<{ counted: CountedVotes }>()(() => ({
-  counted: {},
+  counted:
+    typeof localStorage === "undefined"
+      ? {}
+      : savedCounts(localStorage.getItem(SAVED_COUNTS_KEY)),
 }));
+
+if (typeof localStorage !== "undefined") {
+  useStreamVoteTallies.subscribe(({ counted }) =>
+    localStorage.setItem(SAVED_COUNTS_KEY, JSON.stringify(counted)),
+  );
+}

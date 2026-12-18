@@ -25,6 +25,7 @@ import { useLiveHero } from "./use-live-hero";
 import { useSettledPhase } from "./use-settled-phase";
 import { useRefreshSessionStats } from "./use-refresh-session-stats";
 import { useStreamVote } from "./vote-store";
+import { useStreamVoteTallies } from "./vote-tallies";
 import { queueStep } from "./vote-queue";
 import { useStreamVoteQueue } from "./vote-queue-store";
 import { useStreamTest } from "./use-stream-test";
@@ -130,6 +131,7 @@ export const useOverlaySnapshot = (): StreamOverlayState => {
   const hotSwapStatus = useHotSwapStatus((state) => state.status);
   const vote = useStreamVote((state) => state.vote);
   const queue = useStreamVoteQueue((state) => state.queue);
+  const counted = useStreamVoteTallies((state) => state.counted);
   const chatPicks = usePersistedStore((state) => state.streamChatPicks);
   const { gameRunning, status, board, heroKey } = useLiveHero();
   const mode = wardrobeMode(gameRunning, hotSwapOn);
@@ -200,7 +202,7 @@ export const useOverlaySnapshot = (): StreamOverlayState => {
     session:
       statsAccount === null ? null : sessionSummary(stats.allMatches, since),
     vote: vote
-      ? { open: vote, skins: mods, step: queueStep(queue, vote.id) }
+      ? { open: vote, skins: mods, step: queueStep(queue, vote.id), counted }
       : null,
     widgets,
     scenes,
