@@ -27,13 +27,13 @@ interface PageVote {
     command: string;
     options: { label: string }[];
     champion: boolean;
-    counted?: unknown;
   }[];
-  counted?: unknown;
 }
 
 interface Harness {
   sync: (vote: PageVote | null) => void;
+  /** The app's counts by vote id. */
+  count: (counts: unknown) => void;
   chat: (user: string, text: string) => void;
   finish: () => void;
   session: () => Session | null;
@@ -73,6 +73,7 @@ const load = (): Harness => {
     ${slice("function onChatMessage(", "\nfunction applyFrame")}
     return {
       sync: syncVoteSession,
+      count: syncVoteCounts,
       chat: onChatMessage,
       finish: finishVoteIfDue,
       session: () => voteSession,
@@ -166,12 +167,8 @@ describe("a vote on several heroes", () => {
   it("draws the app's fuller count after a reload, but posts only its own", () => {
     setSystemTime(1_000);
     const page = load();
-    const [haze, geist] = groupVote.heroes ?? [];
-    if (!haze || !geist) throw new Error("The vote needs two heroes");
-    page.sync({
-      ...groupVote,
-      heroes: [{ ...haze, counted: [1, 5, 0] }, geist],
-    });
+    page.sync(groupVote);
+    page.count({ "v:Haze": { voteId: "v:Haze", tallies: [1, 5, 0] } });
     page.chat("twitch:a", "!haze 3");
     page.chat("twitch:a", "!ladygeist 2");
     expect(page.shown()).toEqual([
@@ -193,12 +190,23 @@ describe("a vote on several heroes", () => {
     const single = { id: "s", endsAt: 10_000, options };
     page.sync(single);
     page.chat("twitch:a", "!1");
-    page.sync({ ...single, counted: [0, 4, 0] });
+    page.count({ s: { tallies: [0, 4, 0] } });
     expect(page.shown()).toEqual([[0, 4, 0]]);
-    for (const counted of [[0, 9], [0, -9, 99], ["9", 9, 9], "999", null]) {
-      page.sync({ ...single, counted });
+    for (const tallies of [[0, 9], [0, -9, 99], ["9", 9, 9], "999", null]) {
+      page.count({ s: { tallies } });
       expect(page.shown()).toEqual([[1, 0, 0]]);
     }
+  });
+
+  it("takes the app's last count after the vote closed, while it is still drawn", () => {
+    setSystemTime(1_000);
+    const page = load();
+    page.sync({ id: "s", endsAt: 10_000, options });
+    page.count({ s: { tallies: [3, 3, 0] } });
+    setSystemTime(11_000);
+    page.sync(null);
+    page.count({ s: { tallies: [3, 4, 0] } });
+    expect(page.shown()).toEqual([[3, 4, 0]]);
   });
 
   it("posts the current skin when two others tie", () => {

@@ -24,6 +24,7 @@ import type {
   OverlayLayout,
   OverlayWidgetId,
 } from "@/lib/stream-overlay/types";
+import { resetWithUndo } from "./reset-with-undo";
 import { StreamEditorSlider } from "./stream-editor-slider";
 import { StreamObsDragHandle } from "./stream-obs-drag-handle";
 
@@ -63,6 +64,21 @@ export const StreamEditorWidgetRow = ({
   const setShowWhen = usePersistedStore(
     (state) => state.setStreamOverlayShowWhen,
   );
+
+  const home = DEFAULT_OVERLAY_LAYOUTS[layout][widget];
+  const placed = () =>
+    usePersistedStore.getState().streamOverlayLayouts[layout][widget];
+  const resetPosition = () =>
+    resetWithUndo({
+      read: placed,
+      reset: () =>
+        setPlacement(layout, widget, { ...home, scale: placement.scale }),
+      // The size may have changed since; the reset never touched it.
+      restore: ({ x, y }) =>
+        setPlacement(layout, widget, { ...placed(), x, y }),
+      message: t("streamOverlay.editor.positionReset", { widget: name }),
+      undoLabel: t("streamOverlay.vote.undo"),
+    });
 
   const whenText = t(`streamOverlay.widgets.when.${widget}`);
 
@@ -168,12 +184,8 @@ export const StreamEditorWidgetRow = ({
             })}
           />
           <Button
-            onClick={() =>
-              setPlacement(layout, widget, {
-                ...DEFAULT_OVERLAY_LAYOUTS[layout][widget],
-                scale: placement.scale,
-              })
-            }
+            disabled={placement.x === home.x && placement.y === home.y}
+            onClick={resetPosition}
             size='sm'
             variant='ghost'>
             {t("streamOverlay.editor.resetPosition")}

@@ -10795,7 +10795,8 @@
       "allTitle": "Chat is picking skins for {{heroes}}",
       "heroNoVotes": "Nobody voted for {{hero}}.",
       "cancelledAll": "Vote on {{heroes}} cancelled.",
-      "cancelledByOff": "Stream overlay turned off. Vote on {{heroes}} cancelled."
+      "cancelledByOff": "Stream overlay turned off. Vote on {{heroes}} cancelled.",
+      "queueStoppedByOff": "Stream overlay turned off. Heroes in turn stopped."
     },
     "nextPicks": {
       "title": "Waiting for your next match",
@@ -10974,6 +10975,7 @@
       "details": "Click a widget to select it, then press + or − to resize it. Each widget keeps its place when others are hidden or empty, so leave room for a longer vote.",
       "tiktokHelper": "TikTok's own buttons are drawn on top, so you can see what they cover on a phone.",
       "layoutReset": "{{layout}} layout reset.",
+      "positionReset": "{{widget}} is back in its default position.",
       "themeReset": "Theme reset."
     },
     "test": {

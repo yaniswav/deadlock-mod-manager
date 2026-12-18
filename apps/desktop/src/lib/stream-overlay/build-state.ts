@@ -87,26 +87,21 @@ const overlayVote = (
         : { label: skin.name, image: coverImage(skin) };
     });
   const { open } = vote;
-  const counted = (voteId: string) => {
-    const tallies = vote.counted[voteId]?.tallies;
-    return tallies && { counted: tallies };
-  };
   return {
     id: open.id,
     heroName: open.heroKey,
     endsAt: open.endsAt,
     options: options(open.remoteIds),
     champion: open.champion,
-    ...counted(open.id),
     ...(vote.step && { step: vote.step }),
     ...(open.group && {
-      heroes: open.group.heroes.map((hero) => (Object.assign({
-	id: heroVoteId(open.id, hero.heroKey),
-	heroName: hero.heroKey,
-	command: heroCommand(hero.heroKey),
-	options: options(hero.remoteIds),
-	champion: hero.champion
-}, counted(heroVoteId(open.id, hero.heroKey))))),
+      heroes: open.group.heroes.map((hero) => ({
+        id: heroVoteId(open.id, hero.heroKey),
+        heroName: hero.heroKey,
+        command: heroCommand(hero.heroKey),
+        options: options(hero.remoteIds),
+        champion: hero.champion,
+      })),
     }),
   };
 };
@@ -121,6 +116,7 @@ export const buildOverlayState = ({
   rank,
   session,
   vote,
+  voteCounts,
   widgets,
   scenes,
   layouts,
@@ -160,6 +156,7 @@ export const buildOverlayState = ({
     rank: widgets.rank ? rank : null,
     session: widgets.session ? session : null,
     vote: widgets.vote && vote ? overlayVote(vote, hiddenSkinLabel) : null,
+    voteCounts: widgets.vote ? voteCounts : {},
     chatPick:
       widgets.chatSkin &&
       hero &&

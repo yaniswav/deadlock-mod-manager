@@ -745,7 +745,10 @@ function applySnapshot(next) {
   snapshot = shown;
   if (shown !== null) {
     labels = sanitizeLabels(shown.labels);
-    if (wants("vote")) syncVoteSession(shown.vote);
+    if (wants("vote")) {
+      syncVoteSession(shown.vote);
+      syncVoteCounts(shown.voteCounts);
+    }
     syncScene(next);
     if (!editMode) {
       layouts = sanitizeLayouts(next.layouts);
@@ -1004,9 +1007,7 @@ function tallies(session) {
 function shownTallies(part) {
   const own = tallies(part);
   const total = (counts) => counts.reduce((sum, count) => sum + count, 0);
-  return part.counted !== null && total(part.counted) > total(own)
-    ? part.counted
-    : own;
+  return part.counted && total(part.counted) > total(own) ? part.counted : own;
 }
 
 // Keep in step with DMM's vote-tallies.ts: a tie keeps the current skin.
@@ -1059,10 +1060,14 @@ function syncVoteSession(vote) {
   voteSession.options = vote.options;
   voteSession.champion = vote.champion === true;
   voteSession.step = vote.step;
-  voteSession.counted = countedOf(vote.counted, voteSession.optionCount);
-  for (const hero of voteSession.heroes ?? []) {
-    const sent = vote.heroes?.find?.((entry) => entry?.id === hero.id);
-    hero.counted = countedOf(sent?.counted, hero.optionCount);
+}
+
+// The app closes the vote before its last count reaches this page, so the drawn
+// session takes it even then.
+function syncVoteCounts(counts) {
+  if (voteSession === null) return;
+  for (const part of countedParts(voteSession)) {
+    part.counted = countedOf(counts?.[part.id]?.tallies, part.optionCount);
   }
 }
 

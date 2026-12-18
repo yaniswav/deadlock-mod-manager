@@ -22,8 +22,7 @@ import {
   type StreamPill,
   toneOf,
 } from "@/lib/stream-overlay/stream-steps";
-import { cancelVoteWithUndo } from "@/lib/stream-overlay/vote-queue-actions";
-import { useStreamVote } from "@/lib/stream-overlay/vote-store";
+import { turnOverlayOff } from "@/lib/stream-overlay/vote-queue-actions";
 import type { useStreamReadyRows } from "./use-stream-ready-rows";
 
 const PILL_ICON = {
@@ -52,12 +51,6 @@ export const StreamStatusBar = ({
     (state) => state.setStreamOverlayEnabled,
   );
 
-  const toggle = (on: boolean) => {
-    const { vote } = useStreamVote.getState();
-    if (!on && vote) cancelVoteWithUndo(vote, t, { turnOff: true });
-    else setEnabled(on);
-  };
-
   return (
     <div className='flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card px-4 py-2.5'>
       <label
@@ -66,7 +59,7 @@ export const StreamStatusBar = ({
         <Switch
           checked={enabled}
           id='stream-overlay-enabled'
-          onCheckedChange={toggle}
+          onCheckedChange={(on) => (on ? setEnabled(true) : turnOverlayOff(t))}
         />
         {t("streamOverlay.enable.title")}
       </label>

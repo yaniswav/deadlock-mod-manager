@@ -131,7 +131,7 @@ export const useOverlaySnapshot = (): StreamOverlayState => {
   const hotSwapStatus = useHotSwapStatus((state) => state.status);
   const vote = useStreamVote((state) => state.vote);
   const queue = useStreamVoteQueue((state) => state.queue);
-  const counted = useStreamVoteTallies((state) => state.counted);
+  const voteCounts = useStreamVoteTallies((state) => state.counted);
   const chatPicks = usePersistedStore((state) => state.streamChatPicks);
   const { gameRunning, status, board, heroKey } = useLiveHero();
   const mode = wardrobeMode(gameRunning, hotSwapOn);
@@ -202,8 +202,9 @@ export const useOverlaySnapshot = (): StreamOverlayState => {
     session:
       statsAccount === null ? null : sessionSummary(stats.allMatches, since),
     vote: vote
-      ? { open: vote, skins: mods, step: queueStep(queue, vote.id), counted }
+      ? { open: vote, skins: mods, step: queueStep(queue, vote.id) }
       : null,
+    voteCounts,
     widgets,
     scenes,
     layouts,

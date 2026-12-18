@@ -17,7 +17,12 @@ import { challengers, openVote } from "./vote";
 import { voteCandidates } from "./vote-candidates";
 import type { HeroVote, OpenVote } from "./types";
 import { listHeroes } from "./vote-group";
-import { startVoteQueue, type VoteQueue } from "./vote-queue";
+import {
+  advanceVoteQueue,
+  QUEUE_PAUSE_MS,
+  startVoteQueue,
+  type VoteQueue,
+} from "./vote-queue";
 import { advanceStreamVoteQueue, useStreamVoteQueue } from "./vote-queue-store";
 import { useStreamVote } from "./vote-store";
 import { canRestoreVote } from "./vote-undo";
@@ -180,4 +185,44 @@ export const cancelVoteWithUndo = (
         : undefined,
     },
   );
+};
+
+/** Turns the overlay off; a vote or a queue it stops can come back with Undo. */
+export const turnOverlayOff = (t: TFunction) => {
+  const { vote } = useStreamVote.getState();
+  const now = Date.now();
+  // A vote past its end cannot come back, but the heroes after it can.
+  const running = useStreamVoteQueue.getState().queue;
+  const queue = vote
+    ? advanceVoteQueue(running, {
+        kind: "voteClosed",
+        voteId: vote.id,
+        at: now,
+      })
+    : running;
+  if (vote && (now < vote.endsAt || !queue)) {
+    cancelVoteWithUndo(vote, t, { turnOff: true });
+    return;
+  }
+  const setOverlay = usePersistedStore.getState().setStreamOverlayEnabled;
+  advanceStreamVoteQueue({ kind: "cancel" });
+  useStreamVote.setState({ vote: null });
+  setOverlay(false);
+  if (!queue) return;
+  const undo = () => {
+    if (useStreamVote.getState().vote || useStreamVoteQueue.getState().queue) {
+      toast.error(t("streamOverlay.vote.undoTooLate"));
+      return;
+    }
+    // Mounted first, as for a vote.
+    flushSync(() => setOverlay(true));
+    useStreamVoteQueue.setState({
+      queue: { ...queue, nextAt: Date.now() + QUEUE_PAUSE_MS },
+    });
+  };
+  toast(t("streamOverlay.vote.queueStoppedByOff"), {
+    id: CANCELLED_TOAST_ID,
+    duration: UNDO_MS,
+    action: { label: t("streamOverlay.vote.undo"), onClick: undo },
+  });
 };

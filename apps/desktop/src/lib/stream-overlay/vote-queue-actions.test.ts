@@ -9,7 +9,7 @@ import {
 } from "bun:test";
 import { createInstance } from "i18next";
 import type { OpenVote } from "./types";
-import type { VoteQueue } from "./vote-queue";
+import { QUEUE_PAUSE_MS, type VoteQueue } from "./vote-queue";
 
 const noop = () => undefined;
 const loggerMock = {
@@ -57,7 +57,8 @@ mock.module("@deadlock-mods/ui/components/sonner", () => ({
 }));
 
 const { usePersistedStore } = await import("@/lib/store");
-const { cancelVoteWithUndo } = await import("./vote-queue-actions");
+const { cancelVoteWithUndo, turnOverlayOff } =
+  await import("./vote-queue-actions");
 const { useStreamVoteQueue } = await import("./vote-queue-store");
 const { useStreamVote } = await import("./vote-store");
 
@@ -158,6 +159,59 @@ describe("turning the overlay off during a vote", () => {
     cancelVoteWithUndo(vote, t, { turnOff: true });
     expect(overlayOn()).toBe(false);
     expect(shown.at(-1)?.options.action).toBeUndefined();
+  });
+
+  it("between two queued votes, says so and Undo opens the next one after a new pause", () => {
+    const paused = { ...queue, index: 1, voteId: null, nextAt: START + 1000 };
+    useStreamVote.setState({ vote: null });
+    useStreamVoteQueue.setState({ queue: paused });
+    turnOverlayOff(t);
+    expect(overlayOn()).toBe(false);
+    expect(shown.at(-1)?.message).toBe("streamOverlay.vote.queueStoppedByOff");
+
+    setSystemTime(new Date(START + 2000));
+    undo();
+    expect(overlayOn()).toBe(true);
+    expect(useStreamVoteQueue.getState().queue).toEqual({
+      ...paused,
+      nextAt: START + 2000 + QUEUE_PAUSE_MS,
+    });
+  });
+
+  it("between two queued votes, Undo never replaces a vote opened since", () => {
+    const paused = { ...queue, index: 1, voteId: null, nextAt: START + 1000 };
+    useStreamVote.setState({ vote: null });
+    useStreamVoteQueue.setState({ queue: paused });
+    turnOverlayOff(t);
+    usePersistedStore.setState({ streamOverlayEnabled: true });
+    useStreamVote.setState({ vote });
+    undo();
+    expect(useStreamVote.getState().vote).toEqual(vote);
+    expect(useStreamVoteQueue.getState().queue).toBeNull();
+    expect(errors).toEqual(["streamOverlay.vote.undoTooLate"]);
+  });
+
+  it("keeps the next heroes when the vote already ended without a result", () => {
+    setSystemTime(new Date(vote.endsAt));
+    turnOverlayOff(t);
+    expect(useStreamVote.getState().vote).toBeNull();
+    undo();
+    expect(overlayOn()).toBe(true);
+    expect(useStreamVote.getState().vote).toBeNull();
+    expect(useStreamVoteQueue.getState().queue).toEqual({
+      ...queue,
+      index: 1,
+      voteId: null,
+      nextAt: vote.endsAt + QUEUE_PAUSE_MS,
+    });
+  });
+
+  it("without a vote or a queue, just turns off", () => {
+    useStreamVote.setState({ vote: null });
+    useStreamVoteQueue.setState({ queue: null });
+    turnOverlayOff(t);
+    expect(overlayOn()).toBe(false);
+    expect(shown).toEqual([]);
   });
 
   it("does not bring back a vote cancelled on its own once the overlay is off", () => {
