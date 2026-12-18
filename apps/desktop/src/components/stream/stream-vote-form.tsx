@@ -205,7 +205,15 @@ export const StreamVoteForm = ({
       </div>
       <fieldset className='grid gap-2 sm:grid-cols-2'>
         <legend className='mb-2 flex w-full items-center justify-between gap-2 font-medium text-sm'>
-          {t("streamOverlay.vote.options")}
+          <span>
+            {t("streamOverlay.vote.options")}{" "}
+            <span className='font-normal text-muted-foreground tabular-nums'>
+              {t("streamOverlay.vote.picked", {
+                count: picked.length,
+                max: VOTE_MAX_OPTIONS,
+              })}
+            </span>
+          </span>
           <span
             title={
               suggestion ? undefined : t("streamOverlay.vote.pickForMeTooFew")
@@ -243,12 +251,14 @@ export const StreamVoteForm = ({
         <Button disabled={!canStart} onClick={start}>
           {t("streamOverlay.vote.start")}
         </Button>
-        {blocker === "pick" && (
+        {blocker && (
           <p className='text-muted-foreground text-sm'>
-            {t("streamOverlay.vote.blocked.pick", {
-              min: VOTE_MIN_OPTIONS,
-              max: VOTE_MAX_OPTIONS,
-            })}
+            {blocker === "pick"
+              ? t("streamOverlay.vote.blocked.pick", {
+                  min: VOTE_MIN_OPTIONS,
+                  max: VOTE_MAX_OPTIONS,
+                })
+              : t(`streamOverlay.vote.missing.${blocker}`)}
           </p>
         )}
       </div>

@@ -8,6 +8,7 @@ import {
 } from "@deadlock-mods/ui/components/select";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { SettingToggleRow } from "@/components/settings/setting-row";
 import { usePersistedStore } from "@/lib/store";
 import {
   AUTO_VOTE_DURATIONS_S,
@@ -46,16 +47,13 @@ export const StreamAutoVoteCard = () => {
     <StreamSection
       description={t("streamOverlay.autoVote.setupDescription")}
       title={t("streamOverlay.autoVote.title")}>
-      <p className='text-sm'>
-        <span className='font-medium'>
-          {settings.enabled
-            ? t("streamOverlay.autoVote.stateOn")
-            : t("streamOverlay.autoVote.stateOff")}
-        </span>{" "}
-        <span className='text-muted-foreground'>
-          {t("streamOverlay.autoVote.toggleInLive")}
-        </span>
-      </p>
+      <SettingToggleRow
+        checked={settings.enabled}
+        compact
+        id='stream-auto-vote-setup'
+        onCheckedChange={(on) => setAutoVote({ enabled: on })}
+        title={t("streamOverlay.autoVote.toggle")}
+      />
       <StreamAutoVoteMatchModes />
       <StreamAutoVoteFormat />
       <StreamAutoVoteMode predicted={predicted} votable={votable} />

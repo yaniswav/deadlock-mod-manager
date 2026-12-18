@@ -50,6 +50,8 @@ export type StreamReadyInput = {
   overlayRunning: boolean;
   twitchChannelSet: boolean;
   tiktokEnabled: boolean;
+  /** Null while the overlay is off, or before the first answer. */
+  tikFinityConnected: boolean | null;
   socialStreamEnabled: boolean;
   /** On with a session ID DMM can join. */
   socialStreamReady: boolean;
@@ -80,8 +82,13 @@ export const streamReadyRows = (input: StreamReadyInput): StreamReadyRow[] => [
   !(input.tiktokEnabled || input.socialStreamEnabled)
     ? [row("twitch", input.twitchChannelSet)]
     : []),
-  // DMM can't see TikFinity until the streamer tests it, so this row only reminds.
-  ...(input.tiktokEnabled ? [row("tiktok", true)] : []),
+  ...(input.tiktokEnabled
+    ? [
+        input.tikFinityConnected === null
+          ? ({ id: "tiktok", state: "info" } satisfies StreamReadyRow)
+          : row("tiktok", input.tikFinityConnected),
+      ]
+    : []),
   ...(input.socialStreamEnabled
     ? [row("socialStream", input.socialStreamReady)]
     : []),

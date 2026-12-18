@@ -10495,7 +10495,6 @@
       "safe": "Stream safe",
       "aria": "{{pill}}: {{state}}. Open its set-up.",
       "state": {
-        "ok": "ready",
         "off": "off"
       },
       "tooltip": "{{pill}}: {{state}}"
@@ -10510,7 +10509,7 @@
       "gameDescription": "What the game needs so chat's pick goes on.",
       "scenes": "Scenes",
       "autoVote": "Automatic votes",
-      "safe": "Stream safe",
+      "safe": "Stream-safe mode",
       "notes": "Before you go live",
       "optional": "Optional",
       "groups": {
@@ -10529,7 +10528,7 @@
       "title": "Stream overlay"
     },
     "links": {
-      "title": "OBS Browser Source",
+      "title": "Overlay links",
       "description": "In OBS: + > Browser > paste the link as URL. Keep links private: anyone with one can vote in your polls.",
       "off": "Turn the overlay on to get its links.",
       "starting": "Starting the overlay…",
@@ -10646,6 +10645,7 @@
     },
     "twitch": {
       "title": "Twitch channel",
+      "testNeeds": "Enter your channel to test it.",
       "description": "Chat in this channel can type !skin and vote. The overlay reads chat anonymously.",
       "placeholder": "your_channel",
       "invalid": "Use your Twitch login: 3 to 25 letters, digits or underscores.",
@@ -10722,16 +10722,16 @@
       },
       "when": {
         "rank": "Shows your rank",
-        "session": "Counts wins and losses this session",
+        "session": "Wins and losses",
         "live": "Shows during a match",
         "skin": "Shows the skin you wear",
-        "nextSkin": "Shows the skin chat picked for your next match",
+        "nextSkin": "Chat's pick for next match",
         "vote": "Shows while chat votes",
-        "skinPopup": "Pops up when chat types !skin"
+        "skinPopup": "When chat types !skin"
       }
     },
     "scenes": {
-      "title": "OBS scenes",
+      "title": "Scenes",
       "description": "The scene for each phase. Leave a name empty to stay on the current scene.",
       "menu": "Menu",
       "queue": "Queue",
@@ -10751,6 +10751,8 @@
       "blocked": {
         "pick": "Pick {{min}} to {{max}} skins."
       },
+      "picked": "{{count}} of {{max}} picked",
+      "launch": "Launch modded",
       "cancel": "Cancel vote",
       "progressTitle": "Chat is voting on {{hero}}'s next skin",
       "left": "{{left}} left",
@@ -10861,7 +10863,6 @@
         "noHero": "No automatic vote: DMM does not know which hero to vote on.",
         "tooFewSkins": "No automatic vote: {{hero}} has too few skins chat can vote on."
       },
-      "toggleInLive": "Turn automatic votes on or off in Live.",
       "matchModesRanked": "Ranked counts as Standard 6v6. Sandbox and matches under 5 minutes never start a vote.",
       "matchModesUnknown": "DMM sometimes can't tell a real match's mode, so keep Mode not detected on unless it starts votes you don't want.",
       "skinsDetails": "The skin you wear leads each vote as the one to keep, so 1 other ticked skin is enough. Chat suggestions show up here once you approve them.",
@@ -10875,15 +10876,14 @@
       "formatAll": "All at once",
       "formatAllHint": "One vote on several heroes from your list. Chat types the hero and a number, like !haze 2.",
       "allFirst": "Chat votes on up to {{max}} heroes from your list, the hero you just played first.",
-      "stateOn": "Automatic votes are on.",
-      "stateOff": "Automatic votes are off."
+      "keepOneSkin": "Keep at least one skin ticked."
     },
     "suggestions": {
       "title": "Chat suggestions",
       "titleEmpty": "Chat suggestions (none yet)",
       "description": "Viewers type !suggest with a GameBanana link or mod id. Only hero skins that are not NSFW get in.",
-      "autoApprove": "Approve automatically",
-      "autoApproveDescription": "Downloads suggestions that pass the checks, up to 10 at once. Votes skip them until you approve them.",
+      "autoApprove": "Download automatically",
+      "autoApproveDescription": "Downloads suggestions that pass the checks, up to 10 at once. Approve each one before votes can offer it.",
       "by": "{{hero}}, suggested by {{name}} on {{platform}}",
       "asked": "Asked {{count}} times",
       "askedOver": "Asked {{count}} times over {{streams}} streams",
@@ -10917,7 +10917,7 @@
       "noLongerAllowedDownloaded": "This mod no longer passes the checks. Votes keep leaving it out; delete it in My Mods.",
       "approveFailed": "Could not reach the mod catalog. Try again.",
       "details": "One suggestion per viewer every 10 minutes. Approving downloads the skin without installing it, so your votes can offer it.",
-      "autoApproveWaits": "Mods with several files or no listed size always wait for you, even with Approve automatically on."
+      "autoApproveWaits": "Mods with several files or no listed size always wait for you, even with Download automatically on."
     },
     "editor": {
       "title": "Overlay editor",
@@ -10926,14 +10926,14 @@
       "horizontal": "16:9",
       "vertical": "9:16",
       "tiktok": "TikTok",
-      "tiktokNote": "Read only: your TikTok scene as Set up and Arrange lay it out in OBS.",
+      "tiktokNote": "Read only: your TikTok scene as Set up scenes and Arrange TikTok widgets lay it out in OBS.",
       "frame": "Overlay editor",
       "off": "Turn the overlay on to edit it here.",
       "widgetsTitle": "Widgets",
       "show": "Show {{widget}}",
       "showWhen": "When to show {{widget}}",
       "showWhenOptions": {
-        "always": "Always shown",
+        "always": "Default",
         "inMatch": "In match",
         "outOfMatch": "Out of match",
         "onKill": "On my kill",
@@ -10972,7 +10972,7 @@
       "animationsDescription": "Widgets slide in when they appear.",
       "resetTheme": "Reset theme",
       "panelOpacityLow": "Below 50%, panel text can be hard to read over the game.",
-      "details": "Click a widget to select it, then press + or − to resize it. Each widget keeps its place when others are hidden or empty, so leave room for a longer vote.",
+      "details": "Click a widget to select it, then press the arrow keys to move it, or + or − to resize it. Each widget keeps its place when others are hidden or empty, so leave room for a longer vote.",
       "tiktokHelper": "TikTok's own buttons are drawn on top, so you can see what they cover on a phone.",
       "layoutReset": "{{layout}} layout reset.",
       "positionReset": "{{widget}} is back in its default position.",
@@ -11073,7 +11073,7 @@
       "nsfw": {
         "warn": "NSFW skins are on",
         "ok": "No NSFW skins on stream",
-        "hint": "Turn them off in the Stream safe step, or they show on stream."
+        "hint": "Turn them off in the Stream-safe mode step, or they show on stream."
       },
       "gameRunning": {
         "ok": "Deadlock is running",
@@ -11081,11 +11081,17 @@
         "hintInfo": "Chat votes start once the game is open."
       },
       "tiktok": {
-        "ok": "TikTok chat is on"
+        "ok": "TikFinity is connected",
+        "warn": "TikFinity is not answering",
+        "info": "TikTok chat is on",
+        "hint": "Open TikFinity on this computer and connect it to your LIVE. DMM tries again by itself.",
+        "hintInfo": "DMM connects to TikFinity while the overlay is on."
       }
     },
     "safe": {
-      "title": "Stream safe",
+      "hold": "Hold back friends' NSFW skins",
+      "ownOn_one": "{{count}} of your NSFW skins is on and shows on stream.",
+      "ownOn_other": "{{count}} of your NSFW skins are on and show on stream.",
       "toggle": "Stream-safe mode",
       "setupDescription": "Holds back friends' NSFW skins while the overlay is on. Your own show on stream, so they're listed here.",
       "toggleHint": "Holds back friends' NSFW skins while you stream. Your own are listed in Setup.",
@@ -11094,9 +11100,8 @@
       "rowNoHero": "NSFW mod",
       "blocksSquads": "Stream-safe mode holds them back while the stream overlay is on.",
       "disable": "Disable",
-      "disableAll": "Disable all",
-      "friendAlreadyOn": "A friend's NSFW skin already on while the game runs comes off once the game closes.",
-      "toggleInLive": "Turn Stream-safe mode on or off in Live."
+      "disableAll": "Disable all ({{count}})",
+      "friendAlreadyOn": "A friend's NSFW skin already on while the game runs comes off once the game closes."
     },
     "notes": {
       "title": "Before you go live",

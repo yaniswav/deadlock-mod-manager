@@ -44,7 +44,7 @@ export const StreamLive = memo(({ onOpen }: StreamLiveProps) => {
           </div>
           <div className={cn("min-h-0", twoColumns && "overflow-y-auto")}>
             <div className='flex flex-col gap-4'>
-              <StreamQuickToggles />
+              <StreamQuickToggles onOpen={onOpen} />
               <StreamActivityList />
               <StreamSuggestionsCard />
             </div>
@@ -55,7 +55,7 @@ export const StreamLive = memo(({ onOpen }: StreamLiveProps) => {
           <p className='rounded-lg border bg-card p-4 text-muted-foreground text-sm'>
             {t("streamOverlay.live.off")}
           </p>
-          <StreamQuickToggles />
+          <StreamQuickToggles onOpen={onOpen} />
         </>
       )}
     </div>

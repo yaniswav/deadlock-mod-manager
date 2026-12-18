@@ -24,7 +24,7 @@ export const StreamSocialStreamTestResult = ({
 
   if (result === "unreachable") {
     return (
-      <p className='text-destructive text-sm' role='status'>
+      <p className='text-signal-poor text-sm' role='status'>
         {local
           ? t(`${PREFIX}.testLocalUnreachable`, { port })
           : t(`${PREFIX}.testHostedUnreachable`)}

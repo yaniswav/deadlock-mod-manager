@@ -73,9 +73,7 @@ export const StreamStatusBar = ({
           const reason =
             row === null
               ? t("streamOverlay.pills.state.off")
-              : row.state === "ok"
-                ? t("streamOverlay.pills.state.ok")
-                : checkOf(row).title;
+              : checkOf(row).title;
           return (
             <li key={pill}>
               <Tooltip>

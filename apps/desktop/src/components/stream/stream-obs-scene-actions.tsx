@@ -137,7 +137,7 @@ export const StreamObsSceneActions = ({
           : t("streamOverlay.obs.setUpFailed");
 
   const error = setUp.isError && (
-    <p className='text-destructive text-sm' role='status'>
+    <p className='text-signal-poor text-sm' role='status'>
       {failure}
     </p>
   );

@@ -74,6 +74,25 @@ describe("listenToChat", () => {
     expect(reconnectsAfter(2000)).toBe(true);
   });
 
+  it("reports each connection and loss, but not the abort", () => {
+    const states: boolean[] = [];
+    const fake = startFakeChatCheck(async (listeners, deps) =>
+      listenToChat(
+        tikFinityUrl(21_213),
+        tikFinityProtocol,
+        () => {},
+        listeners.signal,
+        deps,
+        (connected) => states.push(connected),
+      ),
+    );
+    fake.drop();
+    fake.tick(2000);
+    fake.open();
+    fake.abort();
+    expect(states).toEqual([false, true]);
+  });
+
   it("closes on abort and never reconnects", () => {
     const twitch = startTwitch();
     twitch.open();

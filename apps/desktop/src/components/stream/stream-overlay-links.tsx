@@ -48,7 +48,7 @@ export const StreamOverlayLinks = () => {
         </p>
       ) : !running ? (
         startFailed ? (
-          <p className='text-destructive text-sm'>
+          <p className='text-signal-poor text-sm'>
             {t("streamOverlay.startFailed")}
           </p>
         ) : (

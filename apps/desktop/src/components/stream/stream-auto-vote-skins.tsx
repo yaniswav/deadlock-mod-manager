@@ -103,6 +103,11 @@ export const StreamAutoVoteSkins = ({
           );
         })}
       </div>
+      {skins.length > 1 && tickedCount <= 1 && (
+        <p className='text-muted-foreground text-xs'>
+          {t("streamOverlay.autoVote.keepOneSkin")}
+        </p>
+      )}
     </div>
   );
 };

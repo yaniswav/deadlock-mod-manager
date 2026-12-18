@@ -10,6 +10,7 @@ import {
 } from "./social-stream-settings";
 import type { ChatPlatform } from "./suggestion-rules";
 import { tikFinityProtocol, tikFinityUrl } from "./tikfinity-chat-check";
+import { useTikFinityLink } from "./tikfinity-link";
 import { TWITCH_IRC_URL, twitchChatProtocol } from "./twitch-chat-check";
 import { useRunningOverlay } from "./use-running-overlay";
 
@@ -63,6 +64,7 @@ export const useChatListener = (onChat: (chat: ChatLine) => void) => {
         (chat) => latest.current({ ...chat, platform: "tiktok" }),
         controller.signal,
         browserDeps,
+        (connected) => useTikFinityLink.setState({ connected }),
       );
     }
     const socialStreamTarget = socialStreamTargetOf({
@@ -82,7 +84,10 @@ export const useChatListener = (onChat: (chat: ChatLine) => void) => {
         browserDeps,
       );
     }
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      useTikFinityLink.setState({ connected: null });
+    };
   }, [
     running,
     channel,

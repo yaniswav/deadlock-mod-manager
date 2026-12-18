@@ -35,7 +35,10 @@ export const StreamSkinCheckbox = ({
           src={image}
         />
       )}
-      <Label className='truncate font-normal' htmlFor={id}>
+      <Label
+        className='line-clamp-2 min-w-0 font-normal leading-tight'
+        htmlFor={id}
+        title={mod.name}>
         {mod.name}
       </Label>
     </div>

@@ -20,7 +20,7 @@ export const StreamTwitchTestResult = ({
 
   if (result === "notFound" || result === "unreachable") {
     return (
-      <p className='text-destructive text-sm' role='status'>
+      <p className='text-signal-poor text-sm' role='status'>
         {result === "notFound"
           ? t("streamOverlay.twitch.testNotFound", { channel })
           : t("streamOverlay.twitch.testUnreachable")}

@@ -34,6 +34,8 @@ export const StreamObsDragHandle = ({
       href={url}
       onClick={stayOnPage}
       onDragStart={startDrag(url)}
+      // Mouse only: the copy button next to it is the keyboard's way.
+      tabIndex={-1}
       title={t("streamOverlay.editor.dragToObsHint")}>
       <DotsSixVerticalIcon />
       {t("streamOverlay.editor.dragToObs")}

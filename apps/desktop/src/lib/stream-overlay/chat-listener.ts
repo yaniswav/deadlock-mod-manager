@@ -9,6 +9,7 @@ export type ListenedChat = { user: string; text: string; viewerId: string };
  * Keeps a chat socket open until `signal` aborts, reconnecting after 2 s, then
  * twice as long each time up to 30 s; a chat that answers starts over at 2 s.
  * A chat that refuses (a missing Twitch channel) is retried the same way.
+ * `onState` follows each connection and each loss, not the abort.
  */
 export const listenToChat = <Failure extends string>(
   url: string,
@@ -16,6 +17,7 @@ export const listenToChat = <Failure extends string>(
   onChat: (chat: ListenedChat) => void,
   signal: AbortSignal,
   { connect, delay }: ChatCheckDeps,
+  onState: (connected: boolean) => void = noop,
 ) => {
   let wait = RETRY_MS.first;
   let cancelRetry = noop;
@@ -29,6 +31,7 @@ export const listenToChat = <Failure extends string>(
       // A browser socket reports its own close, which lands back here.
       socket.close();
       if (signal.aborted) return;
+      onState(false);
       cancelRetry = delay(open, wait);
       wait = Math.min(wait * 2, RETRY_MS.max);
     };
@@ -38,6 +41,7 @@ export const listenToChat = <Failure extends string>(
       },
       listen: () => {
         wait = RETRY_MS.first;
+        onState(true);
       },
       settle: reconnect,
       // shortcut: a Twitch channel that does not exist stays joined in silence; the Stream page's Twitch test reports it.

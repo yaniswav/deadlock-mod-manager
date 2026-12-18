@@ -99,7 +99,7 @@ export const StreamVoteProgress = ({ vote }: StreamVoteProgressProps) => {
               for minutes, so it keeps a way out. */}
           {(open || vote.restored) && (
             <Button
-              className='text-destructive hover:text-destructive'
+              className='text-signal-poor hover:text-signal-poor'
               onClick={() => cancelVoteWithUndo(vote, t)}
               size='sm'
               variant='ghost'>

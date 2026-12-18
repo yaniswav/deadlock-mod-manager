@@ -33,7 +33,12 @@ interface PageVote {
 interface Harness {
   sync: (vote: PageVote | null) => void;
   /** The app's counts by vote id. */
-  count: (counts: unknown) => void;
+  count: (
+    counts: Record<
+      string,
+      { tallies: readonly (number | string)[] | string | null }
+    >,
+  ) => void;
   chat: (user: string, text: string) => void;
   finish: () => void;
   session: () => Session | null;
@@ -168,7 +173,7 @@ describe("a vote on several heroes", () => {
     setSystemTime(1_000);
     const page = load();
     page.sync(groupVote);
-    page.count({ "v:Haze": { voteId: "v:Haze", tallies: [1, 5, 0] } });
+    page.count({ "v:Haze": { tallies: [1, 5, 0] } });
     page.chat("twitch:a", "!haze 3");
     page.chat("twitch:a", "!ladygeist 2");
     expect(page.shown()).toEqual([

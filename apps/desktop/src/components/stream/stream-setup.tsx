@@ -118,11 +118,7 @@ export const StreamSetup = ({
                       {row && (
                         <ReadyToneIcon
                           className='size-4'
-                          label={
-                            row.state === "ok"
-                              ? t("streamOverlay.pills.state.ok")
-                              : checkOf(row).title
-                          }
+                          label={checkOf(row).title}
                           tone={toneOf(row.state)}
                         />
                       )}

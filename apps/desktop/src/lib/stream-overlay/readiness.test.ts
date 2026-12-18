@@ -51,6 +51,7 @@ describe("streamReadyRows", () => {
     overlayRunning: true,
     twitchChannelSet: true,
     tiktokEnabled: false,
+    tikFinityConnected: true,
     socialStreamEnabled: false,
     socialStreamReady: false,
     bridge: "current",
@@ -80,6 +81,7 @@ describe("streamReadyRows", () => {
         overlayRunning: false,
         twitchChannelSet: false,
         tiktokEnabled: false,
+        tikFinityConnected: null,
         socialStreamEnabled: false,
         socialStreamReady: false,
         bridge: "notInstalled",
@@ -120,6 +122,16 @@ describe("streamReadyRows", () => {
         nextMatchSkinsOn: false,
       }),
     ).toContain("nextMatchSkins:info");
+  });
+
+  it("follows the TikFinity connection, and only informs before there is one", () => {
+    const tiktok = { ...ready, tiktokEnabled: true };
+    expect(states({ ...tiktok, tikFinityConnected: false })).toContain(
+      "tiktok:warn",
+    );
+    expect(states({ ...tiktok, tikFinityConnected: null })).toContain(
+      "tiktok:info",
+    );
   });
 
   it("lists TikTok chat after Twitch while it is on", () => {

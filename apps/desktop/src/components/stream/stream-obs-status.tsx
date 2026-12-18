@@ -9,7 +9,7 @@ export const StreamObsStatus = ({ status, port }: StreamObsStatusProps) => {
   return (
     <p
       className={
-        status === "connected" ? "text-sm" : "text-destructive text-sm"
+        status === "connected" ? "text-sm" : "text-signal-poor text-sm"
       }
       role='status'>
       {t(`streamOverlay.obs.status.${status}`, { port })}

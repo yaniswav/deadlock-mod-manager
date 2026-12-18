@@ -15,6 +15,7 @@ import {
   streamReadyRows,
 } from "@/lib/stream-overlay/readiness";
 import { socialStreamTargetOf } from "@/lib/stream-overlay/social-stream-settings";
+import { useTikFinityLink } from "@/lib/stream-overlay/tikfinity-link";
 import { useObsConnection } from "@/lib/stream-overlay/use-obs-connection";
 import { useRunningOverlay } from "@/lib/stream-overlay/use-running-overlay";
 import type { BridgeStatus } from "@/types/generated/BridgeStatus";
@@ -43,6 +44,7 @@ export const useStreamReadyRows = () => {
   const tiktokEnabled = usePersistedStore(
     (state) => state.streamTikTok.enabled,
   );
+  const tikFinityConnected = useTikFinityLink((state) => state.connected);
   const socialStreamEnabled = usePersistedStore(
     (state) => state.streamSocialStream.enabled,
   );
@@ -63,6 +65,7 @@ export const useStreamReadyRows = () => {
     overlayRunning,
     twitchChannelSet,
     tiktokEnabled,
+    tikFinityConnected,
     socialStreamEnabled,
     socialStreamReady,
     bridge,

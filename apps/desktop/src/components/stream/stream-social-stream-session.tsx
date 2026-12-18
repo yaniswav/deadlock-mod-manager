@@ -69,7 +69,7 @@ export const StreamSocialStreamSession = () => {
         </button>
       </div>
       {invalid && (
-        <p className='text-destructive text-xs' id={`${ID}-error`}>
+        <p className='text-signal-poor text-xs' id={`${ID}-error`}>
           {t("streamOverlay.socialStream.sessionInvalid")}
         </p>
       )}

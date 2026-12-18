@@ -50,19 +50,24 @@ export const StreamTwitchChannel = () => {
           spellCheck={false}
           value={value}
         />
-        <Button
-          disabled={login === null}
-          isLoading={check.isPending}
-          onClick={() => {
-            if (login !== null) check.mutate(login);
-          }}
-          variant='outline'>
-          {t("streamOverlay.twitch.test")}
-        </Button>
+        <span
+          title={
+            login === null ? t("streamOverlay.twitch.testNeeds") : undefined
+          }>
+          <Button
+            disabled={login === null}
+            isLoading={check.isPending}
+            onClick={() => {
+              if (login !== null) check.mutate(login);
+            }}
+            variant='outline'>
+            {t("streamOverlay.twitch.test")}
+          </Button>
+        </span>
       </div>
       {invalid && (
         <p
-          className='text-destructive text-sm'
+          className='text-signal-poor text-sm'
           id='stream-overlay-twitch-error'>
           {t("streamOverlay.twitch.invalid")}
         </p>

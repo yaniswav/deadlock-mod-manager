@@ -86,7 +86,7 @@ export const StreamSuggestionRow = ({
   );
 
   return (
-    <li className='flex items-center gap-3 px-3 py-2 text-sm'>
+    <li className='flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-sm'>
       {/* Only while pending: the catalog may flag the mod after its lookup. */}
       {status === "pending" && suggestion.image ? (
         <img
@@ -98,7 +98,9 @@ export const StreamSuggestionRow = ({
         <div className='size-12 shrink-0 rounded bg-muted' />
       )}
       <div className='min-w-0 flex-1'>
-        <p className='truncate font-medium'>{suggestion.name}</p>
+        <p className='truncate font-medium' title={suggestion.name}>
+          {suggestion.name}
+        </p>
         <p className='truncate text-muted-foreground text-xs'>
           {t("streamOverlay.suggestions.by", {
             hero: suggestion.hero,
@@ -120,7 +122,7 @@ export const StreamSuggestionRow = ({
         )}
       </div>
       {status === "pending" ? (
-        <div className='flex shrink-0 gap-2'>
+        <div className='flex w-full flex-wrap justify-end gap-2'>
           {applyButton}
           {approveButton}
           <Button
@@ -132,7 +134,7 @@ export const StreamSuggestionRow = ({
           </Button>
         </div>
       ) : (
-        <div className='flex shrink-0 items-center gap-2'>
+        <div className='flex w-full flex-wrap items-center justify-end gap-2'>
           <span className='text-muted-foreground text-xs'>
             {t(`streamOverlay.suggestions.status.${status}`)}
           </span>

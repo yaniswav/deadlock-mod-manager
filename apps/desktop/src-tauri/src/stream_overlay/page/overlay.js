@@ -115,6 +115,12 @@ const SCALE_KEYS = new Map([
   ["_", -SCALE_STEP],
 ]);
 const GRID_STEP = 0.5;
+const NUDGE_KEYS = new Map([
+  ["ArrowLeft", [-GRID_STEP, 0]],
+  ["ArrowRight", [GRID_STEP, 0]],
+  ["ArrowUp", [0, -GRID_STEP]],
+  ["ArrowDown", [0, GRID_STEP]],
+]);
 const PLACE_THROTTLE_MS = 100;
 const DRAG_THRESHOLD_PX = 3;
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -2046,11 +2052,26 @@ function onEditWheel(event) {
   rescale(event.deltaY < 0 ? SCALE_STEP : -SCALE_STEP);
 }
 
+function nudge([dx, dy]) {
+  if (layout === "tiktok") return;
+  const current = layouts[layout][selected];
+  movePlacement(
+    selected,
+    keepInside(
+      { ...current, x: current.x + dx, y: current.y + dy },
+      widgetSize(selected),
+    ),
+  );
+}
+
 function onEditKey(event) {
+  if (selected === null) return;
   const step = SCALE_KEYS.get(event.key);
-  if (step === undefined || selected === null) return;
+  const move = NUDGE_KEYS.get(event.key);
+  if (step === undefined && move === undefined) return;
   event.preventDefault();
-  rescale(step);
+  if (move) nudge(move);
+  else rescale(step);
 }
 
 function startEditor() {
