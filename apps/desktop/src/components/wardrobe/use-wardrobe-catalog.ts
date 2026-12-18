@@ -22,6 +22,7 @@ export const useWardrobeCatalog = (mode: WardrobeMode | null) => {
   const profileId = usePersistedStore((state) => state.activeProfileId);
   const ownSkinPicks = usePersistedStore((state) => state.ownSkinPicks);
   const overlayPicks = useOverlayPicks((state) => state.picks);
+  const streaming = usePersistedStore((state) => state.streamOverlayEnabled);
   const bench = useSkinBench((state) => state.bench);
   // The bench's build only goes into the next map, over the user's pick.
   const benchHero = mode === "nextMatch" ? normalizeHero(bench?.hero) : null;
@@ -50,6 +51,8 @@ export const useWardrobeCatalog = (mode: WardrobeMode | null) => {
     queryFn: getSquadsOverlayStatus,
     enabled: mode === "nextMatch",
     refetchInterval: LOADED_POLL_MS,
+    // The stream overlay shows the worn skin while DMM is minimized.
+    refetchIntervalInBackground: streaming,
     retry: false,
     meta: { skipGlobalErrorHandler: true },
   });

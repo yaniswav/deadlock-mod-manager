@@ -12,14 +12,15 @@ import { useStreamVote } from "./vote-store";
 import { logStreamActivity } from "./stream-activity";
 import { isTestVote } from "./stream-test";
 import {
-  closedVoteOutcome,
   mergeTallies,
+  talliesOf,
+  totalVotes,
   useStreamVoteTallies,
 } from "./vote-tallies";
 
 /**
  * Applies results the overlay page posts, and closes a vote whose result never
- * came: the page only posts when chat voted, or the post was lost.
+ * came: the last running count decides, or nobody voted.
  */
 export const useOverlayVotes = () => {
   const { t } = useTranslation();
@@ -51,33 +52,35 @@ export const useOverlayVotes = () => {
       () => {
         const open = useStreamVote.getState().vote;
         if (open?.id !== vote.id) return;
-        useStreamVote.setState({ vote: null });
         const { counted } = useStreamVoteTallies.getState();
-        // A group's heroes nobody voted for close here; the others already have their result.
-        const pending = pendingHeroVotes(open);
-        const outcomes = pending.map((heroVote) => {
-          const outcome = closedVoteOutcome(heroVote.id, counted);
+        const noVotes: string[] = [];
+        for (const { id, heroKey } of pendingHeroVotes(open)) {
+          const tallies = talliesOf(counted, id);
+          if (totalVotes(tallies) > 0) {
+            // Dated at the deadline: the timer itself can fire late.
+            void applyVoteResult(
+              { voteId: id, tallies },
+              t,
+              voteClosesAt(open),
+            );
+            continue;
+          }
+          noVotes.push(heroKey);
           logStreamActivity({
             at: Date.now(),
-            kind: outcome === "noVotes" ? "voteNoVotes" : "voteRejected",
-            hero: heroVote.heroKey,
+            kind: "voteNoVotes",
+            hero: heroKey,
           });
-          return outcome;
-        });
-        if (outcomes.includes("resultLost")) {
-          toast.info(t("streamOverlay.vote.resultLost"));
-        } else if (open.group) {
-          toast.info(
-            t("streamOverlay.vote.heroNoVotes", {
-              hero: listHeroes(
-                pending.map((heroVote) => heroVote.heroKey),
-                i18n.language,
-              ),
-            }),
-          );
-        } else {
-          toast.info(t("streamOverlay.vote.noVotes"));
         }
+        useStreamVote.setState({ vote: null });
+        if (noVotes.length === 0) return;
+        toast.info(
+          open.group
+            ? t("streamOverlay.vote.heroNoVotes", {
+                hero: listHeroes(noVotes, i18n.language),
+              })
+            : t("streamOverlay.vote.noVotes"),
+        );
       },
       Math.max(0, voteClosesAt(vote) - Date.now()),
     );

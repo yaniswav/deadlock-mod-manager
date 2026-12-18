@@ -173,6 +173,19 @@ describe("a vote on several heroes", () => {
     ]);
   });
 
+  it("posts the current skin when two others tie", () => {
+    setSystemTime(1_000);
+    const page = load();
+    page.sync(groupVote);
+    page.chat("twitch:a", "!haze 2");
+    page.chat("twitch:b", "!haze 3");
+    setSystemTime(11_000);
+    page.finish();
+    expect(page.posted).toEqual([
+      { voteId: "v:Haze", option: 0, counts: [0, 1, 1] },
+    ]);
+  });
+
   it("keeps the single vote's !2 and its silence when nobody voted", () => {
     setSystemTime(1_000);
     const page = load();

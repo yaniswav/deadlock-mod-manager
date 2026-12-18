@@ -55,6 +55,7 @@ const detectBatch = async (
 export const useHeroDetection = () => {
   const localMods = usePersistedStore((state) => state.localMods);
   const gamePath = usePersistedStore((state) => state.gamePath);
+  const streaming = usePersistedStore((state) => state.streamOverlayEnabled);
   const prevGameRunning = useRef(false);
   const prevUnindexedCount = useRef(-1);
 
@@ -63,6 +64,8 @@ export const useHeroDetection = () => {
     queryFn: () => isGameRunning(),
     staleTime: STALE_TIME_POLL,
     refetchInterval: 5000,
+    // The stream overlay has to see the game start and close while DMM is minimized.
+    refetchIntervalInBackground: streaming,
     enabled: !!gamePath,
   });
 

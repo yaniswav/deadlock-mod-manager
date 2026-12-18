@@ -22,6 +22,7 @@ import type {
   StreamOverlayState,
 } from "./types";
 import { useLiveHero } from "./use-live-hero";
+import { useSettledPhase } from "./use-settled-phase";
 import { useRefreshSessionStats } from "./use-refresh-session-stats";
 import { useStreamVote } from "./vote-store";
 import { queueStep } from "./vote-queue";
@@ -100,6 +101,9 @@ const overlayLabels = (t: TFunction): OverlayLabels => ({
   voteAllHint: t("streamOverlay.page.voteAllHint"),
 });
 
+/** A shorter gap in the live status mid-match never cuts OBS to the lobby scene. */
+const SCENE_GRACE_MS = 10_000;
+
 let sessionSince: number | null = null;
 /** Session W/L counts from the first time the overlay ran this app session. */
 const sessionStart = () => {
@@ -168,7 +172,10 @@ export const useOverlaySnapshot = (): StreamOverlayState => {
       ? mods.get(chatPick.remoteId)
       : undefined;
 
-  const phase = overlayPhase(status, gameRunning);
+  const phase = useSettledPhase(
+    overlayPhase(status, gameRunning),
+    SCENE_GRACE_MS,
+  );
   useLiveMoments(
     phase,
     board?.friendly.find((player) => player.isLocal),

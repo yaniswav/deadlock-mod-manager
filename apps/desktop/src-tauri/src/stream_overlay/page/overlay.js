@@ -144,6 +144,7 @@ const FONT_STACKS = new Map([
 ]);
 const OBS_GAMMA = 2.2;
 const TICK_MS = 250;
+const IMAGE_RETRY_MS = 60000;
 const MAX_BACKOFF_MS = 30000;
 const POPUP_MS = 8000;
 const POPUP_COOLDOWN_MS = 20000;
@@ -402,6 +403,10 @@ function wireImage(img) {
   });
   img.addEventListener("error", () => {
     img.hidden = true;
+    const { src } = img.dataset;
+    window.setTimeout(() => {
+      if (src && img.isConnected && img.dataset.src === src) img.src = src;
+    }, IMAGE_RETRY_MS);
   });
 }
 
@@ -994,14 +999,15 @@ function tallies(session) {
   return counts;
 }
 
-function leadingOption(counts) {
-  return counts.reduce(
-    (best, count, index) => (count > counts[best] ? index : best),
-    0,
-  );
+// Keep in step with DMM's vote-tallies.ts: a tie keeps the current skin.
+function leadingOption(counts, champion) {
+  const most = Math.max(...counts);
+  const first = counts.indexOf(most);
+  return champion && counts.lastIndexOf(most) !== first ? 0 : first;
 }
 
-// The app's Undo (8 s) republishes a cancelled vote under the same id.
+// The app's Undo (8 s) republishes a cancelled vote under the same id. So does
+// an app that restarts mid-vote.
 const WITHDRAWN_VOTE_KEEP_MS = 10_000;
 let withdrawnVote = null;
 
@@ -1017,7 +1023,7 @@ function syncVoteSession(vote) {
     if (nextId === null && now < voteSession.endsAt) {
       withdrawnVote = {
         session: voteSession,
-        until: now + WITHDRAWN_VOTE_KEEP_MS,
+        until: Math.max(voteSession.endsAt, now + WITHDRAWN_VOTE_KEEP_MS),
       };
     }
     if (nextId !== null || now < voteSession.endsAt) voteSession = null;
@@ -1115,7 +1121,7 @@ function queueVoteProgress() {
       const key = counts.join(",");
       if (part.progressPosted === key) continue;
       part.progressPosted = key;
-      postVote(part.id, leadingOption(counts), counts, true);
+      postVote(part.id, leadingOption(counts, part.champion), counts, true);
     }
   }, PROGRESS_EVERY_MS);
 }
@@ -1134,7 +1140,7 @@ function finishVoteIfDue() {
     if (counts.every((count) => count === 0)) continue;
     if (postedVoteIds.has(part.id)) continue;
     postedVoteIds.add(part.id);
-    postVote(part.id, leadingOption(counts), counts);
+    postVote(part.id, leadingOption(counts, part.champion), counts);
   }
 }
 
@@ -1187,7 +1193,8 @@ function renderVote() {
   delete ui.vote.dataset.trim;
   const counts = tallies(session);
   const total = counts.reduce((sum, count) => sum + count, 0);
-  const winner = !open && total > 0 ? leadingOption(counts) : -1;
+  const winner =
+    !open && total > 0 ? leadingOption(counts, session.champion) : -1;
   const hero = session.heroName ?? label("thisHero");
   setText(
     ui.voteTitle,
@@ -1229,8 +1236,8 @@ function renderVoteClock(session, open, now) {
 
 // A vote on several heroes: one block per hero, its options side by side.
 function renderHeroVotes(session, open) {
-  if (ui.voteHeroes.dataset.session !== session.id) {
-    ui.voteHeroes.dataset.session = session.id;
+  // A vote that comes back too late for its ballots is a new session under the same id.
+  if (session.heroes[0].block === undefined) {
     ui.voteHeroes.replaceChildren(...session.heroes.map(heroVoteBlock));
   }
   let total = 0;
@@ -1238,7 +1245,8 @@ function renderHeroVotes(session, open) {
     const counts = tallies(hero);
     const heroTotal = counts.reduce((sum, count) => sum + count, 0);
     total += heroTotal;
-    const winner = !open && heroTotal > 0 ? leadingOption(counts) : -1;
+    const winner =
+      !open && heroTotal > 0 ? leadingOption(counts, hero.champion) : -1;
     hero.block.classList.toggle("is-decided", winner !== -1);
     hero.tiles.forEach((tile, index) => {
       renderVoteRow(
@@ -1657,6 +1665,19 @@ function countsVotes() {
   return !demo && wants("vote");
 }
 
+// Chat keeps voting while the app restarts: an open vote holds the last frame
+// until it ends.
+function loseFeed() {
+  window.clearTimeout(feedStaleTimer);
+  const voteLeftMs = voteSession === null ? 0 : voteSession.endsAt - Date.now();
+  if (voteLeftMs > 0) {
+    feedStaleTimer = window.setTimeout(loseFeed, voteLeftMs);
+    return;
+  }
+  feedStaleTimer = null;
+  publishFrame("null");
+}
+
 function connectEvents() {
   // Tells the app this page counts chat's votes, so it can warn when none does.
   const votes = countsVotes() ? "&votes=1" : "";
@@ -1674,12 +1695,11 @@ function connectEvents() {
   // retries, the last frame stays on stream through a short blip.
   source.addEventListener("error", () => {
     if (source.readyState !== EventSource.CLOSED) {
-      feedStaleTimer ??= window.setTimeout(() => {
-        feedStaleTimer = null;
-        publishFrame("null");
-      }, FEED_GRACE_MS);
+      feedStaleTimer ??= window.setTimeout(loseFeed, FEED_GRACE_MS);
       return;
     }
+    // The app answered and refused this page, as after new links: its count
+    // can't be sent, so it drops the vote too.
     window.clearTimeout(feedStaleTimer);
     feedStaleTimer = null;
     publishFrame("null");

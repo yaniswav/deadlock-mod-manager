@@ -70,11 +70,15 @@ describe("matchEnded", () => {
 
 describe("phaseSettleDelay", () => {
   it("waits out a closed lobby mid-match before the match counts as left", () => {
-    expect(phaseSettleDelay("match", "menu")).toBe(MATCH_LEFT_GRACE_MS);
-    expect(phaseSettleDelay("match", "queue")).toBe(MATCH_LEFT_GRACE_MS);
-    expect(phaseSettleDelay("match", "postgame")).toBe(0);
-    expect(phaseSettleDelay("match", "offline")).toBe(0);
-    expect(phaseSettleDelay("menu", "loading")).toBe(0);
+    expect(phaseSettleDelay("match", "menu", MATCH_LEFT_GRACE_MS)).toBe(
+      MATCH_LEFT_GRACE_MS,
+    );
+    expect(phaseSettleDelay("match", "queue", MATCH_LEFT_GRACE_MS)).toBe(
+      MATCH_LEFT_GRACE_MS,
+    );
+    expect(phaseSettleDelay("match", "postgame", MATCH_LEFT_GRACE_MS)).toBe(0);
+    expect(phaseSettleDelay("match", "offline", MATCH_LEFT_GRACE_MS)).toBe(0);
+    expect(phaseSettleDelay("menu", "loading", MATCH_LEFT_GRACE_MS)).toBe(0);
   });
 });
 

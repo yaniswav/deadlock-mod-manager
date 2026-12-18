@@ -8,7 +8,11 @@ import { liveHeroKey } from "./live-hero";
 /** The live match as the Stats page reads it, and the hero the local player is on. */
 export const useLiveHero = () => {
   const gameRunning = useGameRunning();
-  const { data: status } = useQuery(liveMatchOptions(gameRunning));
+  const { data: status } = useQuery({
+    ...liveMatchOptions(gameRunning),
+    // DMM is usually minimized or behind the game on stream.
+    refetchIntervalInBackground: true,
+  });
   const { data: activity } = useQuery(gameActivityOptions(gameRunning));
   const { board } = liveBoard(status, gameRunning, Date.now());
   // Between matches the last board still names the hero the player is on.

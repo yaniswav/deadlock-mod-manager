@@ -100,10 +100,12 @@ export const clampAutoVote = (settings: StreamAutoVote): StreamAutoVote => ({
 export const MATCH_LEFT_GRACE_MS = 30_000;
 
 /** How long to keep showing `settled` before `next` counts as the phase. */
-export const phaseSettleDelay = (settled: OverlayPhase, next: OverlayPhase) =>
-  settled === "match" && (next === "menu" || next === "queue")
-    ? MATCH_LEFT_GRACE_MS
-    : 0;
+export const phaseSettleDelay = (
+  settled: OverlayPhase,
+  next: OverlayPhase,
+  graceMs: number,
+) =>
+  settled === "match" && (next === "menu" || next === "queue") ? graceMs : 0;
 
 /** What the auto vote remembers of the match being played. */
 export type PlayedMatch = {

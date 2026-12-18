@@ -10,12 +10,18 @@ import { pickApplyProblem } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
 import { findLocalMod } from "@/lib/store/selectors";
 import { isGameRunning } from "@/lib/tauri-commands";
-import type { StreamOverlayVote } from "@/types/generated/StreamOverlayVote";
 import { acceptVoteResult } from "./vote";
 import { heroVoteOf, withHeroResult } from "./vote-group";
 import { useStreamVote } from "./vote-store";
 import { logStreamActivity } from "./stream-activity";
-import { totalVotes } from "./vote-tallies";
+import {
+  leadingOption,
+  mergeTallies,
+  talliesOf,
+  totalVotes,
+  useStreamVoteTallies,
+  type VoteTallies,
+} from "./vote-tallies";
 
 const logger = createLogger("stream-overlay");
 
@@ -23,11 +29,13 @@ const logger = createLogger("stream-overlay");
  * Puts chat's winner on for the next match, the way the wardrobe does. Any
  * result for the open vote closes it at once (one hero's part of an "all at
  * once" vote), so a second overlay page posting the same result finds nothing
- * to apply.
+ * to apply. The fullest count seen decides, so a page that reloaded mid-vote
+ * cannot win with the few votes it counted since.
  */
 export const applyVoteResult = async (
-  result: StreamOverlayVote,
+  result: VoteTallies,
   t: TFunction,
+  now = Date.now(),
 ) => {
   const open = useStreamVote.getState().vote;
   const vote = open ? heroVoteOf(open, result.voteId) : null;
@@ -36,18 +44,24 @@ export const applyVoteResult = async (
     return;
   }
   useStreamVote.setState({ vote: withHeroResult(open, result.voteId) });
+  const counted = mergeTallies(useStreamVoteTallies.getState().counted, result);
+  useStreamVoteTallies.setState({ counted });
+  const tallies = talliesOf(counted, result.voteId);
+  const option = leadingOption(tallies, vote.champion);
 
   // Outside next-match mode the same pick would change installed files.
   const gameRunning = await isGameRunning().catch(() => false);
   const store = usePersistedStore.getState();
-  const decision = acceptVoteResult(vote, result, {
-    now: Date.now(),
+  const answer = { voteId: result.voteId, option };
+  const decision = acceptVoteResult(vote, answer, {
+    now,
     nextMatchOn: gameRunning && nextMatchSkinsOn(store) && !store.isSwitching,
     isSkin: (remoteId) => {
       const mod = store.localMods.find((entry) => entry.remoteId === remoteId);
       return (
         mod !== undefined &&
         !mod.usesCriticalPaths &&
+        !mod.isNSFW &&
         isSkinForHero(mod, vote.heroKey)
       );
     },
@@ -58,8 +72,8 @@ export const applyVoteResult = async (
       at: Date.now(),
       kind: "voteKept",
       hero: vote.heroKey,
-      votes: result.tallies[0] ?? 0,
-      total: totalVotes(result.tallies),
+      votes: tallies[0] ?? 0,
+      total: totalVotes(tallies),
     });
     toast.info(t("streamOverlay.vote.kept", { hero: vote.heroKey }));
     return;
@@ -94,6 +108,11 @@ export const applyVoteResult = async (
   }
 
   const latest = usePersistedStore.getState();
+  if (latest.isSwitching || latest.activeProfileId !== store.activeProfileId) {
+    toast.warning(t("streamOverlay.vote.rejected.profileSwitched"));
+    rejected();
+    return;
+  }
   const before = useHotSwapStatus.getState().status;
   latest.setOwnSkinPick({
     profileId: latest.activeProfileId,
@@ -116,8 +135,8 @@ export const applyVoteResult = async (
     kind: "voteWon",
     hero: won.hero,
     skin: won.name,
-    votes: result.tallies[result.option] ?? 0,
-    total: totalVotes(result.tallies),
+    votes: tallies[option] ?? 0,
+    total: totalVotes(tallies),
   });
   const problem = pickApplyProblem(before, useHotSwapStatus.getState().status);
   if (problem) {

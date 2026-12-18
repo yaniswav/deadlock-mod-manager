@@ -113,10 +113,23 @@ describe("overlay page vote session", () => {
     expect(page.session()?.ballots.size).toBe(0);
   });
 
-  it("starts empty once the undo window has passed", () => {
+  it("keeps chat's ballots until the vote's end when the app takes long to bring it back", () => {
     setSystemTime(new Date(1_000_000));
     const page = loadVoteSession();
     page.sync(vote("v1", 1_060_000));
+    page.session()?.ballots.set("viewer", 1);
+
+    page.sync(null);
+    setSystemTime(new Date(1_040_000));
+    page.sync(vote("v1", 1_060_000));
+
+    expect(page.session()?.ballots.get("viewer")).toBe(1);
+  });
+
+  it("starts empty once the vote's end and the undo window have passed", () => {
+    setSystemTime(new Date(1_000_000));
+    const page = loadVoteSession();
+    page.sync(vote("v1", 1_005_000));
     page.session()?.ballots.set("viewer", 1);
 
     page.sync(null);

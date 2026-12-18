@@ -10,5 +10,6 @@ export const useOverlayListeners = (enabled: boolean) =>
     queryFn: () => invoke<number>("get_stream_overlay_listeners"),
     enabled,
     refetchInterval: POLL_MS,
+    refetchIntervalInBackground: true,
     meta: { skipGlobalErrorHandler: true },
   }).data;

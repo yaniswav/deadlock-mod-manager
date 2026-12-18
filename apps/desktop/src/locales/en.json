@@ -10780,7 +10780,8 @@
         "badOption": "The vote result did not match the vote, so nothing changed.",
         "notNextMatch": "Chat's pick was not put on. Start the game with next-match skins on, then vote again.",
         "notASkin": "Chat's pick is no longer one of that hero's skins, so nothing changed.",
-        "unavailable": "Chat's pick cannot go on from the next match, so nothing changed."
+        "unavailable": "Chat's pick cannot go on from the next match, so nothing changed.",
+        "profileSwitched": "The profile changed while chat's pick was going on, so nothing changed."
       },
       "missing": {
         "title": "Before chat can vote",

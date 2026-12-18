@@ -1,5 +1,5 @@
 import { toast } from "@deadlock-mods/ui/components/sonner";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
@@ -7,10 +7,10 @@ import {
   autoVoteHeroes,
   autoVoteMatchMode,
   backInHideout,
+  MATCH_LEFT_GRACE_MS,
   matchEnded,
   NO_PLAYED_MATCH,
   type PlayedMatch,
-  phaseSettleDelay,
   planAutoVote,
   predictedHero,
   trackPlayedMatch,
@@ -20,6 +20,7 @@ import { overlayPhase } from "./phase";
 import type { OverlayPhase } from "./types";
 import { useHeroTally } from "./use-hero-tally";
 import { useLiveHero } from "./use-live-hero";
+import { useSettledPhase } from "./use-settled-phase";
 import { useVoteReady } from "./use-vote-ready";
 import { challengers, openVote } from "./vote";
 import { buildVoteQueue, voteQueueHeroes } from "./vote-queue";
@@ -34,24 +35,6 @@ import { logStreamActivity } from "./stream-activity";
 
 const logger = createLogger("stream-overlay");
 
-/** The phase, holding "match" while the lobby is briefly gone mid-match. */
-const useSettledPhase = (next: OverlayPhase) => {
-  const [settled, setSettled] = useState(next);
-  const latest = useRef(next);
-  useEffect(() => {
-    latest.current = next;
-  }, [next]);
-  const delay = phaseSettleDelay(settled, next);
-  if (delay === 0 && settled !== next) setSettled(next);
-  // Keyed on the delay alone, so menu <-> queue during the hold doesn't restart it.
-  useEffect(() => {
-    if (delay === 0) return;
-    const timer = setTimeout(() => setSettled(latest.current), delay);
-    return () => clearTimeout(timer);
-  }, [delay]);
-  return delay === 0 ? next : settled;
-};
-
 /**
  * Tallies the hero of each finished match and, with auto votes on, opens a
  * skin vote for it back in the hideout, the way the manual Start vote does.
@@ -60,7 +43,7 @@ export const useAutoVote = () => {
   const { t } = useTranslation();
   const { status, gameRunning, heroKey, matchMode } = useLiveHero();
   const livePhase = overlayPhase(status, gameRunning);
-  const phase = useSettledPhase(livePhase);
+  const phase = useSettledPhase(livePhase, MATCH_LEFT_GRACE_MS);
   const { ready } = useVoteReady();
   const tally = useHeroTally();
   const prevLivePhase = useRef<OverlayPhase>(livePhase);

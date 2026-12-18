@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { closedVoteOutcome, mergeTallies } from "./vote-tallies";
+import { leadingOption, mergeTallies } from "./vote-tallies";
 
 describe("mergeTallies", () => {
   it("starts over for another vote", () => {
@@ -43,20 +43,14 @@ describe("mergeTallies", () => {
   });
 });
 
-describe("closedVoteOutcome", () => {
-  it("says nobody voted when no count came in for the vote", () => {
-    expect(closedVoteOutcome("a", {})).toBe("noVotes");
-    expect(
-      closedVoteOutcome("a", { a: { voteId: "a", tallies: [0, 0] } }),
-    ).toBe("noVotes");
-    expect(
-      closedVoteOutcome("a", { b: { voteId: "b", tallies: [3, 1] } }),
-    ).toBe("noVotes");
+describe("leadingOption", () => {
+  it("keeps the current skin on a tie, whoever ties", () => {
+    expect(leadingOption([1, 5, 5], true)).toBe(0);
+    expect(leadingOption([5, 5, 1], true)).toBe(0);
+    expect(leadingOption([1, 5, 4], true)).toBe(1);
   });
 
-  it("says the result was lost when chat's votes were counted", () => {
-    expect(
-      closedVoteOutcome("a", { a: { voteId: "a", tallies: [2, 1] } }),
-    ).toBe("resultLost");
+  it("takes the first of the tied options without a current skin", () => {
+    expect(leadingOption([1, 5, 5], false)).toBe(1);
   });
 });

@@ -56,6 +56,8 @@ export const useOverlayServer = (token: string | null): boolean => {
     () => () => {
       void queueServerCall(async () => {
         try {
+          // Pages hold an open vote when the feed just drops, so tell them it is over.
+          await invoke("publish_stream_overlay_state", { state: "null" });
           await invoke("stop_stream_overlay");
           queryClient.setQueryData(STREAM_OVERLAY_STATUS_KEY, null);
         } catch (error) {

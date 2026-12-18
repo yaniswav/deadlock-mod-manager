@@ -9,6 +9,16 @@ export type CountedVotes = Readonly<Record<string, VoteTallies>>;
 export const totalVotes = (tallies: readonly number[]) =>
   tallies.reduce((sum, count) => sum + count, 0);
 
+/** A tie keeps the current skin, as the widget says; without one, the first tied option wins. */
+export const leadingOption = (
+  tallies: readonly number[],
+  champion: boolean,
+) => {
+  const most = Math.max(...tallies);
+  const first = tallies.indexOf(most);
+  return champion && tallies.lastIndexOf(most) !== first ? 0 : first;
+};
+
 /** Each overlay page counts chat on its own; the fuller count wins. A new vote starts over. */
 export const mergeTallies = (counted: CountedVotes, next: VoteTallies) => {
   const session = voteSessionOf(next.voteId);
@@ -40,10 +50,3 @@ export const talliesOf = (counted: CountedVotes, voteId: string) =>
 export const useStreamVoteTallies = create<{ counted: CountedVotes }>()(() => ({
   counted: {},
 }));
-
-/** A vote that closed without a final result: a non-zero count means chat voted but the result was lost. */
-export const closedVoteOutcome = (
-  voteId: string,
-  counted: CountedVotes,
-): "noVotes" | "resultLost" =>
-  totalVotes(talliesOf(counted, voteId)) > 0 ? "resultLost" : "noVotes";

@@ -72,6 +72,9 @@ pub fn cef_runtime(identifier: &str) -> tauri_runtime_cef::Cef {
       "AimServerEligibilityEnabled",
       "AimServerRequestOnStartupEnabled",
       "AutofillServerCommunication",
+      // Runs timers once a minute after five hidden minutes, which stalls the
+      // stream overlay and squads while the app is minimized.
+      "IntensiveWakeUpThrottling",
       "OptimizationHints",
       "Translate",
       "TranslateRankerQuery",
