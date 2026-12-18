@@ -1296,6 +1296,27 @@ describe("prudent set-up, after review", () => {
     ).rejects.toMatchObject({ missing: [OBS_SCENES.lobby] });
   });
 
+  it("names every removed scene while OBS still lists some of them", async () => {
+    const obs = fakeObs({ canvases: null });
+    await setUp(obs);
+    const stale = MAIN_NAMES.map((sceneName) => ({
+      sceneName,
+      sceneUuid: obs.sceneNamed(sceneName)?.uuid,
+    }));
+    const client: ObsClient = {
+      request: async (type, data, schema) => {
+        if (type === "CreateScene") throw new ObsRequestError(type, null);
+        return type === "GetSceneList"
+          ? schema.parse({ scenes: stale })
+          : obs.client.request(type, data, schema);
+      },
+      close: () => {},
+    };
+    await expect(
+      setUp({ ...obs, client }, { rebuild: true }),
+    ).rejects.toMatchObject({ missing: MAIN_NAMES });
+  });
+
   it("leaves out scenes already made again when the link drops mid-rebuild", async () => {
     const obs = fakeObs({ canvases: null });
     await setUp(obs);

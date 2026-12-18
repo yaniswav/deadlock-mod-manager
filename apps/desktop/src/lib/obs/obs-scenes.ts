@@ -1251,11 +1251,14 @@ export const setUpObsScenes = async (
     await buildMain(b, cw, ch, existing, made);
   } catch (error) {
     if (asked.length === 0) throw error;
-    // OBS's own list decides; without one, what it confirmed.
+    // OBS still lists a scene for a moment after confirming its removal, so its
+    // list decides only for a removal it never confirmed.
     const remaining = await sceneNamesOf(client).catch(() => null);
-    const missing = remaining
-      ? asked.filter((name) => !remaining.some((s) => s.sceneName === name))
-      : removed.filter((name) => !made.includes(name));
+    const missing = asked.filter((name) =>
+      removed.includes(name)
+        ? !made.includes(name)
+        : remaining?.every((scene) => scene.sceneName !== name),
+    );
     if (missing.length === 0) throw error;
     throw new ObsRebuildIncompleteError(missing, error);
   }
