@@ -14,6 +14,10 @@ const AUTH = {
 };
 
 const flush = () => new Promise((done) => setTimeout(done, 0));
+/** Hashing the password takes longer than one tick on a busy machine. */
+const answered = async (sent: readonly object[]) => {
+  while (sent.length === 0) await flush();
+};
 
 /** Connects on a fake socket and a fake clock. */
 const startFakeObs = (password = "supersecretpassword") => {
@@ -77,7 +81,7 @@ describe("connectObs", () => {
     const obs = startFakeObs();
     expect(obs.urls).toEqual(["ws://127.0.0.1:4455/"]);
     obs.receive({ op: 0, d: { rpcVersion: 1, authentication: AUTH } });
-    await flush();
+    await answered(obs.sent);
     expect(obs.sent).toEqual([
       {
         op: 1,
@@ -103,7 +107,7 @@ describe("connectObs", () => {
   it("reports a wrong password from OBS's close code", async () => {
     const obs = startFakeObs("wrong");
     obs.receive({ op: 0, d: { rpcVersion: 1, authentication: AUTH } });
-    await flush();
+    await answered(obs.sent);
     obs.drop(4009);
     await expect(obs.client).rejects.toMatchObject({ reason: "auth" });
   });

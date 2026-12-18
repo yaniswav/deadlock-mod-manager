@@ -10632,7 +10632,7 @@
           "noCanvasApi": "No TikTok scenes: this OBS can't add scenes to another canvas.",
           "noVerticalCanvas": "No vertical canvas found, so no TikTok scenes were made.",
           "canvasIgnored": "No TikTok scenes: OBS put them on the main canvas instead of the vertical one.",
-          "failed": "The TikTok scenes couldn't be made."
+          "failed": "Not all TikTok scenes could be made. If one is empty or half made in OBS, delete it there, then click Set up scenes again."
         },
         "verticalManual": "To add them by hand: in the Vertical Sources dock, + > Browser > Add Existing, then pick DMM live match, DMM skin, DMM next skin, DMM vote and DMM !skin popup. Keep them on the left, above 70% of the height."
       },
