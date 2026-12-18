@@ -1,18 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { OVERLAY_JS } from "./overlay-page-chat.test-support";
 
-const source = readFileSync(
-  join(
-    import.meta.dir,
-    "../../../src-tauri/src/stream_overlay/page/overlay.js",
-  ),
-  "utf8",
-);
 const functionSource = (name: string) => {
-  const start = source.indexOf(`function ${name}(`);
+  const start = OVERLAY_JS.indexOf(`function ${name}(`);
   expect(start).toBeGreaterThan(-1);
-  return source.slice(start, source.indexOf("\n}", start) + 2);
+  return OVERLAY_JS.slice(start, OVERLAY_JS.indexOf("\n}", start) + 2);
 };
 
 interface FeedHarness {
@@ -111,7 +103,7 @@ const loadHeroBlocks = (): HeroBlocksHarness => {
       hero.block = { name: hero.name, classList: { toggle() {} } };
       return hero.block;
     };
-    const tallies = () => [0];
+    const shownTallies = () => [0];
     const leadingOption = () => 0;
     const label = () => "";
     const votesText = () => "";

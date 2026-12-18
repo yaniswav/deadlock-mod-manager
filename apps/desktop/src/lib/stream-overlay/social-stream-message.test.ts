@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { loadPageChat } from "./overlay-page-chat.test-support";
 import {
   isReadDirectly,
   plainChatText,
@@ -30,7 +31,7 @@ const row = (fields: Row) =>
     ...fields,
   });
 
-// The overlay page smoke test replays these rows: keep the two in step.
+// The overlay page reads these rows with its own copy, so each test runs both.
 const ACCEPTED: [string, Row, string, string][] = [
   ["a plain row", {}, "youtube:uc_fixture", "!2"],
   ["the name without an id", { userid: null }, "youtube:fixture viewer", "!2"],
@@ -108,12 +109,18 @@ describe("socialStreamChatOf", () => {
         viewerId,
         text,
       });
+      const page = loadPageChat();
+      page.socialStream(row(fields));
+      expect(page.heard).toEqual([{ viewerId, text }]);
     });
   }
 
   for (const [label, fields] of REJECTED) {
     it(`ignores ${label}`, () => {
       expect(socialStreamChatOf(row(fields))).toBeNull();
+      const page = loadPageChat();
+      page.socialStream(row(fields));
+      expect(page.heard).toEqual([]);
     });
   }
 
@@ -154,5 +161,11 @@ describe("isReadDirectly", () => {
     expect(isReadDirectly("youtube", { twitch: true, tiktok: true })).toBe(
       false,
     );
+    const page = loadPageChat(direct);
+    page.socialStream(row({ type: "twitch" }));
+    page.socialStream(row({ type: "tiktok" }));
+    expect(page.heard.map(({ viewerId }) => viewerId)).toEqual([
+      "tiktok:uc_fixture",
+    ]);
   });
 });
