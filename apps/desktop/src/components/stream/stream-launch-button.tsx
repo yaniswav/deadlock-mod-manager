@@ -3,11 +3,13 @@ import { PlayIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useLaunch } from "@/hooks/use-launch";
+import { useLaunchProgress } from "@/lib/launch-progress";
 
 /** Mounted only while the game is missing: useLaunch subscribes to the store. */
 export const StreamLaunchButton = () => {
   const { t } = useTranslation();
   const { launch } = useLaunch();
+  const launching = useLaunchProgress((state) => state.inFlight !== null);
   const launchGame = useMutation({
     meta: { skipGlobalErrorHandler: true },
     mutationFn: () => launch(false),
@@ -15,11 +17,11 @@ export const StreamLaunchButton = () => {
   return (
     <Button
       icon={<PlayIcon />}
-      isLoading={launchGame.isPending}
+      isLoading={launching}
       onClick={() => launchGame.mutate()}
       size='sm'
       variant='outline'>
-      {t("streamOverlay.vote.launch")}
+      {t("common.launchModded")}
     </Button>
   );
 };

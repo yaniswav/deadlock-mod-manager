@@ -2,19 +2,21 @@ import { nextMatchSkinsOn } from "@/lib/next-match-skins";
 import { usePersistedStore } from "@/lib/store";
 import { twitchChannelOf } from "./channel";
 import { socialStreamTargetOf } from "./social-stream-settings";
+import { useTikFinityLink } from "./tikfinity-link";
 import { useLiveHero } from "./use-live-hero";
 import { useStreamOverlayStatus } from "./use-stream-overlay-status";
 
 /** Whether a chat vote may open now; manual and automatic votes share it. */
 export const useVoteReady = () => {
   const enabled = usePersistedStore((state) => state.streamOverlayEnabled);
-  const chatSet = usePersistedStore(
+  const otherChatSet = usePersistedStore(
     (state) =>
       twitchChannelOf(state.twitchChannel) !== null ||
-      state.streamTikTok.enabled ||
       socialStreamTargetOf(state.streamSocialStream) !== null,
   );
   const tikTokOn = usePersistedStore((state) => state.streamTikTok.enabled);
+  const chatSet = otherChatSet || tikTokOn;
+  const tikFinityLost = useTikFinityLink((state) => state.connected === false);
   const socialStreamOn = usePersistedStore(
     (state) => state.streamSocialStream.enabled,
   );
@@ -34,6 +36,7 @@ export const useVoteReady = () => {
     chatSet,
     tikTokOn,
     socialStreamOn,
+    tikFinityDown: tikTokOn && !otherChatSet && tikFinityLost,
     voteWidget,
     /** The overlay runs with a chat source and the vote widget on. */
     overlayReady,

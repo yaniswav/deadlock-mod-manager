@@ -10752,7 +10752,6 @@
         "pick": "Pick {{min}} to {{max}} skins."
       },
       "picked": "{{count}} of {{max}} picked",
-      "launch": "Launch modded",
       "cancel": "Cancel vote",
       "progressTitle": "Chat is voting on {{hero}}'s next skin",
       "left": "{{left}} left",
@@ -10782,7 +10781,8 @@
         "chat": "Connect a chat: Twitch, TikTok or Social Stream Ninja.",
         "voteWidget": "Turn on Skin votes in Look.",
         "game": "Start Deadlock.",
-        "nextMatch": "Turn on next-match skins so the winner can go on."
+        "nextMatch": "Turn on next-match skins so the winner can go on.",
+        "tikFinity": "Open TikFinity, or TikTok votes are not counted."
       },
       "durationShared": "Duration (all votes)",
       "cancelled": "Vote on {{hero}} cancelled.",

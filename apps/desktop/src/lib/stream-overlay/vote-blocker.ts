@@ -30,13 +30,15 @@ type VoteGapInput = {
   /** Turned on, working or not: a missing chat opens its step first. */
   tikTokOn: boolean;
   socialStreamOn: boolean;
+  /** TikTok is the only chat and TikFinity does not answer. */
+  tikFinityDown: boolean;
   voteWidget: boolean;
   gameRunning: boolean;
   picksApply: boolean;
 };
 
 export type VoteGap = {
-  gap: "overlay" | "chat" | "voteWidget" | "game" | "nextMatch";
+  gap: "overlay" | "chat" | "voteWidget" | "game" | "nextMatch" | "tikFinity";
   /** The Setup step, or the Look tab, where the streamer fixes it. */
   place: SetupStep | "look";
 };
@@ -54,6 +56,8 @@ export const voteGaps = (input: VoteGapInput): VoteGap[] => {
     [input.voteWidget, { gap: "voteWidget", place: "look" }],
     [input.gameRunning, { gap: "game", place: "game" }],
     [input.picksApply, { gap: "nextMatch", place: "game" }],
+    // Last: the only gap a vote can still start with, as TikFinity may come back.
+    [!input.tikFinityDown, { gap: "tikFinity", place: "tiktok" }],
   ];
   return gaps.filter(([ok]) => !ok).map(([, gap]) => gap);
 };

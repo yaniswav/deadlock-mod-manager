@@ -31,7 +31,7 @@ import {
 } from "@/lib/stream-overlay/suggestion-rules";
 import type { useVoteReady } from "@/lib/stream-overlay/use-vote-ready";
 import { challengers, openVote, withChampion } from "@/lib/stream-overlay/vote";
-import { voteBlocker } from "@/lib/stream-overlay/vote-blocker";
+import { voteBlocker, voteGaps } from "@/lib/stream-overlay/vote-blocker";
 import { voteCandidates } from "@/lib/stream-overlay/vote-candidates";
 import {
   useStreamVote,
@@ -258,7 +258,9 @@ export const StreamVoteForm = ({
                   min: VOTE_MIN_OPTIONS,
                   max: VOTE_MAX_OPTIONS,
                 })
-              : t(`streamOverlay.vote.missing.${blocker}`)}
+              : t(
+                  `streamOverlay.vote.missing.${voteGaps(voteReady)[0]?.gap ?? blocker}`,
+                )}
           </p>
         )}
       </div>

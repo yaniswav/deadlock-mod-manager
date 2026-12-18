@@ -31,6 +31,7 @@ describe("voteGaps", () => {
     chatSet: true,
     tikTokOn: false,
     socialStreamOn: false,
+    tikFinityDown: false,
     voteWidget: true,
     gameRunning: true,
     picksApply: true,
@@ -47,6 +48,7 @@ describe("voteGaps", () => {
         chatSet: false,
         tikTokOn: false,
         socialStreamOn: false,
+        tikFinityDown: true,
         voteWidget: false,
         gameRunning: false,
         picksApply: false,
@@ -57,6 +59,7 @@ describe("voteGaps", () => {
       { gap: "voteWidget", place: "look" },
       { gap: "game", place: "game" },
       { gap: "nextMatch", place: "game" },
+      { gap: "tikFinity", place: "tiktok" },
     ]);
   });
 
