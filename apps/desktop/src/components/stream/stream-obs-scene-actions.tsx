@@ -20,6 +20,7 @@ import {
   useSetUpObsScenes,
   useUpdateObsLinks,
 } from "@/lib/stream-overlay/use-obs-scene-actions";
+import { useObsSceneBusy } from "@/lib/stream-overlay/use-obs-connection";
 import { useRunningOverlay } from "@/lib/stream-overlay/use-running-overlay";
 import { StreamObsSetupResult } from "./stream-obs-setup-result";
 
@@ -27,7 +28,12 @@ const logger = createLogger("stream-overlay");
 
 const listOf = (scenes: readonly string[]) => scenes.join(", ");
 
-export const StreamObsSceneActions = () => {
+type StreamObsSceneActionsProps = { connected: boolean };
+
+/** Stays mounted without a connection, so a set-up that lost OBS still says what went wrong. */
+export const StreamObsSceneActions = ({
+  connected,
+}: StreamObsSceneActionsProps) => {
   const { t } = useTranslation();
   const confirm = useConfirm();
   const running = useRunningOverlay() !== null;
@@ -36,8 +42,7 @@ export const StreamObsSceneActions = () => {
   const links = useUpdateObsLinks();
   const arrange = useArrangeObsWidgets();
   // One OBS action at a time: each reads the scenes the others change.
-  const busy =
-    setUp.isPending || reload.isPending || links.isPending || arrange.isPending;
+  const busy = useObsSceneBusy();
 
   const readPlan = async <T,>(read: () => Promise<T>) => {
     try {
@@ -131,6 +136,13 @@ export const StreamObsSceneActions = () => {
           ? t("streamOverlay.obs.notReady")
           : t("streamOverlay.obs.setUpFailed");
 
+  const error = setUp.isError && (
+    <p className='text-destructive text-sm' role='status'>
+      {failure}
+    </p>
+  );
+  if (!connected) return error;
+
   return (
     <div className='space-y-2'>
       <div className='flex flex-wrap gap-2'>
@@ -177,11 +189,7 @@ export const StreamObsSceneActions = () => {
           : t("streamOverlay.obs.needsOverlay")}
       </p>
       {setUp.data && <StreamObsSetupResult result={setUp.data} />}
-      {setUp.isError && (
-        <p className='text-destructive text-sm' role='status'>
-          {failure}
-        </p>
-      )}
+      {error}
     </div>
   );
 };

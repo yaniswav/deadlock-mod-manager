@@ -21,7 +21,7 @@ mock.module("@/lib/obs/obs-client", () => ({
 
 mock.module("@/lib/plugins", () => ({ getPlugins: () => [] }));
 
-const { useConnectObs, useObsConnection } =
+const { OBS_SCENE_KEY, useConnectObs, useObsConnection } =
   await import("./use-obs-connection");
 const { usePersistedStore } = await import("@/lib/store");
 
@@ -39,14 +39,14 @@ const fakeClient = () => {
 };
 
 /** Two hook instances, like the auto-connect runtime and the Connect button. */
-const renderTwoConnects = () => {
+const renderTwoConnects = (queryClient = new QueryClient()) => {
   const mutations: ReturnType<typeof useConnectObs>[] = [];
   const Probe = () => {
     mutations.push(useConnectObs());
     return null;
   };
   renderToStaticMarkup(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <Probe />
       <Probe />
     </QueryClientProvider>,
@@ -114,5 +114,37 @@ describe("useConnectObs", () => {
 
     expect(useObsConnection.getState().status).toBe("connected");
     expect(useObsConnection.getState().client).toBe(live);
+  });
+
+  it("never drops the client under a running scene operation", async () => {
+    attempts.length = 0;
+    const live = fakeClient();
+    useObsConnection.setState({ status: "connected", client: live });
+    const queryClient = new QueryClient();
+    const { button } = renderTwoConnects(queryClient);
+    const running = Promise.withResolvers<void>();
+    const operation = queryClient
+      .getMutationCache()
+      .build(queryClient, {
+        mutationKey: OBS_SCENE_KEY,
+        mutationFn: () => running.promise,
+      })
+      .execute(undefined);
+    await settle();
+
+    button.mutate();
+    await settle();
+    expect(attempts).toHaveLength(0);
+    expect(live.closed).toBe(false);
+    expect(useObsConnection.getState()).toMatchObject({
+      status: "connected",
+      client: live,
+    });
+
+    running.resolve();
+    await operation;
+    button.mutate();
+    await settle();
+    expect(attempts).toHaveLength(1);
   });
 });

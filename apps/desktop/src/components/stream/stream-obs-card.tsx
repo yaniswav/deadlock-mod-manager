@@ -8,6 +8,7 @@ import { usePersistedStore } from "@/lib/store";
 import {
   useConnectObs,
   useObsConnection,
+  useObsSceneBusy,
 } from "@/lib/stream-overlay/use-obs-connection";
 import { StreamObsSceneActions } from "./stream-obs-scene-actions";
 import { StreamObsStatus } from "./stream-obs-status";
@@ -21,6 +22,7 @@ export const StreamObsCard = () => {
   const password = useObsConnection((state) => state.password);
   const status = useObsConnection((state) => state.status);
   const connect = useConnectObs();
+  const sceneBusy = useObsSceneBusy();
   const saved = usePersistedStore((state) => state.streamObsSaved);
   const setSaved = usePersistedStore((state) => state.setStreamObsSaved);
   // The port saves on blur or connect, so a half-typed number never sticks.
@@ -42,7 +44,7 @@ export const StreamObsCard = () => {
         onSubmit={(event) => {
           event.preventDefault();
           // One click, one attempt; a newer attempt still supersedes an auto-connect.
-          if (connect.isPending) return;
+          if (connect.isPending || sceneBusy) return;
           savePort();
           connect.mutate();
         }}>
@@ -81,7 +83,11 @@ export const StreamObsCard = () => {
             value={password}
           />
         </div>
-        <Button isLoading={connect.isPending} type='submit' variant='outline'>
+        <Button
+          disabled={sceneBusy}
+          isLoading={connect.isPending}
+          type='submit'
+          variant='outline'>
           {status === "connected"
             ? t("streamOverlay.obs.reconnect")
             : t("streamOverlay.obs.connect")}
@@ -106,7 +112,7 @@ export const StreamObsCard = () => {
         </div>
       </div>
       <StreamObsStatus port={port} status={status} />
-      {status === "connected" && <StreamObsSceneActions />}
+      <StreamObsSceneActions connected={status === "connected"} />
     </StreamSection>
   );
 };

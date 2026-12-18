@@ -20,7 +20,7 @@ import {
 import { usePersistedStore } from "@/lib/store";
 import { OVERLAY_SCENE_PHASES } from "./constants";
 import { overlayUrl } from "./overlay-url";
-import { useObsConnection } from "./use-obs-connection";
+import { OBS_SCENE_KEY, useObsConnection } from "./use-obs-connection";
 import { useRunningOverlay } from "./use-running-overlay";
 
 const logger = createLogger("stream-overlay");
@@ -68,6 +68,7 @@ export const arrangeErrorKey = (error: Error | null) =>
 export const useArrangeObsWidgets = () => {
   const { t } = useTranslation();
   return useMutation({
+    mutationKey: OBS_SCENE_KEY,
     mutationFn: async () =>
       arrangeObsLandscape(connectedClient(), themeFontScale()),
     onSuccess: (plan) =>
@@ -98,6 +99,7 @@ export const useSetUpObsScenes = () => {
   );
 
   return useMutation({
+    mutationKey: OBS_SCENE_KEY,
     mutationFn: async (rebuild: readonly string[]) => {
       const client = connectedClient();
       if (!running) throw new RuntimeError("The overlay is not running");
@@ -155,6 +157,7 @@ export const useSetUpObsScenes = () => {
 export const useReloadObsSources = () => {
   const { t } = useTranslation();
   return useMutation({
+    mutationKey: OBS_SCENE_KEY,
     mutationFn: async () => reloadObsSources(connectedClient()),
     onSuccess: (count) =>
       count === 0
@@ -176,6 +179,7 @@ export const useUpdateObsLinks = () => {
     (state) => state.streamOverlayWidgets.scenes,
   );
   return useMutation({
+    mutationKey: OBS_SCENE_KEY,
     mutationFn: async () => {
       const client = connectedClient();
       if (!running) throw new RuntimeError("The overlay is not running");

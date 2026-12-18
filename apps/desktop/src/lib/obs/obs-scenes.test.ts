@@ -58,7 +58,6 @@ const fakeRequest = z.object({
   sceneName: z.string().optional(),
   sceneUuid: z.string().optional(),
   canvasUuid: z.string().optional(),
-  sceneItemIndex: z.number().optional(),
   inputName: z.string().optional(),
   inputKind: z.string().optional(),
   inputUuid: z.string().optional(),
@@ -230,7 +229,6 @@ const fakeObs = ({
                     .slice(0, index)
                     .filter((name) => name === sourceName).length,
                 ),
-                sceneItemIndex: index,
               },
               itemState.get(sourceName),
             ),
@@ -262,15 +260,6 @@ const fakeObs = ({
       case "CreateSceneItem": {
         const [name] = inputByUuid(type, data.sourceUuid);
         return { sceneItemId: addItem(sceneOf(type, data), name) };
-      }
-      case "SetSceneItemIndex": {
-        const item = items.get(data.sceneItemId ?? -1);
-        const scene = sceneOf(type, data);
-        if (item) {
-          scene.items = scene.items.filter((name) => name !== item.input);
-          scene.items.splice(data.sceneItemIndex ?? 0, 0, item.input);
-        }
-        return {};
       }
       case "SetSceneItemTransform": {
         const item = items.get(data.sceneItemId ?? -1);
@@ -442,7 +431,7 @@ describe("setUpObsScenes", () => {
     expect(result).toEqual({
       made: MAIN_NAMES,
       existing: [],
-      vertical: { made: VERTICAL_NAMES, existing: [], completed: [] },
+      vertical: { made: VERTICAL_NAMES, existing: [] },
       reused: 0,
     });
     expect(obs.scenes.map((scene) => [scene.name, scene.canvas])).toEqual([
@@ -494,7 +483,6 @@ describe("setUpObsScenes", () => {
       vertical: {
         made: [],
         existing: VERTICAL_NAMES,
-        completed: [],
       },
       reused: 0,
     });
@@ -561,7 +549,6 @@ describe("setUpObsScenes", () => {
     expect(result.vertical).toEqual({
       made: [],
       existing: VERTICAL_NAMES,
-      completed: [],
     });
     expect(obs.sceneNamed(OBS_SCENES.soon)?.uuid).toBe("streamer-soon");
     expect(obs.sceneNamed(OBS_SCENES.lobby)?.uuid).not.toBe(lobby);
@@ -798,29 +785,26 @@ describe("TikTok landscape scene, plug and play", () => {
     }
   });
 
-  it("adds DMM's newer sources to its landscape scene, leaving the streamer's alone", async () => {
+  it("never puts back what the streamer removed from the landscape scene", async () => {
     const obs = fakeObs();
-    obs.inputs.set("My game", {
-      uuid: "mine",
-      kind: "game_capture",
-      settings: {},
-    });
     await setUp(obs);
-    const scene = obs.sceneNamed(OBS_VERTICAL_SCENES.landscape);
+    const name = OBS_VERTICAL_SCENES.landscape;
+    const scene = obs.sceneNamed(name);
     if (!scene) throw new Error("no landscape scene");
-    scene.items = ["DMM backdrop 9:16", "My game", OBS_WIDGET_SOURCES.live];
-
-    await setUp(obs);
-
-    expect(scene.items.slice(0, 3)).toEqual([
-      "DMM backdrop 9:16",
+    const dropped = new Set<string>([
       "DMM background 9:16",
-      "My game",
+      OBS_WIDGET_SOURCES.rank,
+      OBS_WIDGET_SOURCES.vote,
+      OBS_WIDGET_SOURCES.skinPopup,
+      "DMM Deadlock (game)",
     ]);
-    expect(scene.items).toContain(OBS_WIDGET_SOURCES.rank);
-    expect(
-      scene.items.filter((item) => item === OBS_WIDGET_SOURCES.live),
-    ).toHaveLength(1);
+    scene.items = scene.items.filter((item) => !dropped.has(item));
+    const kept = [...scene.items];
+
+    const { vertical } = await setUp(obs);
+
+    expect(scene.items).toEqual(kept);
+    expect(vertical).toMatchObject({ existing: VERTICAL_NAMES });
   });
 
   it("leaves a landscape scene without DMM's backdrop as it is", async () => {
@@ -1249,6 +1233,86 @@ describe("prudent set-up, after review", () => {
     await run.catch((error) =>
       expect(error.missing).toEqual([OBS_SCENES.lobby]),
     );
+  });
+
+  /** Rebuilds the lobby and game scenes while `fails` picks the requests OBS never answers. */
+  const brokenRebuild = async (
+    fails: (type: string, removals: number) => boolean,
+  ) => {
+    const obs = fakeObs({ canvases: null });
+    await setUp(obs);
+    let removals = 0;
+    let down = false;
+    const client: ObsClient = {
+      request: async (type, data, schema) => {
+        if (type === "RemoveScene") removals += 1;
+        down ||= fails(type, removals);
+        if (down && type !== "GetSceneList")
+          throw new ObsRequestError(type, null);
+        return obs.client.request(type, data, schema);
+      },
+      close: () => {},
+    };
+    return setUp({ ...obs, client }, { rebuild: true }).then(
+      () => null,
+      (error) => error,
+    );
+  };
+
+  it("names the scenes already gone when a later removal fails", async () => {
+    const error = await brokenRebuild(
+      (type, removals) => type === "RemoveScene" && removals === 3,
+    );
+    expect(error).toBeInstanceOf(ObsRebuildIncompleteError);
+    expect(error.missing).toEqual([OBS_SCENES.lobby, OBS_SCENES.game]);
+  });
+
+  it("names the scenes already gone when OBS stops answering after the removals", async () => {
+    const error = await brokenRebuild(
+      (type, removals) => type === "GetInputList" && removals > 0,
+    );
+    expect(error).toBeInstanceOf(ObsRebuildIncompleteError);
+    expect(error.missing).toEqual(MAIN_NAMES);
+  });
+
+  it("keeps the original error when the rebuild removed nothing", async () => {
+    const error = await brokenRebuild((type) => type === "RemoveScene");
+    expect(error).toBeInstanceOf(ObsRequestError);
+  });
+
+  it("names a scene OBS removed without answering", async () => {
+    const obs = fakeObs({ canvases: null });
+    await setUp(obs);
+    const client: ObsClient = {
+      request: async (type, data, schema) => {
+        const answer = await obs.client.request(type, data, schema);
+        if (type === "RemoveScene") throw new ObsRequestError(type, null);
+        return answer;
+      },
+      close: () => {},
+    };
+    await expect(
+      setUp({ ...obs, client }, { rebuild: true }),
+    ).rejects.toMatchObject({ missing: [OBS_SCENES.lobby] });
+  });
+
+  it("leaves out scenes already made again when the link drops mid-rebuild", async () => {
+    const obs = fakeObs({ canvases: null });
+    await setUp(obs);
+    let created = 0;
+    const client: ObsClient = {
+      request: async (type, data, schema) => {
+        if (type === "CreateScene") created += 1;
+        if (created > 1) throw new ObsRequestError(type, null);
+        return obs.client.request(type, data, schema);
+      },
+      close: () => {},
+    };
+    await expect(
+      setUp({ ...obs, client }, { rebuild: true }),
+    ).rejects.toMatchObject({
+      missing: MAIN_NAMES.filter((name) => name !== OBS_SCENES.lobby),
+    });
   });
 
   it("counts a source as reused only when it was placed as it is", async () => {

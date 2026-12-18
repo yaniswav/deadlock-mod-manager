@@ -24,13 +24,6 @@ export const StreamObsSetupResult = ({ result }: StreamObsSetupResultProps) => {
           })}
         </p>
       )}
-      {"completed" in vertical && vertical.completed.length > 0 && (
-        <p>
-          {t("streamOverlay.obs.result.completed", {
-            scenes: vertical.completed.join(", "),
-          })}
-        </p>
-      )}
       {result.reused > 0 && (
         <p className='text-muted-foreground'>
           {t("streamOverlay.obs.result.reused", { count: result.reused })}

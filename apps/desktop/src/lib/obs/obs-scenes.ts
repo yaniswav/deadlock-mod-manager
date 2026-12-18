@@ -145,8 +145,6 @@ type ObsVerticalResult =
   | {
       made: string[];
       existing: string[];
-      /** DMM landscape scenes that got DMM's newer sources added. */
-      completed: string[];
     }
   | { skipped: ObsVerticalSkip }
   | { skipped: "failed"; detail: string };
@@ -248,7 +246,6 @@ const sceneItemList = z.object({
         sourceName: z.string(),
         sourceUuid: z.string().nullish(),
         sceneItemId: z.number().nullish(),
-        sceneItemIndex: z.number().nullish(),
         isGroup: z.boolean().nullish(),
         sceneItemLocked: z.boolean().nullish(),
         sceneItemTransform: z
@@ -471,8 +468,6 @@ const itemKey = (sceneUuid: string, sceneItemId: number) =>
 export type GuardedObsClient = ObsClient & {
   /** Lets a rebuild remove a scene it checked it owns. */
   permitRemoval: (sceneUuid: string) => void;
-  /** Lets set-up add DMM's sources to a scene of DMM's that holds the streamer's too. */
-  permitAdditions: (sceneUuid: string) => void;
   /** Lets Arrange move these items of a scene, and change nothing else there. */
   permitArrange: (sceneUuid: string, sceneItemIds: readonly number[]) => void;
 };
@@ -483,7 +478,6 @@ export type GuardedObsClient = ObsClient & {
  */
 export const guardObsClient = (client: ObsClient): GuardedObsClient => {
   const scenes = new Set<string>();
-  const additions = new Set<string>();
   const items = new Set<string>();
   const arranged = new Set<string>();
   const inputs = new Set<string>();
@@ -503,12 +497,9 @@ export const guardObsClient = (client: ObsClient): GuardedObsClient => {
       return false;
     const { sceneUuid, sceneItemId, inputUuid } = target.data;
     const ownScene = sceneUuid !== undefined && scenes.has(sceneUuid);
-    const addsTo =
-      ownScene || (sceneUuid !== undefined && additions.has(sceneUuid));
     switch (type) {
       case "CreateInput":
       case "CreateSceneItem":
-        return addsTo;
       case "RemoveScene":
         return ownScene;
       case "SetSceneItemTransform":
@@ -519,13 +510,7 @@ export const guardObsClient = (client: ObsClient): GuardedObsClient => {
         )
           return true;
         return (
-          addsTo &&
-          sceneItemId !== undefined &&
-          items.has(itemKey(sceneUuid, sceneItemId))
-        );
-      case "SetSceneItemIndex":
-        return (
-          addsTo &&
+          ownScene &&
           sceneItemId !== undefined &&
           items.has(itemKey(sceneUuid, sceneItemId))
         );
@@ -539,7 +524,6 @@ export const guardObsClient = (client: ObsClient): GuardedObsClient => {
   return {
     close: () => client.close(),
     permitRemoval: (sceneUuid) => scenes.add(sceneUuid),
-    permitAdditions: (sceneUuid) => additions.add(sceneUuid),
     permitArrange: (sceneUuid, sceneItemIds) => {
       for (const id of sceneItemIds) arranged.add(itemKey(sceneUuid, id));
     },
@@ -863,60 +847,6 @@ const addAnimatedBackdrop = async (
     },
   );
   await place(b, scene, item, { positionX: 0, positionY: 0, alignment: 5 });
-  return item;
-};
-
-const addLandscapeWidgets = async (
-  b: Builder,
-  scene: SceneRef,
-  cw: number,
-  ch: number,
-  present: ReadonlySet<string>,
-) => {
-  let added = false;
-  for (const { widget, x, y, width } of landscapeLayout(cw, ch, b.fontScale)) {
-    if (present.has(OBS_WIDGET_SOURCES[widget])) continue;
-    await addWidget(b, scene, [widget, x, y, width]);
-    added = true;
-  }
-  return added;
-};
-
-/**
- * Adds what a newer DMM puts in its landscape scene and the scene lacks; it
- * never moves, changes or removes what is there. Only a scene holding DMM's
- * plain backdrop is DMM's.
- */
-const completeLandscape = async (
-  b: Builder,
-  sceneUuid: string,
-  cw: number,
-  ch: number,
-) => {
-  const scene = { sceneUuid };
-  const { sceneItems } = await b.client.request(
-    "GetSceneItemList",
-    scene,
-    sceneItemList,
-  );
-  const present = new Set(sceneItems.map((item) => item.sourceName));
-  const at = sceneItems.findIndex(
-    (item) => item.sourceName === VERTICAL_BACKDROP,
-  );
-  if (at === -1) return false;
-  const floor = sceneItems[at].sceneItemIndex ?? at;
-  b.client.permitAdditions(sceneUuid);
-  let added = false;
-  if (!present.has(ANIMATED_BACKDROP)) {
-    const sceneItemId = await addAnimatedBackdrop(b, scene, cw, ch);
-    await b.client.request(
-      "SetSceneItemIndex",
-      { sceneUuid, sceneItemId, sceneItemIndex: floor + 1 },
-      ack,
-    );
-    added = true;
-  }
-  return (await addLandscapeWidgets(b, scene, cw, ch, present)) || added;
 };
 
 /** The game at full width and 16:9, nothing cut, in a band from TIKTOK_GAME_TOP. */
@@ -955,13 +885,14 @@ const fillNewScene = async (
   }
 };
 
+/** Adds the main scenes that are missing, naming each in `made` once it is whole. */
 const buildMain = async (
   b: Builder,
   cw: number,
   ch: number,
   existing: ReadonlySet<string>,
+  made: string[],
 ) => {
-  const made: string[] = [];
   for (const key of ["lobby", "game", "post"] as const) {
     const name = OBS_SCENES[key];
     if (existing.has(name)) continue;
@@ -1047,7 +978,6 @@ const buildMain = async (
     });
     made.push(name);
   }
-  return made;
 };
 
 const verticalCanvas = async (
@@ -1101,14 +1031,11 @@ const buildVertical = async (b: Builder): Promise<ObsVerticalResult> => {
 
   const made: string[] = [];
   const existing: string[] = [];
-  const completed: string[] = [];
   for (const key of ["game", "landscape", "soon"] as const) {
     const name = OBS_VERTICAL_SCENES[key];
     const found = byName.get(name);
     if (found !== undefined) {
       existing.push(name);
-      if (key === "landscape" && (await completeLandscape(b, found, cw, ch)))
-        completed.push(name);
       continue;
     }
     const { sceneUuid } = await b.client.request(
@@ -1141,7 +1068,13 @@ const buildVertical = async (b: Builder): Promise<ObsVerticalResult> => {
         await addBackdrop(b, scene, VERTICAL_BACKDROP, cw, ch);
         await addAnimatedBackdrop(b, scene, cw, ch);
         await addLandscapeGame(b, scene, cw, ch);
-        await addLandscapeWidgets(b, scene, cw, ch, new Set());
+        for (const { widget, x, y, width } of landscapeLayout(
+          cw,
+          ch,
+          b.fontScale,
+        )) {
+          await addWidget(b, scene, [widget, x, y, width]);
+        }
         return;
       }
       await addBackdrop(b, scene, VERTICAL_BACKDROP, cw, ch);
@@ -1165,7 +1098,7 @@ const buildVertical = async (b: Builder): Promise<ObsVerticalResult> => {
     });
     made.push(name);
   }
-  return { made, existing, completed };
+  return { made, existing };
 };
 
 /** OBS answers 207 "not ready" while it loads a scene collection; waits up to a minute. */
@@ -1291,9 +1224,10 @@ export const setUpObsScenes = async (
 
   const listed = await sceneNamesOf(client);
   const existing = new Set(listed.map((scene) => scene.sceneName));
-  const removed: string[] = [];
+  const made: string[] = [];
+  let owned: typeof listed = [];
   if (rebuild.length > 0) {
-    const owned = (await ownedScenes(client, listed)).filter((scene) =>
+    owned = (await ownedScenes(client, listed)).filter((scene) =>
       rebuild.includes(scene.sceneName),
     );
     // Checked before anything goes: a refused rebuild leaves OBS untouched.
@@ -1301,27 +1235,29 @@ export const setUpObsScenes = async (
       client,
       new Set(owned.flatMap((scene) => [scene.sceneName, scene.sceneUuid])),
     );
-    for (const scene of owned) {
-      guarded.permitRemoval(scene.sceneUuid);
-      await guarded.request("RemoveScene", { sceneUuid: scene.sceneUuid }, ack);
-      existing.delete(scene.sceneName);
-      removed.push(scene.sceneName);
-    }
-    b.inputs = await inputsOf(client);
   }
 
-  let made: string[];
+  const asked: string[] = [];
+  const removed: string[] = [];
   try {
-    made = await buildMain(b, cw, ch, existing);
+    for (const { sceneName, sceneUuid } of owned) {
+      guarded.permitRemoval(sceneUuid);
+      asked.push(sceneName);
+      await guarded.request("RemoveScene", { sceneUuid }, ack);
+      existing.delete(sceneName);
+      removed.push(sceneName);
+    }
+    if (removed.length > 0) b.inputs = await inputsOf(client);
+    await buildMain(b, cw, ch, existing, made);
   } catch (error) {
-    if (removed.length === 0) throw error;
-    const remaining = new Set(
-      (await sceneNamesOf(client).catch(() => [])).map((s) => s.sceneName),
-    );
-    throw new ObsRebuildIncompleteError(
-      removed.filter((name) => !remaining.has(name)),
-      error,
-    );
+    if (asked.length === 0) throw error;
+    // OBS's own list decides; without one, what it confirmed.
+    const remaining = await sceneNamesOf(client).catch(() => null);
+    const missing = remaining
+      ? asked.filter((name) => !remaining.some((s) => s.sceneName === name))
+      : removed.filter((name) => !made.includes(name));
+    if (missing.length === 0) throw error;
+    throw new ObsRebuildIncompleteError(missing, error);
   }
 
   let vertical: ObsVerticalResult;
