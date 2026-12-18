@@ -88,6 +88,7 @@ export const StreamEditorWidgetList = ({
       <ul className='grid gap-1 md:grid-cols-2 xl:grid-cols-1'>
         {OVERLAY_WIDGET_IDS.map((widget) => (
           <StreamEditorWidgetRow
+            alwaysOpen={!resettable}
             key={widget}
             layout={layout}
             onCopyLink={copyLink}

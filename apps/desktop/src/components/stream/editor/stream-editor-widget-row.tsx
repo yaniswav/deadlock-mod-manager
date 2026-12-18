@@ -8,7 +8,7 @@ import {
 } from "@deadlock-mods/ui/components/select";
 import { Switch } from "@deadlock-mods/ui/components/switch";
 import { cn } from "@deadlock-mods/ui/lib/utils";
-import { CopyIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, CaretRightIcon, CopyIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { OBS_WIDGET_SOURCES } from "@/lib/obs/obs-scenes";
 import { usePersistedStore } from "@/lib/store";
@@ -32,6 +32,8 @@ type StreamEditorWidgetRowProps = {
   widget: OverlayWidgetId;
   layout: OverlayLayout;
   selected: boolean;
+  /** True in the TikTok view, where a click selects nothing and so opens nothing. */
+  alwaysOpen: boolean;
   onSelect: (widget: OverlayWidgetId | null) => void;
   /** Null while the overlay is off, or a copy is still running. */
   onCopyLink: ((widget: OverlayWidgetId) => void) | null;
@@ -43,6 +45,7 @@ export const StreamEditorWidgetRow = ({
   widget,
   layout,
   selected,
+  alwaysOpen,
   onSelect,
   onCopyLink,
   widgetUrl,
@@ -80,7 +83,13 @@ export const StreamEditorWidgetRow = ({
       undoLabel: t("streamOverlay.vote.undo"),
     });
 
-  const whenText = t(`streamOverlay.widgets.when.${widget}`);
+  const open = selected || alwaysOpen;
+  const Caret = open ? CaretDownIcon : CaretRightIcon;
+  // A closed row still tells a rule the streamer chose.
+  const whenText =
+    open || showWhen === "always"
+      ? t(`streamOverlay.widgets.when.${widget}`)
+      : t(`streamOverlay.editor.showWhenOptions.${showWhen}`);
 
   return (
     <li
@@ -90,10 +99,16 @@ export const StreamEditorWidgetRow = ({
       )}>
       <div className='flex items-center gap-3'>
         <button
-          aria-pressed={selected}
+          aria-expanded={open}
           className='flex min-w-0 flex-1 items-baseline gap-2 text-left'
           onClick={() => onSelect(selected ? null : widget)}
           type='button'>
+          {!alwaysOpen && (
+            <Caret
+              aria-hidden
+              className='size-3 shrink-0 self-center text-muted-foreground'
+            />
+          )}
           <span
             className={cn(
               "truncate font-medium text-sm",
@@ -124,47 +139,49 @@ export const StreamEditorWidgetRow = ({
           onCheckedChange={(on) => setVisible(flag, on)}
         />
       </div>
-      <div className='mt-1.5 flex flex-wrap items-center gap-2'>
-        <Select
-          onValueChange={(value) => {
-            const when = OVERLAY_SHOW_WHEN.find((option) => option === value);
-            if (when) setShowWhen(widget, when);
-          }}
-          value={showWhen}>
-          <SelectTrigger
-            aria-label={t("streamOverlay.editor.showWhen", { widget: name })}
-            className='h-8 w-[7.5rem] text-xs normal-case'>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {OVERLAY_SHOW_WHEN.map((option) => (
-              <SelectItem className='text-xs' key={option} value={option}>
-                {t(`streamOverlay.editor.showWhenOptions.${option}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button
-          aria-label={t("streamOverlay.editor.copyLinkFor", { widget: name })}
-          disabled={!onCopyLink}
-          icon={<CopyIcon />}
-          onClick={() => onCopyLink?.(widget)}
-          size='sm'
-          title={t("streamOverlay.editor.copyLink")}
-          variant='outline'
-        />
-        {widgetUrl && (
-          <StreamObsDragHandle
-            // Set-up's own name, so set-up and reload find this source too.
-            url={obsDropUrl(
-              widgetUrl,
-              OBS_WIDGET_SOURCES[widget],
-              WIDGET_SOURCE_SIZES[widget],
-            )}
-            widgetName={name}
+      {open && (
+        <div className='mt-1.5 flex flex-wrap items-center gap-2'>
+          <Select
+            onValueChange={(value) => {
+              const when = OVERLAY_SHOW_WHEN.find((option) => option === value);
+              if (when) setShowWhen(widget, when);
+            }}
+            value={showWhen}>
+            <SelectTrigger
+              aria-label={t("streamOverlay.editor.showWhen", { widget: name })}
+              className='h-8 w-[7.5rem] text-xs normal-case'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {OVERLAY_SHOW_WHEN.map((option) => (
+                <SelectItem className='text-xs' key={option} value={option}>
+                  {t(`streamOverlay.editor.showWhenOptions.${option}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            aria-label={t("streamOverlay.editor.copyLinkFor", { widget: name })}
+            disabled={!onCopyLink}
+            icon={<CopyIcon />}
+            onClick={() => onCopyLink?.(widget)}
+            size='sm'
+            title={t("streamOverlay.editor.copyLink")}
+            variant='outline'
           />
-        )}
-      </div>
+          {widgetUrl && (
+            <StreamObsDragHandle
+              // Set-up's own name, so set-up and reload find this source too.
+              url={obsDropUrl(
+                widgetUrl,
+                OBS_WIDGET_SOURCES[widget],
+                WIDGET_SOURCE_SIZES[widget],
+              )}
+              widgetName={name}
+            />
+          )}
+        </div>
+      )}
       {selected && (
         <div className='mt-2 flex items-end gap-3'>
           <StreamEditorSlider
