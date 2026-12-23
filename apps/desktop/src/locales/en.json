@@ -10860,6 +10860,7 @@
     "nextPicks": {
       "title": "Waiting for your next match",
       "empty": "Nothing waiting. Chat's winners wait here until they go on at your next match.",
+      "matchmaking": "Winners go on in private matches you start. In matchmaking they wait until you're back in the hideout or restart the game.",
       "default": "Default look"
     },
     "activity": {

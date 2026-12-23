@@ -9,10 +9,19 @@ export const StreamNextPicks = () => {
   const profileId = usePersistedStore((state) => state.activeProfileId);
   const picks = usePersistedStore((state) => state.ownSkinPicks);
   const localMods = usePersistedStore((state) => state.localMods);
+  const pausesInMatchmaking = usePersistedStore(
+    (state) => state.hotSwapMatchmakingGuard,
+  );
   const own = picks.filter((pick) => pick.profileId === profileId);
 
   return (
-    <StreamSection title={t("streamOverlay.nextPicks.title")}>
+    <StreamSection
+      description={
+        pausesInMatchmaking
+          ? t("streamOverlay.nextPicks.matchmaking")
+          : undefined
+      }
+      title={t("streamOverlay.nextPicks.title")}>
       {own.length === 0 ? (
         <p className='text-muted-foreground text-sm'>
           {t("streamOverlay.nextPicks.empty")}
