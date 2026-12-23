@@ -80,7 +80,7 @@ export const StreamAutoVoteMode = ({
   return (
     <div className='space-y-2'>
       <div className='flex flex-wrap items-center gap-3'>
-        <Label htmlFor='stream-auto-vote-mode'>
+        <Label className='w-56' htmlFor='stream-auto-vote-mode'>
           {t("streamOverlay.autoVote.mode")}
         </Label>
         <Select

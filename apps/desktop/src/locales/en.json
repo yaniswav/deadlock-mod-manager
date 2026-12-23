@@ -10604,7 +10604,7 @@
     },
     "obs": {
       "title": "OBS",
-      "description": "Optional: let DMM create your Deadlock scenes in OBS.",
+      "description": "Let DMM create your Deadlock scenes in OBS.",
       "port": "Port",
       "password": "Password",
       "connect": "Connect",
@@ -10782,7 +10782,7 @@
         "rank": "Shows your rank",
         "session": "Wins and losses",
         "live": "Shows during a match",
-        "skin": "Shows the skin you wear",
+        "skin": "The skin you wear",
         "nextSkin": "Chat's pick for next match",
         "vote": "Shows while chat votes",
         "skinPopup": "When chat types !skin"
@@ -10820,7 +10820,6 @@
       "endNow": "End now",
       "nobodyCounts": "Chat votes need the DMM overlay open in OBS. Add the vote widget link or the full overlay as a Browser Source.",
       "noHeroes": "No hero has two skins chat can choose from yet.",
-      "appliesNextMatch": "The winner goes on from your next match, so the game must be running with next-match skins on.",
       "won": "Chat picked {{name}} for {{hero}}.",
       "wonWithProblem": "Chat picked {{name}} for {{hero}}. {{problem}}",
       "kept": "Chat kept {{hero}}'s current skin.",
@@ -11058,7 +11057,7 @@
       "reset": "Reset background",
       "style": "Style",
       "presets": {
-        "night-street": "Night street",
+        "night-street": "Night",
         "palace": "Palace",
         "rays": "Rays",
         "plain": "Plain",
@@ -11084,7 +11083,7 @@
       "codeCopied": "Background code copied",
       "copyFailed": "Couldn't copy the code",
       "pasteCode": "Paste code",
-      "pastePlaceholder": "Paste a background code",
+      "pastePlaceholder": "Paste a code",
       "codeApplied": "Background applied",
       "codeInvalid": "That isn't a valid background code.",
       "resetDone": "Background reset."

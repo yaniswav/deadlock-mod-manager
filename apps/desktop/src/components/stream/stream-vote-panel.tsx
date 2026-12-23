@@ -73,9 +73,6 @@ export const StreamVotePanel = ({ onOpen }: StreamVotePanelProps) => {
           <StreamVoteQueueStart predicted={predicted} ready={voteReady.ready} />
         </>
       )}
-      <p className='text-muted-foreground text-sm'>
-        {t("streamOverlay.vote.appliesNextMatch")}
-      </p>
     </StreamSection>
   );
 };

@@ -32,24 +32,29 @@ export const StreamEditor = memo(() => {
     <div className='grid gap-6 xl:h-full xl:grid-cols-[minmax(0,1fr)_420px] xl:grid-rows-[minmax(0,1fr)]'>
       <StreamSection
         className='xl:flex xl:min-h-0 xl:flex-col'
-        description={t("streamOverlay.editor.description")}
-        details={[t("streamOverlay.editor.details")]}
+        description={t(
+          tiktok
+            ? "streamOverlay.editor.tiktokNote"
+            : "streamOverlay.editor.description",
+        )}
+        details={tiktok ? undefined : [t("streamOverlay.editor.details")]}
         title={t("streamOverlay.editor.title")}>
-        <FilterTabs
-          ariaLabel={t("streamOverlay.editor.layout")}
-          onValueChange={(next) => useLookView.setState({ view: next })}
-          tabs={LOOK_VIEWS.map((value) => ({
-            value,
-            label: t(`streamOverlay.editor.${value}`),
-          }))}
-          value={view}
-        />
+        <div className='flex'>
+          <FilterTabs
+            ariaLabel={t("streamOverlay.editor.layout")}
+            onValueChange={(next) => useLookView.setState({ view: next })}
+            tabs={LOOK_VIEWS.map((value) => ({
+              value,
+              label: t(`streamOverlay.editor.${value}`),
+            }))}
+            value={view}
+          />
+        </div>
         {tiktok && (
           <div className='flex flex-wrap items-center justify-between gap-2'>
-            <div className='text-muted-foreground text-xs'>
-              <p>{t("streamOverlay.editor.tiktokNote")}</p>
-              <p>{t("streamOverlay.editor.tiktokHelper")}</p>
-            </div>
+            <p className='text-muted-foreground text-xs'>
+              {t("streamOverlay.editor.tiktokHelper")}
+            </p>
             <Button
               onClick={() => setBackdropAlone((alone) => !alone)}
               size='sm'

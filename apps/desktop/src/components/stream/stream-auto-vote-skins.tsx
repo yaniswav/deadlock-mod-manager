@@ -64,7 +64,7 @@ export const StreamAutoVoteSkins = ({
   return (
     <div className='space-y-2'>
       <div className='flex flex-wrap items-center gap-3'>
-        <Label htmlFor='stream-auto-vote-skins-hero'>
+        <Label className='w-56' htmlFor='stream-auto-vote-skins-hero'>
           {t("streamOverlay.autoVote.skins")}
         </Label>
         <Select onValueChange={setChosenHero} value={hero}>

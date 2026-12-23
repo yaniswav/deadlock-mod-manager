@@ -105,15 +105,17 @@ export const StreamEditorTheme = () => {
       />
       <div className='space-y-2'>
         <p className='font-medium text-sm'>{t("streamOverlay.editor.font")}</p>
-        <FilterTabs
-          ariaLabel={t("streamOverlay.editor.font")}
-          onValueChange={(font) => setTheme({ font })}
-          tabs={OVERLAY_FONTS.map((value) => ({
-            value,
-            label: t(`streamOverlay.editor.fonts.${value}`),
-          }))}
-          value={theme.font}
-        />
+        <div className='flex'>
+          <FilterTabs
+            ariaLabel={t("streamOverlay.editor.font")}
+            onValueChange={(font) => setTheme({ font })}
+            tabs={OVERLAY_FONTS.map((value) => ({
+              value,
+              label: t(`streamOverlay.editor.fonts.${value}`),
+            }))}
+            value={theme.font}
+          />
+        </div>
       </div>
       <SettingToggleRow
         checked={theme.animations}

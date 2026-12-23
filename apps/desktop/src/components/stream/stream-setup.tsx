@@ -96,7 +96,7 @@ export const StreamSetup = ({
       }}
       orientation='vertical'
       value={step}>
-      <TabsList className='h-fit max-h-full w-52 shrink-0 flex-col [&>*]:shrink-0 items-stretch gap-0.5 overflow-y-auto bg-transparent p-0'>
+      <TabsList className='h-fit max-h-full w-56 shrink-0 flex-col [&>*]:shrink-0 items-stretch justify-start gap-0.5 overflow-y-auto bg-transparent p-0'>
         {SETUP_GROUPS.map((group) => (
           <SettingsNavGroup
             key={group.id}
