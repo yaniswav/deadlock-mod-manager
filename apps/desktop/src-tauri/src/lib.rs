@@ -85,7 +85,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
 
   #[cfg(desktop)]
   {
-    if runtime_environment::current().e2e().is_none() {
+    if runtime_environment::owns_host_integrations() {
       builder = builder.plugin(tauri_plugin_single_instance::init(
         deep_link::on_second_instance,
       ));
@@ -117,6 +117,11 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
     logs::format::plain
   };
 
+  let app_log_level = match std::env::var("DMM_LOG_LEVEL").as_deref() {
+    Ok("debug") => log::LevelFilter::Debug,
+    _ => log::LevelFilter::Info,
+  };
+
   builder = builder
     .plugin(tauri_plugin_deep_link::init())
     .plugin(tauri_plugin_http::init())
@@ -129,7 +134,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
     .plugin(tauri_plugin_updater::Builder::new().build())
     .plugin(
       tauri_plugin_log::Builder::new()
-        .clear_format()
+        .format(logs::format::passthrough)
         .clear_targets()
         .targets([
           Target::new(TargetKind::Stdout).format(stdout_format),
@@ -137,6 +142,11 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
         ])
         .max_file_size(1_000_000)
         .level(log::LevelFilter::Info)
+        .level_for("desktop_lib", app_log_level)
+        .level_for("deadlock_discord_presence", app_log_level)
+        .level_for("deadlock_match_sync", app_log_level)
+        .level_for(tauri_plugin_log::WEBVIEW_TARGET, app_log_level)
+        .level_for("steam_vent", log::LevelFilter::Warn)
         .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepAll)
         .filter(|metadata| metadata.target() != "tracing")
         .build(),
@@ -206,7 +216,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
       if let Some(mods_store) = mod_manager::mods_store::custom_dir(app.handle()) {
         mod_manager::mods_store::allow_frontend_access(app.handle(), &mods_store);
       }
-      if runtime_environment::current().e2e().is_none() {
+      if runtime_environment::owns_host_integrations() {
         deep_link::setup(app)?;
       }
 
@@ -284,7 +294,15 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
         app.manage(plugin_host);
       }
 
-      log::info!("[App] Setup completed, starting application...");
+      log::info!(
+        version:% = app.package_info().version,
+        os = std::env::consts::OS,
+        arch = std::env::consts::ARCH,
+        debug_build = cfg!(debug_assertions),
+        match_sync = cfg!(feature = "match-sync"),
+        plugins = cfg!(feature = "plugins");
+        "Desktop setup complete"
+      );
       Ok(())
     })
     .invoke_handler(tauri::generate_handler![

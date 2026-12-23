@@ -342,7 +342,7 @@ fn spawn_watcher(app_handle: &AppHandle, presence_enabled: bool) -> Result<(), E
 }
 
 pub(crate) fn ensure_watcher(app_handle: &AppHandle) -> Result<(), Error> {
-  if crate::runtime_environment::is_e2e_active() {
+  if !crate::runtime_environment::owns_host_integrations() {
     PRESENCE_DESIRED.store(false, Ordering::Relaxed);
     MONITORING_DESIRED.store(false, Ordering::Relaxed);
     stop_current(Some(app_handle));
@@ -460,9 +460,7 @@ pub async fn start_game_presence_watcher(
     *slot = Some(config);
   }
   PRESENCE_DESIRED.store(true, Ordering::Relaxed);
-  ensure_watcher(&app_handle)?;
-  log::info!("Game presence watcher requested");
-  Ok(())
+  ensure_watcher(&app_handle)
 }
 
 #[tauri::command]
@@ -473,7 +471,6 @@ pub async fn stop_game_presence_watcher(app_handle: AppHandle) -> Result<(), Err
   if let Err(e) = ensure_watcher(&app_handle) {
     log::warn!("[GamePresence] Failed to restart in detect-only mode: {e}");
   }
-  log::info!("Game presence watcher stop requested");
   Ok(())
 }
 

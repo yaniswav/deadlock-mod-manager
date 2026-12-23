@@ -6,10 +6,10 @@
   "schemaExplorer": {
     "repo": "ValveResourceFormat/SchemaExplorer",
     "path": "schemas/deadlock.json",
-    "commit": "f860ce84f2090472c5effd4590dc34b1e610b7db",
-    "sha256": "2f11e8eef73ad50874a79e45cfa69af181bc91435d76f60c508e3512e958c844",
-    "revision": 11332906,
-    "versionDate": "Dec 10 2026"
+    "commit": "16099549a4f4f0d2c4f0b0e5989c15409bf5b261",
+    "sha256": "94db12e8f8c724fad09a252e8dc9f8d65d0d28d98a34d0df51950c658c4c5090",
+    "revision": 11364116,
+    "versionDate": "Dec 22 2026"
   },
   "gameTracking": {
     "repo": "SteamTracking/GameTracking-Deadlock",
@@ -287,6 +287,12 @@
       "path": "DumpSource2/convars.txt",
       "since": "2026-03-01",
       "versions": [
+        {
+          "commit": "67e466e84973bf2c19dd629fb84605a5e1a111ee",
+          "date": "2026-12-22",
+          "build": 6938,
+          "sha256": "e9f7a1e7f3642c047fc90da3ec856b26d483396363a50108bf89434bb34c97aa"
+        },
         {
           "commit": "37c2518b18fb51058f81f08dbe153e1a8cfa2e63",
           "date": "2026-12-10",
@@ -802,7 +808,7 @@
       "md5": "de4b404c97ef4c6b368e5961c0c8969e",
       "name": "Optimisationlock - Competitive FPS Optimisations",
       "author": "Maidehnless",
-      "downloads": 65298,
+      "downloads": 71996,
       "updatedAt": "2026-04-08"
     },
     "658776": {
@@ -829,7 +835,7 @@
       "md5": "fa507f4ea07871200121859600875312",
       "name": "Max Fps but with Small Changes",
       "author": "Tysen98",
-      "downloads": 27571,
+      "downloads": 30472,
       "updatedAt": "2026-05-24"
     },
     "722944": {
@@ -838,7 +844,7 @@
       "md5": "bc5da539fd3e16000ebc07837cee91ff",
       "name": "SideLock[mb best fps cfg]",
       "author": "hitmeupwhenyourelonely",
-      "downloads": 15831,
+      "downloads": 17553,
       "updatedAt": "2026-10-01"
     }
   }

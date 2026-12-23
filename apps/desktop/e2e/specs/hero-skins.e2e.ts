@@ -13,23 +13,34 @@ import {
   captureView,
   navigate,
   reveal,
+  selectedHero,
   waitForOverlaysClosed,
 } from "../support/ui";
 
 const CONFLICT = "skins on at once";
-const settingsGear = 'button[aria-label="Next-match settings"]';
-const poolMenu = 'button[aria-label="Manage shuffle pools for all heroes"]';
+const swapSwitch = "#toggle-squads-hot-swap";
+const settingsButton =
+  '//button[@aria-haspopup="dialog" and contains(normalize-space(), "Settings")]';
+const addAllSkins = "#skin-randomizer-add-skins";
+const addDefaultSkins = "#skin-randomizer-add-defaults";
+const clearAllPicks = "#skin-randomizer-clear";
 
 const heroRow = (hero: string) =>
-  $(`//button[.//div[normalize-space()="${hero}"]]`);
+  $(`//button[.//span[normalize-space()="${hero}"]]`);
+
+const openSkinSettings = async () => {
+  await $(settingsButton).click();
+  await expect(
+    $('[role="dialog"][aria-label="Skin settings"]'),
+  ).toBeDisplayed();
+};
 
 const expectSubtitle = (hero: string, subtitle: string) =>
   step(`${hero} reads ${subtitle}`, async () => {
-    const row = await heroRow(hero);
-    await reveal(row);
-    await expect(row).toHaveText(expect.stringContaining(subtitle));
+    const header = await $(`//header[.//h2[normalize-space()="${hero}"]]`);
+    await expect(header).toHaveText(expect.stringContaining(subtitle));
     if (subtitle !== CONFLICT)
-      await expect(row).not.toHaveText(expect.stringContaining(CONFLICT));
+      await expect(header).not.toHaveText(expect.stringContaining(CONFLICT));
   });
 
 const openHero = (hero: string) =>
@@ -37,7 +48,7 @@ const openHero = (hero: string) =>
     const row = await heroRow(hero);
     await reveal(row);
     await row.click();
-    await expect($(`h2=${hero}`)).toBeDisplayed();
+    await expect(selectedHero(hero)).toBeDisplayed();
   });
 
 const card = (name: string) =>
@@ -62,47 +73,67 @@ const readStatuses = async (world: string) =>
       .map((mod) => [mod.remoteId, mod.status]),
   );
 
-const verifyRandomizerMenu = (world: string) =>
+const verifyRandomizerSettings = (world: string) =>
   step(
-    "edit all heroes' shuffle pools without turning on the randomizer",
+    "bulk actions add to every hero's picks and only a confirmed clear empties them",
     async () => {
+      await openSkinSettings();
       const randomizer = await $("#skin-randomizer");
       await expect(randomizer).toHaveAttribute("aria-checked", "false");
-      const choose = async (
-        label: string,
-        skins: Record<string, boolean>,
-        defaults: Record<string, boolean>,
-      ) => {
-        await $(poolMenu).click();
-        await browser.keys("ArrowDown");
-        await $(
-          `//*[@role="menuitem" and normalize-space()="${label}"]`,
-        ).click();
-        await waitForOverlaysClosed();
-        await observeUntil(
-          label,
-          async () => {
-            const state = await readSettings(world);
-            return {
-              skins: state.randomizerSkins,
-              defaults: state.randomizerDefaultHeroes,
-            };
-          },
-          (saved) => isDeepStrictEqual(saved, { skins, defaults }),
-        );
-      };
-      // Only Haze has two skins to shuffle without Default.
+      await expect($(addAllSkins)).not.toExist();
+      await randomizer.click();
       const { hazeOne, hazeTwo } = heroSkinMods;
-      const haze = { [hazeOne.id]: true, [hazeTwo.id]: true };
-      await choose("Select all skins on every hero", haze, {});
-      await choose("Include the default skin for every hero", haze, {
-        Haze: true,
-        "Grey Talon": true,
+      const readPools = async () => {
+        const state = await readSettings(world);
+        return {
+          skins: state.randomizerSkins,
+          defaults: state.randomizerDefaultHeroes,
+        };
+      };
+      await $(addAllSkins).click();
+      const { skins } = await observeUntil(
+        "Every shuffleable skin joined its hero's picks",
+        readPools,
+        (saved) =>
+          z
+            .object({
+              [hazeOne.id]: z.literal(true),
+              [hazeTwo.id]: z.literal(true),
+            })
+            .safeParse(saved.skins).success,
+      );
+      await expect($(addAllSkins)).toBeDisabled();
+      await $(addDefaultSkins).click();
+      await observeUntil(
+        "Default skins joined without dropping any skin",
+        readPools,
+        (saved) =>
+          isDeepStrictEqual(saved, {
+            skins,
+            defaults: { Haze: true, "Grey Talon": true },
+          }),
+      );
+      await $(clearAllPicks).click();
+      const confirmation = await $('[role="alertdialog"]');
+      await expect(confirmation).toBeDisplayed();
+      await confirmation.$('//button[normalize-space()="Cancel"]').click();
+      await expect(confirmation).not.toBeDisplayed();
+      await expect(await readPools()).toEqual({
+        skins,
+        defaults: { Haze: true, "Grey Talon": true },
       });
-      await choose("Exclude the default skin for every hero", haze, {});
-      await choose("Clear the whole selection", {}, {});
+      await $(clearAllPicks).click();
+      await $('[role="alertdialog"]')
+        .$('//button[normalize-space()="Clear pools"]')
+        .click();
+      await observeUntil("Every pick was cleared", readPools, (saved) =>
+        isDeepStrictEqual(saved, { skins: {}, defaults: {} }),
+      );
+      await randomizer.click();
       await expect(randomizer).toHaveAttribute("aria-checked", "false");
-      await expect($("h2=Haze")).toBeDisplayed();
+      await browser.keys("Escape");
+      await waitForOverlaysClosed();
+      await expect(selectedHero("Haze")).toBeDisplayed();
     },
   );
 
@@ -166,7 +197,9 @@ const verifyLiveGrid = async (world: string) => {
   } finally {
     await stopFakeGame(game);
   }
-  await $("span=Equipped").waitForDisplayed({ timeout: 15_000 });
+  await card(hazeOne.name)
+    .$("span=Equipped")
+    .waitForDisplayed({ timeout: 15_000 });
   await expectOnlyActive(hazeOne.name);
 };
 
@@ -180,12 +213,11 @@ describe("hero skin active state", () => {
     // Choosing a hero can dismiss the session's only hint.
     if (process.platform === "win32") {
       await step(
-        "the hint opens next-match settings in place without opting in",
+        "the hint points at skin settings without opting in",
         async () => {
-          await expect($("button[data-feature-hint]")).toHaveAttribute(
-            "aria-label",
-            "Next-match settings",
-          );
+          await expect(
+            $("[data-feature-hint]").$("button*=Settings"),
+          ).toExist();
           await expect($('[role="dialog"]')).toHaveText(
             expect.stringContaining("Squads off"),
           );
@@ -193,15 +225,9 @@ describe("hero skin active state", () => {
           await captureView(world, "hero-skins-hint.png");
           const url = await browser.getUrl();
           await $("button=Show me").click();
-          await expect($(settingsGear)).toHaveAttribute(
-            "aria-expanded",
-            "true",
-          );
+          await expect($(swapSwitch)).toBeFocused();
           await expect(browser).toHaveUrl(url);
-          await expect($("#toggle-squads-hot-swap")).toHaveAttribute(
-            "aria-checked",
-            "false",
-          );
+          await expect($(swapSwitch)).toHaveAttribute("aria-checked", "false");
           await observeUntil(
             "The hint is marked used and next-match changes are still off",
             () => readSettings(world),
@@ -218,13 +244,13 @@ describe("hero skin active state", () => {
     }
 
     // One skin installed from two archives is still one skin (#686).
-    await expectSubtitle("Grey Talon", talon.name);
     await openHero("Grey Talon");
+    await expectSubtitle("Grey Talon", talon.name);
     await expectOnlyActive(talon.name);
 
     // Two separate skins on one hero is the conflict the warning is for.
-    await expectSubtitle("Haze", CONFLICT);
     await openHero("Haze");
+    await expectSubtitle("Haze", CONFLICT);
     await (await card(hazeOne.name)).click();
     await observeUntil(
       "Picking one Haze skin switched the other off",
@@ -235,10 +261,10 @@ describe("hero skin active state", () => {
     );
     await expectOnlyActive(hazeOne.name);
     await expectSubtitle("Haze", hazeOne.name);
-    await verifyRandomizerMenu(world);
+    await verifyRandomizerSettings(world);
 
     if (process.platform !== "win32") {
-      await expect($(settingsGear)).not.toExist();
+      await expect($(swapSwitch)).not.toExist();
       await captureView(world, "hero-skins.png");
       await openHero(voice.hero);
       await closeApplication(world, runtime.processId);
@@ -248,15 +274,12 @@ describe("hero skin active state", () => {
     await step(
       "local swaps require confirmation and leave sharing off",
       async () => {
-        await $(settingsGear).click();
-        await expect(browser).toHaveUrl(
-          expect.stringContaining("/skins?hero=Haze"),
-        );
-        const toggle = await $("#toggle-squads-hot-swap");
+        await openSkinSettings();
+        const toggle = await $(swapSwitch);
         await expect(toggle).toHaveAttribute("aria-checked", "false");
         await toggle.click();
         const warning = $(
-          '//div[@role="dialog" and .//button[normalize-space()="Turn on"]]',
+          '//div[@role="alertdialog" and .//button[normalize-space()="Turn on"]]',
         );
         await expect(warning).toHaveText(
           expect.stringContaining("private matches"),
@@ -269,6 +292,9 @@ describe("hero skin active state", () => {
         await $("button=Turn on").click();
         await expect(warning).not.toExist();
         await expect(toggle).toHaveAttribute("aria-checked", "true");
+        await expect(browser).toHaveUrl(
+          expect.stringContaining("/skins?hero=Haze"),
+        );
         const pause = await $("#toggle-squads-hot-swap-matchmaking-guard");
         await expect(pause).toHaveAttribute("aria-checked", "true");
         await expect($("#toggle-squads-icon-hud")).toHaveAttribute(
@@ -287,7 +313,7 @@ describe("hero skin active state", () => {
         );
         await browser.keys("Escape");
         await waitForOverlaysClosed();
-        await expect($("h2=Haze")).toBeDisplayed();
+        await expect(selectedHero("Haze")).toBeDisplayed();
       },
     );
     await step(
@@ -311,7 +337,7 @@ describe("hero skin active state", () => {
       async () => {
         await browser.keys(["Control", "Shift", "w"]);
         await expect($("#hero-skins-search")).toBeFocused();
-        await expect($("h2=Haze")).toBeDisplayed();
+        await expect(selectedHero("Haze")).toBeDisplayed();
         await expect($('[role="dialog"]')).not.toBeDisplayed();
         await captureView(world, "hero-skins.png");
       },
@@ -333,17 +359,17 @@ describe("hero skin active state", () => {
     );
     await openHero(voice.hero);
     await step(
-      "the gear opens in place even for a hero with only voice mods",
+      "skin settings open in place even for a hero with only voice mods",
       async () => {
-        await $(settingsGear).click();
-        await expect($("#toggle-squads-hot-swap")).toHaveAttribute(
-          "aria-checked",
-          "true",
-        );
+        await openSkinSettings();
+        await expect($(swapSwitch)).toHaveAttribute("aria-checked", "true");
+        await expect(
+          $("#toggle-squads-hot-swap-matchmaking-guard"),
+        ).toBeDisplayed();
         await browser.keys("Escape");
         await waitForOverlaysClosed();
-        await expect($(settingsGear)).toBeFocused();
-        await expect($(`h2=${voice.hero}`)).toBeDisplayed();
+        await expect($(settingsButton)).toBeFocused();
+        await expect(selectedHero(voice.hero)).toBeDisplayed();
       },
     );
     await closeApplication(world, runtime.processId);

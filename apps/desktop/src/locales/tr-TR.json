@@ -187,7 +187,6 @@
     "notListedTitle": "",
     "notListedDescription": "",
     "backToDirectory": "",
-    "breadcrumb": "",
     "report": "",
     "reportTitle": "",
     "reportDescription": "",
@@ -245,14 +244,10 @@
   },
   "favorites": {
     "title": "Favoriler",
-    "subtitle": "Daha sonra tekrar bakmak için kaydettiğiniz modlar.",
     "add": "Favorilere ekle",
     "remove": "Favorilerden kaldır",
     "favorite": "Favori",
-    "favorited": "Favorilere eklendi",
-    "back": "Mod Mağazasına Dön",
-    "emptyTitle": "Henüz favori yok",
-    "emptyDescription": "Daha sonra burada bulmak için bir mod kartındaki yıldıza dokunun."
+    "favorited": "Favorilere eklendi"
   },
   "navigation": {
     "dashboard": "Gösterge Paneli",
@@ -1172,13 +1167,11 @@
     "searchPlaceholder": "Kahraman ara...",
     "default": "Varsayılan",
     "defaultDescription": "",
-    "variantsWithCount_one": "Varyantlar ({{count}} etkin)",
-    "variantsWithCount_other": "Varyantlar ({{count}} etkin)",
+    "wearSkin": "",
     "skinCount_one": "{{count}} görünüm",
     "skinCount_other": "{{count}} görünüm",
-    "modCount_one": "{{count}} mod",
-    "modCount_other": "{{count}} mod",
     "noModsGroup": "",
+    "noHeroMatch": "",
     "conflictCount_one": "",
     "conflictCount_other": "",
     "conflictTitle_one": "",
@@ -1186,27 +1179,15 @@
     "conflictHint": "",
     "restartHint": "Deadlock çalışıyor. Yeni görünüm, oyunu yeniden başlattıktan sonra görünür.",
     "swapFailed": "Görünüm değiştirilemedi",
-    "variants": "Varyantlar",
     "browseSkins": "",
     "browseSkinsFor": "",
-    "wearing": "",
     "noSkinsYet": "",
-    "soundsOn_one": "",
-    "soundsOn_other": "",
-    "extrasOn_one": "",
-    "extrasOn_other": "",
     "skinsSection": "",
     "skinsHint": "",
     "skinsHintMultiple": "",
     "equipped": "",
-    "emptyTitle": "{{hero}} için henüz görünüm yok",
-    "emptyHint": "",
-    "assignDownloaded": "",
     "notListed": "",
     "notListedLink": "",
-    "popularTitle": "",
-    "popularHint": "",
-    "seeAll": "",
     "playSound": "",
     "pauseSound": "",
     "noSoundPreview": "",
@@ -1222,7 +1203,12 @@
       "failedHint": "Her görünüm çözümlenemeyebilir. Alışılmadık veya bozuk bir model yüklenmeyebilir. Görünüm yine de yüklenir ve oyunda çalışır.",
       "retry": "Yeniden dene",
       "on": "",
-      "off": ""
+      "off": "",
+      "hide": ""
+    },
+    "settings": {
+      "open": "",
+      "title": ""
     },
     "modActions": "Mod işlemleri",
     "removeFromHero": "{{hero}} listesinden kaldır",
@@ -1246,11 +1232,14 @@
       "inactiveSummary": "Kapalı; görünümler ayarladığınız gibi kalır",
       "activeSummary_one": "{{count}} kahramana her başlatmada rastgele bir görünüm atanır",
       "activeSummary_other": "{{count}} kahramana her başlatmada rastgele bir görünüm atanır",
-      "managePools": "",
-      "selectAllHeroes": "Her kahramanın tüm görünümlerini seç",
-      "includeDefaultAll": "Her kahramanın varsayılan görünümünü dâhil et",
-      "excludeDefaultAll": "Her kahramanın varsayılan görünümünü hariç tut",
-      "clearAll": "Tüm seçimleri temizle",
+      "bulkTitle": "",
+      "bulkDescription": "",
+      "addAllSkins": "",
+      "addDefaultSkins": "",
+      "clearAll": "",
+      "clearPoolsTitle": "",
+      "clearPoolsDescription": "",
+      "clearPoolsAction": "",
       "heroActive_one": "Her başlatmada {{count}} görünüm arasından rastgele seçim",
       "heroActive_other": "Her başlatmada {{count}} görünüm arasından rastgele seçim",
       "randomize": "",
@@ -1288,7 +1277,6 @@
       "allTime": "Tüm zamanlar",
       "about": "İstatistik filtreleri hakkında",
       "reset": "Sıfırla",
-      "hint": "",
       "squad": "Takım, erişilebilir kendi maç geçmişini kullanır. Maç modu ve tarih filtreleri burada geçerli değildir."
     },
     "tabs": {
@@ -1624,7 +1612,8 @@
     "abandoned": "",
     "unranked": "Derecesiz",
     "unknownPlayer": "Bilinmeyen oyuncu",
-    "signedIn": "oturum açtı",
+    "signedIn": "",
+    "steamAccounts": "",
     "settings": {
       "matchSync": "Maç paylaşımı"
     },
@@ -1931,7 +1920,7 @@
       },
       "toolbar": {
         "title": "Gösterge panelini düzenleme",
-        "hint": "Bileşenleri tutamaçlarından sürükleyin, sağ alt köşeden boyutlandırın. Etkin sekmeyi yeniden adlandırmak, taşımak veya silmek için sekmelerin yanındaki kalem simgesini kullanın.",
+        "hint": "",
         "reset": "Varsayılana sıfırla",
         "cancel": "İptal",
         "save": "Kaydet"
@@ -2843,6 +2832,7 @@
       "decoding": "Doku çözümleniyor…",
       "decodeFailed": "Bu doku çözümlenemedi.",
       "modelDecodeFailed": "Bu model çözümlenemedi.",
+      "webglUnavailable": "",
       "selectCard": "Önizlemek için bir kart seçin",
       "soundsPlaceholder": "İncelemek ve değiştirmek için bir ses seçin",
       "alt": "Görünüm önizlemesi",
@@ -4784,6 +4774,18 @@
       "currentTier": "",
       "hotSwapConfirmTitle": "",
       "hotSwapConfirmDescription": "",
+      "hotSwapConfirmSteps": {
+        "pick": "",
+        "load": "",
+        "keep": ""
+      },
+      "hotSwapEnabledToast": "",
+      "hotSwapEnabledToastBody": "",
+      "hotSwapConfirmRisks": {
+        "penalty": "",
+        "tested": "",
+        "outdated": ""
+      },
       "hotSwapConfirmAction": "",
       "iconHud": {
         "name": "",
@@ -4823,7 +4825,9 @@
       "host": "",
       "connectDescription": "",
       "friendsCount_one": "",
-      "friendsCount_other": ""
+      "friendsCount_other": "",
+      "friendsWithoutSteam_one": "",
+      "friendsWithoutSteam_other": ""
     },
     "onboarding": {
       "intro": {
@@ -5083,7 +5087,6 @@
       },
       "hotSwap": {
         "title": "",
-        "pill": "",
         "descriptionOff": "",
         "descriptionOn": "",
         "sharedTiming": "",
@@ -5481,6 +5484,11 @@
     "liveHint": "",
     "restartSubtitle": "",
     "settings": "",
+    "switch": {
+      "title": "",
+      "off": "",
+      "on": ""
+    },
     "windowsOnly": "",
     "picked": "",
     "now": "",
@@ -5562,6 +5570,7 @@
     }
   },
   "settings": {
+    "subtitle": "",
     "searchPlaceholder": "Ayarları ara",
     "searchNoResults": "Eşleşen ayar bulunamadı",
     "language": "Dil",
@@ -6533,7 +6542,6 @@
   },
   "contributors": {
     "title": "Katkıda bulunanlar",
-    "back": "Geri",
     "subtitle": "Deadlock Mod Manager, bir ekip ve topluluk tarafından geliştiriliyor. Yardım eden herkese teşekkürler.",
     "coreTeam": "Çekirdek ekip",
     "coreTeamDescription": "Mod yöneticisini her gün geliştiren, inceleyen ve bakımını yapan kişiler.",
@@ -7204,7 +7212,8 @@
     "signingIn": "Giriş yapılıyor...",
     "pleaseEnterCode": "Lütfen bir kod girin",
     "pasteCodePlaceholder": "Kodunuzu buraya yapıştırın...",
-    "authorizationCodeLabel": "Yetkilendirme Kodu"
+    "authorizationCodeLabel": "Yetkilendirme Kodu",
+    "signOut": ""
   },
   "table": {
     "name": "İsim",
@@ -10406,15 +10415,21 @@
   },
   "friends": {
     "open": "",
+    "refresh": "",
+    "openWaiting_one": "",
+    "openWaiting_other": "",
     "title": "",
     "signedInAs": "",
     "loading": "",
     "loadFailed": "",
-    "steamRequired": "",
+    "steamOptional": "",
+    "linkSteam": "",
     "emptyTitle": "",
     "emptyBody": "",
     "playingWithYou": "",
+    "noSteam": "",
     "remove": "",
+    "removed": "",
     "status": {
       "online": "",
       "offline": "",
@@ -10428,14 +10443,27 @@
     "add": {
       "label": "",
       "placeholder": "",
-      "submit": "",
       "invalid": "",
       "vanitySignIn": "",
       "lookupFailed": "",
       "self": "",
       "sent": "",
       "accepted": "",
-      "alreadyFriends": ""
+      "alreadyFriends": "",
+      "unknownVanity": "",
+      "limitReached": "",
+      "accountRequired": "",
+      "send": "",
+      "steamUser": "",
+      "steamProfile": "",
+      "discordId": "",
+      "discordUsername": "",
+      "isFriend": "",
+      "searching": "",
+      "noResults": "",
+      "searchFailed": "",
+      "searchRateLimited": "",
+      "usernameHint": ""
     },
     "requests": {
       "incoming": "",
@@ -10443,7 +10471,10 @@
       "accept": "",
       "decline": "",
       "withdraw": "",
-      "loadFailed": ""
+      "loadFailed": "",
+      "arrived": "",
+      "arrivedMany": "",
+      "view": ""
     },
     "myHeroes": {
       "title": "",
@@ -10451,7 +10482,8 @@
       "mains_other": "",
       "noMains": "",
       "notSharing": "",
-      "editMains": ""
+      "editMains": "",
+      "noSteam": ""
     },
     "squads": {
       "experimentalOff": "",
@@ -10460,18 +10492,60 @@
       "use": "",
       "howItWorks": "",
       "open": "",
-      "switchTitle": ""
+      "switchTitle": "",
+      "switchDescription": "",
+      "switchAction": ""
+    },
+    "accounts": {
+      "title": "",
+      "linked": "",
+      "link": "",
+      "linkProvider": "",
+      "loadFailed": ""
+    },
+    "howToAdd": {
+      "title": "",
+      "steam": "",
+      "discord": "",
+      "copy": "",
+      "copyFailed": "",
+      "none": ""
+    },
+    "search": {
+      "toggle": "",
+      "description": ""
     },
     "errors": {
       "unauthorized": "",
       "forbidden": "",
       "notFound": "",
-      "unavailable": ""
+      "unavailable": "",
+      "steamNotLinked": "",
+      "limitReached": "",
+      "accountRequired": "",
+      "self": "",
+      "rateLimited": ""
     },
     "removeConfirm": {
       "title": "",
       "description": "",
       "action": ""
     }
+  },
+  "accountLink": {
+    "waiting": "",
+    "openFailed": "",
+    "linked": "",
+    "alreadyLinked": "",
+    "cancelled": "",
+    "expired": "",
+    "failed": "",
+    "failedDiscord": "",
+    "conflict": {
+      "title": "",
+      "description": "",
+      "switch": ""
+    },
+    "switchFailed": ""
   }
 }

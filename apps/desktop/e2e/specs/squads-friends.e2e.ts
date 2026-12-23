@@ -14,7 +14,7 @@ import {
   REQUESTER,
   TEAMMATE,
 } from "../support/squads-fixtures";
-import { reveal, waitForOverlaysClosed } from "../support/ui";
+import { reveal, selectedHero, waitForOverlaysClosed } from "../support/ui";
 
 const panel = () => $('[role="dialog"]');
 // Group headings are uppercased.
@@ -79,12 +79,14 @@ describe("the friends panel", () => {
 
     await step("send a request by SteamID64", async () => {
       const input = await panel().$(
-        'input[placeholder="Steam profile link or SteamID64"]',
+        'input[placeholder="Steam link, @Discord username, or ID"]',
       );
       await input.setValue(INVITED.steamId);
-      await $('button[aria-label="Send friend request"]').click();
+      const target = await panel().$('[role="option"]');
+      await expect(target).toHaveText(expect.stringContaining("Send request"));
+      await target.click();
       await expect(panel()).toHaveText(
-        expect.stringContaining("Request sent."),
+        expect.stringContaining("they'll see your request."),
       );
       await expect(panel()).toHaveText("Sent (1)", HEADING);
       await expect(panel()).toHaveText(expect.stringContaining(INVITED.name));
@@ -94,7 +96,10 @@ describe("the friends panel", () => {
         FRIENDS_API.requests,
       );
       assert(sent?.body, "The request was not sent to the DMM API");
-      assert.deepEqual(JSON.parse(sent.body), { steamId: INVITED.steamId });
+      assert.deepEqual(JSON.parse(sent.body), {
+        kind: "steam",
+        steamId: INVITED.steamId,
+      });
     });
 
     await step("remove a friend after confirming", async () => {
@@ -148,7 +153,7 @@ describe("the friends panel", () => {
         ).toBeDisplayed();
         await $("button=Manage all skins").click();
         await waitForOverlaysClosed();
-        await expect($("h2=Mo & Krill")).toBeDisplayed();
+        await expect(selectedHero("Mo & Krill")).toBeDisplayed();
       },
     );
 

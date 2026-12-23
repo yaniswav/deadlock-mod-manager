@@ -7,13 +7,11 @@ import { FileSelectorDialog } from "@/components/downloads/file-selector-dialog"
 import PageTitle from "@/components/shared/page-title";
 import { AssignModDialog } from "@/components/skins/assign-mod-dialog";
 import { HeroList } from "@/components/skins/hero-list";
-import type { HeroListEntry } from "@/components/skins/hero-list-row";
+import type { HeroListEntry } from "@/components/skins/types";
 import { HeroModGrid } from "@/components/skins/hero-mod-grid";
 import { SkinPreviewPanel } from "@/components/skins/skin-preview-panel";
 import type { SkinPreviewStatus } from "@/components/skins/skin-preview-status";
-import { SkinPreviewSwitch } from "@/components/skins/skin-preview-switch";
-import { SkinRandomizerSwitch } from "@/components/skins/skin-randomizer-switch";
-import { NextMatchSettingsButton } from "@/components/skins/next-match-settings-button";
+import { SkinSettingsPopover } from "@/components/skins/skin-settings-popover";
 import { useSkinPicker } from "@/components/wardrobe/use-skin-picker";
 import { useGameRunning } from "@/hooks/use-mod-health";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
@@ -85,6 +83,7 @@ const Skins = () => {
   const gameRunning = useGameRunning();
   const swapsEnabled = usePersistedStore(nextMatchSkinsOn);
   const [assigning, setAssigning] = useState(false);
+
   // The skin the 3D panel shows, per hero, so coming back to a hero returns to
   // what was on screen. A null entry is a deliberate pick of the default skin.
   const [previewedByHero, setPreviewedByHero] = useState<
@@ -119,6 +118,10 @@ const Skins = () => {
         .map(([hero]) => hero),
     );
   }, [groups, randomizerSkins, randomizerDefaultHeroes]);
+  const randomizedHeroList = useMemo(
+    () => [...randomizedHeroes].sort(),
+    [randomizedHeroes],
+  );
 
   const entries = useMemo<HeroListEntry[]>(() => {
     const knownHeroes: ReadonlySet<string> = new Set(
@@ -294,6 +297,7 @@ const Skins = () => {
         };
       })
     : entries;
+  const selectedEntry = rows.find((entry) => entry.hero === effectiveHero);
   const subtitle = picker?.pause
     ? t(`squads.settings.hotSwap.status.${picker.pause}`)
     : gameRunning
@@ -304,23 +308,16 @@ const Skins = () => {
     <div className='flex h-full w-full flex-col overflow-hidden px-4 pb-4 [container:skins/inline-size]'>
       <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4'>
         <PageTitle
-          action={
-            <NextMatchSettingsButton
-              hasSkins={selectedGroup.skins.length > 0}
-            />
-          }
           className='pt-0'
+          subtitle={t("skins.subtitle")}
           title={t("skins.title")}
         />
-        <div className='flex flex-wrap items-center gap-x-5 gap-y-2'>
-          <SkinPreviewSwitch />
-          {showRandomizer && (
-            <SkinRandomizerSwitch
-              groups={groups}
-              randomizedHeroCount={randomizedHeroes.size}
-            />
-          )}
-        </div>
+        <SkinSettingsPopover
+          groups={groups}
+          heroHasSkins={selectedGroup.skins.length > 0}
+          randomizedHeroes={randomizedHeroList}
+          showRandomizer={showRandomizer}
+        />
         {subtitle && (
           <p className='basis-full text-muted-foreground text-sm' role='status'>
             {subtitle}
@@ -334,11 +331,11 @@ const Skins = () => {
           selectedHero={effectiveHero}
         />
         <div className='skins-detail flex min-h-0 min-w-0 gap-3'>
-          {effectiveHero && (
+          {effectiveHero && selectedEntry && (
             <HeroModGrid
               disabled={busyHero !== null || !!picker?.busy}
+              entry={selectedEntry}
               group={selectedGroup}
-              hero={effectiveHero}
               key={effectiveHero}
               picker={picker}
               showRandomizer={showRandomizer}

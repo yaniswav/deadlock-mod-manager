@@ -24,10 +24,10 @@ import {
   SourceDirectoryReportResponseSchema,
 } from "@deadlock-mods/shared";
 import { ensureValidToken } from "./auth/token";
-import { fetch } from "./fetch";
 import { HttpError } from "./http-error";
 import logger from "./logger";
 import { runtimeServiceOrigin } from "./runtime-bootstrap";
+import { fetchService } from "./service-health";
 import {
   getNativeSourceMod,
   getNativeSourceRecord,
@@ -39,6 +39,7 @@ import type { NativeSourceProvenance } from "@/types/generated/NativeSourceProve
 import type { LicenseDto } from "@/types/generated/LicenseDto";
 import type { WithholdNoticeDto } from "@/types/generated/WithholdNoticeDto";
 import type { ModUpdateCandidate } from "@/types/mods";
+import type { ApiHealthData } from "@/types/service-health";
 import {
   checkDirectGameBananaUpdates,
   getGameBananaCatalogDownloads,
@@ -68,27 +69,40 @@ const apiRequest = async <T>(
     headers.Authorization = `Bearer ${accessToken}`;
   }
 
+  const requestMethod = method ?? (body ? "POST" : "GET");
+  const startTime = performance.now();
   let response: Response;
   try {
-    response = await fetch(
+    response = await fetchService(
+      "api",
       `${runtimeServiceOrigin("dmmApi", BASE_URL)}${endpoint}`,
       {
-        method: method ?? (body ? "POST" : "GET"),
+        method: requestMethod,
         headers,
         body: body ? JSON.stringify(body) : undefined,
         credentials: "include",
       },
     );
   } catch (cause) {
-    logger.withError(cause).error("API network failure");
+    const log = logger
+      .withMetadata({
+        module: "api",
+        method: requestMethod,
+        operation: endpoint.split("?")[0],
+        durationMs: Math.round(performance.now() - startTime),
+      })
+      .withError(cause);
+    if (endpoint === "/") {
+      log.warn("API health check failed");
+    } else {
+      log.error("API network failure");
+    }
     throw new HttpError("backend", 0, endpoint);
   }
 
   if (!response.ok) {
-    const errorText = await response.text();
-    logger
-      .withMetadata({ status: response.status, errorText })
-      .error("API request failed");
+    // Drain the Tauri response stream. The HTTP transport logged the failure.
+    await response.text();
     throw new HttpError("backend", response.status, endpoint);
   }
 
@@ -303,13 +317,7 @@ export const getFeatureFlags = async () => {
 };
 
 export const getApiHealth = async () => {
-  return await apiRequest<{
-    status: string;
-    db: { alive: boolean };
-    redis: { alive: boolean; configured: boolean };
-    version: string;
-    spec: string;
-  }>("/");
+  return await apiRequest<ApiHealthData>("/");
 };
 
 export const getServerFacets = async (): Promise<ServerBrowserFacetsResponse> =>

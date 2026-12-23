@@ -187,7 +187,6 @@
     "notListedTitle": "This source isn't listed",
     "notListedDescription": "It may have been removed from the directory. Sources you already added keep working.",
     "backToDirectory": "Back to Mod Sources",
-    "breadcrumb": "Breadcrumb",
     "report": "Report",
     "reportTitle": "Report {{name}}",
     "reportDescription": "Tell us what's wrong with this listing. If several people report it, we'll hide it until a moderator reviews it.",
@@ -245,14 +244,10 @@
   },
   "favorites": {
     "title": "Favorites",
-    "subtitle": "Mods you've saved to revisit later.",
     "add": "Add to favorites",
     "remove": "Remove from favorites",
     "favorite": "Favorite",
-    "favorited": "Favorited",
-    "back": "Back to Mods Store",
-    "emptyTitle": "No favorites yet",
-    "emptyDescription": "Tap the star on any mod card to save it here for later."
+    "favorited": "Favorited"
   },
   "navigation": {
     "dashboard": "Dashboard",
@@ -1173,13 +1168,11 @@
     "searchPlaceholder": "Search heroes...",
     "default": "Default",
     "defaultDescription": "Original look, no skin mod",
-    "variantsWithCount_one": "Variants ({{count}} active)",
-    "variantsWithCount_other": "Variants ({{count}} active)",
+    "wearSkin": "Wear {{name}}",
     "skinCount_one": "{{count}} skin",
     "skinCount_other": "{{count}} skins",
-    "modCount_one": "{{count}} mod",
-    "modCount_other": "{{count}} mods",
     "noModsGroup": "No mods yet",
+    "noHeroMatch": "No hero matches \"{{query}}\".",
     "conflictCount_one": "{{count}} skin on at once",
     "conflictCount_other": "{{count}} skins on at once",
     "conflictTitle_one": "{{hero}} has {{count}} skin on at once",
@@ -1187,27 +1180,15 @@
     "conflictHint": "Only one of them shows in game. Click the skin you want to keep.",
     "restartHint": "Deadlock is running. The new skin appears after you restart the game.",
     "swapFailed": "Failed to change skin",
-    "variants": "Variants",
     "browseSkins": "Browse Skins",
     "browseSkinsFor": "Browse {{hero}} skins",
-    "wearing": "Wearing",
     "noSkinsYet": "No skins yet",
-    "soundsOn_one": "{{active}} of {{count}} hero sound on",
-    "soundsOn_other": "{{active}} of {{count}} hero sounds on",
-    "extrasOn_one": "{{active}} of {{count}} other mod on",
-    "extrasOn_other": "{{active}} of {{count}} other mods on",
     "skinsSection": "Skins",
     "skinsHint": "Click a skin to wear it. One skin shows at a time.",
     "skinsHintMultiple": "Click a skin to turn it on or off. Several can be on at once.",
     "equipped": "Equipped",
-    "emptyTitle": "No skins for {{hero}} yet",
-    "emptyHint": "Download a skin from the Mods store and it shows up here, ready to wear. {{hero}} keeps the original look until then.",
-    "assignDownloaded": "Assign a downloaded mod",
     "notListed": "Downloaded a skin that isn't listed?",
     "notListedLink": "Assign it to {{hero}}",
-    "popularTitle": "Popular for {{hero}}",
-    "popularHint": "Most downloaded {{hero}} skins in the Mods store",
-    "seeAll": "See all",
     "playSound": "Play preview",
     "pauseSound": "Pause preview",
     "noSoundPreview": "No audio preview",
@@ -1223,7 +1204,12 @@
       "failedHint": "Not every skin can be decoded. An unusual or broken model may fail to load. The skin still installs and works in-game.",
       "retry": "Try again",
       "on": "Shows the selected skin",
-      "off": "Off, no model loads"
+      "off": "Off, no model loads",
+      "hide": "Hide 3D preview"
+    },
+    "settings": {
+      "open": "Settings",
+      "title": "Skin settings"
     },
     "modActions": "Mod actions",
     "removeFromHero": "Remove from {{hero}}",
@@ -1247,11 +1233,14 @@
       "inactiveSummary": "Off, skins stay as you set them",
       "activeSummary_one": "{{count}} hero gets a random skin on every launch",
       "activeSummary_other": "{{count}} heroes get a random skin on every launch",
-      "managePools": "Manage shuffle pools for all heroes",
-      "selectAllHeroes": "Select all skins on every hero",
-      "includeDefaultAll": "Include the default skin for every hero",
-      "excludeDefaultAll": "Exclude the default skin for every hero",
-      "clearAll": "Clear the whole selection",
+      "bulkTitle": "All heroes",
+      "bulkDescription": "Fill every hero’s shuffle pool at once. Skins already in a pool stay there.",
+      "addAllSkins": "Add all skins",
+      "addDefaultSkins": "Add default skins",
+      "clearAll": "Clear all",
+      "clearPoolsTitle": "Clear every shuffle pool?",
+      "clearPoolsDescription": "Empties every hero’s shuffle pool, default skins included. No hero gets a random skin until you pick again. Your skins stay installed.",
+      "clearPoolsAction": "Clear pools",
       "heroActive_one": "Random pick from {{count}} on every launch",
       "heroActive_other": "Random pick from {{count}} on every launch",
       "randomize": "Randomize",
@@ -1260,7 +1249,7 @@
       "poolCount": "{{count}} of {{total}}",
       "poolHint": "Each time you launch Deadlock, your hero wears a random skin from this pool.",
       "poolNeedsMore": "Pick at least 2 to shuffle {{hero}}.",
-      "poolOff": "Turn on the skin randomizer at the top to use this pool.",
+      "poolOff": "Turn on the skin randomizer under Settings at the top of Hero Skins to use this pool.",
       "selectAll": "Select all",
       "clear": "Clear",
       "done": "Done",
@@ -1289,7 +1278,6 @@
       "allTime": "All time",
       "about": "About stats filters",
       "reset": "Reset",
-      "hint": "These filters apply to standard ranked and unranked matches in History, hero stats, item stats and global comparisons. If you select only an end date, item stats and global comparisons use the preceding 30 days. Squad and some charts use separate filters.",
       "squad": "Squad uses its own available match history. Match mode and date filters do not apply here."
     },
     "tabs": {
@@ -1625,7 +1613,8 @@
     "abandoned": "Abandoned",
     "unranked": "Unranked",
     "unknownPlayer": "Unknown player",
-    "signedIn": "signed in",
+    "signedIn": "Signed in",
+    "steamAccounts": "Steam accounts on this PC",
     "settings": {
       "matchSync": "Match sharing"
     },
@@ -1932,7 +1921,7 @@
       },
       "toolbar": {
         "title": "Editing the dashboard",
-        "hint": "Drag widgets by their handle, resize them from the bottom-right corner, and use the pencil next to the tabs to rename, move or delete the active one.",
+        "hint": "Drag widgets to rearrange them and pull a corner to resize.",
         "reset": "Reset to default",
         "cancel": "Cancel",
         "save": "Save"
@@ -2844,6 +2833,7 @@
       "decoding": "Decoding texture…",
       "decodeFailed": "Couldn't decode this texture.",
       "modelDecodeFailed": "Couldn't decode this model.",
+      "webglUnavailable": "3D previews need graphics acceleration, which isn't available on this system.",
       "selectCard": "Select a card to preview it",
       "soundsPlaceholder": "Select a sound to inspect and replace it",
       "alt": "Skin preview",
@@ -4783,8 +4773,20 @@
         "top": "{{hero}}, top priority"
       },
       "currentTier": "(current)",
-      "hotSwapConfirmTitle": "Turn on an experimental option?",
-      "hotSwapConfirmDescription": "The app adds skins to temporary copies of game maps. This has only been tested in private matches. Valve can check game files remotely, so your account could be penalized. If Deadlock updates while the app is closed, these copies can be out of date until you reopen the app. The app removes them when the game closes, before launch and when you turn this off.",
+      "hotSwapConfirmTitle": "Change skins between matches?",
+      "hotSwapConfirmDescription": "The app adds skins to temporary copies of game maps and removes them when the game closes, before launch and when you turn this off.",
+      "hotSwapConfirmSteps": {
+        "pick": "Pick a skin",
+        "load": "Your next match loads it",
+        "keep": "It stays after you close the game"
+      },
+      "hotSwapEnabledToast": "Skins now change between matches",
+      "hotSwapEnabledToastBody": "Pick a skin on Hero Skins and it shows up in your next match.",
+      "hotSwapConfirmRisks": {
+        "penalty": "Modified map files may not be safe in matchmaking. Use at your own risk.",
+        "tested": "This has only been tested in private matches.",
+        "outdated": "If Deadlock updates while the app is closed, the copies can be out of date until you reopen the app."
+      },
       "hotSwapConfirmAction": "Turn on",
       "iconHud": {
         "name": "Hero Skin Portraits",
@@ -4822,9 +4824,11 @@
     },
     "dmm": {
       "host": "Deadlock Mod Manager",
-      "connectDescription": "Sign in to Deadlock Mod Manager with Steam to add friends and share skins with them.",
+      "connectDescription": "Sign in to Deadlock Mod Manager to add friends and share skins with them.",
       "friendsCount_one": "{{count}} friend",
-      "friendsCount_other": "{{count}} friends"
+      "friendsCount_other": "{{count}} friends",
+      "friendsWithoutSteam_one": "{{count}} friend needs to link Steam to join Squads",
+      "friendsWithoutSteam_other": "{{count}} friends need to link Steam to join Squads"
     },
     "onboarding": {
       "intro": {
@@ -5084,22 +5088,21 @@
       },
       "hotSwap": {
         "title": "Change skins between matches",
-        "pill": "Experimental",
         "descriptionOff": "Pick a skin on the Hero Skins page for your next match without restarting Deadlock. Read the experimental warning before turning this on.",
-        "descriptionOn": "Skin changes apply from your next match and stay equipped after you close the game. Turning this off discards pending picks.",
+        "descriptionOn": "Picks apply from your next match and stay after you close the game. Turning this off discards pending picks.",
         "sharedTiming": "Hero Skins settings control when your picks and the skins you accept from friends take effect.",
         "guard": {
           "title": "Pause while matchmaking (recommended)",
-          "description": "Pause from queueing, or from clicking Ready in a party, until you return to the hideout, and while the console log is unavailable. You can still swap in custom games you start."
+          "description": "Holds changes from queue or party Ready until you're back in the hideout. Custom games you start still swap."
         },
         "nativeCards": {
           "title": "Update Select Hero and loading screen art (can crash)",
-          "description": "Skin changes also show on Select Hero and the loading screen. This art changes at most matches, and each change can crash Deadlock. The risk lasts until you restart the game, even after you turn this off."
+          "description": "The risk lasts until you restart Deadlock, even after you turn this off."
         },
         "iconHud": {
           "title": "Update in-game portraits",
-          "description": "Update the top bar and kill feed when skins change. The app builds Hero Skin Portraits from the game's current HUD at your next modded launch. Disabling or deleting the mod turns this off.",
-          "ranked": "Hero Skin Portraits stays active even when skin changes are paused. Turn it off and restart Deadlock before playing ranked."
+          "description": "Top bar and kill feed portraits follow your skins from your next modded launch.",
+          "ranked": "Portraits stay on while changes are paused. Turn them off and restart Deadlock before ranked."
         },
         "status": {
           "gameClosed": "Starts working when you launch the game.",
@@ -5283,9 +5286,9 @@
       },
       "dmm": {
         "noSteam": {
-          "title": "Sign in with Steam to use Squads",
-          "body": "You'll be signed out of your DMM account first, then sign in with Steam. Your mods and profiles stay on this PC.",
-          "action": "Sign in with Steam instead",
+          "title": "Link Steam to use Squads",
+          "body": "Squads use Steam to share skins and see who you play with. Link your Steam account to your Deadlock Mod Manager account.",
+          "action": "Link Steam",
           "notNow": "Not now"
         }
       },
@@ -5323,7 +5326,7 @@
       "loading": "Loading your squad",
       "empty": {
         "title": "Your squad is just you for now",
-        "body": "Add friends by their Steam profile. Once they accept, they show up here with their skins.",
+        "body": "Add friends who have linked Steam. Once they accept, they show up here with their skins.",
         "addFriends": "Add friends"
       },
       "memberEmpty": {
@@ -5447,7 +5450,7 @@
         },
         "risk": {
           "title": "Changing skins between matches is experimental",
-          "description": "Valve can check game files, so your account could be penalized. Swaps have only been tested in private matches. By default they pause during matchmaking and custom games someone else in your party starts.",
+          "description": "Modified map files may not be safe in matchmaking. Swaps have only been tested in private matches. By default they pause during matchmaking and custom games someone else in your party starts.",
           "notNow": "Not now",
           "turnOn": "Turn on anyway"
         }
@@ -5482,6 +5485,11 @@
     "liveHint": "Pick one skin per hero. It stays equipped after you close the game.",
     "restartSubtitle": "Changes take effect when you restart Deadlock.",
     "settings": "Next-match settings",
+    "switch": {
+      "title": "Swap between matches",
+      "off": "Change skins without restarting Deadlock.",
+      "on": "Skin changes apply from your next match."
+    },
     "windowsOnly": "Changing skins between matches is available on Windows only.",
     "picked": "Pending skin change",
     "now": "Now",
@@ -5563,6 +5571,7 @@
     }
   },
   "settings": {
+    "subtitle": "Set up the game, your mods and how the app behaves",
     "searchPlaceholder": "Search settings",
     "searchNoResults": "No matching settings",
     "language": "Language",
@@ -6538,7 +6547,6 @@
   },
   "contributors": {
     "title": "Contributors",
-    "back": "Back",
     "subtitle": "Deadlock Mod Manager is built by a team and a community. Thank you to everyone who has helped.",
     "coreTeam": "Core team",
     "coreTeamDescription": "The people who build, review and maintain the mod manager day to day.",
@@ -7209,7 +7217,8 @@
     "signingIn": "Signing in...",
     "pleaseEnterCode": "Please enter a code",
     "pasteCodePlaceholder": "Paste your code here...",
-    "authorizationCodeLabel": "Authorization Code"
+    "authorizationCodeLabel": "Authorization Code",
+    "signOut": "Sign out"
   },
   "table": {
     "name": "Name",
@@ -10159,7 +10168,7 @@
     },
     "wardrobe": {
       "title": "Swap skins without restarting Deadlock",
-      "body": "Turn on this experimental option to pick a skin right here for your next match. It works even with Squads off."
+      "body": "Open Settings here and turn on Swap between matches to pick a skin for your next match on this page. It works even with Squads off."
     },
     "skinRandomizer": {
       "title": "Mix up your skins",
@@ -10411,15 +10420,21 @@
   },
   "friends": {
     "open": "Friends",
+    "refresh": "Refresh friends",
+    "openWaiting_one": "Friends: {{count}} request waiting",
+    "openWaiting_other": "Friends: {{count}} requests waiting",
     "title": "Friends",
     "signedInAs": "Signed in as {{name}}",
     "loading": "Loading friends…",
     "loadFailed": "Your friends could not be loaded. Try again later.",
-    "steamRequired": "Friends are added by Steam account, and yours is not linked. Sign out, then sign in again with Steam.",
+    "steamOptional": "Friends work without Steam. Link Steam to see when you're in a match together and to use Squads.",
+    "linkSteam": "Link Steam",
     "emptyTitle": "No friends yet",
-    "emptyBody": "Ask a friend for their Steam profile link or SteamID64 and paste it above. Once they accept, you can share skins in Squads.",
+    "emptyBody": "Add a friend by name, Steam link, Discord username or ID. Once they accept, you can see when they're online.",
     "playingWithYou": "Playing with you",
+    "noSteam": "{{status}}, hasn't linked Steam",
     "remove": "Remove {{name}}",
+    "removed": "Removed {{name}} from your friends.",
     "status": {
       "online": "Online",
       "offline": "Offline",
@@ -10432,15 +10447,28 @@
     },
     "add": {
       "label": "Add a friend",
-      "placeholder": "Steam profile link or SteamID64",
-      "submit": "Send friend request",
-      "invalid": "Paste a Steam profile link, including custom names like steamcommunity.com/id/…, or a 17-digit SteamID64.",
+      "placeholder": "Name, Steam link, @Discord username, or ID",
+      "invalid": "Type a name of at least {{minLength}} characters, or paste a Steam profile link, Steam ID or Discord ID. Start a Discord username with @.",
       "vanitySignIn": "Sign in to use custom profile links",
       "lookupFailed": "Could not look up that Steam profile. Try again in a moment.",
-      "self": "That is your own Steam account.",
-      "sent": "Request sent. If they use Deadlock Mod Manager, they can accept it from their friends panel.",
+      "self": "That is your own account.",
+      "sent": "If they use Deadlock Mod Manager, they'll see your request.",
       "accepted": "They had already asked you, so you are friends now.",
-      "alreadyFriends": "You are already friends."
+      "alreadyFriends": "You are already friends.",
+      "unknownVanity": "No Steam profile uses that custom name.",
+      "limitReached": "You have reached the limit of {{friends}} friends and {{requests}} open requests.",
+      "accountRequired": "Link Steam or Discord to your account to send friend requests.",
+      "send": "Send request",
+      "steamUser": "Steam user",
+      "steamProfile": "Steam profile",
+      "discordId": "Discord user {{id}}",
+      "discordUsername": "Discord user @{{username}}",
+      "isFriend": "Friends",
+      "searching": "Searching…",
+      "noResults": "No one found by that name.",
+      "searchFailed": "Search is unavailable right now. Try again later.",
+      "searchRateLimited": "Too many searches. Wait a few minutes, then try again.",
+      "usernameHint": "Looking for a Discord username? Start with @"
     },
     "requests": {
       "incoming": "Requests ({{count}})",
@@ -10448,7 +10476,10 @@
       "accept": "Accept {{name}}",
       "decline": "Decline {{name}}",
       "withdraw": "Withdraw the request to {{name}}",
-      "loadFailed": "Your friend requests could not be loaded. Try again later."
+      "loadFailed": "Your friend requests could not be loaded. Try again later.",
+      "arrived": "{{name}} sent you a friend request.",
+      "arrivedMany": "{{count}} new friend requests",
+      "view": "View"
     },
     "myHeroes": {
       "title": "Your heroes and skins",
@@ -10456,7 +10487,8 @@
       "mains_other": "Friends get your skins for your {{count}} main heroes.",
       "noMains": "Pick your main heroes so friends only get the skins for heroes you play.",
       "notSharing": "Sharing your skins is off on the Squads page.",
-      "editMains": "Main heroes"
+      "editMains": "Main heroes",
+      "noSteam": "Link Steam to share your skins with friends."
     },
     "squads": {
       "experimentalOff": "Turn on Squads under Settings → Experimental so your friends' skins show in your game.",
@@ -10465,13 +10497,39 @@
       "use": "Use my DMM account for Squads",
       "howItWorks": "After you play together, your friend's skins can appear starting with your next match. Enable the Live Scoreboard Bridge in Stats → Live.",
       "open": "Open Squads",
-      "switchTitle": "Use your DMM account instead of your own server?"
+      "switchTitle": "Switch Squads to your DMM account?",
+      "switchDescription": "You leave {{host}}: your shared skins and in-game status are removed from it, and your sharing and receiving settings reset.",
+      "switchAction": "Switch to DMM account"
+    },
+    "accounts": {
+      "title": "Your accounts",
+      "linked": "Linked",
+      "link": "Link",
+      "linkProvider": "Link {{provider}}",
+      "loadFailed": "Your linked accounts could not be loaded. Try again later."
+    },
+    "howToAdd": {
+      "title": "How friends can add you",
+      "steam": "Steam profile link",
+      "discord": "Discord",
+      "copy": "Copy {{label}}",
+      "copyFailed": "Could not copy. Try again.",
+      "none": "Link Steam or Discord so friends can add you."
+    },
+    "search": {
+      "toggle": "Let people find me by name",
+      "description": "People can find you by your display name, {{name}}."
     },
     "errors": {
       "unauthorized": "Sign in to Deadlock Mod Manager again.",
-      "forbidden": "That is not possible: the friend limit may be reached, or your Steam account is not linked.",
+      "forbidden": "That is not possible right now.",
       "notFound": "That request or friend no longer exists.",
-      "unavailable": "Deadlock Mod Manager could not be reached. Try again later."
+      "unavailable": "Deadlock Mod Manager could not be reached. Try again later.",
+      "steamNotLinked": "Link Steam to use Squads with your friends.",
+      "limitReached": "You have reached the friend limit.",
+      "accountRequired": "Link Steam or Discord to your account to add friends.",
+      "self": "That is your own account.",
+      "rateLimited": "Too many tries. Wait a few minutes, then try again."
     },
     "removeConfirm": {
       "title": "Remove {{name}}?",
@@ -11155,5 +11213,21 @@
       "voteAllHint": "Type !{example} 2 to vote ({votes})"
     },
     "details": "More details"
+  },
+  "accountLink": {
+    "waiting": "Waiting for your browser…",
+    "openFailed": "Could not open your browser. Try again.",
+    "linked": "{{provider}} is now linked to your account.",
+    "alreadyLinked": "{{provider}} is already linked to your account.",
+    "cancelled": "Linking {{provider}} was cancelled.",
+    "expired": "Linking {{provider}} took too long. Try again.",
+    "failed": "Could not link {{provider}}. Try again.",
+    "failedDiscord": "Could not link Discord. Check that your Discord email is verified, then try again.",
+    "conflict": {
+      "title": "That {{provider}} account belongs to another Deadlock Mod Manager account",
+      "description": "You probably signed in with it before. Switch to that account, or ask on our Discord to merge the two.",
+      "switch": "Switch to that account"
+    },
+    "switchFailed": "Could not switch accounts. Try signing in again."
   }
 }

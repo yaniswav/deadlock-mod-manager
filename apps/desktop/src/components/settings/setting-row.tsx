@@ -8,6 +8,7 @@ type SettingRowProps = {
   description?: string;
   descriptionId?: string;
   notes?: ReactNode;
+  badge?: ReactNode;
   extra?: ReactNode;
   children: ReactNode;
 };
@@ -17,13 +18,17 @@ export const SettingRow = ({
   description,
   descriptionId,
   notes,
+  badge,
   extra,
   children,
 }: SettingRowProps) => (
   <div className='flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6'>
     <div className='flex min-w-0 items-center gap-3'>
       <div className='min-w-0 space-y-1'>
-        <Label className='font-bold text-sm'>{title}</Label>
+        <div className='flex flex-wrap items-center gap-2'>
+          <Label className='font-bold text-sm'>{title}</Label>
+          {badge}
+        </div>
         {description && (
           <p className='text-muted-foreground text-sm' id={descriptionId}>
             {description}
@@ -74,6 +79,7 @@ type SettingToggleRowProps = {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   disabled?: boolean;
+  badge?: ReactNode;
   extra?: ReactNode;
   notes?: ReactNode;
 };
@@ -86,6 +92,7 @@ export const SettingToggleRow = ({
   checked,
   onCheckedChange,
   disabled,
+  badge,
   extra,
   notes,
 }: SettingToggleRowProps) => {
@@ -103,18 +110,20 @@ export const SettingToggleRow = ({
 
   if (compact) {
     return (
-      <div className='space-y-1.5'>
+      <div className='space-y-1'>
         <div className='flex items-center justify-between gap-3'>
-          <div className='flex flex-wrap items-center gap-2'>
+          <div className='flex min-w-0 flex-wrap items-center gap-2'>
             <Label className='font-semibold text-sm' htmlFor={id}>
               {title}
             </Label>
-            {extra}
+            {badge}
           </div>
           {control}
         </div>
         {description && (
-          <p className='text-muted-foreground text-sm' id={descriptionId}>
+          <p
+            className='text-[13px] leading-5 text-muted-foreground'
+            id={descriptionId}>
             {description}
           </p>
         )}
@@ -125,6 +134,7 @@ export const SettingToggleRow = ({
 
   return (
     <SettingRow
+      badge={badge}
       description={description}
       descriptionId={descriptionId}
       extra={extra}

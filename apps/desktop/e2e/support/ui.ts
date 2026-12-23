@@ -25,6 +25,7 @@ export const navigate = (
     | "my-mods"
     | "downloads"
     | "settings"
+    | "experimental"
     | "skins"
     | "stats"
     | "performance",
@@ -55,6 +56,20 @@ export const reveal = async (
  */
 export const movePointerAway = () =>
   browser.action("pointer").move({ x: 0, y: 0, origin: "viewport" }).perform();
+/**
+ * Radix menus open on pointerdown, which a WebDriver click does not deliver
+ * reliably; like the ordering menu elsewhere in the suite, focus the trigger
+ * and open it from the keyboard.
+ */
+export const openMenu = async (trigger: ChainablePromiseElement) => {
+  await trigger.waitForClickable();
+  await trigger.click();
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+    await expect(trigger).toBeFocused();
+    await browser.keys("ArrowDown");
+  }
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+};
 // A closing Radix dialog or menu keeps body pointer-events disabled until its
 // exit animation ends, so a trigger clicked meanwhile never opens.
 export const waitForOverlaysClosed = () =>
@@ -79,12 +94,7 @@ export const waitForClickable = (selector: string) =>
 export const openOrdering = () =>
   step("open mod ordering", async () => {
     await expect($('[role="dialog"]')).not.toBeDisplayed();
-    const trigger = await $('button[aria-label="More actions"]');
-    await trigger.waitForClickable();
-    await trigger.click();
-    await expect($('[role="menu"]')).toBeFocused();
-    await browser.keys("ArrowDown");
-    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await openMenu($('button[aria-label="More actions"]'));
     await $(
       '//*[@role="menuitem" and normalize-space()="Change Mods Order"]',
     ).click();
@@ -146,6 +156,8 @@ export const openModTab = (value: string, name: string) =>
   });
 // The mod page keeps active files under its Files tab.
 export const openFilesTab = () => openModTab("files", "Files");
+export const selectedHero = (hero: string) =>
+  $(`//button[@aria-current="true" and .//span[normalize-space()="${hero}"]]`);
 export const installedFiles = () => $('[data-testid="installed-files"]');
 export const activeFiles = () => $('[data-testid="active-vpks"]');
 

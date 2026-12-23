@@ -18,7 +18,6 @@ import {
   Archive,
   FileCog,
   Blocks,
-  FlagIcon,
   FolderOpen,
   GamepadIcon,
   Globe,
@@ -49,7 +48,6 @@ import AddSettingDialog from "@/components/settings/add-setting";
 import { AddonsBackupManagement } from "@/components/settings/addons-backup-management";
 import { AutoUpdateToggle } from "@/components/settings/auto-update-toggle";
 import { AutoexecSettings } from "@/components/settings/autoexec-settings";
-import { FeatureFlagsSettings } from "@/components/settings/feature-flags-settings";
 import { FeaturesSettings } from "@/components/settings/features-settings";
 import { useExperimentalFeature } from "@/hooks/use-experimental-feature";
 import { useFeatureEnabled } from "@/hooks/use-feature-enabled";
@@ -439,7 +437,11 @@ const CustomSettings = ({ value }: { value?: string }) => {
 
   return (
     <div className='flex h-full w-full min-h-0 flex-col gap-4 overflow-hidden'>
-      <PageTitle className='shrink-0 px-4' title={t("navigation.settings")} />
+      <PageTitle
+        className='shrink-0 px-4'
+        subtitle={t("settings.subtitle")}
+        title={t("navigation.settings")}
+      />
       <Tabs
         className='flex min-h-0 flex-1 gap-6 overflow-hidden'
         defaultValue='launch-options'
@@ -558,13 +560,6 @@ const CustomSettings = ({ value }: { value?: string }) => {
                   value='logging'
                 />
                 <SettingsNavItem
-                  data-settings-tab='experimental'
-                  icon={FlagIcon}
-                  label={t("settings.experimental")}
-                  value='experimental'
-                />
-                <SettingsNavItem
-                  data-settings-tab='match-data'
                   icon={Share2Icon}
                   label={t("matchSync.title")}
                   value='match-data'
@@ -990,17 +985,7 @@ const CustomSettings = ({ value }: { value?: string }) => {
               description={t("optionalFeatures.description")}
               title={t("optionalFeatures.title")}>
               <FeaturesSettings
-                onOpenExperimental={() => setActiveTab("experimental")}
-              />
-            </Section>
-          </TabsContent>
-
-          <TabsContent className='mt-0 space-y-4' value='experimental'>
-            <Section
-              description={t("featureFlags.description")}
-              title={t("featureFlags.title")}>
-              <FeatureFlagsSettings
-                onOpenFeatures={() => setActiveTab("features")}
+                onOpenExperimental={() => navigate("/experimental")}
               />
             </Section>
           </TabsContent>

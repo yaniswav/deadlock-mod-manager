@@ -253,7 +253,6 @@ export const ignoreProposal = (proposal: SquadProposal): void =>
 export const keepOwnSkin = (heroKey: string): void => {
   usePersistedStore.getState().setKeepOwnSkin(heroKey, true);
   settleKeptHeroProposals(new Set([heroKey]));
-  // The store change made while a cycle runs schedules nothing.
   void requestReception("change");
 };
 

@@ -7,17 +7,17 @@ import {
 } from "@deadlock-mods/common/client-errors";
 import {
   DMM_SQUADS_SYNC_PREFIX,
-  FRIEND_ROUTES,
-  friendsMeResponseSchema,
+  FRIEND_V3_ROUTES,
+  friendsMeV3ResponseSchema,
   SYNC_PROTOCOL_VERSION,
 } from "@deadlock-mods/shared";
-import type { z } from "zod";
-import { SERVER_URL } from "@/lib/config";
+import { z } from "zod";
+import { PRODUCTION_SERVER_URL, SERVER_URL } from "@/lib/config";
 import { ensureValidToken, hasTokens } from "@/lib/auth/token";
 import { initiateOIDCLogin } from "@/lib/auth/oidc";
-import { fetch } from "@/lib/fetch";
 import { createLogger } from "@/lib/logger";
 import { runtimeServiceOrigin } from "@/lib/runtime-bootstrap";
+import { fetchService } from "@/lib/service-health";
 import type { SquadsBackend, SyncMethod } from "./squads-backend";
 import type { JsonValue, SyncLoginStatus } from "./sync-schemas";
 
@@ -30,11 +30,56 @@ export const dmmSquadsOrigin = (): string =>
 export const isDmmSquadsOrigin = (origin: string | null): boolean =>
   origin === dmmSquadsOrigin();
 
-const statusError = (status: number, path: string) => {
+// Dev builds share the production state file, so the file always names DMM by its
+// production origin and memory uses the DMM API this build talks to.
+export const loadedSyncServerUrl = (saved: string | null): string | null =>
+  saved === PRODUCTION_SERVER_URL ? dmmSquadsOrigin() : saved;
+
+export const savedSyncServerUrl = (url: string | null): string | null =>
+  isDmmSquadsOrigin(url) ? PRODUCTION_SERVER_URL : url;
+
+const refusalReasonSchema = z.enum([
+  "steamNotLinked",
+  "limitReached",
+  "accountRequired",
+  "self",
+]);
+export type DmmRefusalReason = z.infer<typeof refusalReasonSchema>;
+
+const refusalBodySchema = z.object({
+  data: z.object({ reason: refusalReasonSchema }),
+});
+
+/** A refusal the DMM API explained in its error body's `data.reason`, such as a reached friend limit. */
+export class DmmRefusalError extends ForbiddenError {
+  constructor(
+    message: string,
+    readonly reason: DmmRefusalReason,
+  ) {
+    super(message);
+  }
+}
+
+export class DmmRateLimitError extends ProviderError {}
+
+const refusalReason = (text: string): DmmRefusalReason | null => {
+  try {
+    return (
+      refusalBodySchema.safeParse(JSON.parse(text)).data?.data.reason ?? null
+    );
+  } catch {
+    return null;
+  }
+};
+
+const statusError = (status: number, path: string, body: string) => {
   const message = `DMM API answered HTTP ${status} for ${path}`;
+  const reason = status === 400 || status === 403 ? refusalReason(body) : null;
+  if (reason !== null) return new DmmRefusalError(message, reason);
   if (status === 401) return new UnauthorizedError(message);
   if (status === 403) return new ForbiddenError(message);
   if (status === 404) return new NotFoundError(message);
+  if (status === 429) return new DmmRateLimitError(message);
   return new ProviderError(message);
 };
 
@@ -49,7 +94,7 @@ export const dmmRequest = async <T>(
   if (!token) throw new UnauthorizedError("Not signed in to DMM");
   let response: Response;
   try {
-    response = await fetch(`${dmmSquadsOrigin()}/api${path}`, {
+    response = await fetchService("api", `${dmmSquadsOrigin()}/api${path}`, {
       method,
       headers: {
         Authorization: `Bearer ${token}`,
@@ -64,8 +109,8 @@ export const dmmRequest = async <T>(
       .warn("DMM API unreachable");
     throw new ProviderError(`DMM API unreachable for ${path}`, cause);
   }
-  if (!response.ok) throw statusError(response.status, path);
   const text = await response.text();
+  if (!response.ok) throw statusError(response.status, path, text);
   let json: JsonValue;
   try {
     json = text === "" ? null : JSON.parse(text);
@@ -91,8 +136,8 @@ const loginStatus = async (): Promise<SyncLoginStatus> => {
   try {
     const { steamId } = await dmmRequest(
       "GET",
-      FRIEND_ROUTES.me,
-      friendsMeResponseSchema,
+      FRIEND_V3_ROUTES.me,
+      friendsMeV3ResponseSchema,
     );
     return { signedIn: steamId !== null, steamId };
   } catch (error) {
