@@ -89,6 +89,15 @@ export const SkinSettingsPopover = ({
             aria-label={t("skins.settings.title")}
             className='flex max-h-[var(--radix-popover-content-available-height)] w-[368px] max-w-[calc(100vw-2rem)] flex-col divide-y overflow-y-auto rounded-xl px-4 py-0 shadow-xl'
             collisionPadding={16}
+            // The "clear every pool" confirmation opens over these settings.
+            onFocusOutside={(event) => {
+              const { target } = event.detail.originalEvent;
+              if (
+                target instanceof Element &&
+                target.closest('[role="alertdialog"]')
+              )
+                event.preventDefault();
+            }}
             onOpenAutoFocus={(event) => {
               const target =
                 focusSwap && document.getElementById(HOT_SWAP_TOGGLE_ID);
