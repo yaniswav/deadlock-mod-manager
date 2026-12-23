@@ -230,6 +230,11 @@ export const ScoutingTeam = ({
           <span className='w-[98px]'>{t("stats.live.scouting.form")}</span>
         </span>
       </div>
+      {isEnemy && players.length === 0 && (
+        <p className='pb-2.5 text-muted-foreground text-sm'>
+          {t("stats.live.scouting.enemyHidden")}
+        </p>
+      )}
       {players.map((entry, index) => (
         <ScoutingRow
           color={color}

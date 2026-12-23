@@ -1425,6 +1425,7 @@
         "badge": "Pregame",
         "title": "Scouting report",
         "hint": "Heroes are locked. Grades start once you leave the zipline.",
+        "enemyHidden": "The enemy team shows once the match intro starts.",
         "form": "Last 10",
         "compare": {
           "rank": "Avg rank",

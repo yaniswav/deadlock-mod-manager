@@ -138,6 +138,9 @@ pub struct LivePhase {
   /// The lobby of `current` closed on the end screen, which stays up for a few
   /// seconds while the top bar catches up.
   closing: bool,
+  /// The intro has shown both teams. Before it the top bar can already name
+  /// the enemy heroes, which the player is not meant to know yet.
+  enemies_shown: bool,
   /// Taken from the bridge when a started match is over, and dropped once the
   /// player queues or joins another lobby.
   last_match: Option<FinishedMatch>,
@@ -152,18 +155,24 @@ impl LivePhase {
       return;
     };
     if live.phase != GamePhase::Pregame {
-      self.last_match = self.bridge.as_ref().map(|bridge| FinishedMatch {
+      self.last_match = self.scoreboard().map(|scoreboard| FinishedMatch {
         match_id: live.match_id,
-        scoreboard: bridge.board(),
+        scoreboard,
       });
     }
   }
-}
 
-#[cfg(feature = "plugins")]
-impl LivePhase {
+  /// The bridge's board, without the enemy team until the match shows it.
   pub(crate) fn scoreboard(&self) -> Option<LiveScoreboard> {
-    self.bridge.as_ref().map(BridgeState::board)
+    let mut board = self.bridge.as_ref()?.board();
+    let selecting = self
+      .current
+      .as_ref()
+      .is_some_and(|live| live.phase == GamePhase::Pregame);
+    if selecting && !self.enemies_shown {
+      board.enemy.clear();
+    }
+    Some(board)
   }
 }
 
@@ -301,6 +310,7 @@ fn fold_observing(
           && let Some(live) = phase.current.as_mut()
         {
           live.phase = GamePhase::from_state(name);
+          phase.enemies_shown |= name == "MatchIntro";
         }
       }
       LogEvent::QueueStarted(at) => {
@@ -342,6 +352,7 @@ fn fold_observing(
           phase: GamePhase::Pregame,
         });
         phase.bridge = None;
+        phase.enemies_shown = false;
         phase.last_match = None;
       }
       // Only clear when the teardown belongs to the lobby we are tracking; an
@@ -440,13 +451,14 @@ pub fn status(game_path: &Path) -> LiveMatchStatus {
   } else {
     MatchmakingState::Unknown
   };
+  let scoreboard = phase.scoreboard();
   LiveMatchStatus {
     console_log_available: true,
     matchmaking,
     queued_since: phase.queued_since,
     current: phase.current,
     recent_match_ids: phase.recent_match_ids,
-    scoreboard: phase.bridge.as_ref().map(BridgeState::board),
+    scoreboard,
     last_match: phase.last_match,
   }
 }
@@ -813,6 +825,28 @@ mod tests {
     let last = home.last_match.expect("the last match").scoreboard;
     assert_eq!(last.friendly[0].hero_name.as_deref(), Some("Haze"));
     assert_eq!(last.friendly[0].deaths, Some(2));
+  }
+
+  #[test]
+  fn the_enemy_team_stays_hidden_until_the_match_intro() {
+    let selecting = fold_phase(
+      &format!("{CREATED}\nChangeGameState: HeroSelection (3)\n{FRIENDLY}\n{ENEMY}\n"),
+      LivePhase::default(),
+    );
+    let board = selecting.scoreboard().unwrap();
+    assert_eq!(board.friendly.len(), 1);
+    assert!(board.enemy.is_empty());
+
+    let intro = fold_phase("OnGameStateChanged: MatchIntro (4)\n", selecting);
+    let next = fold_phase("OnGameStateChanged: PreGameWait (6)\n", intro.clone());
+    assert_eq!(intro.scoreboard().unwrap().enemy.len(), 1);
+    assert_eq!(next.scoreboard().unwrap().enemy.len(), 1);
+
+    let rematch = fold_phase(
+      &format!("Lobby 2 for Match 333 created\n{FRIENDLY}\n{ENEMY}\n"),
+      next,
+    );
+    assert!(rematch.scoreboard().unwrap().enemy.is_empty());
   }
 
   #[test]
