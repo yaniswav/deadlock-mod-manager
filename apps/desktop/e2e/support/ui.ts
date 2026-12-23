@@ -27,6 +27,7 @@ export const navigate = (
     | "settings"
     | "experimental"
     | "skins"
+    | "squads"
     | "stats"
     | "stream"
     | "performance",

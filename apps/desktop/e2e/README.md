@@ -124,6 +124,7 @@ The `stats` family pins a Stats account and serves deadlock-api from fixtures wi
 The `squads` family signs the user in to DMM and serves the DMM API's friends and Squads routes from the fixture server. Routes that list friends or requests use `after`, so they change once the app has sent the request that changes them:
 
 - `squads-friends`: the avatar opens the friends panel, which groups friends by presence and badges the one playing with the user. Accepting a request moves the requester into the list, a request sent by SteamID64 shows under Sent with the body the API received, and removing a friend asks first.
+- `squads-intro-signed-in`: a user signed in to DMM who has not used Squads yet starts them from the intro, which then gives way to the Squads page.
 - `squads-reception`: Squads use the DMM account, and two friends in a match each share a catalog skin. Only the one the API reports as playing with the user has their skin downloaded, installed and recorded as a friend skin; the other skin is never requested, and the first is still installed after a normal close.
 
 `stream-overlay-preview`, in the `skins` family, turns the stream overlay on and opens Look. The preview must draw the overlay page served on this computer, which Chromium holds back until loopback access is allowed.
