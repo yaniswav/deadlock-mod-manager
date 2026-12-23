@@ -450,6 +450,14 @@ export const prepareSquadsFriendsWorld = (world: CreatedWorld) =>
     foundry3dPreviewEnabled: false,
   });
 
+/** Signed in to DMM with Squads on, but no Squads server chosen yet. */
+export const prepareSquadsIntroWorld = (world: CreatedWorld) =>
+  writeSignedInStore(world, {
+    mainHeroes: ["Haze", "Mo & Krill"],
+    foundry3dPreviewEnabled: false,
+    experimentalFeatures: { squads: true },
+  });
+
 /** Squads on, with the DMM account as the server and friends' skins taken without asking. */
 export const prepareSquadsReceptionWorld = async (
   world: CreatedWorld,

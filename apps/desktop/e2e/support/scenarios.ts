@@ -179,6 +179,7 @@ import {
 import { preparePerformanceWorld } from "./performance-fixtures";
 import {
   prepareSquadsFriendsWorld,
+  prepareSquadsIntroWorld,
   prepareSquadsReceptionWorld,
   squadsFriendsRoutes,
   squadsReceptionRoutes,
@@ -1480,6 +1481,13 @@ export const scenarios = {
     verifyNetwork: assertStatsItemsErrorNetwork,
   },
   "squads-friends": squads,
+  "squads-intro-signed-in": {
+    ...squads,
+    spec: "squads-intro-signed-in",
+    phases: ["intro"],
+    routes: squadsReceptionRoutes,
+    prepare: prepareSquadsIntroWorld,
+  },
   "squads-reception": {
     ...squads,
     spec: "squads-reception",
