@@ -1,6 +1,6 @@
 import { $, browser, expect } from "@wdio/globals";
 import { step } from "./evidence";
-import { writeFile } from "node:fs/promises";
+import { readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { TauriEventData } from "./event-hold";
 
@@ -30,11 +30,33 @@ export type ApplicationStatus = {
   roots: { world: string; steam: string };
 };
 
+const waitForIpc = () =>
+  browser.waitUntil(() =>
+    browser.execute(() => Boolean(window["__TAURI_INTERNALS__"]?.invoke)),
+  );
+
+/**
+ * A new world's WebView detects the host's language, and texts and number
+ * formats follow it. Pin English, so assertions hold on any host. Later phases
+ * keep the language the case left.
+ */
+const pinEnglish = async (artifacts: string) => {
+  const started = (await readdir(artifacts)).some((name) =>
+    name.startsWith("phase-started-"),
+  );
+  if (started) return;
+  const language = await browser.execute(() =>
+    localStorage.getItem("i18nextLng"),
+  );
+  if (language === "en") return;
+  await browser.execute(() => localStorage.setItem("i18nextLng", "en"));
+  await browser.refresh();
+  await waitForIpc();
+};
+
 export const startApplication = () =>
   step("application ready", async () => {
-    await browser.waitUntil(() =>
-      browser.execute(() => Boolean(window["__TAURI_INTERNALS__"]?.invoke)),
-    );
+    await waitForIpc();
     const runtime = await browser.execute(() =>
       window["__TAURI_INTERNALS__"].invoke<ApplicationStatus>("e2e_status"),
     );
@@ -48,6 +70,7 @@ export const startApplication = () =>
     const phase = process.env.DMM_E2E_PHASE;
     if (!phase || !/^[a-z-]+$/.test(phase))
       throw new Error("Invalid application phase");
+    await pinEnglish(path.join(runtime.roots.world, "artifacts"));
     await writeFile(
       path.join(
         runtime.roots.world,

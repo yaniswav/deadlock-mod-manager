@@ -193,24 +193,8 @@ export const waitForWidgetState = (
     { timeoutMsg: `widget never reached state "${state}"` },
   );
 
-/**
- * The world's WebView detects the host's language, and number formats follow
- * it (3,63 on a German Windows). Pin English, so assertions hold on any host
- * and survive community translations of the dashboard strings.
- */
-const pinEnglish = async () => {
-  const language = await browser.execute(() =>
-    localStorage.getItem("i18nextLng"),
-  );
-  if (language === "en") return;
-  await browser.execute(() => localStorage.setItem("i18nextLng", "en"));
-  await browser.refresh();
-  await $('a[href="/stats"]').waitForClickable();
-};
-
 export const openStats = (tabs = DEFAULT_TAB_IDS) =>
   step("open stats", async () => {
-    await pinEnglish();
     await navigate("stats");
     for (const id of tabs) await waitForDisplayed(`[data-tab-id="${id}"]`);
     await expect(tabTrigger(tabs[0] ?? "overview")).toHaveAttribute(
