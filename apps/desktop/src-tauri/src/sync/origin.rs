@@ -117,12 +117,12 @@ pub(super) async fn read_json(
   let body = read_capped(&mut response, MAX_RESPONSE_BYTES)
     .await
     .map_err(|e| network_error(&e))?
-    .ok_or_else(|| Error::Network("Sync server response is too large".to_string()))?;
+    .ok_or_else(|| Error::Network(format!("Sync server response is too large (HTTP {status})")))?;
   if body.is_empty() {
     return Ok((status, serde_json::Value::Null));
   }
   let json = serde_json::from_slice(&body)
-    .map_err(|_| Error::Network("Sync server returned invalid JSON".to_string()))?;
+    .map_err(|_| Error::Network(format!("Sync server returned invalid JSON (HTTP {status})")))?;
   Ok((status, json))
 }
 
