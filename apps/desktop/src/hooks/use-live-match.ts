@@ -40,24 +40,30 @@ const QUEUED_INTERVAL_MS = 2_000;
 /** The bridge reports every couple of seconds while numbers change. */
 const IN_MATCH_INTERVAL_MS = 2_000;
 
-export const liveMatchOptions = (enabled: boolean) => ({
-  queryKey: ["live-match"],
-  queryFn: () => invoke<LiveMatchStatus>("get_live_match"),
-  refetchInterval: (query: {
-    state: { data: LiveMatchStatus | undefined };
-  }) => {
-    if (!enabled) return false;
-    // A board without a lobby is a bot or practice match, which logs none.
-    if (query.state.data?.current || query.state.data?.scoreboard) {
-      return IN_MATCH_INTERVAL_MS;
-    }
-    return query.state.data?.queuedSince
-      ? QUEUED_INTERVAL_MS
-      : DETECT_INTERVAL_MS;
-  },
-  enabled,
-  meta: { skipGlobalErrorHandler: true },
-});
+type LiveMatchQuery = { state: { data: LiveMatchStatus | undefined } };
+
+export const liveMatchOptions = (enabled: boolean) => {
+  // A game closed on its end screen is read until that screen is gone, or the
+  // next launch would show it again from the cache.
+  const reads = (query: LiveMatchQuery) =>
+    enabled || query.state.data?.current?.phase === "ended";
+  return {
+    queryKey: ["live-match"],
+    queryFn: () => invoke<LiveMatchStatus>("get_live_match"),
+    refetchInterval: (query: LiveMatchQuery) => {
+      if (!reads(query)) return false;
+      // A board without a lobby is a bot or practice match, which logs none.
+      if (query.state.data?.current || query.state.data?.scoreboard) {
+        return IN_MATCH_INTERVAL_MS;
+      }
+      return query.state.data?.queuedSince
+        ? QUEUED_INTERVAL_MS
+        : DETECT_INTERVAL_MS;
+    },
+    enabled: reads,
+    meta: { skipGlobalErrorHandler: true },
+  };
+};
 
 export const useLiveMatchDetection = (enabled: boolean) =>
   useQuery(liveMatchOptions(enabled));
