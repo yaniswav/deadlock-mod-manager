@@ -38,10 +38,15 @@ pub fn run_ended_cleanly(path: &Path, started_at: DateTime<Utc>) -> bool {
 
 /// Copies a finished run's log into `dir` as `console-<stamp>-<outcome>.log`,
 /// since the next launch truncates it, and keeps only the newest copies.
+/// Player names and accounts are masked: a log can name a whole lobby.
 /// `stamp` must sort by time.
 pub fn keep_copy(log: &Path, dir: &Path, stamp: &str, outcome: &str) -> std::io::Result<()> {
   std::fs::create_dir_all(dir)?;
-  std::fs::copy(log, dir.join(format!("{COPY_PREFIX}{stamp}-{outcome}.log")))?;
+  let log = std::fs::read(log)?;
+  std::fs::write(
+    dir.join(format!("{COPY_PREFIX}{stamp}-{outcome}.log")),
+    super::console_privacy::mask(&String::from_utf8_lossy(&log)),
+  )?;
   let mut copies: Vec<_> = std::fs::read_dir(dir)?
     .flatten()
     .map(|entry| entry.path())
@@ -87,6 +92,78 @@ mod tests {
     assert_eq!(
       std::fs::read_to_string(dir.join("console-20261212-120000-clean.log")).unwrap(),
       "FPS: Avg=142.2\n"
+    );
+  }
+
+  #[test]
+  fn a_kept_copy_holds_no_player_name_or_account() {
+    let game = tempfile::tempdir().unwrap();
+    let log = game.path().join("console.log");
+    let dir = game.path().join("copies");
+    std::fs::write(
+      &log,
+      [
+        r#"12/16 13:18:20 [PanoramaScript] [DMM-LIVE] {"v":3,"side":"friendly","clock":"1:02","players":[{"n":"Se\"cret","hn":"Haze","s":"1,200","me":true},{"n":"Secret","hn":"Abrams"}]}"#,
+        r#"12/16 13:18:20 [PanoramaScript] [DMM-LIVE] {"v":3,"players":[{"hn":"Haze","n":"Secret cut off"#,
+        r#"12/16 13:18:20 [PanoramaScript] [DMM-LIVE-ROSTER] {"v":3,"teams":[{"players":[{"n":"Secret","id":"76561190000000001"}]}]}"#,
+        "12/16 13:18:21 [Prediction] Added prediction for player slot 3 (Secret (1))",
+        "12/16 13:18:21 [Server] Client 0 'Sec'ret' setting rate to 786432",
+        "12/16 13:18:21 [SignonState] Client 0 'Secret' signon state SIGNONSTATE_NONE -> SIGNONSTATE_CONNECTED",
+        "12/16 13:18:21 [Server] Disconnect client 'Secret' from server: NETWORK_DISCONNECT_SHUTDOWN",
+        "12/16 13:18:21 [Server] SV:  Sending full update to client Secret (reason:  initial update)",
+        "12/16 13:18:21 [Server] SV: 0(Secret) changed min command queue size to 1",
+        "12/16 13:18:21 [Server] [Secret] cl_interp_ratio='1', LerpTime=0",
+        "12/16 13:18:21 [Server] CServerSideClientBase::Connect( name='Secret', userid=1, fake=0 )",
+        r#"12/16 13:18:21 [Server] SV:  "Secret<1><[U:1:39734273]><>" STEAM USERID validated"#,
+        "12/16 13:18:21 ClientPutInServer create new player controller [Secret]",
+        "12/16 13:18:21 [NetSteamConn] Associating NetChan Secret @ Secret @ loopback:1 (loopback:1) with Steam Net Connection handle #1",
+        "12/16 13:18:21 [NetSteamConn] Steam Net connection #1 pipe 'Secret' closed by peer, reason 1000: X",
+        "12/16 13:18:21 [SteamNetSockets] [#1 UDP steamid:76561190000000001@127.0.0.1:50000 'Secret'] closed by peer (1000): X",
+        "12/16 13:18:21 [Networking] Secret @ Secret @ loopback:1:  NetChan Setting Timeout to 30.00 seconds",
+        "12/16 13:18:21 [Networking] Summary of connection [#1 UDP steamid:76561190000000001@127.0.0.1:50000 'Secret']:",
+        "12/16 13:18:21 [Networking] Netchan 'Secret' closed unexpectedly: X",
+        "12/16 13:18:21 [Networking] Netchan queued message new high water mark reached by Secret at 8 messages",
+        r"12/16 13:18:21 Loading C:\Users\O'Secret\AppData\Local\cache.bin",
+        r"12/16 13:18:21 USRLOCAL C:\Program Files (x86)\Steam\userdata\39734273\1422450\local",
+        "12/16 13:18:21 CMsgGCToClientPartyEvent: { party_id: 5 event: k_eJoinedParty initiator_account_id: 39734273 }",
+        "",
+      ]
+      .join("\r\n"),
+    )
+    .unwrap();
+
+    keep_copy(&log, &dir, "20261216-131818", "clean").unwrap();
+
+    let copy = std::fs::read_to_string(dir.join("console-20261216-131818-clean.log")).unwrap();
+    let leaks: Vec<_> = copy
+      .lines()
+      .filter(|line| {
+        ["Sec", "7656119", "39734273"]
+          .iter()
+          .any(|private| line.contains(private))
+      })
+      .collect();
+    assert!(leaks.is_empty(), "{leaks:#?}");
+    assert!(copy.contains(r#""hn":"Haze","s":"1,200","me":true"#));
+    assert!(copy.contains("signon state SIGNONSTATE_NONE -> SIGNONSTATE_CONNECTED\r\n"));
+    assert!(copy.contains("closed by peer (1000): X"));
+  }
+
+  #[test]
+  fn a_kept_copy_leaves_other_lines_as_they_are() {
+    let game = tempfile::tempdir().unwrap();
+    let log = game.path().join("console.log");
+    let lines = "12/16 13:18:21 [Client] Sending connect to =[A:1:123456:0]\r\n\
+      12/16 13:18:21 [NetSteamConn] Associating NetChan server @ =[A:1:123456:0] with handle #1\r\n\
+      12/16 13:18:21 [ResourceSystem] Failed loading resource \"panorama/images/users/a.vtex_c\"\r\n\
+      Source2Shutdown\r\nShutdownSource2Logging";
+    std::fs::write(&log, lines).unwrap();
+
+    keep_copy(&log, game.path(), "20261216-131818", "crash").unwrap();
+
+    assert_eq!(
+      std::fs::read_to_string(game.path().join("console-20261216-131818-crash.log")).unwrap(),
+      lines
     );
   }
 

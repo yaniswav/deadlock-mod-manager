@@ -16,6 +16,7 @@
 mod attribution;
 pub mod classify;
 pub mod console;
+mod console_privacy;
 pub mod dumps;
 pub mod fingerprint;
 mod running;
