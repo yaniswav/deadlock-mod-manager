@@ -404,12 +404,22 @@ impl From<BridgePlayer> for LiveScoreboardPlayer {
 /// Souls as the top bar prints them: `"980"`, `"9,870"` or `"12.3k"`. The bar
 /// styles the thousands suffix, so the raw text reads `2.0<span class="demote">k</span>`.
 fn parse_souls(text: &str) -> Option<u32> {
-  let text = crate::utils::strip_tags(text).trim().replace(',', "");
-  if let Some(thousands) = text.strip_suffix(['k', 'K']) {
-    let value: f64 = thousands.parse().ok()?;
-    return (value >= 0.0).then(|| (value * 1000.0).round() as u32);
+  let text = crate::utils::strip_tags(text);
+  let text = text.trim();
+  let end = text
+    .find(|c: char| !c.is_ascii_digit() && !matches!(c, '.' | ','))
+    .unwrap_or(text.len());
+  let (number, suffix) = text.split_at(end);
+  match suffix.trim() {
+    "" => number.replace(',', "").parse().ok(),
+    // Street Brawl's score.
+    "pts" => None,
+    // Each language has its own word for thousands and its own decimal mark.
+    _ => {
+      let thousands: f64 = number.replace(',', ".").parse().ok()?;
+      Some((thousands * 1000.0).round() as u32)
+    }
   }
-  text.parse().ok()
 }
 
 /// `"12:34"` or `"1:02:03"` as seconds; `None` for anything else, including
@@ -678,6 +688,26 @@ mod tests {
       Some(2_000)
     );
     assert_eq!(parse_souls("?"), None);
+  }
+
+  #[test]
+  fn parses_souls_in_the_other_game_languages() {
+    // From the game's own top-bar texts: French, German, Latin American
+    // Spanish, Polish, Russian, Indonesian and Ukrainian.
+    for (text, souls) in [
+      ("9,8\u{a0}<span class=\"demote\">k</span>", 9_800),
+      ("9.8 <span class=\"demote\">Tsd.</span>", 9_800),
+      ("12<span class=\"demote\">mil</span>", 12_000),
+      ("9,8 <span class=\"demote\">tys.</span>", 9_800),
+      ("12 <span class=\"demote\">т.</span>", 12_000),
+      ("9,8<span class=\"demote\">k</span>", 9_800),
+      ("9,8<span class=\"demote\">т</span>", 9_800),
+    ] {
+      assert_eq!(parse_souls(text), Some(souls), "{text}");
+    }
+    // Street Brawl's score is not in thousands.
+    assert_eq!(parse_souls("530<span>pts</span>"), None);
+    assert_eq!(parse_souls("-5"), None);
   }
 
   #[test]
