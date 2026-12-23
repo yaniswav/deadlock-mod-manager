@@ -1,5 +1,6 @@
 #[cfg(target_os = "linux")]
 pub(crate) mod keyboard_focus;
+pub(crate) mod loopback_access;
 #[cfg(target_os = "linux")]
 mod nix_store;
 

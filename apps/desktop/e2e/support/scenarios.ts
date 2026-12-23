@@ -112,6 +112,10 @@ import { contentRoutes, prepareContentWorld } from "./content-fixtures";
 import { preparePresenceCache } from "./settings-fixtures";
 import { grimoireRoutes, prepareGrimoireWorld } from "./interchange-fixtures";
 import { prepareHeroSkinsWorld } from "./hero-skins-fixtures";
+import {
+  prepareStreamOverlayWorld,
+  streamOverlayRoutes,
+} from "./stream-overlay-fixtures";
 import { prepareFoundryWorld } from "./foundry-fixtures";
 import { prepareHeroSwapWorld } from "./hero-swap-fixtures";
 import {
@@ -1446,6 +1450,14 @@ export const scenarios = {
     prepare: prepareFoundryWorld,
   },
   "stats-default-layout": stats,
+  "stream-overlay-preview": {
+    ...defaults,
+    family: "skins",
+    spec: "stream-overlay-preview",
+    phases: ["preview"],
+    routes: streamOverlayRoutes,
+    prepare: prepareStreamOverlayWorld,
+  },
   "stats-arrange-widgets": {
     ...stats,
     spec: "stats-arrange-widgets",

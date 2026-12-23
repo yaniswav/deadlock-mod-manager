@@ -117,7 +117,7 @@ describe("scenario selection", () => {
 
   it("registers every case with explicit phases and capability requirements", () => {
     const ids = selectScenarios("all");
-    expect(ids).toHaveLength(windows ? 198 : 188);
+    expect(ids).toHaveLength(windows ? 199 : 189);
     expect(ids).toContain("downloads-segmented-range-error");
     // Some of these specs don't dispatch on their case ID, so a rename
     // wouldn't fail them.
@@ -212,6 +212,7 @@ describe("scenario selection", () => {
       "hero-skins-active",
       "foundry-workspace-failure",
       "foundry-revert-failure",
+      "stream-overlay-preview",
     ]);
     expect(selectScenarios("stats")).toEqual([
       "stats-default-layout",

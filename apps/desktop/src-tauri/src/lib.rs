@@ -95,6 +95,7 @@ pub fn run(mut context: tauri::Context<app_runtime::AppRuntime>) {
   updater_channel::apply_to_context(&mut context);
 
   builder = builder.runtime(app_runtime::cef_runtime(&context.config().identifier));
+  builder = builder.plugin(app_runtime::loopback_access::plugin());
   #[cfg(target_os = "linux")]
   {
     builder = app_runtime::defer_main_window(builder, &mut context);

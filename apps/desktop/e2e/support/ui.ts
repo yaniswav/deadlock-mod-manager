@@ -28,6 +28,7 @@ export const navigate = (
     | "experimental"
     | "skins"
     | "stats"
+    | "stream"
     | "performance",
 ) =>
   step(`open ${destination}`, async () => {
