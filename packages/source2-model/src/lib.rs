@@ -37,7 +37,7 @@ pub use resource::Resource;
 pub use skeleton::{Bone, BoneTransform, Skeleton};
 pub use vmesh::{ModelGlb, PreviewTexture, RenderMaterial, RenderModel, RenderPrimitive};
 use vpk_extract::VpkArchive;
-pub use vtex::{DecodedTexture, VtexFormat, VtexHeader};
+pub use vtex::{DecodedTexture, VtexFormat, VtexHeader, limit_texture_size};
 
 /// A decoded texture ready to hand to the UI.
 pub struct TexturePng {

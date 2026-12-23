@@ -81,17 +81,23 @@ impl VtexFormat {
         matches!(self, PngRgba8888 | JpegRgba8888 | PngDxt5 | JpegDxt5)
     }
 
+    fn is_block_compressed(self) -> bool {
+        use VtexFormat::*;
+        matches!(self, Dxt1 | Dxt5 | Bc6h | Bc7 | Ati1n | Ati2n)
+    }
+
     /// Bytes occupied by a single mip level of the given dimensions.
     pub(crate) fn mip_byte_size(self, width: u32, height: u32) -> Result<usize> {
         use VtexFormat::*;
         let blocks = |w: u32, h: u32| (w as usize).div_ceil(4) * (h as usize).div_ceil(4);
+        let pixels = width as usize * height as usize;
         let bytes = match self {
             Dxt1 | Ati1n => blocks(width, height) * 8,
             Dxt5 | Ati2n | Bc6h | Bc7 => blocks(width, height) * 16,
-            Rgba8888 | Bgra8888 => (width * height * 4) as usize,
-            Ia88 => (width * height * 2) as usize,
-            I8 => (width * height) as usize,
-            Rgba16161616 | Rgba16161616f => (width * height * 8) as usize,
+            Rgba8888 | Bgra8888 => pixels * 4,
+            Ia88 => pixels * 2,
+            I8 => pixels,
+            Rgba16161616 | Rgba16161616f => pixels * 8,
             other => {
                 return Err(Source2Error::UnsupportedFormat(format!("{other:?}")));
             }
@@ -140,7 +146,82 @@ pub struct VtexHeader {
 
 // VTexExtraData kinds used by Source 2.
 const EXTRA_SHEET: u32 = 2;
+const EXTRA_METADATA: u32 = 3;
 const EXTRA_COMPRESSED_MIP_SIZE: u32 = 4;
+
+/// Drops a compiled texture's largest mips until its longest side fits
+/// `max_side`, without decoding or recompressing anything: mips are stored
+/// smallest first, so the largest are the end of the file.
+///
+/// The result can stay larger than `max_side`: at least one mip is kept, and a
+/// block-compressed one must be whole blocks. Returned as it came when the
+/// layout is not exactly a header then plain mips, or when the picture fills
+/// only part of its canvas.
+pub fn limit_texture_size(mut data: Vec<u8>, max_side: u16) -> Vec<u8> {
+    if let Some(cut) = mip_cut(&data, max_side) {
+        data.truncate(cut.len);
+        data[cut.block_offset + 20..cut.block_offset + 22]
+            .copy_from_slice(&cut.width.to_le_bytes());
+        data[cut.block_offset + 22..cut.block_offset + 24]
+            .copy_from_slice(&cut.height.to_le_bytes());
+        data[cut.block_offset + 27] = cut.mips;
+    }
+    data
+}
+
+struct MipCut {
+    len: usize,
+    block_offset: usize,
+    width: u16,
+    height: u16,
+    mips: u8,
+}
+
+fn mip_cut(data: &[u8], max_side: u16) -> Option<MipCut> {
+    let pixels = rd_u32(data, 0).ok()? as usize;
+    let resource = Resource::parse(data.get(..pixels)?.to_vec()).ok()?;
+    let header = VtexHeader::parse(&resource).ok()?;
+    if header.depth != 1 || header.data_offset > pixels || header.is_part_of_its_canvas(data) {
+        return None;
+    }
+    if header
+        .extra
+        .iter()
+        .any(|e| e.kind == EXTRA_COMPRESSED_MIP_SIZE)
+    {
+        return None;
+    }
+    let side = |full: u16, level: u8| full.checked_shr(level.into()).unwrap_or(0).max(1);
+    let mut sizes = Vec::with_capacity(header.num_mip_levels.into());
+    for level in 0..header.num_mip_levels {
+        let (width, height) = (side(header.width, level), side(header.height, level));
+        sizes.push(
+            header
+                .format
+                .mip_byte_size(width.into(), height.into())
+                .ok()?,
+        );
+    }
+    if pixels + sizes.iter().sum::<usize>() != data.len() {
+        return None;
+    }
+    let fits = |level: &u8| side(header.width, *level).max(side(header.height, *level)) <= max_side;
+    let last = header.num_mip_levels.checked_sub(1)?;
+    // Direct3D only creates a block-compressed texture from whole blocks.
+    let creatable = |level: &u8| {
+        !header.format.is_block_compressed()
+            || (side(header.width, *level) % 4 == 0 && side(header.height, *level) % 4 == 0)
+    };
+    let wanted = (0..last).find(fits).unwrap_or(last);
+    let level = (0..=wanted).rev().find(creatable)?;
+    (level > 0).then(|| MipCut {
+        len: data.len() - sizes[..usize::from(level)].iter().sum::<usize>(),
+        block_offset: header.block_offset,
+        width: side(header.width, level),
+        height: side(header.height, level),
+        mips: header.num_mip_levels - level,
+    })
+}
 
 /// A fully decoded texture, RGBA8, top mip only.
 pub struct DecodedTexture {
@@ -239,6 +320,23 @@ impl VtexHeader {
             data_offset,
             block_offset: base,
         })
+    }
+
+    /// Whether the picture fills only part of the texture. Its size is then
+    /// recorded in pixels, which a smaller texture would no longer match.
+    fn is_part_of_its_canvas(&self, data: &[u8]) -> bool {
+        self.extra
+            .iter()
+            .filter(|e| e.kind == EXTRA_METADATA)
+            .any(|e| {
+                match (rd_u16(data, e.offset + 2), rd_u16(data, e.offset + 4)) {
+                    // 0 and 1 stand for no recorded size.
+                    (Ok(width), Ok(height)) => {
+                        width > 1 && height > 1 && (width < self.width || height < self.height)
+                    }
+                    _ => true,
+                }
+            })
     }
 
     pub fn sprite_sheet_sequences(&self, data: &[u8]) -> Result<Vec<SpriteSheetSequence>> {
@@ -640,5 +738,162 @@ mod sheet_budget_tests {
                 .to_string()
                 .contains("frame limit")
         );
+    }
+}
+
+#[cfg(test)]
+mod limit_size_tests {
+    use super::*;
+
+    const DATA_AT: usize = 28;
+
+    /// A compiled texture whose mips, smallest first, are filled with their level.
+    fn texture(
+        format: VtexFormat,
+        width: u16,
+        height: u16,
+        mips: u8,
+        extra: &[(u32, &[u8])],
+    ) -> Vec<u8> {
+        let mut data = vec![0; DATA_AT + 40];
+        data[4..6].copy_from_slice(&12u16.to_le_bytes());
+        data[8..12].copy_from_slice(&8u32.to_le_bytes());
+        data[12..16].copy_from_slice(&1u32.to_le_bytes());
+        data[16..20].copy_from_slice(b"DATA");
+        data[20..24].copy_from_slice(&8u32.to_le_bytes());
+        data[DATA_AT..DATA_AT + 2].copy_from_slice(&1u16.to_le_bytes());
+        data[DATA_AT + 20..DATA_AT + 22].copy_from_slice(&width.to_le_bytes());
+        data[DATA_AT + 22..DATA_AT + 24].copy_from_slice(&height.to_le_bytes());
+        data[DATA_AT + 24..DATA_AT + 26].copy_from_slice(&1u16.to_le_bytes());
+        data[DATA_AT + 26] = format as u8;
+        data[DATA_AT + 27] = mips;
+        data[DATA_AT + 32..DATA_AT + 36].copy_from_slice(&8u32.to_le_bytes());
+        data[DATA_AT + 36..DATA_AT + 40].copy_from_slice(&(extra.len() as u32).to_le_bytes());
+        let table = data.len();
+        data.resize(table + extra.len() * 12, 0);
+        for (i, (kind, bytes)) in extra.iter().enumerate() {
+            let entry = table + i * 12;
+            let offset = (data.len() - entry - 4) as u32;
+            data[entry..entry + 4].copy_from_slice(&kind.to_le_bytes());
+            data[entry + 4..entry + 8].copy_from_slice(&offset.to_le_bytes());
+            data[entry + 8..entry + 12].copy_from_slice(&(bytes.len() as u32).to_le_bytes());
+            data.extend_from_slice(bytes);
+        }
+        let header = data.len() as u32;
+        data[24..28].copy_from_slice(&(header - DATA_AT as u32).to_le_bytes());
+        data[0..4].copy_from_slice(&header.to_le_bytes());
+        for level in (0..mips).rev() {
+            let size = format
+                .mip_byte_size(
+                    (width as u32 >> level).max(1),
+                    (height as u32 >> level).max(1),
+                )
+                .unwrap();
+            data.resize(data.len() + size, level);
+        }
+        data
+    }
+
+    fn original_size(width: u16, height: u16) -> Vec<u8> {
+        [0, width, height]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect()
+    }
+
+    #[test]
+    fn drops_the_largest_mips_and_keeps_the_rest_byte_for_byte() {
+        let full = texture(VtexFormat::Bc7, 64, 32, 7, &[]);
+        let limited = limit_texture_size(full.clone(), 16);
+
+        let header = VtexHeader::parse(&Resource::parse(limited.clone()).unwrap()).unwrap();
+        assert_eq!(
+            (header.width, header.height, header.num_mip_levels),
+            (16, 8, 5)
+        );
+        assert_eq!(limited.len(), texture(VtexFormat::Bc7, 16, 8, 5, &[]).len());
+        let pixels = header.data_offset;
+        assert_eq!(limited[pixels..], full[pixels..limited.len()]);
+        assert_eq!(limited.last(), Some(&2));
+    }
+
+    #[test]
+    fn keeps_one_mip_when_none_is_small_enough() {
+        let limited = limit_texture_size(texture(VtexFormat::Ati1n, 64, 64, 2, &[]), 16);
+        let header = VtexHeader::parse(&Resource::parse(limited).unwrap()).unwrap();
+        assert_eq!((header.width, header.num_mip_levels), (32, 1));
+    }
+
+    /// Direct3D refuses a block-compressed texture whose top mip is not whole blocks.
+    #[test]
+    fn never_makes_a_top_mip_of_partial_blocks() {
+        for (width, height, max_side, expected) in [
+            (3060, 2520, 1024, (3060, 2520)),
+            (1000, 1000, 256, (500, 500)),
+            (4096, 16, 512, (1024, 4)),
+        ] {
+            let limited =
+                limit_texture_size(texture(VtexFormat::Bc7, width, height, 6, &[]), max_side);
+            let header = VtexHeader::parse(&Resource::parse(limited).unwrap()).unwrap();
+            assert_eq!((header.width, header.height), expected);
+        }
+        let plain = limit_texture_size(texture(VtexFormat::Rgba8888, 1000, 1000, 6, &[]), 256);
+        let header = VtexHeader::parse(&Resource::parse(plain).unwrap()).unwrap();
+        assert_eq!((header.width, header.height), (250, 250));
+    }
+
+    #[test]
+    fn leaves_alone_what_it_cannot_cut_safely() {
+        let mut huge = texture(VtexFormat::Rgba8888, 1, 1, 1, &[]);
+        huge[DATA_AT + 20..DATA_AT + 24].fill(0xff);
+        let mut overlapping = texture(VtexFormat::Bc7, 64, 64, 7, &[(EXTRA_SHEET, &[])]);
+        overlapping[DATA_AT + 48..DATA_AT + 52].copy_from_slice(&5000u32.to_le_bytes());
+        let mut trailing = texture(VtexFormat::Bc7, 64, 64, 7, &[]);
+        trailing.push(0);
+        let mut cube = texture(VtexFormat::Bc7, 64, 64, 7, &[]);
+        cube[DATA_AT + 24] = 6;
+        for (name, data) in [
+            ("small enough", texture(VtexFormat::Bc7, 16, 16, 5, &[])),
+            ("bytes after the mips", trailing),
+            ("several faces", cube),
+            (
+                "compressed mips",
+                texture(
+                    VtexFormat::Bc7,
+                    64,
+                    64,
+                    7,
+                    &[(EXTRA_COMPRESSED_MIP_SIZE, &[0; 12])],
+                ),
+            ),
+            (
+                "a picture inside a larger canvas",
+                texture(
+                    VtexFormat::Bc7,
+                    64,
+                    64,
+                    7,
+                    &[(EXTRA_METADATA, &original_size(64, 36))],
+                ),
+            ),
+            ("not a texture", b"not a texture".to_vec()),
+            ("empty", Vec::new()),
+            ("a size its bytes cannot hold", huge),
+            ("extra data running into the mips", overlapping),
+        ] {
+            assert_eq!(limit_texture_size(data.clone(), 16), data, "{name}");
+        }
+    }
+
+    #[test]
+    fn cuts_a_texture_that_records_no_smaller_picture() {
+        for size in [(0, 0), (1, 1), (64, 64), (128, 128)] {
+            let extra = original_size(size.0, size.1);
+            let full = texture(VtexFormat::Bc7, 64, 64, 7, &[(EXTRA_METADATA, &extra)]);
+            assert!(
+                limit_texture_size(full.clone(), 16).len() < full.len(),
+                "{size:?}"
+            );
+        }
     }
 }
