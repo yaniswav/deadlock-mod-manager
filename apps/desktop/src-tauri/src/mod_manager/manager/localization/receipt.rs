@@ -1,6 +1,6 @@
 use super::{LocalizationOverlayPlanKey, LocalizationResolution};
 use crate::errors::Error;
-use crate::mod_manager::fs_retry::{is_transient_file_lock_error, map_file_lock_error};
+use crate::mod_manager::fs_retry::map_file_lock_error;
 use crate::mod_manager::localization_overlay::asset_compatibility::{AssetRepair, AssetWarning};
 use crate::mod_manager::localization_overlay::vdata_compatibility::{DataRepair, DataWarning};
 use crate::mod_manager::localization_overlay::{
@@ -39,10 +39,9 @@ pub(super) fn path(overlay: &Path) -> PathBuf {
 
 /// A lock is reported as such, so a launch can go on without the package.
 fn file_error(action: &str, path: &Path, error: std::io::Error) -> Error {
-  if is_transient_file_lock_error(&error) {
-    map_file_lock_error(action, &path.display().to_string(), error)
-  } else {
-    Error::io_context(action, path, error)
+  match map_file_lock_error(action, &path.display().to_string(), error) {
+    Error::Io(error) => Error::io_context(action, path, error),
+    locked => locked,
   }
 }
 

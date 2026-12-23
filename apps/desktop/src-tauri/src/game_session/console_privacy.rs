@@ -1,6 +1,6 @@
 //! Takes player names and accounts out of a console.log copy. Names are found
-//! by the shape of the lines that print them, so a player called "not" does
-//! not damage the rest of the log.
+//! by the shape of the lines that print them, so a player called "player"
+//! does not damage the rest of the log.
 
 use std::sync::LazyLock;
 
@@ -53,10 +53,11 @@ fn mask_line(line: &str) -> String {
   if line.contains(OTHER_BRIDGE_TAG) {
     return String::new();
   }
-  if line.contains(BRIDGE_TAG) {
-    return BRIDGE_NAME.replace_all(line, r#""n":""#).into_owned();
-  }
-  let mut line = line.to_owned();
+  let mut line = if line.contains(BRIDGE_TAG) {
+    BRIDGE_NAME.replace_all(line, r#""n":""#).into_owned()
+  } else {
+    line.to_owned()
+  };
   for names in GAME_NAMES.iter() {
     line = names
       .replace(&line, |found: &Captures| {

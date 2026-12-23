@@ -393,12 +393,7 @@ impl ModManager {
     let mut paths = self.profile_gameinfo_paths(profile_folder)?;
     let wanted = paths.contains(&package);
     paths.retain(|path| *path != package);
-    let game_path = self
-      .steam_manager
-      .get_game_path()
-      .ok_or(Error::GamePathNotSet)?
-      .clone();
-    self.config_manager.update_mod_paths(&game_path, &paths)?;
+    self.write_mod_paths(&paths)?;
     if wanted && let Some(app) = &self.app_handle {
       use tauri::Emitter;
       app.emit("mod-fixes-skipped", ()).ok();

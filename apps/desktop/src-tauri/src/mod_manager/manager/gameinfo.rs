@@ -87,13 +87,17 @@ impl ModManager {
   /// Write the modded gameinfo.gi search paths for a single profile, expanding
   /// it into one `Game` line per shard.
   pub fn apply_profile_gameinfo(&mut self, profile_folder: Option<String>) -> Result<(), Error> {
+    let paths = self.profile_gameinfo_paths(profile_folder)?;
+    self.write_mod_paths(&paths)
+  }
+
+  pub(super) fn write_mod_paths(&mut self, paths: &[String]) -> Result<(), Error> {
     let game_path = self
       .steam_manager
       .get_game_path()
       .ok_or(Error::GamePathNotSet)?
       .clone();
-    let paths = self.profile_gameinfo_paths(profile_folder)?;
-    self.config_manager.update_mod_paths(&game_path, &paths)
+    self.config_manager.update_mod_paths(&game_path, paths)
   }
 
   /// Write layered gameinfo.gi search paths: the server folder's shards first

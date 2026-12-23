@@ -106,6 +106,7 @@ mod tests {
         r#"12/16 13:18:20 [PanoramaScript] [DMM-LIVE] {"v":3,"side":"friendly","clock":"1:02","players":[{"n":"Se\"cret","hn":"Haze","s":"1,200","me":true},{"n":"Secret","hn":"Abrams"}]}"#,
         r#"12/16 13:18:20 [PanoramaScript] [DMM-LIVE] {"v":3,"players":[{"hn":"Haze","n":"Secret cut off"#,
         r#"12/16 13:18:20 [PanoramaScript] [DMM-LIVE-ROSTER] {"v":3,"teams":[{"players":[{"n":"Secret","id":"76561190000000001"}]}]}"#,
+        r#"12/16 13:18:20 [PanoramaScript] [DMM-LIVE] {"v":3,"players":[]}[Server] Client 0 'Secret' setting rate to 1"#,
         "12/16 13:18:21 [Prediction] Added prediction for player slot 3 (Secret (1))",
         "12/16 13:18:21 [Server] Client 0 'Sec'ret' setting rate to 786432",
         "12/16 13:18:21 [SignonState] Client 0 'Secret' signon state SIGNONSTATE_NONE -> SIGNONSTATE_CONNECTED",
