@@ -385,9 +385,11 @@ impl From<BridgePlayer> for LiveScoreboardPlayer {
       name: player.n.unwrap_or_default(),
       account_id: None,
       hero_id: player.hid,
-      hero_name: player.hn,
+      // `#` until the hero has loaded.
+      hero_name: player.hn.filter(|name| name != "#"),
       souls: player.s.as_deref().and_then(parse_souls),
-      level: player.l,
+      // -1 until the match starts.
+      level: player.l.filter(|level| *level >= 0),
       kills: player.k,
       kill_streak: player.ks,
       deaths: player.d,
@@ -511,6 +513,19 @@ mod tests {
     BridgeState::apply(&mut state, report(false, 2));
     BridgeState::apply(&mut state, report(false, 0));
     assert_eq!(local_deaths(&state), Some(0));
+  }
+
+  #[test]
+  fn leaves_out_the_level_and_hero_the_game_has_not_set_yet() {
+    let line = format!(
+      r##"12/16 10:30:00 [PanoramaScript] [DMM-LIVE] {{"v":{BRIDGE_VERSION},"side":"friendly","players":[{{"n":"me","me":true,"hn":"#","l":-1}},{{"n":"other","hn":"Haze","l":0}}]}}"##
+    );
+    let mut state = None;
+    BridgeState::apply(&mut state, parse_line(&line).expect("a bridge line"));
+    let players = state.expect("a board").board().friendly;
+    assert_eq!((players[0].level, &players[0].hero_name), (None, &None));
+    assert_eq!(players[1].level, Some(0));
+    assert_eq!(players[1].hero_name.as_deref(), Some("Haze"));
   }
 
   fn kills_report(kills: i32, streak: i32) -> BridgeLine {
