@@ -15,6 +15,7 @@ import {
   streamReadyRows,
 } from "@/lib/stream-overlay/readiness";
 import { socialStreamTargetOf } from "@/lib/stream-overlay/social-stream-settings";
+import { toneOf } from "@/lib/stream-overlay/stream-steps";
 import { useTikFinityLink } from "@/lib/stream-overlay/tikfinity-link";
 import { useObsConnection } from "@/lib/stream-overlay/use-obs-connection";
 import { useRunningOverlay } from "@/lib/stream-overlay/use-running-overlay";
@@ -29,6 +30,7 @@ const hintOf = (
 ): string | undefined => {
   if (state === "ok" || state === "checking") return undefined;
   if (id === "bridge") return t(`${PREFIX}.bridge.hint.${bridge ?? "failed"}`);
+  if (state === "silent") return t(`${PREFIX}.tiktok.hintSilent`);
   if (state === "info") return t(`${PREFIX}.${id}.hintInfo`);
   return t(`${PREFIX}.${id}.hint`);
 };
@@ -45,6 +47,7 @@ export const useStreamReadyRows = () => {
     (state) => state.streamTikTok.enabled,
   );
   const tikFinityConnected = useTikFinityLink((state) => state.connected);
+  const tikTokChatRead = useTikFinityLink((state) => state.chatRead);
   const socialStreamEnabled = usePersistedStore(
     (state) => state.streamSocialStream.enabled,
   );
@@ -66,6 +69,7 @@ export const useStreamReadyRows = () => {
     twitchChannelSet,
     tiktokEnabled,
     tikFinityConnected,
+    tikTokChatRead,
     socialStreamEnabled,
     socialStreamReady,
     bridge,
@@ -82,7 +86,7 @@ export const useStreamReadyRows = () => {
     row.state === "checking"
       ? { tone: "busy", title: t(`${PREFIX}.bridge.checking`) }
       : {
-          tone: row.state,
+          tone: toneOf(row.state),
           title: t(`${PREFIX}.${row.id}.${row.state}`),
           detail: hintOf(t, row, bridge),
         };

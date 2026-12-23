@@ -10,7 +10,7 @@ import {
 } from "./social-stream-settings";
 import type { ChatPlatform } from "./suggestion-rules";
 import { tikFinityProtocol, tikFinityUrl } from "./tikfinity-chat-check";
-import { useTikFinityLink } from "./tikfinity-link";
+import { NO_TIKFINITY_LINK, useTikFinityLink } from "./tikfinity-link";
 import { TWITCH_IRC_URL, twitchChatProtocol } from "./twitch-chat-check";
 import { useRunningOverlay } from "./use-running-overlay";
 
@@ -61,7 +61,10 @@ export const useChatListener = (onChat: (chat: ChatLine) => void) => {
       listenToChat(
         tikFinityUrl(tiktokPort),
         tikFinityProtocol,
-        (chat) => latest.current({ ...chat, platform: "tiktok" }),
+        (chat) => {
+          useTikFinityLink.setState({ chatRead: true });
+          latest.current({ ...chat, platform: "tiktok" });
+        },
         controller.signal,
         browserDeps,
         (connected) => useTikFinityLink.setState({ connected }),
@@ -86,7 +89,7 @@ export const useChatListener = (onChat: (chat: ChatLine) => void) => {
     }
     return () => {
       controller.abort();
-      useTikFinityLink.setState({ connected: null });
+      useTikFinityLink.setState(NO_TIKFINITY_LINK);
     };
   }, [
     running,

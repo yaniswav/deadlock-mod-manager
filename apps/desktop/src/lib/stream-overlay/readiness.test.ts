@@ -52,6 +52,7 @@ describe("streamReadyRows", () => {
     twitchChannelSet: true,
     tiktokEnabled: false,
     tikFinityConnected: true,
+    tikTokChatRead: true,
     socialStreamEnabled: false,
     socialStreamReady: false,
     bridge: "current",
@@ -82,6 +83,7 @@ describe("streamReadyRows", () => {
         twitchChannelSet: false,
         tiktokEnabled: false,
         tikFinityConnected: null,
+        tikTokChatRead: false,
         socialStreamEnabled: false,
         socialStreamReady: false,
         bridge: "notInstalled",
@@ -132,6 +134,14 @@ describe("streamReadyRows", () => {
     expect(states({ ...tiktok, tikFinityConnected: null })).toContain(
       "tiktok:info",
     );
+  });
+
+  it("only confirms TikTok chat once a message was read", () => {
+    const tiktok = { ...ready, tiktokEnabled: true, tikFinityConnected: true };
+    expect(states({ ...tiktok, tikTokChatRead: false })).toContain(
+      "tiktok:silent",
+    );
+    expect(states({ ...tiktok, tikTokChatRead: true })).toContain("tiktok:ok");
   });
 
   it("lists TikTok chat after Twitch while it is on", () => {

@@ -11144,7 +11144,9 @@
         "warn": "TikFinity is not answering",
         "info": "TikTok chat is on",
         "hint": "Open TikFinity on this computer and connect it to your LIVE. DMM tries again by itself.",
-        "hintInfo": "DMM connects to TikFinity while the overlay is on."
+        "hintInfo": "DMM connects to TikFinity while the overlay is on.",
+        "silent": "TikFinity answers, no chat read yet",
+        "hintSilent": "Connect TikFinity to your LIVE, then send a message in your chat to check."
       }
     },
     "safe": {

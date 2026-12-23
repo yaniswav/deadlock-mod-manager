@@ -42,8 +42,8 @@ type StreamReadyId =
 
 export type StreamReadyRow = {
   id: StreamReadyId;
-  /** "checking" only while the bridge status is still unknown; "info" while Deadlock is closed or where next-match skins can't run. */
-  state: "ok" | "warn" | "checking" | "info";
+  /** "checking" only while the bridge status is still unknown; "info" while Deadlock is closed or where next-match skins can't run; "silent" while TikFinity answers but no chat came through. */
+  state: "ok" | "warn" | "checking" | "info" | "silent";
 };
 
 export type StreamReadyInput = {
@@ -52,6 +52,8 @@ export type StreamReadyInput = {
   tiktokEnabled: boolean;
   /** Null while the overlay is off, or before the first answer. */
   tikFinityConnected: boolean | null;
+  /** A TikTok message came through since the overlay started listening. */
+  tikTokChatRead: boolean;
   socialStreamEnabled: boolean;
   /** On with a session ID DMM can join. */
   socialStreamReady: boolean;
@@ -86,7 +88,9 @@ export const streamReadyRows = (input: StreamReadyInput): StreamReadyRow[] => [
     ? [
         input.tikFinityConnected === null
           ? ({ id: "tiktok", state: "info" } satisfies StreamReadyRow)
-          : row("tiktok", input.tikFinityConnected),
+          : input.tikFinityConnected && !input.tikTokChatRead
+            ? ({ id: "tiktok", state: "silent" } satisfies StreamReadyRow)
+            : row("tiktok", input.tikFinityConnected),
       ]
     : []),
   ...(input.socialStreamEnabled

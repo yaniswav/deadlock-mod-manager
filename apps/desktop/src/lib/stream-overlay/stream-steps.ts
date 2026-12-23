@@ -53,6 +53,7 @@ const PILL_DEFAULT_STEP = {
 const SEVERITY = {
   ok: 0,
   info: 1,
+  silent: 1,
   checking: 2,
   warn: 3,
 } satisfies Record<ReadyState, number>;
@@ -96,8 +97,10 @@ export const stepState = (
 /** The Squads ready-card tone a state is drawn with. */
 export const toneOf = (
   state: ReadyState,
-): Exclude<ReadyState, "checking"> | "busy" =>
-  state === "checking" ? "busy" : state;
+): Exclude<ReadyState, "checking" | "silent"> | "busy" => {
+  if (state === "checking") return "busy";
+  return state === "silent" ? "info" : state;
+};
 
 /** The Setup step a pill opens: where its first warning is fixed. */
 export const pillStep = (
