@@ -148,7 +148,7 @@ pub enum Error {
   RollbackFailed(String),
   #[error("Background task failed: {0}")]
   BackgroundTaskFailed(String),
-  #[error("VPK files are in use and cannot be deleted: {0}")]
+  #[error("VPK files are in use by another program: {0}")]
   VpkInUse(String),
   // subcode is a stable machine-readable tag (e.g. "consentRequired") so the
   // frontend can branch/localize without parsing the English message.

@@ -3861,6 +3861,10 @@
     "fixedToast_one": "Fixed {{count}} mod",
     "fixedToast_other": "Fixed {{count}} mods",
     "fixFailed": "Could not fix mods",
+    "fixesSkipped": {
+      "title": "Deadlock is starting without your mod fixes",
+      "description": "Another program is using the file that holds them. Your mods still load. Close programs that read Deadlock's files, then launch again to get the fixes back."
+    },
     "originalFilesToast": "{{name}} now uses its original files",
     "originalFilesFailed": "Could not switch to the original files",
     "banner": {

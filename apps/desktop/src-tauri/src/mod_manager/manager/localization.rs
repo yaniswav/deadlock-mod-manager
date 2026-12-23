@@ -368,6 +368,44 @@ impl ModManager {
     self.commit_overlay_plan(profile_folder, key, plan)
   }
 
+  /// Brings the repair package up to date and writes the search paths. When
+  /// another program holds the package, the launch goes on without it: an
+  /// outdated package could break the mods it no longer matches, and mods
+  /// still load with their original files. The next launch mounts it again.
+  pub(super) fn mount_profile_for_launch(
+    &mut self,
+    profile_folder: Option<String>,
+  ) -> Result<(), Error> {
+    self.report_launch_step("checkingCompatibility");
+    let prepared = self.prepare_localization_overlay_with_progress(
+      profile_folder.as_deref(),
+      self.mod_compatibility_enabled(profile_folder.as_deref())?,
+      || self.report_launch_step("mergingModData"),
+    );
+    self.report_launch_step("writingSearchPaths");
+    let locked = match prepared {
+      Ok(()) => return self.apply_profile_gameinfo(profile_folder),
+      Err(Error::VpkInUse(locked)) => locked,
+      Err(error) => return Err(error),
+    };
+    log::warn!("Launching without the mod repair package, which is in use: {locked}");
+    let package = Self::localization_overlay_search_path(profile_folder.as_deref());
+    let mut paths = self.profile_gameinfo_paths(profile_folder)?;
+    let wanted = paths.contains(&package);
+    paths.retain(|path| *path != package);
+    let game_path = self
+      .steam_manager
+      .get_game_path()
+      .ok_or(Error::GamePathNotSet)?
+      .clone();
+    self.config_manager.update_mod_paths(&game_path, &paths)?;
+    if wanted && let Some(app) = &self.app_handle {
+      use tauri::Emitter;
+      app.emit("mod-fixes-skipped", ()).ok();
+    }
+    Ok(())
+  }
+
   /// Starts rebuilding the repair package after a library change. Returns
   /// `None` when the game is running, fixes are off or the package is current.
   pub fn begin_mod_fix_refresh(
@@ -2007,6 +2045,46 @@ Game core
       FixModsStatus::Applied
     );
     (temp, manager)
+  }
+
+  #[cfg(windows)]
+  #[test]
+  fn a_locked_repair_package_is_left_out_of_the_launch_until_it_is_free() {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_READ: u32 = 1;
+
+    let (temp, mut manager) = manager_with_applied_repair();
+    let gameinfo = || fs::read_to_string(temp.path().join("game/citadel/gameinfo.gi")).unwrap();
+    let search_path = ModManager::localization_overlay_search_path(None);
+    let package = manager.localization_overlay_vpk_path(None).unwrap();
+    manager.mount_profile_for_launch(None).unwrap();
+    assert!(gameinfo().contains(&search_path));
+
+    let addons = manager.get_addons_path(None).unwrap();
+    write_test_vpk(&addons.join("pak03_dir.vpk"));
+    let held = fs::File::options()
+      .read(true)
+      .share_mode(FILE_SHARE_READ)
+      .open(&package)
+      .unwrap();
+    manager.mount_profile_for_launch(None).unwrap();
+    assert!(
+      !gameinfo().contains(&search_path),
+      "the outdated package must not load"
+    );
+    assert!(gameinfo().contains("citadel/addons"));
+
+    drop(held);
+    manager.mount_profile_for_launch(None).unwrap();
+    assert!(gameinfo().contains(&search_path));
+    let (_, _, key) = manager.localization_overlay_inputs(None).unwrap();
+    assert!(
+      receipt::load(&package)
+        .unwrap()
+        .unwrap()
+        .is_current(&key)
+        .unwrap()
+    );
   }
 
   #[test]

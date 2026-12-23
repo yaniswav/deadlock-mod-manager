@@ -1,5 +1,6 @@
 use super::{LocalizationOverlayPlanKey, LocalizationResolution};
 use crate::errors::Error;
+use crate::mod_manager::fs_retry::{is_transient_file_lock_error, map_file_lock_error};
 use crate::mod_manager::localization_overlay::asset_compatibility::{AssetRepair, AssetWarning};
 use crate::mod_manager::localization_overlay::vdata_compatibility::{DataRepair, DataWarning};
 use crate::mod_manager::localization_overlay::{
@@ -36,6 +37,15 @@ pub(super) fn path(overlay: &Path) -> PathBuf {
   overlay.with_file_name(RECEIPT_NAME)
 }
 
+/// A lock is reported as such, so a launch can go on without the package.
+fn file_error(action: &str, path: &Path, error: std::io::Error) -> Error {
+  if is_transient_file_lock_error(&error) {
+    map_file_lock_error(action, &path.display().to_string(), error)
+  } else {
+    Error::io_context(action, path, error)
+  }
+}
+
 pub(super) fn load(overlay: &Path) -> Result<Option<OverlayReceipt>, Error> {
   match fs::read(path(overlay)) {
     Ok(bytes) => match serde_json::from_slice::<OverlayReceipt>(&bytes) {
@@ -46,7 +56,7 @@ pub(super) fn load(overlay: &Path) -> Result<Option<OverlayReceipt>, Error> {
       }
     },
     Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-    Err(error) => Err(Error::io_context(
+    Err(error) => Err(file_error(
       "read compatibility receipt",
       &path(overlay),
       error,
@@ -58,14 +68,14 @@ fn digest(path: &Path) -> Result<Option<String>, Error> {
   let mut file = match fs::File::open(path) {
     Ok(file) => file,
     Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-    Err(error) => return Err(Error::io_context("read compatibility overlay", path, error)),
+    Err(error) => return Err(file_error("read compatibility overlay", path, error)),
   };
   let mut hasher = Sha256::new();
   let mut buffer = [0; 8192];
   loop {
     let length = file
       .read(&mut buffer)
-      .map_err(|error| Error::io_context("read compatibility overlay", path, error))?;
+      .map_err(|error| file_error("read compatibility overlay", path, error))?;
     if length == 0 {
       break;
     }
@@ -99,10 +109,7 @@ pub(super) fn write(
 ) -> Result<LocalizationOverlayApplyResult, Error> {
   let output = key.output_path.clone();
   let started = std::time::Instant::now();
-  let result = write_inner(plan, key, resolutions).map_err(|error| match error {
-    Error::Io(error) => Error::io_context("save compatibility files beside", &output, error),
-    error => error,
-  })?;
+  let result = write_inner(plan, key, resolutions).map_err(|error| save_error(&output, error))?;
   log::info!(
     revision = REPAIR_REVISION,
     has_overlay = result.has_overlay,
@@ -117,6 +124,13 @@ pub(super) fn write(
     "Saved mod repair package"
   );
   Ok(result)
+}
+
+fn save_error(output: &Path, error: Error) -> Error {
+  match error {
+    Error::Io(error) => file_error("save compatibility files beside", output, error),
+    error => error,
+  }
 }
 
 fn write_inner(
@@ -170,7 +184,7 @@ pub(super) fn remove(overlay: &Path) -> Result<(), Error> {
     match fs::remove_file(&path) {
       Ok(()) => {}
       Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-      Err(error) => return Err(Error::io_context("remove compatibility file", &path, error)),
+      Err(error) => return Err(file_error("remove compatibility file", &path, error)),
     }
   }
   Ok(())
@@ -191,6 +205,15 @@ mod tests {
       base_game: Vec::new(),
       mods: Vec::new(),
     }
+  }
+
+  #[test]
+  fn a_lock_while_saving_is_reported_as_a_lock() {
+    let output = Path::new("pak01_dir.vpk");
+    let locked = save_error(output, Error::Io(std::io::Error::from_raw_os_error(32)));
+    assert!(matches!(locked, Error::VpkInUse(_)));
+    let denied = save_error(output, Error::Io(std::io::Error::from_raw_os_error(5)));
+    assert!(matches!(denied, Error::Io(_)));
   }
 
   #[test]

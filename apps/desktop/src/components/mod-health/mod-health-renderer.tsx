@@ -1,6 +1,8 @@
+import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useMemo, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import {
   useActiveProfileFolder,
   useCheckModHealth,
@@ -31,6 +33,7 @@ import { ModStatus } from "@/types/mods";
  * Mounted once in app.tsx.
  */
 export const ModHealthRenderer = () => {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const profileFolder = useActiveProfileFolder();
   const report = useModHealthReport(profileFolder);
@@ -72,6 +75,17 @@ export const ModHealthRenderer = () => {
       void unlisten.then((stop) => stop());
     };
   }, []);
+
+  useEffect(() => {
+    const unlisten = listen("mod-fixes-skipped", () => {
+      toast.warning(t("modHealth.fixesSkipped.title"), {
+        description: t("modHealth.fixesSkipped.description"),
+      });
+    });
+    return () => {
+      void unlisten.then((stop) => stop());
+    };
+  }, [t]);
 
   useEffect(() => {
     let active = true;

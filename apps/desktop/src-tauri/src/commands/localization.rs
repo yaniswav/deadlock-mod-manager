@@ -72,9 +72,11 @@ static REFRESH_LOCK: Mutex<()> = Mutex::new(());
 /// Rebuilds the repair package that installing, enabling, disabling or
 /// reordering a mod deleted, so fixed mods keep their repairs when the game
 /// starts outside the manager. gameinfo.gi keeps the package's search path
-/// through those changes, so it is left as is. The plan builds without the mod
-/// manager lock so library actions stay responsive meanwhile. While the game
-/// runs, or when the rebuild needs review, launch prepares the package instead.
+/// through those changes, so it is left as is. A launch that found the package
+/// locked drops the path, and the next one writes it again. The plan builds
+/// without the mod manager lock so library actions stay responsive meanwhile.
+/// While the game runs, or when the rebuild needs review, launch prepares the
+/// package instead.
 #[tauri::command]
 pub async fn refresh_mod_fixes(profile_folder: Option<String>) -> Result<(), Error> {
   tauri::async_runtime::spawn_blocking(move || {
