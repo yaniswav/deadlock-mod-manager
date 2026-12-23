@@ -246,3 +246,48 @@ describe("a vote on several heroes", () => {
     ]);
   });
 });
+
+/** The options in front, the winner and the crown, as the page marks them. */
+const standing = (
+  counts: number[],
+  champion: boolean,
+  open: boolean,
+): { leads: boolean[]; winner: number; crown: number } => {
+  // oxlint-disable-next-line no-new-func
+  const build = new Function(
+    `${slice("function leadingOption(", "\n// The app's Undo")}
+    return voteStanding;`,
+  );
+  return build()(counts, champion, open);
+};
+
+describe("voteStanding", () => {
+  it("marks who is in front while chat votes, and the winner only at the end", () => {
+    const open = standing([7, 12, 4], true, true);
+    expect(open.leads).toEqual([false, true, false]);
+    expect(open.winner).toBe(-1);
+    expect(standing([7, 12, 4], true, false).winner).toBe(1);
+  });
+
+  it("marks nobody without a vote", () => {
+    for (const open of [true, false]) {
+      const { leads, winner } = standing([0, 0], true, open);
+      expect(leads).toEqual([false, false]);
+      expect(winner).toBe(-1);
+    }
+  });
+
+  it("puts tied options in front together until the current skin wins the tie", () => {
+    expect(standing([0, 5, 5], true, true).leads).toEqual([false, true, true]);
+    const closed = standing([0, 5, 5], true, false);
+    expect(closed.winner).toBe(0);
+    expect(closed.leads).toEqual([true, false, false]);
+  });
+
+  it("crowns the current skin until another one wins", () => {
+    expect(standing([1, 5], true, true).crown).toBe(0);
+    expect(standing([1, 5], true, false).crown).toBe(-1);
+    expect(standing([5, 1], true, false).crown).toBe(0);
+    expect(standing([5, 1], false, true).crown).toBe(-1);
+  });
+});

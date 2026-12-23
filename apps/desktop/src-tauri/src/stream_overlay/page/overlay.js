@@ -12,19 +12,19 @@ const DEFAULT_LAYOUTS = {
   horizontal: {
     rank: { x: 1.88, y: 13.89, scale: 1 },
     session: { x: 13.13, y: 13.89, scale: 1 },
-    live: { x: 1.88, y: 24.48, scale: 1 },
+    live: { x: 1.88, y: 24.81, scale: 1 },
     skin: { x: 75.21, y: 13.89, scale: 1 },
     nextSkin: { x: 75.21, y: 25.43, scale: 1 },
     vote: { x: 75.21, y: 36.97, scale: 1 },
-    skinPopup: { x: 1.88, y: 44.27, scale: 1 },
+    skinPopup: { x: 1.88, y: 45.19, scale: 1 },
   },
   vertical: {
     rank: { x: 3.7, y: 11, scale: 1.5 },
     session: { x: 47.6, y: 11, scale: 1.5 },
     live: { x: 3.7, y: 20, scale: 1.5 },
-    skin: { x: 3.7, y: 36.5, scale: 1.5 },
-    nextSkin: { x: 3.7, y: 46, scale: 1.5 },
-    vote: { x: 3.7, y: 55.8, scale: 1.5 },
+    skin: { x: 3.7, y: 37.03, scale: 1.5 },
+    nextSkin: { x: 3.7, y: 46.61, scale: 1.5 },
+    vote: { x: 3.7, y: 56.2, scale: 1.5 },
     skinPopup: { x: 3.7, y: 20, scale: 1.5 },
   },
 };
@@ -901,6 +901,7 @@ function renderMoment(live) {
   ui.liveMoment.parentElement.classList.toggle("has-moment", moment !== null);
   // Above a !skin popup placed over the live widget.
   ui.slots.get("live").classList.toggle("has-moment", moment !== null);
+  ui.live.dataset.moment = moment?.kind ?? "";
   if (moment === null) return;
   const [text, count] = momentText(moment, live);
   setText(ui.liveMomentLabel, text);
@@ -1021,6 +1022,20 @@ function leadingOption(counts, champion) {
   const most = Math.max(...counts);
   const first = counts.indexOf(most);
   return champion && counts.lastIndexOf(most) !== first ? 0 : first;
+}
+
+// Who is in front while chat votes, ties included, then the winner; -1 for none.
+function voteStanding(counts, champion, open) {
+  const most = Math.max(...counts);
+  const winner = open || most === 0 ? -1 : leadingOption(counts, champion);
+  return {
+    leads: counts.map((count, index) =>
+      open ? most > 0 && count === most : index === winner,
+    ),
+    winner,
+    // The current skin's crown; beside another winner it would read as the winner's.
+    crown: champion && winner <= 0 ? 0 : -1,
+  };
 }
 
 // The app's Undo (8 s) republishes a cancelled vote under the same id. So does
@@ -1227,8 +1242,7 @@ function renderVote() {
   delete ui.vote.dataset.trim;
   const counts = shownTallies(session);
   const total = counts.reduce((sum, count) => sum + count, 0);
-  const winner =
-    !open && total > 0 ? leadingOption(counts, session.champion) : -1;
+  const standing = voteStanding(counts, session.champion, open);
   const hero = session.heroName ?? label("thisHero");
   setText(
     ui.voteTitle,
@@ -1236,18 +1250,10 @@ function renderVote() {
   );
   ui.voteRows.forEach((row, index) => {
     const option = index < session.optionCount ? session.options[index] : null;
-    const crowned = session.champion && index === 0;
-    renderVoteRow(
-      row,
-      option,
-      counts[index] ?? 0,
-      total,
-      index === winner,
-      crowned,
-    );
+    renderVoteRow(row, option, index, counts[index] ?? 0, total, standing);
   });
   renderVoteClock(session, open, now);
-  ui.vote.classList.toggle("is-decided", winner !== -1);
+  ui.vote.classList.toggle("is-decided", standing.winner !== -1);
   setText(ui.voteHint, voteHint(open, total, session.optionCount));
   setText(ui.voteTie, open && session.champion ? label("voteTie") : "");
   const queue = voteQueueLines(session.step);
@@ -1279,17 +1285,16 @@ function renderHeroVotes(session, open) {
     const counts = shownTallies(hero);
     const heroTotal = counts.reduce((sum, count) => sum + count, 0);
     total += heroTotal;
-    const winner =
-      !open && heroTotal > 0 ? leadingOption(counts, hero.champion) : -1;
-    hero.block.classList.toggle("is-decided", winner !== -1);
+    const standing = voteStanding(counts, hero.champion, open);
+    hero.block.classList.toggle("is-decided", standing.winner !== -1);
     hero.tiles.forEach((tile, index) => {
       renderVoteRow(
         tile,
         hero.options[index],
+        index,
         counts[index] ?? 0,
         heroTotal,
-        index === winner,
-        hero.champion && index === 0,
+        standing,
       );
     });
   }
@@ -1409,14 +1414,18 @@ function votesText(total) {
   return label(total === 1 ? "oneVote" : "votes", { n: total });
 }
 
-function renderVoteRow(row, option, count, total, isWinner, crowned) {
+function renderVoteRow(row, option, index, count, total, standing) {
   row.root.hidden = option === null || option === undefined;
   if (row.root.hidden) return;
-  setText(row.label, `${crowned ? "\u265B " : ""}${option.label}`);
+  setText(
+    row.label,
+    `${index === standing.crown ? "\u265B " : ""}${option.label}`,
+  );
   setImage(row.image, option.image);
   setText(row.count, String(count));
   row.fill.style.transform = `scaleX(${total > 0 ? count / total : 0})`;
-  row.root.classList.toggle("is-winner", isWinner);
+  row.root.classList.toggle("is-leader", standing.leads[index] === true);
+  row.root.classList.toggle("is-winner", index === standing.winner);
 }
 
 function syncScene(next) {

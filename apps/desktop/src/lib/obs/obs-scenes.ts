@@ -65,11 +65,11 @@ const ADVANCED = 4;
 const H_POS = {
   rank: [1.88, 13.89],
   session: [13.13, 13.89],
-  live: [1.88, 24.48],
+  live: [1.88, 24.81],
   skin: [75.21, 13.89],
   nextSkin: [75.21, 25.43],
   vote: [75.21, 36.97],
-  skinPopup: [1.88, 44.27],
+  skinPopup: [1.88, 45.19],
 } satisfies Record<OverlayWidgetId, readonly [number, number]>;
 
 type Spot = readonly [OverlayWidgetId, number, number, number];

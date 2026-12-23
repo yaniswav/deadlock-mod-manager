@@ -389,7 +389,7 @@ dt {
   display: flex;
   align-items: center;
   gap: 0.4em;
-  padding: 0 12px;
+  padding: 0 8px;
   border-radius: 4px;
   background: var(--cream);
   color: var(--on-accent);
@@ -499,6 +499,17 @@ body[data-bd-motion="still"] .moment {
   gap: 12px;
 }
 
+/* The number a moment is about, lit with its banner. */
+.live[data-moment="kill"] #live-kills,
+.live[data-moment="multiKill"] #live-kills,
+.live[data-moment="assist"] #live-assists {
+  color: var(--cream-text);
+}
+
+.live[data-moment="death"] #live-deaths {
+  color: var(--down);
+}
+
 .live-foot dd {
   font-size: calc(22px * var(--font-scale));
   font-weight: 600;
@@ -549,17 +560,23 @@ body[data-bd-motion="still"] .moment {
   padding: 10px 14px 10px 10px;
 }
 
-/* Gap 2px: with the taller eyebrow, cards keep their v1 height and layouts. */
+/* Gap 1px and the name's line height: a name on two lines fits beside the art,
+   so a card keeps its height whatever the skin. */
 .card-text {
   display: grid;
-  gap: 2px;
+  align-self: stretch;
+  align-content: space-evenly;
+  gap: 1px;
   min-width: 0;
 }
 
 .card-name {
   display: -webkit-box;
   overflow: hidden;
-  font: 600 calc(24px * var(--font-scale)) / 1.15 var(--display);
+  /* The clip box needs room for accents and descenders; the margins take it back. */
+  margin-block: -0.15em -0.08em;
+  padding-block: 0.15em 0.08em;
+  font: 600 calc(23px * var(--font-scale)) / 1.08 var(--display);
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
@@ -620,13 +637,18 @@ body[data-bd-motion="still"] .moment {
 .vote-head {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: 12px;
 }
 
 .vote-head > div {
   flex: 1;
   min-width: 0;
+}
+
+.vote-head .clock {
+  font-size: calc(26px * var(--font-scale));
+  line-height: 1.1;
 }
 
 .vote-step {
@@ -648,6 +670,8 @@ body[data-bd-motion="still"] .moment {
 .vote-options {
   display: grid;
   gap: 4px;
+  /* The rows' own padding, so their content lines up with the title and hint. */
+  margin-inline: -8px;
 }
 
 .vote-row {
@@ -693,6 +717,10 @@ body[data-bd-motion="still"] .moment {
 
 .vote-row.is-winner .vote-label {
   color: var(--cream-text);
+}
+
+.is-leader .vote-label,
+.is-leader .vote-tile-label {
   font-weight: 600;
 }
 
@@ -715,10 +743,18 @@ body[data-bd-motion="still"] .moment {
   display: block;
   width: 100%;
   height: 100%;
-  background: var(--cream);
+  background: rgba(var(--accent-rgb), 0.45);
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 500ms var(--ease-out);
+  transition:
+    transform 500ms var(--ease-out),
+    background-color 300ms var(--ease-out);
+}
+
+/* A closed vote already dims whole rows. */
+.is-leader .vote-fill,
+.is-decided .vote-fill {
+  background: var(--cream);
 }
 
 /* A vote on several heroes: a row per hero, its command then its options. */
@@ -726,7 +762,7 @@ body[data-bd-motion="still"] .moment {
 .vote-heroes {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
+  align-items: center;
   gap: 6px 8px;
 }
 
@@ -828,6 +864,7 @@ body[data-bd-motion="still"] .moment {
 
 .hint > :not(:first-child) {
   overflow: hidden;
+  color: var(--muted);
   white-space: nowrap;
   text-overflow: ellipsis;
 }

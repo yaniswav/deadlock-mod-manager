@@ -104,13 +104,13 @@ const loadHeroBlocks = (): HeroBlocksHarness => {
       return hero.block;
     };
     const shownTallies = () => [0];
-    const leadingOption = () => 0;
     const label = () => "";
     const votesText = () => "";
     const voteHint = () => "";
     const setText = () => {};
     const renderVoteClock = () => {};
     const renderVoteRow = () => {};
+    const voteStanding = () => ({ leads: [], winner: -1, crown: -1 });
     ${functionSource("renderHeroVotes")}
     return {
       render: (session) => renderHeroVotes(session, true),

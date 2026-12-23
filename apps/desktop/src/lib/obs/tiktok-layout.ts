@@ -17,7 +17,7 @@ const SMALLEST_TEXT = {
   skinPopup: 13,
 } satisfies Record<OverlayWidgetId, number>;
 
-const card = (f: number) => 22 + Math.max(136 * (2 / 3), 6 + 91.6 * f);
+const card = (f: number) => 22 + Math.max(136 * (2 / 3), 2 + 88.1 * f);
 /**
  * A panel's height at its slot width (WIDGET_PANEL_WIDTHS) and theme font
  * scale f, summed from overlay.css: padding and art stay, text grows with f.
@@ -31,7 +31,7 @@ const PANEL_HEIGHT = {
   skin: card,
   nextSkin: card,
   vote: (f) => 320 + 92.3 * f,
-  skinPopup: (f) => 265.6 + 105.4 * f,
+  skinPopup: (f) => 261.6 + 103.2 * f,
 } satisfies Record<OverlayWidgetId, (f: number) => number>;
 
 /**
