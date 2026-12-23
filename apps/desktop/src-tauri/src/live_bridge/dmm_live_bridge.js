@@ -128,21 +128,13 @@
     };
   };
 
-  // The kill-streak panel counts each kill at once; the top bar's kills lag.
-  var streakPanel = null;
-  var streakLookups = 0;
-  var readStreak = function () {
-    if (!streakPanel || (streakPanel.IsValid && !streakPanel.IsValid())) {
-      streakPanel = null;
-      // The lookup walks the whole HUD, so a missing panel is retried slowly.
-      if (streakLookups++ % 5 !== 0) return null;
-      var top = hudRoot();
-      streakPanel = top.FindChildTraverse
-        ? top.FindChildTraverse("KillStreakText")
-        : null;
-      if (!streakPanel) return null;
-    }
-    return resolveInt(["{i:kill_streak}"], streakPanel);
+  // The kill-streak label counts each kill at once; the top bar's kills lag.
+  // Every player's panel has one, so it is looked up inside `panel` only.
+  var readStreak = function (panel) {
+    var label = panel.FindChildTraverse
+      ? panel.FindChildTraverse("KillStreakText")
+      : null;
+    return label ? resolveInt(["{i:kill_streak}"], label) : null;
   };
 
   var side = function () {
@@ -257,7 +249,7 @@
       var players = [];
       for (var i = 0; i < panels.length; i++) {
         var player = readPlayer(panels[i]);
-        if (player.me) player.ks = readStreak();
+        if (player.me) player.ks = readStreak(panels[i]);
         players.push(player);
       }
       var line = JSON.stringify({
