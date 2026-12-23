@@ -83,6 +83,22 @@ describe("phaseSettleDelay", () => {
 });
 
 describe("trackPlayedMatch", () => {
+  it("forgets a match once the game closes after its end, not one still going", () => {
+    const played = { ...NO_PLAYED_MATCH, hero: "Haze", startedAt: 5 };
+    const offline: Parameters<typeof trackPlayedMatch>[1] = {
+      prev: "postgame",
+      phase: "offline",
+      lobbyId: null,
+      heroKey: null,
+      mode: null,
+      now: 9,
+    };
+    expect(trackPlayedMatch({ ...played, endedAt: 8 }, offline)).toBe(
+      NO_PLAYED_MATCH,
+    );
+    expect(trackPlayedMatch(played, offline)).toBe(played);
+  });
+
   const step: Parameters<typeof trackPlayedMatch>[1] = {
     prev: "loading",
     phase: "match",

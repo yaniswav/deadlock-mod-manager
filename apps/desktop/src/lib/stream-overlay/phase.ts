@@ -2,8 +2,8 @@ import type { LiveMatchStatus } from "@/types/generated/LiveMatchStatus";
 import type { OverlayPhase } from "./types";
 
 /**
- * Where the streamer is, for scene switching. Reads the lobby itself, not
- * `liveBoard`: the lobby closes when the player leaves the end screen, while
+ * Where the streamer is, for scene switching. Reads `current`, not
+ * `liveBoard`: `current` ends when the player leaves the end screen, while
  * `lastMatch` lingers until the next queue.
  */
 export const overlayPhase = (

@@ -135,10 +135,29 @@ pub struct LivePhase {
   pub recent_match_ids: Vec<String>,
   /// What the bridge reported, dropped when the next lobby is created.
   bridge: Option<BridgeState>,
-  /// Taken from the bridge when a started match's lobby closes, and dropped
-  /// once the player queues or joins another lobby.
+  /// The lobby of `current` closed on the end screen, which stays up for a few
+  /// seconds while the top bar catches up.
+  closing: bool,
+  /// Taken from the bridge when a started match is over, and dropped once the
+  /// player queues or joins another lobby.
   last_match: Option<FinishedMatch>,
   matchmaking: MatchmakingTracker,
+}
+
+impl LivePhase {
+  /// Ends `current`, keeping its board unless it was left before it started.
+  fn finish_match(&mut self) {
+    self.closing = false;
+    let Some(live) = self.current.take() else {
+      return;
+    };
+    if live.phase != GamePhase::Pregame {
+      self.last_match = self.bridge.as_ref().map(|bridge| FinishedMatch {
+        match_id: live.match_id,
+        scoreboard: bridge.board(),
+      });
+    }
+  }
 }
 
 #[cfg(feature = "plugins")]
@@ -278,11 +297,16 @@ fn fold_observing(
     match event {
       LogEvent::Bridge(line) => BridgeState::apply(&mut phase.bridge, line),
       LogEvent::GameState(name) => {
-        if let Some(live) = phase.current.as_mut() {
+        if !phase.closing
+          && let Some(live) = phase.current.as_mut()
+        {
           live.phase = GamePhase::from_state(name);
         }
       }
       LogEvent::QueueStarted(at) => {
+        if phase.closing {
+          phase.finish_match();
+        }
         phase.queued_since = Some(at);
         phase.last_match = None;
         phase.matchmaking.queue_started();
@@ -295,7 +319,13 @@ fn fold_observing(
         phase.matchmaking.party_message(sent, name, at);
       }
       LogEvent::BotMatch => phase.matchmaking.bot_match(),
-      LogEvent::Map(name) => phase.matchmaking.map_loaded(name),
+      LogEvent::Map(name) => {
+        // Before the hideout's own top bar reports.
+        if phase.closing {
+          phase.finish_match();
+        }
+        phase.matchmaking.map_loaded(name);
+      }
       LogEvent::LobbyCreated { lobby_id, match_id } => {
         phase.matchmaking.lobby_created();
         if !phase.recent_match_ids.iter().any(|id| id == match_id) {
@@ -305,6 +335,7 @@ fn fold_observing(
           }
         }
         phase.queued_since = None;
+        phase.closing = false;
         phase.current = Some(LiveMatch {
           match_id: match_id.to_owned(),
           lobby_id: lobby_id.to_owned(),
@@ -316,13 +347,13 @@ fn fold_observing(
       // Only clear when the teardown belongs to the lobby we are tracking; an
       // unrelated line must not hide a running match.
       LogEvent::LobbyDestroyed { lobby_id } => {
-        if let Some(live) = phase.current.take_if(|live| live.lobby_id == lobby_id) {
-          // A lobby left during hero selection never became a match.
-          if live.phase != GamePhase::Pregame {
-            phase.last_match = phase.bridge.as_ref().map(|bridge| FinishedMatch {
-              match_id: live.match_id,
-              scoreboard: bridge.board(),
-            });
+        if let Some(live) = &phase.current
+          && live.lobby_id == lobby_id
+        {
+          if live.phase == GamePhase::Ended {
+            phase.closing = true;
+          } else {
+            phase.finish_match();
           }
         }
       }
@@ -394,12 +425,16 @@ pub fn status(game_path: &Path) -> LiveMatchStatus {
 
   let since = crate::game_session::running_since();
   let written = crate::game_session::current_run_log(&path);
-  let Some((phase, now_ms)) = phase(&path, since, written) else {
+  let Some((mut phase, now_ms)) = phase(&path, since, written) else {
     return LiveMatchStatus {
       console_log_available: true,
       ..LiveMatchStatus::default()
     };
   };
+  // The game was closed on the end screen, so no map line follows in its log.
+  if phase.closing && !written {
+    phase.finish_match();
+  }
   let matchmaking = if written {
     phase.matchmaking.state(now_ms)
   } else {
@@ -749,6 +784,67 @@ mod tests {
     );
 
     assert!(fold_phase(QUEUED, back_home).last_match.is_none());
+  }
+
+  #[test]
+  fn stays_on_the_end_screen_until_its_map_closes() {
+    // A real match: the lobby closes 1 s after PostGame, the end screen stays
+    // for about 9 s more, and the top bar still catches up meanwhile.
+    let closed = fold_phase(
+      &format!(
+        "{CREATED}\n10/28 04:34:43 OnGameStateChanged: GameInProgress (7)\n{FRIENDLY}\n10/28 05:10:00 OnGameStateChanged: PostGame (8)\n{DESTROYED}\n"
+      ),
+      LivePhase::default(),
+    );
+    assert_eq!(closed.current.as_ref().unwrap().phase, GamePhase::Ended);
+    assert!(closed.last_match.is_none());
+
+    let odd = fold_phase("ChangeGameState: HeroSelection (3)", closed.clone());
+    assert_eq!(odd.current.unwrap().phase, GamePhase::Ended);
+
+    let late = FRIENDLY.replace("\"d\":1", "\"d\":2");
+    let hideout = r#"10/28 05:10:20 [PanoramaScript] [DMM-LIVE] {"v":2,"side":"friendly","clock":"0:05","players":[{"n":"Okaza","hn":"Infernus","s":"0","l":1,"k":0,"d":0,"a":0,"o":0,"me":true,"dead":false}]}"#;
+    let home = fold_phase(
+      &format!("{late}\n10/28 05:10:10 [Client] Map: \"<empty>\"\n{hideout}\n"),
+      closed,
+    );
+
+    assert!(home.current.is_none());
+    let last = home.last_match.expect("the last match").scoreboard;
+    assert_eq!(last.friendly[0].hero_name.as_deref(), Some("Haze"));
+    assert_eq!(last.friendly[0].deaths, Some(2));
+  }
+
+  #[test]
+  fn a_game_closed_on_the_end_screen_leaves_no_match_behind() {
+    let game = tempfile::tempdir().unwrap();
+    let log = console_log_path(game.path());
+    std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+    std::fs::write(
+      &log,
+      format!("{CREATED}\n{FRIENDLY}\nOnGameStateChanged: PostGame (8)\n{DESTROYED}\n"),
+    )
+    .unwrap();
+
+    // No game runs in a test, so this is a log a past run left.
+    let status = status(game.path());
+    assert!(status.current.is_none());
+    assert_eq!(status.last_match.unwrap().match_id, "96996563");
+  }
+
+  #[test]
+  fn a_queue_or_a_new_lobby_ends_an_end_screen_whose_map_never_closed() {
+    let closed = fold_phase(
+      &format!("{CREATED}\nOnGameStateChanged: PostGame (8)\n{FRIENDLY}\n{DESTROYED}\n"),
+      LivePhase::default(),
+    );
+    assert!(fold_phase(QUEUED, closed.clone()).current.is_none());
+
+    let next = fold_phase(
+      "Lobby 2 for Match 333 created\nOnGameStateChanged: GameInProgress (7)\n[Client] Map: \"start\"\n",
+      closed,
+    );
+    assert_eq!(next.current.unwrap().match_id, "333");
   }
 
   #[test]

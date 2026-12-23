@@ -158,6 +158,8 @@ export const trackPlayedMatch = (
       ? played
       : { ...played, mode: nextMode, endedAt };
   }
+  // The next launch can briefly show the old end screen again.
+  if (phase === "offline" && played.endedAt !== null) return NO_PLAYED_MATCH;
   if (phase !== "loading" && phase !== "match") return played;
   // An empty or "0" id would make every later match look already handled.
   const id = lobbyId && Number(lobbyId) ? lobbyId : null;
