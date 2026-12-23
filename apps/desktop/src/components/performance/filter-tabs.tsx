@@ -29,7 +29,9 @@ export const FilterTabs = <T extends string>({
   <ToggleGroup
     aria-label={ariaLabel}
     className={
-      variant === "segmented" ? "gap-0.5 rounded-lg bg-muted p-0.5" : "gap-5"
+      variant === "segmented"
+        ? "w-fit gap-0.5 rounded-lg bg-muted p-0.5"
+        : "gap-5"
     }
     onValueChange={(next) => {
       const tab = tabs.find((candidate) => candidate.value === next);

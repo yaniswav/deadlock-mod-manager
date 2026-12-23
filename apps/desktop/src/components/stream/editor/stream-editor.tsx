@@ -39,17 +39,15 @@ export const StreamEditor = memo(() => {
         )}
         details={tiktok ? undefined : [t("streamOverlay.editor.details")]}
         title={t("streamOverlay.editor.title")}>
-        <div className='flex'>
-          <FilterTabs
-            ariaLabel={t("streamOverlay.editor.layout")}
-            onValueChange={(next) => useLookView.setState({ view: next })}
-            tabs={LOOK_VIEWS.map((value) => ({
-              value,
-              label: t(`streamOverlay.editor.${value}`),
-            }))}
-            value={view}
-          />
-        </div>
+        <FilterTabs
+          ariaLabel={t("streamOverlay.editor.layout")}
+          onValueChange={(next) => useLookView.setState({ view: next })}
+          tabs={LOOK_VIEWS.map((value) => ({
+            value,
+            label: t(`streamOverlay.editor.${value}`),
+          }))}
+          value={view}
+        />
         {tiktok && (
           <div className='flex flex-wrap items-center justify-between gap-2'>
             <p className='text-muted-foreground text-xs'>

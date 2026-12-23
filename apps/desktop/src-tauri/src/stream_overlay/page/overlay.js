@@ -909,7 +909,6 @@ function renderMoment(live) {
     ui.liveMomentCount,
     count === null ? null : formatCount(count),
   );
-  ui.liveMoment.dataset.kind = moment.kind;
   if (moment.id === shownMomentId) return;
   shownMomentId = moment.id;
   // Reading layout restarts the animation for a moment that replaces another.

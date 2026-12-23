@@ -1449,7 +1449,6 @@ export const scenarios = {
     phases: ["revert-failure"],
     prepare: prepareFoundryWorld,
   },
-  "stats-default-layout": stats,
   "stream-overlay-preview": {
     ...defaults,
     family: "skins",
@@ -1458,6 +1457,7 @@ export const scenarios = {
     routes: streamOverlayRoutes,
     prepare: prepareStreamOverlayWorld,
   },
+  "stats-default-layout": stats,
   "stats-arrange-widgets": {
     ...stats,
     spec: "stats-arrange-widgets",

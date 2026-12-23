@@ -419,14 +419,14 @@ dt {
 }
 
 /* Status, not a highlight: quieter than kills. */
-.moment[data-kind="matchStart"],
-.moment[data-kind="matchEnd"] {
+.live[data-moment="matchStart"] .moment,
+.live[data-moment="matchEnd"] .moment {
   background: var(--panel);
   color: var(--cream-text);
   box-shadow: inset 0 0 0 2px var(--cream);
 }
 
-.moment[data-kind="death"] {
+.live[data-moment="death"] .moment {
   background: var(--down);
   color: #1b0d0a;
 }

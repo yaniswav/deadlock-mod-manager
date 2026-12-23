@@ -71,17 +71,15 @@ export const StreamBackdropEditor = memo(() => {
             <p className='font-medium text-sm'>
               {t("streamOverlay.backdrop.pattern")}
             </p>
-            <div className='flex'>
-              <FilterTabs
-                ariaLabel={t("streamOverlay.backdrop.pattern")}
-                onValueChange={(pattern) => setCustom({ pattern })}
-                tabs={BACKDROP_PATTERNS.map((value) => ({
-                  value,
-                  label: t(`streamOverlay.backdrop.presets.${value}`),
-                }))}
-                value={custom.pattern}
-              />
-            </div>
+            <FilterTabs
+              ariaLabel={t("streamOverlay.backdrop.pattern")}
+              onValueChange={(pattern) => setCustom({ pattern })}
+              tabs={BACKDROP_PATTERNS.map((value) => ({
+                value,
+                label: t(`streamOverlay.backdrop.presets.${value}`),
+              }))}
+              value={custom.pattern}
+            />
           </div>
           <StreamEditorColor
             fallback={accent}
@@ -95,17 +93,15 @@ export const StreamBackdropEditor = memo(() => {
         <p className='font-medium text-sm'>
           {t("streamOverlay.backdrop.motion")}
         </p>
-        <div className='flex'>
-          <FilterTabs
-            ariaLabel={t("streamOverlay.backdrop.motion")}
-            onValueChange={(motion) => setBackdrop({ motion })}
-            tabs={BACKDROP_MOTIONS.map((value) => ({
-              value,
-              label: t(`streamOverlay.backdrop.motions.${value}`),
-            }))}
-            value={backdrop.motion}
-          />
-        </div>
+        <FilterTabs
+          ariaLabel={t("streamOverlay.backdrop.motion")}
+          onValueChange={(motion) => setBackdrop({ motion })}
+          tabs={BACKDROP_MOTIONS.map((value) => ({
+            value,
+            label: t(`streamOverlay.backdrop.motions.${value}`),
+          }))}
+          value={backdrop.motion}
+        />
         <p className='text-muted-foreground text-xs'>
           {t("streamOverlay.backdrop.motionHint")}{" "}
           {t("streamOverlay.backdrop.pulseHint")}
