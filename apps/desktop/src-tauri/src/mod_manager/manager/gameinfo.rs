@@ -114,8 +114,9 @@ impl ModManager {
       .ok_or(Error::GamePathNotSet)?
       .clone();
 
-    let mut paths = self.profile_gameinfo_paths(Some(server_folder))?;
-    paths.extend(self.profile_gameinfo_paths(profile_folder)?);
+    let game_running = self.is_game_running().unwrap_or(true);
+    let mut paths = self.gameinfo_paths_for_join(Some(server_folder), game_running)?;
+    paths.extend(self.gameinfo_paths_for_join(profile_folder, game_running)?);
 
     self
       .config_manager

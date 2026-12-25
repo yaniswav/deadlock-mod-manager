@@ -178,10 +178,15 @@ pub async fn apply_server_gameinfo(
   }
   validate_addons_subfolder(&server_folder)?;
 
-  let mut mod_manager = MANAGER.lock().unwrap();
-  mod_manager.apply_layered_gameinfo(server_folder, also_include_profile)?;
-
-  Ok(())
+  // Rebuilding an outdated repair package parses every opted-in VPK.
+  tauri::async_runtime::spawn_blocking(move || {
+    MANAGER
+      .lock()
+      .unwrap()
+      .apply_layered_gameinfo(server_folder, also_include_profile)
+  })
+  .await
+  .map_err(|error| Error::BackgroundTaskFailed(format!("Could not prepare the join: {error}")))?
 }
 
 #[tauri::command]

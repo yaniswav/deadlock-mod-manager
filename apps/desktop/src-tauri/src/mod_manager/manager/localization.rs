@@ -401,6 +401,43 @@ impl ModManager {
     Ok(())
   }
 
+  /// Search paths for joining a server, where the profile's repair package
+  /// must be up to date too. Nothing here stops the join: a package that
+  /// can't be brought up to date is left out. A running game keeps its files.
+  pub(super) fn gameinfo_paths_for_join(
+    &self,
+    profile_folder: Option<String>,
+    game_running: bool,
+  ) -> Result<Vec<String>, Error> {
+    let folder = profile_folder.as_deref();
+    let prepared = if game_running {
+      self.repair_package_is_current(folder)
+    } else {
+      self
+        .mod_compatibility_enabled(folder)
+        .and_then(|enabled| self.prepare_localization_overlay_with_progress(folder, enabled, || {}))
+        .map(|()| true)
+    };
+    let mut paths = self.profile_gameinfo_paths(profile_folder.clone())?;
+    let package = Self::localization_overlay_search_path(folder);
+    if !matches!(prepared, Ok(true)) && paths.contains(&package) {
+      log::warn!("Joining a server without up to date mod fixes: {prepared:?}");
+      // A package that is gone from disk keeps its path, so a rebuild loads.
+      if self.localization_overlay_vpk_path(folder)?.exists() {
+        paths.retain(|path| *path != package);
+      }
+    }
+    Ok(paths)
+  }
+
+  fn repair_package_is_current(&self, profile_folder: Option<&str>) -> Result<bool, Error> {
+    let (_, _, key) = self.localization_overlay_inputs(profile_folder)?;
+    match receipt::load(&key.output_path)? {
+      Some(receipt) => receipt.is_current(&key),
+      None => Ok(false),
+    }
+  }
+
   /// Starts rebuilding the repair package after a library change. Returns
   /// `None` when the game is running, fixes are off or the package is current.
   pub fn begin_mod_fix_refresh(
@@ -2080,6 +2117,97 @@ Game core
         .is_current(&key)
         .unwrap()
     );
+  }
+
+  #[test]
+  fn joining_a_server_rebuilds_a_repair_package_a_game_update_outdated() {
+    let (temp, mut manager) = manager_with_applied_repair();
+    let citadel = temp.path().join("game/citadel");
+    fs::write(citadel.join("steam.inf"), b"ClientVersion=200").unwrap();
+
+    manager
+      .apply_layered_gameinfo("server".into(), None)
+      .unwrap();
+
+    let gameinfo = fs::read_to_string(citadel.join("gameinfo.gi")).unwrap();
+    assert!(gameinfo.contains(&ModManager::localization_overlay_search_path(None)));
+    let package = manager.localization_overlay_vpk_path(None).unwrap();
+    let (_, _, key) = manager.localization_overlay_inputs(None).unwrap();
+    assert!(
+      receipt::load(&package)
+        .unwrap()
+        .unwrap()
+        .is_current(&key)
+        .unwrap(),
+      "the server game would load an outdated package"
+    );
+  }
+
+  #[test]
+  fn joining_a_server_goes_on_when_the_repairs_need_a_review() {
+    let (temp, mut manager) = manager_with_applied_repair();
+    let base = manager.get_addons_path(None).unwrap();
+    write_vpk(
+      &base.join("pak02_dir.vpk"),
+      &[(
+        "resource/localization/citadel_gc/citadel_gc_english.txt",
+        br#""lang" { "Language" "English" "Tokens" { "shared" "Other mod" } }"#,
+      )],
+    );
+    let mut manifest = ProfileVpkManifest::load(&base).unwrap();
+    manifest
+      .mods
+      .get_mut("unrelated")
+      .unwrap()
+      .compatibility_enabled = true;
+    manifest.save(&base).unwrap();
+
+    manager
+      .apply_layered_gameinfo("server".into(), None)
+      .unwrap();
+
+    assert!(
+      !manager
+        .localization_overlay_vpk_path(None)
+        .unwrap()
+        .exists()
+    );
+    let gameinfo = fs::read_to_string(temp.path().join("game/citadel/gameinfo.gi")).unwrap();
+    assert!(gameinfo.contains("citadel/addons/server"));
+  }
+
+  #[test]
+  fn joining_a_server_goes_on_when_the_repairs_cannot_be_checked() {
+    let (temp, mut manager) = manager_with_applied_repair();
+    let unreadable = manager.get_addons_path(None).unwrap().join("pak02_dir.vpk");
+    fs::remove_file(&unreadable).unwrap();
+    fs::create_dir(&unreadable).unwrap();
+
+    manager
+      .apply_layered_gameinfo("server".into(), None)
+      .unwrap();
+
+    let gameinfo = fs::read_to_string(temp.path().join("game/citadel/gameinfo.gi")).unwrap();
+    assert!(!gameinfo.contains(&ModManager::localization_overlay_search_path(None)));
+    assert!(gameinfo.contains("citadel/addons/server"));
+  }
+
+  #[test]
+  fn joining_a_server_from_a_running_game_leaves_the_package_alone() {
+    let (temp, manager) = manager_with_applied_repair();
+    let package = manager.localization_overlay_vpk_path(None).unwrap();
+    let search_path = ModManager::localization_overlay_search_path(None);
+    let paths = || manager.gameinfo_paths_for_join(None, true).unwrap();
+    assert!(paths().contains(&search_path));
+
+    let bytes = fs::read(&package).unwrap();
+    fs::write(
+      temp.path().join("game/citadel/steam.inf"),
+      b"ClientVersion=200",
+    )
+    .unwrap();
+    assert!(!paths().contains(&search_path));
+    assert_eq!(fs::read(&package).unwrap(), bytes);
   }
 
   #[test]
