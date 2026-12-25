@@ -6,6 +6,8 @@ use log::{Level, Record};
 use tauri_plugin_log::WEBVIEW_TARGET;
 use tauri_plugin_log::fern::FormatCallback;
 
+use super::privacy;
+
 const CRATE_PREFIX: &str = "desktop_lib::";
 const MODULE_KEY: &str = "module";
 const SOURCE_WIDTH: usize = 24;
@@ -26,12 +28,13 @@ pub fn passthrough(_: FormatCallback, _: &Arguments, _: &Record) {}
 
 pub fn plain(out: FormatCallback, message: &Arguments, record: &Record) {
   let (source, _) = source(record);
-  out.finish(format_args!(
+  let line = format!(
     "{}[{source}][{}] {message}{}",
     chrono::Utc::now().format("[%Y-%m-%d][%H:%M:%S%.3f]"),
     record.level(),
     fields(record),
-  ));
+  );
+  out.finish(format_args!("{}", privacy::mask(line)));
 }
 
 /// Colored, compact layout for the dev terminal.
@@ -139,5 +142,32 @@ mod tests {
     assert_eq!(line.matches("timed out").count(), 1);
     assert!(!line.contains("BlankTransport"));
     assert!(!line.contains('\x1b'));
+  }
+
+  #[test]
+  fn file_log_leaves_out_who_uses_the_computer() {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let (_, logger) = fern::Dispatch::new()
+      .format(passthrough)
+      .chain(fern::Dispatch::new().format(plain).chain(sender))
+      .into_log();
+    logger.log(
+      &Record::builder()
+        .target("desktop_lib::mods")
+        .level(Level::Warn)
+        .args(format_args!(
+          r"Cannot read C:\Users\Jean Dupont\AppData\mods.json for 76561198000000001"
+        ))
+        .key_values(&[("path", "/home/jean/.steam/root")])
+        .build(),
+    );
+    let line = receiver.try_recv().unwrap();
+    assert!(!line.to_lowercase().contains("jean"), "{line}");
+    assert!(!line.contains("76561198000000001"), "{line}");
+    assert!(
+      line.contains(r"C:\Users\<user>\AppData\mods.json"),
+      "{line}"
+    );
+    assert!(line.contains("path=/home/<user>/.steam/root"), "{line}");
   }
 }

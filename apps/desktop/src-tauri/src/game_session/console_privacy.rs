@@ -6,6 +6,8 @@ use std::sync::LazyLock;
 
 use regex::{Captures, Regex};
 
+use crate::logs::privacy;
+
 const BRIDGE_TAG: &str = "[DMM-LIVE]";
 /// The roster and probe lines hold little but names and accounts.
 const OTHER_BRIDGE_TAG: &str = "[DMM-LIVE-";
@@ -34,12 +36,6 @@ static GAME_NAMES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
   .map(pattern)
   .into()
 });
-
-static ACCOUNTS: LazyLock<Regex> = LazyLock::new(|| pattern(r"7656119\d{10}|U:1:\d+"));
-static ACCOUNT_FIELDS: LazyLock<Regex> =
-  LazyLock::new(|| pattern(r"(?i)(userdata[\\/]+|account_?id: )\d+"));
-static USER_FOLDER: LazyLock<Regex> =
-  LazyLock::new(|| pattern(r#"(?i)([a-z]:[\\/]+users[\\/]+)[^\\/"\r\n]+"#));
 
 fn pattern(source: &str) -> Regex {
   Regex::new(source).expect("valid regex")
@@ -71,7 +67,5 @@ fn mask_line(line: &str) -> String {
       })
       .into_owned();
   }
-  let line = ACCOUNTS.replace_all(&line, "<account>");
-  let line = ACCOUNT_FIELDS.replace_all(&line, "${1}<account>");
-  USER_FOLDER.replace_all(&line, "${1}<user>").into_owned()
+  privacy::mask(line)
 }

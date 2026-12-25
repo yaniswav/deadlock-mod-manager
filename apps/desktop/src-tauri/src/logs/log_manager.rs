@@ -1,6 +1,6 @@
 use crate::app_runtime::AppHandle;
 use crate::errors::Error;
-use crate::logs::crash_dumps;
+use crate::logs::{crash_dumps, privacy};
 use crate::utils;
 use serde::{Deserialize, Serialize};
 
@@ -175,5 +175,6 @@ pub async fn get_logs_for_ai(
     return Err(Error::InvalidInput("No log files found".to_string()));
   }
 
-  Ok(output)
+  // Lines from older versions and crash dumps are not masked yet.
+  Ok(privacy::mask(output))
 }
