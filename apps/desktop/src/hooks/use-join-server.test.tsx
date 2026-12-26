@@ -15,6 +15,7 @@ mock.module("react-i18next", () => ({
 }));
 
 let join: (variables: {
+  server: ServerBrowserEntry;
   password: string;
   keepActiveProfile: boolean;
   requirements: never[];
@@ -51,6 +52,11 @@ mock.module("@/lib/gameinfo", () => ({
 }));
 mock.module("@/lib/gameinfo-auto-reset", () => ({
   pauseGameinfoAutoReset: () => () => undefined,
+}));
+const actualJoinToast = await import("@/lib/server-join-toast");
+mock.module("@/lib/server-join-toast", () => ({
+  ...actualJoinToast,
+  startJoinToast: () => undefined,
 }));
 mock.module("@/lib/launch-options", () => ({
   getAdditionalArgs: async () => "",
@@ -95,23 +101,27 @@ const server: ServerBrowserEntry = {
 };
 
 const Probe = () => {
-  useJoinServer(server, {
-    stage: async () => {
-      steps.push("stage");
-      return {
-        serverId: server.id,
-        folderName: "server_1",
-        requiredModIds: [],
-        lastUsed: "2026-12-26T00:00:00.000Z",
-        layered: true,
-      };
+  useJoinServer(
+    {
+      stage: async () => {
+        steps.push("stage");
+        return {
+          serverId: server.id,
+          folderName: "server_1",
+          requiredModIds: [],
+          lastUsed: "2026-12-26T00:00:00.000Z",
+          layered: true,
+        };
+      },
     },
-  });
+    { hidesErrorToast: () => false },
+  );
   return null;
 };
 
 const run = (needsMods: boolean, keepActiveProfile = true) =>
   join({
+    server,
     password: "",
     keepActiveProfile,
     requirements: [],

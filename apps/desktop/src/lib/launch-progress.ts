@@ -11,6 +11,7 @@ export type LaunchStep =
   | "downloadingSquadSkins"
   | "checkingSquadSkins"
   | "disablingMods"
+  | "fixingMods"
   | "verifyingMods"
   | "checkingCompatibility"
   | "mergingModData"
@@ -39,6 +40,8 @@ type LaunchProgressState = {
   cancelsPending: number;
   /** Once the backend accepts a cancel, no failed request undoes it. */
   cancelAccepted: boolean;
+  /** The last cancel request was refused; the overlay shows it by its button. */
+  cancelFailed: boolean;
   /** The new launch's attempt, or null while another launch is in flight. */
   begin: () => number | null;
   finish: (attempt: number) => void;
@@ -61,12 +64,19 @@ export const launchHoldsReception = ({
 }: Pick<LaunchProgressState, "progress" | "inFlight">): boolean =>
   progress !== null || inFlight !== null;
 
+/** Steps only some launches need, listed once they start, with the step each precedes. */
+const OCCASIONAL_STEPS = new Map<LaunchStep, LaunchStep>([
+  ["fixingMods", "verifyingMods"],
+  ["mergingModData", "writingSearchPaths"],
+]);
+
 export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
   progress: null,
   cancelled: false,
   attempt: 0,
   cancelsPending: 0,
   cancelAccepted: false,
+  cancelFailed: false,
   inFlight: null,
   begin: () => {
     if (get().inFlight !== null) return null;
@@ -75,6 +85,7 @@ export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
       progress: null,
       cancelled: false,
       cancelAccepted: false,
+      cancelFailed: false,
       cancelsPending: 0,
       attempt,
       inFlight: attempt,
@@ -101,15 +112,13 @@ export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
     set(({ progress }) => {
       if (!progress) return {};
       let steps = progress.steps;
-      if (step === "mergingModData" && !steps.includes(step)) {
-        const check = steps.indexOf("checkingCompatibility");
-        if (check === -1) return {};
-        steps = [...steps];
-        steps.splice(check + 1, 0, step);
+      if (step !== null && !steps.includes(step)) {
+        const next = OCCASIONAL_STEPS.get(step);
+        const index = next ? steps.indexOf(next) : -1;
+        if (index === -1) return {};
+        steps = [...steps.slice(0, index), step, ...steps.slice(index)];
       }
-      return step === null || steps.includes(step)
-        ? { progress: { ...progress, steps, current: step } }
-        : {};
+      return { progress: { ...progress, steps, current: step } };
     }),
   hide: () =>
     set(({ progress }) =>
@@ -120,6 +129,7 @@ export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
     const attempt = get().attempt;
     set(({ cancelsPending }) => ({
       cancelled: true,
+      cancelFailed: false,
       cancelsPending: cancelsPending + 1,
     }));
     const settle = (accepted: boolean) => {
@@ -152,7 +162,12 @@ export const useLaunchProgress = create<LaunchProgressState>()((set, get) => ({
         .withMetadata({ step: get().progress?.current })
         .withError(error)
         .error("Failed to cancel launch");
-      toast.error(i18n.t("launch.cancelFailed"));
+      const { attempt: latest, progress } = get();
+      if (latest === attempt && progress && !progress.hidden) {
+        set({ cancelFailed: true });
+      } else {
+        toast.error(i18n.t("launch.cancelFailed"));
+      }
     }
   },
   clear: (attempt) =>

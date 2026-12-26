@@ -4,14 +4,18 @@ import { cn } from "@deadlock-mods/ui/lib/utils";
 import { CheckCircleIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import { type ComponentType, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineMessage } from "@/components/shared/inline-message";
 import { type LaunchStep, useLaunchProgress } from "@/lib/launch-progress";
+import { LaunchModFixProgress } from "./launch-mod-fix-progress";
 import { LaunchSquadCheckLabel } from "./launch-squad-check-label";
 import { LaunchSquadDownload } from "./launch-squad-download";
 import { LaunchSquadDownloadLabel } from "./launch-squad-download-label";
 import Logo from "./logo";
 
 /** A step that renders its own label, or more below the checklist while current. */
-type StepRenderer = { Label: ComponentType; Detail?: ComponentType };
+type StepRenderer = { Label?: ComponentType; Detail?: ComponentType };
+
+const MOD_FIX: StepRenderer = { Detail: LaunchModFixProgress };
 
 const SQUAD_CHECK: StepRenderer = { Label: LaunchSquadCheckLabel };
 const SQUAD_DOWNLOAD: StepRenderer = {
@@ -21,6 +25,8 @@ const SQUAD_DOWNLOAD: StepRenderer = {
 
 const stepRenderer = (step: LaunchStep): StepRenderer | null => {
   switch (step) {
+    case "fixingMods":
+      return MOD_FIX;
     case "checkingSquadSkins":
       return SQUAD_CHECK;
     case "downloadingSquadSkins":
@@ -36,6 +42,7 @@ export const LaunchOverlay = () => {
   const progress = useLaunchProgress((state) => state.progress);
   const hide = useLaunchProgress((state) => state.hide);
   const cancel = useLaunchProgress((state) => state.cancel);
+  const cancelFailed = useLaunchProgress((state) => state.cancelFailed);
   const visible = !!progress && !progress.hidden;
 
   useEffect(() => {
@@ -126,9 +133,21 @@ export const LaunchOverlay = () => {
           />
         </div>
         {current !== null && (
-          <Button className='mt-4' onClick={cancel} size='sm' variant='outline'>
-            {t("launch.cancel")}
-          </Button>
+          <>
+            {cancelFailed && (
+              <InlineMessage
+                className='mt-4 text-center'
+                title={t("launch.cancelFailed")}
+              />
+            )}
+            <Button
+              className='mt-4'
+              onClick={cancel}
+              size='sm'
+              variant='outline'>
+              {t("launch.cancel")}
+            </Button>
+          </>
         )}
       </div>
     </div>

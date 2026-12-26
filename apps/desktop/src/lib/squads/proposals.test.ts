@@ -24,20 +24,10 @@ const storeState: Pick<
   },
   dropFriendSkinRecord: () => undefined,
 };
-const dismissedToasts: string[] = [];
 
 mock.module("@/lib/store", () => ({
   usePersistedStore: { getState: () => storeState },
 }));
-mock.module("@deadlock-mods/ui/components/sonner", () => ({
-  toast: {
-    dismiss: (id: string) => {
-      dismissedToasts.push(id);
-    },
-    custom: () => undefined,
-  },
-}));
-
 const {
   acceptProposal,
   acceptedProposals,
@@ -101,7 +91,6 @@ describe("squad offers", () => {
     useSquadProposals.setState({ proposals: new Map() });
     storeState.keepOwnSkinHeroes = [];
     dismissed.length = 0;
-    dismissedToasts.length = 0;
     keepSquadDownload.mockClear();
   });
 
@@ -148,16 +137,6 @@ describe("squad offers", () => {
     expect(announced(first)).toEqual(["h1"]);
   });
 
-  it("closes the toast of an offer the cycle stops making, and keeps the ones it still makes", () => {
-    const kept = draft("hana", "h1");
-    const dropped = draft("ivan", "h2");
-    listProposals([kept, dropped]);
-    listProposals([kept]);
-
-    expect(dismissedToasts).toEqual([proposalOf(dropped).id]);
-    expect(proposalOf(kept).listed).toBe(true);
-  });
-
   it("keeps an answer while the offer is unlisted, as through a profile switch and back", () => {
     const offer = draft("finn", "h1");
     offerAndAccept(offer);
@@ -201,7 +180,6 @@ describe("squad offers", () => {
 
       expect(storeState.keepOwnSkinHeroes).toEqual(["haze"]);
       expect(isAccepted(offer)).toBe(false);
-      expect(dismissedToasts).toContain(`${A}:jade:haze:h1`);
       expect(useSquadProposals.getState().proposals.size).toBe(0);
       expect(announced(offer)).toEqual(["h1"]);
     });

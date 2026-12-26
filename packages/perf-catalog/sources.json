@@ -6,10 +6,10 @@
   "schemaExplorer": {
     "repo": "ValveResourceFormat/SchemaExplorer",
     "path": "schemas/deadlock.json",
-    "commit": "16099549a4f4f0d2c4f0b0e5989c15409bf5b261",
-    "sha256": "94db12e8f8c724fad09a252e8dc9f8d65d0d28d98a34d0df51950c658c4c5090",
-    "revision": 11364116,
-    "versionDate": "Dec 22 2026"
+    "commit": "cfbf8151b41b81422fe4b50560b19c4e339d3590",
+    "sha256": "3eec67b6729937fb8bcd49f52142f49f6ef26d1d99c07f894f79a4913ace9386",
+    "revision": 11368517,
+    "versionDate": "Dec 25 2026"
   },
   "gameTracking": {
     "repo": "SteamTracking/GameTracking-Deadlock",
@@ -287,6 +287,18 @@
       "path": "DumpSource2/convars.txt",
       "since": "2026-03-01",
       "versions": [
+        {
+          "commit": "7710b45d095368535a94595755d14ae212893aba",
+          "date": "2026-12-25",
+          "build": 6965,
+          "sha256": "c37ea5d5c2fb402250bf73fd79729fb08240bc9be8b2e7c849d78b108bbab15c"
+        },
+        {
+          "commit": "3545d6e48768fcefd23b2c54d0134c19e579ad8f",
+          "date": "2026-12-25",
+          "build": 6960,
+          "sha256": "6af5a41ccff2333d13a4cf3a2c9eb8d7e48751456f5c8abb0286212ec53b4099"
+        },
         {
           "commit": "67e466e84973bf2c19dd629fb84605a5e1a111ee",
           "date": "2026-12-22",
@@ -835,7 +847,7 @@
       "md5": "fa507f4ea07871200121859600875312",
       "name": "Max Fps but with Small Changes",
       "author": "Tysen98",
-      "downloads": 30472,
+      "downloads": 33544,
       "updatedAt": "2026-05-24"
     },
     "722944": {

@@ -1,15 +1,19 @@
 import type { ModEntryPoint } from "@/lib/analytics/schema";
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import useInstallWithCollection from "@/hooks/use-install-with-collection";
+import { isGameRunningError } from "@/lib/game-guard";
+import { modStateToastId } from "@/lib/mods/mod-state-toast-id";
+import { createModToast } from "@/lib/mods/mod-toast";
+import { replaceOwnSkinsWith } from "@/lib/mods/own-skins";
 import { usePersistedStore } from "@/lib/store";
+import type { ModChangeOptions, ModChangeOutcome } from "@/types/mod-change";
 import { type LocalMod, type ModFileTree, ModStatus } from "@/types/mods";
 
-type PerformInstallOptions = {
+type PerformInstallOptions = ModChangeOptions & {
   entryPoint?: ModEntryPoint;
-  keepBothWith?: string[];
+  sameHeroMods?: string[];
   /** Fail instead of offering the game guard override while the game runs. */
   refuseIfGameRunning?: boolean;
 };
@@ -45,13 +49,28 @@ export const useInstallAction = (): UseInstallActionReturn => {
     currentMod,
   } = useInstallWithCollection();
 
+  const showOutcome = useCallback(
+    (mod: LocalMod, outcome: ModChangeOutcome) => {
+      const modToast = createModToast(modStateToastId(mod.remoteId), mod);
+      if (outcome.kind === "done") {
+        modToast.succeeded(t("notifications.modInstalledSuccessfully"));
+      } else if (outcome.kind === "failed") {
+        modToast.failed(t("notifications.failedToInstallMod"), {
+          description: outcome.reason,
+        });
+      }
+    },
+    [t],
+  );
+
   const performInstall = useCallback(
     async (
       mod: LocalMod,
       {
         entryPoint = "library",
-        keepBothWith,
+        sameHeroMods,
         refuseIfGameRunning,
+        onOutcome = (outcome) => showOutcome(mod, outcome),
       }: PerformInstallOptions = {},
     ) => {
       if (mod.usesCriticalPaths) {
@@ -63,13 +82,14 @@ export const useInstallAction = (): UseInstallActionReturn => {
           actionButton: t("criticalPaths.confirm"),
         });
         if (!confirmed) {
+          onOutcome({ kind: "cancelled" });
           return;
         }
       }
 
       await install(mod, {
         analyticsEntryPoint: entryPoint,
-        keepBothWith,
+        sameHeroMods,
         refuseIfGameRunning,
         onStart: (m) => {
           setModStatus(m.remoteId, ModStatus.Installing);
@@ -78,27 +98,29 @@ export const useInstallAction = (): UseInstallActionReturn => {
           setModStatus(m.remoteId, ModStatus.Installed);
           setInstalledVpks(m.remoteId, result.installed_vpks, result.file_tree);
           setModEnabledInCurrentProfile(m.remoteId, true);
-          toast.success(t("notifications.modInstalledSuccessfully"));
+          replaceOwnSkinsWith(m);
+          onOutcome({ kind: "done" });
         },
         onError: (m, error) => {
           setModStatus(m.remoteId, ModStatus.Downloaded);
-          toast.error(error.message || t("notifications.failedToInstallMod"));
-        },
-        onCancel: (m, reason) => {
-          setModStatus(m.remoteId, ModStatus.Downloaded);
-          if (reason !== "modelConflict")
-            toast.info(t("notifications.installationCanceled"));
-        },
-        onFileTreeAnalyzed: (m, fileTree) => {
-          if (fileTree.has_multiple_files) {
-            toast.info(
-              t("notifications.modContainsFiles", {
-                modName: m.name,
-                fileCount: fileTree.total_files,
-              }),
-            );
+          if (!isGameRunningError(error)) {
+            onOutcome({ kind: "failed", reason: error.message });
+          } else if (refuseIfGameRunning) {
+            // Nothing asked the user, so they still have to hear why.
+            onOutcome({
+              kind: "failed",
+              reason: t("gameGuard.blockedDescription"),
+            });
+          } else {
+            onOutcome({ kind: "cancelled" });
           }
         },
+        onCancel: (m) => {
+          setModStatus(m.remoteId, ModStatus.Downloaded);
+          onOutcome({ kind: "cancelled" });
+        },
+        onSelectionRefused: (m, error) =>
+          showOutcome(m, { kind: "failed", reason: error.message }),
       });
     },
     [
@@ -106,6 +128,7 @@ export const useInstallAction = (): UseInstallActionReturn => {
       setModStatus,
       setInstalledVpks,
       setModEnabledInCurrentProfile,
+      showOutcome,
       t,
       confirm,
     ],

@@ -65,7 +65,7 @@ export const liveMatchOptions = (enabled: boolean) => {
   };
 };
 
-export const useLiveMatchDetection = (enabled: boolean) =>
+const useLiveMatchDetection = (enabled: boolean) =>
   useQuery(liveMatchOptions(enabled));
 
 /**

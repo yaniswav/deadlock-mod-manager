@@ -56,6 +56,7 @@ import {
   reenabledFixRoutes,
 } from "./compatibility-fix-reenabled-fixtures";
 import {
+  nukeChoicesRoutes,
   prepareReinstallChoicesWorld,
   reinstallChoicesRoutes,
 } from "./reinstall-choices-fixtures";
@@ -904,6 +905,7 @@ export const scenarios = {
     phases: ["configure", "restart-keybinds"],
   },
   "about-smoke": smoke,
+  "window-pause": { ...smoke, spec: "window-pause", platforms: ["win32"] },
   "external-plugin": {
     ...smoke,
     spec: "external-plugin",
@@ -1127,7 +1129,7 @@ export const scenarios = {
     family: "compatibility",
     spec: "nuke-keeps-choices",
     phases: ["nuke"],
-    routes: reinstallChoicesRoutes,
+    routes: nukeChoicesRoutes,
     prepare: async (world) => prepareReinstallChoicesWorld(world),
   },
   "nuke-purge-failure": {
@@ -1558,6 +1560,8 @@ export const scenarioSpec = (id: ScenarioId) =>
 // WDIO's per-test timeout cannot be extended from inside a Mocha spec.
 export const scenarioTimeoutMs = (id: ScenarioId) => {
   if (id === "monkey") return monkeyTimeoutMs(monkeyStepCount());
+  // Measures an idle app for most of a minute.
+  if (id === "window-pause") return 180_000;
   return scenarios[id].family === "local-large" ? 300_000 : 90_000;
 };
 export const selectScenarios = (

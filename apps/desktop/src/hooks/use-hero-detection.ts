@@ -1,13 +1,8 @@
 import type { HeroDetectionResult } from "@deadlock-mods/hero-parser";
-import { useQuery } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef } from "react";
-import { isGameRunning } from "@/lib/tauri-commands";
+import { useGameRunningQuery } from "@/hooks/use-game-running";
 import { createLogger } from "@/lib/logger";
-import {
-  REFETCH_INTERVAL_GAME_RUNNING,
-  STALE_TIME_POLL,
-} from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
 import type { LocalMod } from "@/types/mods";
 
@@ -58,19 +53,10 @@ const detectBatch = async (
 export const useHeroDetection = () => {
   const localMods = usePersistedStore((state) => state.localMods);
   const gamePath = usePersistedStore((state) => state.gamePath);
-  const streaming = usePersistedStore((state) => state.streamOverlayEnabled);
   const prevGameRunning = useRef(false);
   const prevUnindexedCount = useRef(-1);
 
-  const { data: gameRunning } = useQuery({
-    queryKey: ["is-game-running"],
-    queryFn: () => isGameRunning(),
-    staleTime: STALE_TIME_POLL,
-    refetchInterval: REFETCH_INTERVAL_GAME_RUNNING,
-    // The stream overlay has to see the game start and close while DMM is minimized.
-    refetchIntervalInBackground: streaming,
-    enabled: !!gamePath,
-  });
+  const { data: gameRunning } = useGameRunningQuery(!!gamePath);
 
   useEffect(() => {
     const wasRunning = prevGameRunning.current;
@@ -127,7 +113,8 @@ export const useHeroDetection = () => {
 };
 
 const runBatchedDetection = async (mods: LocalMod[], signal: AbortSignal) => {
-  const { setDetectedHero, setHeroDetection } = usePersistedStore.getState();
+  const { setDetectedHero, setDetectedHeroes, setHeroDetection } =
+    usePersistedStore.getState();
   const total = mods.length;
 
   for (let offset = 0; offset < mods.length; offset += BATCH_SIZE) {
@@ -147,9 +134,12 @@ const runBatchedDetection = async (mods: LocalMod[], signal: AbortSignal) => {
 
     try {
       const responses = await detectBatch(requests);
-      for (const resp of responses) {
-        setDetectedHero(resp.modId, resp.result);
-      }
+      setDetectedHeroes(
+        responses.map((resp) => ({
+          remoteId: resp.modId,
+          detection: resp.result,
+        })),
+      );
 
       logger
         .withMetadata({ batchOffset: offset, batchSize: batch.length })

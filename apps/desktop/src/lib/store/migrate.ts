@@ -1,4 +1,12 @@
+import type { PresencePhases } from "@deadlock-mods/deadlock-discord-presence";
 import { z } from "zod";
+import {
+  DEFAULT_PRESENCE_SETUP,
+  EMPTY_PHASE_SETTINGS,
+  EMPTY_PHASES,
+  PRESENCE_PHASE_KEYS,
+} from "@/lib/game-presence/constants";
+import { isPhaseCustomized } from "@/lib/game-presence/setup";
 import logger from "@/lib/logger";
 import { BACKUP_MODES, type BackupMode } from "@/types/backup";
 import { isPlainObject } from "./merge";
@@ -889,39 +897,65 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
   },
   {
     to: 55,
-    label: "ticked-to-unticked-vote-skins",
+    label: "game-presence-presets",
     apply: (state) => {
-      const ticked = state.streamVoteSkins;
-      if (!isPlainObject(ticked)) return;
-      const profiles = isPlainObject(state.profiles)
-        ? Object.values(state.profiles)
-        : [];
-      // The ticked lists cover every profile, so the library does too.
-      const library = new Set<string>();
-      const collect = (mods: MutableState[string]) => {
-        if (!Array.isArray(mods)) return;
-        for (const mod of mods) {
-          if (isPlainObject(mod) && typeof mod.remoteId === "string")
-            library.add(mod.remoteId);
-        }
-      };
-      collect(state.localMods);
-      for (const profile of profiles)
-        if (isPlainObject(profile)) collect(profile.mods);
-      // Other heroes' mods may be listed too: votes only look up the hero's own
-      // skins, and a wrong hero guess here would bring an unticked one back.
-      state.streamUntickedSkins ??= Object.fromEntries(
-        Object.entries(ticked).flatMap(([hero, ids]) => {
-          // An empty list allowed every skin.
-          if (!Array.isArray(ids) || ids.length === 0) return [];
-          const unticked = [...library].filter((id) => !ids.includes(id));
-          return unticked.length > 0 ? [[hero, unticked]] : [];
-        }),
+      const phases = migratePresencePhases(state.gamePresenceTextTemplates);
+      const heroOverrides = Object.fromEntries(
+        Object.entries(
+          isPlainObject(state.gamePresenceHeroOverrides)
+            ? state.gamePresenceHeroOverrides
+            : {},
+        )
+          .map(([hero, templates]) => [hero, migratePresencePhases(templates)])
+          .filter(([, heroPhases]) => heroPhases !== null),
       );
-      delete state.streamVoteSkins;
+      if (phases || Object.keys(heroOverrides).length > 0) {
+        const id = "my-status";
+        state.gamePresencePresets = [
+          {
+            id,
+            name: "My status",
+            setup: {
+              ...DEFAULT_PRESENCE_SETUP,
+              phases: phases ?? EMPTY_PHASES,
+              heroOverrides,
+            },
+          },
+        ];
+        state.activeGamePresencePresetId = id;
+      }
+      delete state.gamePresenceTextTemplates;
+      delete state.gamePresenceHeroOverrides;
+    },
+  },
+  {
+    to: 56,
+    label: "remove-several-skins-setting",
+    apply: (state) => {
+      delete state.multipleSkinsEnabled;
     },
   },
 ];
+
+/** null when nothing was customized. */
+const migratePresencePhases = (
+  templates: MutableState[string],
+): PresencePhases | null => {
+  if (!isPlainObject(templates)) return null;
+  const phases = { ...EMPTY_PHASES };
+  for (const key of PRESENCE_PHASE_KEYS) {
+    const pair = templates[key];
+    if (!isPlainObject(pair)) continue;
+    phases[key] = {
+      ...EMPTY_PHASE_SETTINGS,
+      details: typeof pair.details === "string" ? pair.details : "",
+      state: typeof pair.state === "string" ? pair.state : "",
+    };
+  }
+  return PRESENCE_PHASE_KEYS.some((key) => isPhaseCustomized(phases[key]))
+    ? phases
+    : null;
+};
 
 const LEGACY_GAMEBANANA_ID = /^[1-9]\d*$/;
 

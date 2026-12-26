@@ -1,4 +1,3 @@
-import { toast } from "@deadlock-mods/ui/components/sonner";
 import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -6,48 +5,15 @@ import {
   useInstallAction,
 } from "@/hooks/use-install-action";
 import useUninstall from "@/hooks/use-uninstall";
-import logger from "@/lib/logger";
+import { changeModsInToast } from "@/lib/mods/change-mods-in-toast";
 import { groupModsByHero, type HeroModKind } from "@/lib/mods/hero-mods";
-import {
-  applyHeroSelection,
-  type HeroSelectionDeps,
-  nextHeroSelection,
-} from "@/lib/mods/hero-selection";
+import { nextHeroSelection } from "@/lib/mods/hero-selection";
+import { createModToast } from "@/lib/mods/mod-toast";
+import { activeSameHeroMods } from "@/lib/mods/same-hero-mods";
+import { pickToastId } from "@/lib/squads/wardrobe";
 import { usePersistedStore } from "@/lib/store";
 import { isGameRunning } from "@/lib/tauri-commands";
 import { type LocalMod, ModStatus } from "@/types/mods";
-
-// performInstall only toasts its failures, so install reads the outcome from
-// the store.
-const selectionDeps = (
-  uninstall: (mod: LocalMod, remove: boolean) => Promise<boolean>,
-  performInstall: (mod: LocalMod) => Promise<void>,
-): HeroSelectionDeps<LocalMod> => ({
-  uninstall: (mod) => uninstall(mod, false),
-  install: async (mod) => {
-    await performInstall(mod);
-
-    const status = usePersistedStore
-      .getState()
-      .localMods.find((m) => m.remoteId === mod.remoteId)?.status;
-
-    if (status !== ModStatus.Installing) {
-      return status === ModStatus.Installed;
-    }
-
-    return new Promise<boolean>((resolve) => {
-      const unsubscribe = usePersistedStore.subscribe((state) => {
-        const status = state.localMods.find(
-          (m) => m.remoteId === mod.remoteId,
-        )?.status;
-        if (status !== ModStatus.Installing) {
-          unsubscribe();
-          resolve(status === ModStatus.Installed);
-        }
-      });
-    });
-  },
-});
 
 export const useHeroSelection = (): {
   select: (
@@ -82,55 +48,91 @@ export const useHeroSelection = (): {
     setBusyHero(null);
   }, []);
 
+  const change = useCallback(
+    (
+      hero: string,
+      mod: LocalMod,
+      active: LocalMod[],
+      next: LocalMod[],
+      modToast: ReturnType<typeof createModToast>,
+    ) =>
+      changeModsInToast({
+        modToast,
+        mod,
+        active,
+        next,
+        uninstall: (entry, options) => uninstall(entry, false, options),
+        install: (entry, options) =>
+          installAction.performInstall(entry, {
+            ...options,
+            sameHeroMods: activeSameHeroMods(entry),
+          }),
+        titles: {
+          working: t("skins.changing", { hero }),
+          failed: t("skins.swapFailed", { hero }),
+        },
+        t,
+      }),
+    [uninstall, installAction, t],
+  );
+
   const select = useCallback(
     async (hero: string, target: LocalMod | null, kind: HeroModKind) => {
       if (!beginBusy(hero)) {
         return;
       }
       try {
-        // Read the store fresh so a conflicted state (several installed skins)
-        // is fully collapsed even if the rendered props were stale.
-        const state = usePersistedStore.getState();
-        const group = groupModsByHero(state.localMods, {
-          includeExtras: state.heroExtrasEnabled,
-          hidden: new Set(Object.keys(state.hiddenHeroMods)),
-        }).get(hero);
-
-        // Sounds and extras stack on top of a skin rather than replacing it,
-        // so the kinds never take each other's place.
-        const activeByKind = {
-          skin: group?.activeSkins,
-          sound: group?.activeSounds,
-          extra: group?.activeExtras,
+        // Read the store fresh, since the rendered props can be stale.
+        const activeOfKind = () => {
+          const state = usePersistedStore.getState();
+          const group = groupModsByHero(state.localMods, {
+            includeExtras: state.heroExtrasEnabled,
+            hidden: new Set(Object.keys(state.hiddenHeroMods)),
+          }).get(hero);
+          return {
+            skin: group?.activeSkins,
+            sound: group?.activeSounds,
+            extra: group?.activeExtras,
+          }[kind];
         };
-        const active = activeByKind[kind] ?? [];
-        const mode =
-          kind === "skin" && !state.multipleSkinsEnabled
-            ? "exclusive"
-            : "toggle";
+        const active = activeOfKind() ?? [];
+        const mod = target ?? active[0];
+        if (!mod) return;
 
-        const result = await applyHeroSelection(
-          active,
-          nextHeroSelection(active, target, mode),
-          selectionDeps(uninstall, installAction.performInstall),
+        const next = nextHeroSelection(active, target);
+        const isOn = next.some((entry) => entry.remoteId === mod.remoteId);
+        const modToast = createModToast(
+          pickToastId(hero),
+          mod,
+          isOn ? "turnsOn" : "on",
         );
-
-        if (result === "applied") {
-          const gameRunning = await isGameRunning().catch(() => false);
-          if (gameRunning) {
-            toast.info(t("skins.restartHint"));
-          }
-        } else if (result === "aborted") {
-          toast.error(t("skins.swapFailed"));
+        const result = await change(hero, mod, active, next, modToast);
+        if (result !== "applied") return;
+        if (kind === "skin") {
+          const state = usePersistedStore.getState();
+          state.dropOwnSkins(state.activeProfileId, hero);
         }
-      } catch (error) {
-        logger.errorOnly(error);
-        toast.error(t("skins.swapFailed"));
+
+        const doneTitle = () => {
+          if (!target) return t("skins.wearsDefault", { hero });
+          // Swapping in the conflict dialog can have taken the others off.
+          if (kind === "skin" && isOn && activeOfKind()?.length === 1) {
+            return t("skins.nowWears", { hero, mod: mod.name });
+          }
+          return t(isOn ? "mods.turnedOn" : "mods.turnedOff", {
+            mod: mod.name,
+          });
+        };
+        const gameRunning = await isGameRunning().catch(() => false);
+        modToast.succeeded(doneTitle(), {
+          isOn,
+          description: gameRunning ? t("skins.restartHint") : undefined,
+        });
       } finally {
         endBusy();
       }
     },
-    [beginBusy, endBusy, uninstall, installAction, t],
+    [beginBusy, endBusy, change, t],
   );
 
   /**
@@ -144,27 +146,26 @@ export const useHeroSelection = (): {
         return;
       }
       try {
-        if (mod.status === ModStatus.Installed) {
-          const result = await applyHeroSelection(
-            [mod],
-            [],
-            selectionDeps(uninstall, installAction.performInstall),
-          );
-          if (result === "aborted") {
-            // The uninstall already said what went wrong.
-            return;
-          }
+        const wasOn = mod.status === ModStatus.Installed;
+        const modToast = createModToast(
+          pickToastId(hero),
+          mod,
+          wasOn ? "on" : "off",
+        );
+        if (wasOn) {
+          const result = await change(hero, mod, [mod], [], modToast);
+          if (result === "aborted") return;
         }
         hideHeroMod(mod.remoteId);
-        toast.success(t("skins.removeFromHeroSuccess", { mod: mod.name }));
-      } catch (error) {
-        logger.errorOnly(error);
-        toast.error(t("skins.swapFailed"));
+        modToast.succeeded(
+          t("skins.removeFromHeroSuccess", { mod: mod.name }),
+          { isOn: false },
+        );
       } finally {
         endBusy();
       }
     },
-    [beginBusy, endBusy, uninstall, installAction, hideHeroMod, t],
+    [beginBusy, endBusy, change, hideHeroMod, t],
   );
 
   return { select, remove, busyHero, installAction };

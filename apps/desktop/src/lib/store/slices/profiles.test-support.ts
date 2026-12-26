@@ -103,8 +103,10 @@ type ProfileTestBackend = {
   >;
   forgetOrphans: (folder: string | null, modIds: string[]) => Promise<string[]>;
   listProfileFolders: () => Promise<string[]>;
+  gameinfoSearchPaths: readonly string[];
   switchProfile: (folder: string | null) => Promise<void>;
   seedManifest: (entries: SeedManifestEntry[]) => Promise<void>;
+  deleteProfileFolder: (folder: string | null) => Promise<void>;
 };
 
 export const profileTestBackend: ProfileTestBackend = {
@@ -113,8 +115,10 @@ export const profileTestBackend: ProfileTestBackend = {
   readLocalMetadata: async (id) => modFor(id),
   forgetOrphans: async (_folder, modIds) => modIds,
   listProfileFolders: async () => [],
+  gameinfoSearchPaths: [],
   switchProfile: async () => {},
   seedManifest: async () => {},
+  deleteProfileFolder: async () => {},
 };
 mock.module("@tauri-apps/api/core", () => ({
   invoke: async (
@@ -134,8 +138,20 @@ mock.module("@tauri-apps/api/core", () => ({
       );
     if (command === "list_profile_folders")
       return profileTestBackend.listProfileFolders();
+    if (command === "get_shard_diagnostics")
+      return {
+        expectedSearchPaths: ["citadel/addons"],
+        gameinfoSearchPaths: profileTestBackend.gameinfoSearchPaths,
+        searchPathsInSync:
+          profileTestBackend.gameinfoSearchPaths.includes("citadel/addons"),
+        needsMigration: false,
+      };
     if (command === "switch_profile")
       return profileTestBackend.switchProfile(args?.profileFolder ?? null);
+    if (command === "delete_profile_folder")
+      return profileTestBackend.deleteProfileFolder(
+        args?.profileFolder ?? null,
+      );
     if (command === "seed_profile_vpk_manifest_entries")
       return profileTestBackend.seedManifest(args?.entries ?? []);
     return undefined;

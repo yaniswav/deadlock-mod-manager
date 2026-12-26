@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useActiveProfileFolder } from "@/hooks/use-mod-health";
 import { getErrorMessage } from "@/lib/errors";
+import logger from "@/lib/logger";
 import {
   conflictStatusByMod,
   enabledModsSignature,
@@ -17,7 +18,9 @@ import type { ProfileConflicts } from "@/types/generated/ProfileConflicts";
 
 const PROFILE_CONFLICTS_QUERY_KEY = ["profile-conflicts"] as const;
 
-export const useProfileConflicts = () => {
+export const useProfileConflicts = ({
+  enabled = true,
+}: { enabled?: boolean } = {}) => {
   const profileFolder = useActiveProfileFolder();
   const localMods = usePersistedStore((state) => state.localMods);
   const signature = useMemo(() => enabledModsSignature(localMods), [localMods]);
@@ -26,6 +29,7 @@ export const useProfileConflicts = () => {
     queryKey: [...PROFILE_CONFLICTS_QUERY_KEY, profileFolder, signature],
     queryFn: () =>
       invoke<ProfileConflicts>("get_profile_conflicts", { profileFolder }),
+    enabled,
     placeholderData: (previous) => previous,
     refetchOnWindowFocus: false,
   });
@@ -37,22 +41,35 @@ export const useProfileConflicts = () => {
   return { ...query, groups, statusByMod };
 };
 
+type ConflictIgnoreRequest = {
+  actions: ConflictIgnoreAction[];
+  /** The row that asked, so it can show a failure. */
+  source: string;
+};
+
 export const useConflictIgnore = () => {
-  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const profileFolder = useActiveProfileFolder();
 
-  return useMutation({
-    mutationFn: (actions: ConflictIgnoreAction[]) =>
+  const ignore = useMutation({
+    mutationFn: ({ actions }: ConflictIgnoreRequest) =>
       invoke("update_conflict_ignores", { profileFolder, actions }),
     meta: { skipGlobalErrorHandler: true },
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: PROFILE_CONFLICTS_QUERY_KEY }),
-    onError: (error) =>
-      toast.error(t("conflicts.ignoreFailed"), {
-        description: getErrorMessage(error),
-      }),
+    onError: (error) => {
+      logger.withError(error).error("Failed to update the ignored conflicts");
+    },
   });
+
+  return {
+    ignore: ignore.mutate,
+    isPending: ignore.isPending,
+    errorFor: (source: string) =>
+      ignore.isError && ignore.variables.source === source
+        ? getErrorMessage(ignore.error)
+        : undefined,
+  };
 };
 
 /** Reorders the profile so one mod loads right before another and wins their shared files. */

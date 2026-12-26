@@ -1,12 +1,11 @@
 import { toast } from "@deadlock-mods/ui/components/sonner";
-import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useWardrobePick } from "@/components/wardrobe/use-wardrobe-pick";
+import { useGameRunningQuery } from "@/hooks/use-game-running";
 import { createLogger } from "@/lib/logger";
 import { groupModsByHero } from "@/lib/mods/hero-mods";
 import { nextMatchSkinsOn } from "@/lib/next-match-skins";
-import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { swappableOwnSkins } from "@/lib/squads/hot-swap";
 import { setStoredTreeChoice } from "@/lib/squads/squad-skin-tree";
 import { usePersistedStore } from "@/lib/store";
@@ -52,12 +51,7 @@ export const useApplySuggestions = () => {
   const { mutateAsync: pick } = useWardrobePick(profileId).pick;
   const gamePath = usePersistedStore((state) => state.gamePath);
   // Only a retry trigger: a suggestion waiting for the game to close goes on once it does.
-  const { data: gameRunning } = useQuery({
-    queryKey: ["is-game-running"],
-    queryFn: isGameRunning,
-    staleTime: STALE_TIME_POLL,
-    enabled: !!gamePath,
-  });
+  const { data: gameRunning } = useGameRunningQuery(!!gamePath);
 
   // The next-match apply and the install at game close read the streamer's file picks.
   useEffect(() => {

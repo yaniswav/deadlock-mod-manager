@@ -321,7 +321,7 @@ describe("safeMigrate", () => {
   it("LATEST_VERSION matches the highest step target", () => {
     const max = Math.max(...MIGRATION_STEPS.map((s) => s.to));
     expect(LATEST_VERSION).toBe(max);
-    expect(LATEST_VERSION).toBe(55);
+    expect(LATEST_VERSION).toBe(56);
   });
 
   it.each([true, false])(
@@ -662,52 +662,50 @@ it("keeps plugins opt-in without changing other experiments or an existing choic
   ).toMatchObject({ experimentalFeatures: { plugins: true } });
 });
 
-describe("v55 (unticked vote skins)", () => {
-  const library = [{ remoteId: "1" }, { remoteId: "2" }, { remoteId: "3" }];
-
-  it("keeps an unticked skin unticked and counts one not in the library as new", () => {
-    const result = safeMigrate(
-      {
-        localMods: [...library, null, { remoteId: 4 }],
-        streamVoteSkins: { Haze: ["1", "gone"], Mina: ["3"] },
+it("moves saved Discord text into an active preset", () => {
+  const pair = (details = "", state = "") => ({ details, state });
+  const state = safeMigrate(
+    {
+      gamePresenceTextTemplates: {
+        mainMenu: pair(),
+        soloMatch: pair("{mode}!", "as {hero}"),
       },
-      54,
-    );
-    expect(result).toMatchObject({
-      streamUntickedSkins: { Haze: ["2", "3"], Mina: ["1", "2"] },
-    });
-    expect(result).not.toHaveProperty("streamVoteSkins");
-    expect(safeMigrate(structuredClone(result), 54)).toEqual(result);
-  });
+      gamePresenceHeroOverrides: {
+        haze: { soloHideout: pair("Sleepy") },
+        abrams: { soloHideout: pair() },
+      },
+    },
+    54,
+  );
 
-  it("keeps a skin of another profile unticked", () => {
-    expect(
-      safeMigrate(
-        {
-          localMods: library.slice(0, 2),
-          profiles: { a: null, b: { mods: library } },
-          streamVoteSkins: { Haze: ["1", "2"] },
+  expect(state).toMatchObject({
+    activeGamePresencePresetId: "my-status",
+    gamePresencePresets: [
+      {
+        id: "my-status",
+        setup: {
+          phases: {
+            mainMenu: { details: "", largeImage: { source: "default" } },
+            soloMatch: { details: "{mode}!", state: "as {hero}" },
+          },
+          heroOverrides: { haze: { soloHideout: { details: "Sleepy" } } },
         },
-        54,
-      ),
-    ).toMatchObject({ streamUntickedSkins: { Haze: ["3"] } });
+      },
+    ],
   });
+  expect(state).not.toHaveProperty("gamePresenceTextTemplates");
+  expect(state).not.toHaveProperty(
+    "gamePresencePresets.0.setup.heroOverrides.abrams",
+  );
+});
 
-  it("leaves a hero with every skin ticked, or no list, alone", () => {
-    expect(
-      safeMigrate(
-        {
-          localMods: library,
-          streamVoteSkins: { Haze: ["1", "2", "3"], Mina: [], Seven: null },
-        },
-        54,
-      ),
-    ).toEqual({ localMods: library, streamUntickedSkins: {} });
-  });
-
-  it("adds nothing to a state saved without the list", () => {
-    expect(safeMigrate({ localMods: library }, 54)).toEqual({
-      localMods: library,
-    });
-  });
+it("keeps the built-in Discord status when nothing was customized", () => {
+  const state = safeMigrate(
+    {
+      gamePresenceTextTemplates: { mainMenu: { details: " ", state: "" } },
+      gamePresenceHeroOverrides: {},
+    },
+    54,
+  );
+  expect(state).not.toHaveProperty("gamePresencePresets");
 });

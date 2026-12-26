@@ -12,8 +12,10 @@ import { ModStatus, type LocalMod } from "@/types/mods";
 import {
   createProfileId,
   type ModProfile,
+  type ProfileId,
   type ProfileVpkSnapshot,
 } from "@/types/profiles";
+import type { ModsState } from "./mods";
 import type { ProfilesState } from "./profiles";
 import {
   createNextMatchSkinsSlice,
@@ -36,12 +38,14 @@ const profileFor = (id: string, mods: LocalMod[] = []): ModProfile => ({
   mods,
 });
 type TestStore = ProfilesState &
-  NextMatchSkinsState & { localMods: LocalMod[] };
+  NextMatchSkinsState &
+  Pick<ModsState, "localMods" | "ownSkins">;
 const createTestStore = () =>
   create<TestStore>()((set, get, api) => ({
     ...createProfilesSlice(set, get, api),
     ...createNextMatchSkinsSlice(set, get, api),
     localMods: [],
+    ownSkins: {},
   }));
 const deferred = <T>() => {
   let resolve!: (value: T) => void;
@@ -51,6 +55,22 @@ const deferred = <T>() => {
   return { promise, resolve };
 };
 
+const addModToProfile = (
+  store: ReturnType<typeof createTestStore>,
+  profileId: ProfileId,
+  remoteId: string,
+) =>
+  store.setState((state) => {
+    const profile = state.profiles[profileId];
+    if (!profile) throw new Error(`Expected profile ${profileId}`);
+    return {
+      profiles: {
+        ...state.profiles,
+        [profileId]: { ...profile, mods: [...profile.mods, modFor(remoteId)] },
+      },
+    };
+  });
+
 beforeEach(() => {
   profileTestLogger.warn.mockClear();
   profileTestLogger.error.mockClear();
@@ -59,8 +79,10 @@ beforeEach(() => {
   profileTestBackend.readLocalMetadata = async (id) => modFor(id);
   profileTestBackend.forgetOrphans = async (_folder, modIds) => modIds;
   profileTestBackend.listProfileFolders = async () => [];
+  profileTestBackend.gameinfoSearchPaths = ["citadel/addons/secondary"];
   profileTestBackend.switchProfile = async () => {};
   profileTestBackend.seedManifest = async () => {};
+  profileTestBackend.deleteProfileFolder = async () => {};
 });
 
 it("switches the active profile and its mods in the same observable snapshot", async () => {
@@ -96,8 +118,180 @@ it("switches the active profile and its mods in the same observable snapshot", a
   }
 });
 
-describe("profiles deleted outside the app", () => {
-  it("leaves the user in Default when the fallback switch fails", async () => {
+it("keeps what landed in the target profile while the switch ran", async () => {
+  const store = createTestStore();
+  const backendSwitch = deferred<void>();
+  profileTestBackend.switchProfile = () => backendSwitch.promise;
+  store.setState({
+    profiles: {
+      [defaultProfileId]: profileFor("default", [modFor("7")]),
+      [secondaryProfileId]: profileFor("secondary", [modFor("42")]),
+    },
+    activeProfileId: defaultProfileId,
+    localMods: [modFor("7")],
+    syncProfileEnabledMods: async () => {},
+  });
+
+  const switching = store.getState().switchToProfile(secondaryProfileId);
+  // A download for the target profile completes while the backend switches.
+  addModToProfile(store, secondaryProfileId, "99");
+  backendSwitch.resolve();
+  await switching;
+
+  const { profiles, localMods } = store.getState();
+  expect(
+    profiles[secondaryProfileId]?.mods.map((mod) => mod.remoteId),
+    "the switch wrote back the profile it read before the backend call",
+  ).toEqual(["42", "99"]);
+  expect(localMods.map((mod) => mod.remoteId)).toEqual(["42", "99"]);
+});
+
+it("keeps what landed in Default while a failed delete rolled back to it", async () => {
+  const store = createTestStore();
+  store.setState({
+    profiles: {
+      [defaultProfileId]: profileFor("default", [modFor("7")]),
+      [secondaryProfileId]: profileFor("secondary", [modFor("42")]),
+    },
+    activeProfileId: secondaryProfileId,
+    localMods: [modFor("42")],
+  });
+  profileTestBackend.deleteProfileFolder = async () => {
+    // A download for Default completes between the switch and the failed delete.
+    addModToProfile(store, defaultProfileId, "99");
+    throw new Error("folder is locked");
+  };
+
+  const result = await store.getState().deleteProfile(secondaryProfileId);
+
+  expect(result).toBe("failed");
+  const { localMods, activeProfileId } = store.getState();
+  expect(activeProfileId).toBe(defaultProfileId);
+  expect(
+    localMods.map((mod) => mod.remoteId),
+    "the rollback activated the Default profile it read before the backend call",
+  ).toEqual(["7", "99"]);
+});
+
+describe("syncing profiles with the filesystem", () => {
+  it("keeps what landed in a recovered profile while the fallback switch ran", async () => {
+    const store = createTestStore();
+    const backendSwitch = deferred<void>();
+    const switchStarted = deferred<void>();
+    profileTestBackend.switchProfile = () => {
+      switchStarted.resolve();
+      return backendSwitch.promise;
+    };
+    profileTestBackend.listProfileFolders = async () => ["recovered"];
+    store.setState({
+      profiles: {
+        [defaultProfileId]: profileFor("default"),
+        [secondaryProfileId]: profileFor("secondary"),
+        [createProfileId("recovered")]: {
+          ...profileFor("recovered"),
+          folderName: null,
+        },
+      },
+      activeProfileId: secondaryProfileId,
+      syncProfileEnabledMods: async () => {},
+    });
+
+    const syncing = store.getState().syncProfilesWithFilesystem();
+    await switchStarted.promise;
+    addModToProfile(store, createProfileId("recovered"), "99");
+    backendSwitch.resolve();
+    await syncing;
+
+    const recovered = store.getState().profiles[createProfileId("recovered")];
+    expect(recovered?.folderName).toBe("recovered");
+    expect(
+      recovered?.mods.map((mod) => mod.remoteId),
+      "the sync wrote back the profile it read before the fallback switch",
+    ).toEqual(["99"]);
+  });
+
+  it("keeps a profile's mods when its folder was renamed", async () => {
+    const store = createTestStore();
+    const renamedId = createProfileId("profile_123_abc");
+    profileTestBackend.listProfileFolders = async () => ["profile_123_abc_New"];
+    store.setState({
+      profiles: {
+        [defaultProfileId]: profileFor("default"),
+        [renamedId]: {
+          ...profileFor("profile_123_abc", [modFor("42")]),
+          folderName: "profile_123_abc_Old",
+        },
+      },
+      activeProfileId: defaultProfileId,
+    });
+
+    await store.getState().syncProfilesWithFilesystem();
+
+    const renamed = store.getState().profiles[renamedId];
+    expect(renamed?.folderName).toBe("profile_123_abc_New");
+    expect(renamed?.mods.map((mod) => mod.remoteId)).toEqual(["42"]);
+  });
+
+  it("reports a failed folder scan and lets the user retry", async () => {
+    const store = createTestStore();
+    const { syncProfilesWithFilesystem } = store.getState();
+    profileTestBackend.listProfileFolders = async () => {
+      throw new Error("Cannot read the profiles folder");
+    };
+
+    expect(await syncProfilesWithFilesystem()).toBe("failed");
+    profileTestBackend.listProfileFolders = async () => ["secondary"];
+    expect(await syncProfilesWithFilesystem()).toBe("synced");
+    expect(store.getState().profiles[secondaryProfileId]?.folderName).toBe(
+      "secondary",
+    );
+  });
+
+  it("keeps a pending folder scan and a reinstall from changing each other's profile", async () => {
+    const store = createTestStore();
+    const folders = deferred<string[]>();
+    profileTestBackend.listProfileFolders = () => folders.promise;
+    store.setState({
+      profiles: {
+        [defaultProfileId]: profileFor("default"),
+        [secondaryProfileId]: profileFor("secondary", [modFor("42")]),
+      },
+      activeProfileId: secondaryProfileId,
+      localMods: [modFor("42")],
+      syncProfileEnabledMods: async () => {},
+    });
+    const {
+      openProfileReinstall,
+      startProfileReinstall,
+      closeProfileReinstall,
+      syncProfilesWithFilesystem,
+      switchToProfile,
+      deleteProfile,
+    } = store.getState();
+
+    openProfileReinstall();
+    const scan = syncProfilesWithFilesystem();
+    expect(startProfileReinstall(secondaryProfileId)).toBe(false);
+    folders.resolve(["secondary"]);
+    await scan;
+
+    expect(startProfileReinstall(secondaryProfileId)).toBe(true);
+    profileTestBackend.listProfileFolders = async () => [];
+    expect(await syncProfilesWithFilesystem()).toBe("skipped");
+    await switchToProfile(defaultProfileId);
+    expect(await deleteProfile(secondaryProfileId)).toBe("installing");
+    expect(store.getState().activeProfileId).toBe(secondaryProfileId);
+    expect(store.getState().localMods.map((mod) => mod.remoteId)).toEqual([
+      "42",
+    ]);
+
+    closeProfileReinstall();
+    await syncProfilesWithFilesystem();
+    expect(store.getState().activeProfileId).toBe(defaultProfileId);
+    expect(store.getState().profiles[secondaryProfileId]).toBeUndefined();
+  });
+
+  it("keeps Default active and retries the failed gameinfo switch until it succeeds", async () => {
     const store = createTestStore();
     const defaultMod = modFor("7");
     store.setState({
@@ -108,16 +302,113 @@ describe("profiles deleted outside the app", () => {
       activeProfileId: secondaryProfileId,
       localMods: [modFor("42")],
     });
+    let mounted: string | null = "secondary";
     profileTestBackend.switchProfile = async () => {
       throw new Error("gameinfo.gi validation failed");
     };
 
-    await store.getState().syncProfilesWithFilesystem();
+    const { syncProfilesWithFilesystem } = store.getState();
+    expect(await syncProfilesWithFilesystem()).toBe("failed");
 
     const state = store.getState();
     expect(state.profiles[secondaryProfileId]).toBeUndefined();
     expect(state.activeProfileId).toBe(defaultProfileId);
     expect(state.localMods).toEqual([defaultMod]);
+
+    expect(await syncProfilesWithFilesystem()).toBe("failed");
+    profileTestBackend.switchProfile = async (folder) => {
+      mounted = folder;
+    };
+    expect(await syncProfilesWithFilesystem()).toBe("synced");
+    expect(mounted).toBeNull();
+    expect(store.getState().localMods).toEqual([defaultMod]);
+
+    profileTestBackend.switchProfile = async () => {
+      throw new Error("A completed switch should not be repeated");
+    };
+    expect(await syncProfilesWithFilesystem()).toBe("synced");
+  });
+
+  it.each([
+    { source: "game launch", paths: ["citadel/addons"] },
+    {
+      source: "server join",
+      paths: ["citadel/addons/server_1", "citadel/addons"],
+    },
+  ])(
+    "skips the guarded switch when a $source already mounted Default",
+    async ({ paths }) => {
+      const store = createTestStore();
+      store.setState({ pendingDefaultProfileSwitch: true });
+      profileTestBackend.gameinfoSearchPaths = paths;
+      profileTestBackend.switchProfile = async () => {
+        throw new Error("The game is running");
+      };
+
+      const { syncProfilesWithFilesystem } = store.getState();
+      expect(await syncProfilesWithFilesystem()).toBe("synced");
+      expect(store.getState().pendingDefaultProfileSwitch).toBe(false);
+    },
+  );
+
+  it("drops the pending fallback when the user switches to another profile", async () => {
+    const store = createTestStore();
+    const other = createProfileId("other");
+    store.setState({
+      profiles: {
+        [defaultProfileId]: profileFor("default"),
+        [secondaryProfileId]: profileFor("secondary"),
+        [other]: profileFor("other"),
+      },
+      activeProfileId: secondaryProfileId,
+      syncProfileEnabledMods: async () => {},
+    });
+    const { syncProfilesWithFilesystem, switchToProfile } = store.getState();
+    profileTestBackend.listProfileFolders = async () => ["other"];
+    profileTestBackend.switchProfile = async () => {
+      throw new Error("Cannot switch to Default");
+    };
+    expect(await syncProfilesWithFilesystem()).toBe("failed");
+
+    let mounted: string | null = "secondary";
+    profileTestBackend.switchProfile = async (folder) => {
+      mounted = folder;
+    };
+    await switchToProfile(other);
+    expect(await syncProfilesWithFilesystem()).toBe("synced");
+    expect(store.getState().activeProfileId).toBe(other);
+    expect(mounted).toBe("other");
+  });
+
+  it("falls back to Default when the active profile's folder was renamed and the switch fails", async () => {
+    const store = createTestStore();
+    const renamedId = createProfileId("profile_123_abc");
+    profileTestBackend.listProfileFolders = async () => ["profile_123_abc_New"];
+    profileTestBackend.switchProfile = async () => {
+      throw new Error("gameinfo.gi validation failed");
+    };
+    store.setState({
+      profiles: {
+        [defaultProfileId]: profileFor("default"),
+        [renamedId]: {
+          ...profileFor("profile_123_abc", [modFor("42")]),
+          folderName: "profile_123_abc_Old",
+        },
+      },
+      activeProfileId: renamedId,
+      // Unsaved library changes the fallback switch writes into the profile.
+      localMods: [modFor("42"), modFor("43")],
+    });
+
+    await store.getState().syncProfilesWithFilesystem();
+
+    const state = store.getState();
+    expect(state.activeProfileId).toBe(defaultProfileId);
+    expect(state.profiles[renamedId]?.folderName).toBe("profile_123_abc_New");
+    expect(state.profiles[renamedId]?.mods.map((mod) => mod.remoteId)).toEqual([
+      "42",
+      "43",
+    ]);
   });
 });
 

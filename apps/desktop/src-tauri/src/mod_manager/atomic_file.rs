@@ -3,16 +3,38 @@
 //! then replaces it. An error or a crash never leaves a partial file there.
 
 use crate::errors::Error;
-use std::{fs, io, path::Path};
+use std::{
+  fs,
+  io::{self, Write},
+  path::Path,
+};
 
-/// `dest`'s directory must exist.
-pub fn copy(source: &Path, dest: &Path) -> Result<(), Error> {
+/// Atomically replace `dest` with a synced staged file, retrying transient
+/// antivirus/sharing locks.
+pub fn replace_staged(staged: tempfile::TempPath, dest: &Path) -> Result<(), Error> {
+  crate::mod_manager::fs_retry::retry_file_operation(
+    "replace",
+    &dest.display().to_string(),
+    || fs::rename(&staged, dest),
+  )?;
+  Ok(())
+}
+
+/// Write `bytes` to a sibling temp file, fsync it, and atomically replace `dest`.
+pub fn write_bytes(dest: &Path, bytes: &[u8]) -> Result<(), Error> {
   let directory = dest
     .parent()
     .ok_or_else(|| Error::InvalidInput(format!("{} has no parent", dest.display())))?;
-  // Unix replaces a read-only target, Windows refuses to.
-  #[cfg(windows)]
-  crate::mod_manager::file_permissions::ensure_file_writable(dest)?;
+  fs::create_dir_all(directory)?;
+  let mut staged = tempfile::NamedTempFile::new_in(directory)?;
+  staged.write_all(bytes)?;
+  staged.as_file_mut().flush()?;
+  staged.as_file().sync_all()?;
+  replace_staged(staged.into_temp_path(), dest)
+}
+
+/// `dest`'s directory must exist.
+pub fn copy(source: &Path, dest: &Path) -> Result<(), Error> {
   let file = fs::File::open(source)?;
   // A device would copy as an empty or endless file.
   if !file.metadata()?.is_file() {
@@ -21,6 +43,28 @@ pub fn copy(source: &Path, dest: &Path) -> Result<(), Error> {
       source.display()
     )));
   }
+  // Not fs::copy, which carries a read-only source mode over, and a read-only
+  // file in a profile blocks every later write to it. The large buffer spares
+  // Windows io::copy's 8 KiB loop.
+  let mut source = io::BufReader::with_capacity(1 << 20, file);
+  create(dest, |output| {
+    io::copy(&mut source, output)?;
+    Ok(())
+  })
+}
+
+/// Replaces `dest` with what `write` puts in the file it gets. `dest`'s
+/// directory must exist.
+pub fn create(
+  dest: &Path,
+  write: impl FnOnce(&mut fs::File) -> Result<(), Error>,
+) -> Result<(), Error> {
+  let directory = dest
+    .parent()
+    .ok_or_else(|| Error::InvalidInput(format!("{} has no parent", dest.display())))?;
+  // Unix replaces a read-only target, Windows refuses to.
+  #[cfg(windows)]
+  crate::mod_manager::file_permissions::ensure_file_writable(dest)?;
   // Not `*.vpk`, and backups skip one a crash leaves behind. Opened by std, as
   // tempfile's own open marks the file temporary on Windows and owner-only on
   // Unix.
@@ -32,23 +76,13 @@ pub fn copy(source: &Path, dest: &Path) -> Result<(), Error> {
         .create_new(true)
         .open(path)
     })?;
-  // Not fs::copy, which carries a read-only source mode over, and a read-only
-  // file in a profile blocks every later write to it. The large buffer spares
-  // Windows io::copy's 8 KiB loop.
-  let mut source = io::BufReader::with_capacity(1 << 20, file);
-  io::copy(&mut source, temp.as_file_mut())?;
+  write(temp.as_file_mut())?;
   // NTFS journals the rename but not the data, so a power loss before a sync
   // could leave the target full of NUL bytes.
   temp.as_file().sync_all()?;
   // A virus scanner often holds a file it just saw written. std's rename, not
   // tempfile's persist, which hands Windows a path it rejects past MAX_PATH.
-  let temp = temp.into_temp_path();
-  crate::mod_manager::fs_retry::retry_file_operation(
-    "replace",
-    &dest.display().to_string(),
-    || fs::rename(&temp, dest),
-  )?;
-  Ok(())
+  replace_staged(temp.into_temp_path(), dest)
 }
 
 #[cfg(test)]
