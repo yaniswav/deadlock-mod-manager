@@ -1,8 +1,14 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { CaretRightIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
+import {
+  nextMatchSkinsOn,
+  nextMatchSkinsSupported,
+} from "@/lib/next-match-skins";
+import { usePersistedStore } from "@/lib/store";
 import type { VoteGap } from "@/lib/stream-overlay/vote-blocker";
 import { StreamLaunchButton } from "./stream-launch-button";
+import { StreamNextMatchButton } from "./stream-next-match-button";
 
 type StreamVoteChecklistProps = {
   gaps: readonly VoteGap[];
@@ -15,6 +21,8 @@ export const StreamVoteChecklist = ({
   onOpen,
 }: StreamVoteChecklistProps) => {
   const { t } = useTranslation();
+  const nextMatchOn = usePersistedStore(nextMatchSkinsOn);
+  const canTurnOn = !nextMatchOn && nextMatchSkinsSupported();
 
   return (
     <div className='space-y-1.5'>
@@ -32,17 +40,23 @@ export const StreamVoteChecklist = ({
               {t(`streamOverlay.vote.missing.${gap}`)}
             </span>
           );
-          return gap === "game" ? (
+          const action =
+            gap === "game" ? (
+              <StreamLaunchButton />
+            ) : gap === "nextMatch" && canTurnOn ? (
+              <StreamNextMatchButton />
+            ) : null;
+          return action ? (
             <li
               className='flex items-center justify-between gap-2 px-2 py-1 text-sm'
               key={gap}>
               {text}
-              <StreamLaunchButton />
+              {action}
             </li>
           ) : (
             <li key={gap}>
               <Button
-                className='h-auto w-full justify-between gap-2 px-2 py-1.5 text-left font-normal'
+                className='h-auto w-full justify-between gap-2 whitespace-normal px-2 py-1.5 text-left font-normal'
                 onClick={() => onOpen(place)}
                 variant='ghost'>
                 {text}

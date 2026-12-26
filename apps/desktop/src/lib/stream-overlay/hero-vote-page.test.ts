@@ -261,6 +261,27 @@ const standing = (
   return build()(counts, champion, open);
 };
 
+describe("voteTitle", () => {
+  // oxlint-disable-next-line no-new-func
+  const title: (
+    vote: { champion: boolean; heroName: string; options: object[] },
+    winner: number,
+  ) => string = new Function(`
+    const label = (key, values) => [key, ...Object.values(values)].join(" ");
+    ${slice("function voteTitle(", "\nfunction ")}
+    return voteTitle;
+  `)();
+  const vote = { champion: true, heroName: "Haze", options };
+
+  it("asks while chat votes, then names what chat chose", () => {
+    expect(title(vote, -1)).toBe("keepOrSwap Haze");
+    expect(title({ ...vote, champion: false }, -1)).toBe("nextHeroSkin Haze");
+    expect(title(vote, 1)).toBe("chatPicked B");
+    expect(title(vote, 0)).toBe("chatKept A");
+    expect(title({ ...vote, champion: false }, 0)).toBe("chatPicked A");
+  });
+});
+
 describe("voteStanding", () => {
   it("marks who is in front while chat votes, and the winner only at the end", () => {
     const open = standing([7, 12, 4], true, true);

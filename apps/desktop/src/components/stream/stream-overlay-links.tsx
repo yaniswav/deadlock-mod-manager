@@ -6,6 +6,7 @@ import { useConfirm } from "@/components/providers/alert-dialog";
 import { usePersistedStore } from "@/lib/store";
 import { overlayUrl } from "@/lib/stream-overlay/overlay-url";
 import { useCopyOverlayLink } from "@/lib/stream-overlay/use-copy-overlay-link";
+import { useOverlayListeners } from "@/lib/stream-overlay/use-overlay-listeners";
 import { useOverlayStartFailed } from "@/lib/stream-overlay/use-overlay-server";
 import { useRunningOverlay } from "@/lib/stream-overlay/use-running-overlay";
 import { StreamSection } from "./stream-section";
@@ -23,6 +24,11 @@ export const StreamOverlayLinks = () => {
   );
   const copy = useCopyOverlayLink();
   const running = useRunningOverlay();
+  // Only pages that show votes are counted.
+  const countsPages = usePersistedStore(
+    (state) => state.streamOverlayWidgets.vote,
+  );
+  const pages = useOverlayListeners(running !== null && countsPages);
   const startFailed = useOverlayStartFailed((state) => state.failed);
 
   const makeNewLinks = async () => {
@@ -67,6 +73,15 @@ export const StreamOverlayLinks = () => {
               {t("streamOverlay.links.portWarning", {
                 port: running.status.port,
               })}
+            </p>
+          )}
+          {countsPages && pages !== undefined && (
+            <p className='text-sm' role='status'>
+              {t(
+                pages > 0
+                  ? "streamOverlay.links.pageOpen"
+                  : "streamOverlay.links.noPage",
+              )}
             </p>
           )}
           <div className='flex flex-wrap gap-2'>

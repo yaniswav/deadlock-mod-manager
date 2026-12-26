@@ -1,10 +1,8 @@
 import { Button } from "@deadlock-mods/ui/components/button";
 import { CopyIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
-import { usePersistedStore } from "@/lib/store";
 import { overlayUrl } from "@/lib/stream-overlay/overlay-url";
 import { useCopyOverlayLink } from "@/lib/stream-overlay/use-copy-overlay-link";
-import { useOverlayListeners } from "@/lib/stream-overlay/use-overlay-listeners";
 import { usePredictedHero } from "@/lib/stream-overlay/use-hero-tally";
 import { useRunningOverlay } from "@/lib/stream-overlay/use-running-overlay";
 import { useVoteReady } from "@/lib/stream-overlay/use-vote-ready";
@@ -26,15 +24,11 @@ export const StreamVotePanel = ({ onOpen }: StreamVotePanelProps) => {
   const vote = useStreamVote((state) => state.vote);
   const voteReady = useVoteReady();
   const predicted = usePredictedHero();
-  const autoVote = usePersistedStore((state) => state.streamAutoVote.enabled);
-  const listeners = useOverlayListeners(
-    voteReady.overlayReady && (vote !== null || autoVote),
-  );
   const running = useRunningOverlay();
   const copy = useCopyOverlayLink();
   const gaps = voteGaps(voteReady);
-  const nobodyCounts =
-    voteReady.overlayReady && listeners === 0 && (vote !== null || autoVote);
+  // Without a vote open, the checklist says so.
+  const nobodyCounts = vote !== null && voteReady.noPageOpen;
 
   return (
     <StreamSection

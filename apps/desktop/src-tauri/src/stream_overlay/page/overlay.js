@@ -73,6 +73,8 @@ const DEFAULT_LABELS = {
   defaultLook: "Default look",
   byAuthor: "by {author}",
   keepOrSwap: "{hero}: keep or swap?",
+  chatPicked: "Chat picked {skin}",
+  chatKept: "Chat kept {skin}",
   nextHeroSkin: "Next {hero} skin",
   thisHero: "hero",
   closed: "Closed",
@@ -1242,11 +1244,7 @@ function renderVote() {
   const counts = shownTallies(session);
   const total = counts.reduce((sum, count) => sum + count, 0);
   const standing = voteStanding(counts, session.champion, open);
-  const hero = session.heroName ?? label("thisHero");
-  setText(
-    ui.voteTitle,
-    label(session.champion ? "keepOrSwap" : "nextHeroSkin", { hero }),
-  );
+  setText(ui.voteTitle, voteTitle(session, standing.winner));
   ui.voteRows.forEach((row, index) => {
     const option = index < session.optionCount ? session.options[index] : null;
     renderVoteRow(row, option, index, counts[index] ?? 0, total, standing);
@@ -1382,6 +1380,17 @@ function voteTrimLevel(overflow, nextHeight, tieHeight) {
   if (overflow <= 0) return 0;
   if (overflow <= nextHeight) return 1;
   return overflow <= nextHeight + tieHeight ? 2 : 3;
+}
+
+// The question while chat votes, then what chat chose.
+function voteTitle(session, winner) {
+  const won = session.options[winner];
+  if (won !== undefined) {
+    const kept = session.champion && winner === 0;
+    return label(kept ? "chatKept" : "chatPicked", { skin: won.label });
+  }
+  const hero = session.heroName ?? label("thisHero");
+  return label(session.champion ? "keepOrSwap" : "nextHeroSkin", { hero });
 }
 
 // A vote in a hero queue shows its place ("1/3") and the hero after it.

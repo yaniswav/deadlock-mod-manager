@@ -250,6 +250,8 @@ type OverlayLabelKey =
   | "defaultLook"
   | "byAuthor"
   | "keepOrSwap"
+  | "chatPicked"
+  | "chatKept"
   | "nextHeroSkin"
   | "thisHero"
   | "closed"

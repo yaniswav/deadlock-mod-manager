@@ -18,13 +18,15 @@ export const StreamTwitchChannel = () => {
   const [draft, setDraft] = useState<string | null>(null);
   const value = draft ?? channel;
   const invalid = value.trim() !== "" && twitchChannelOf(value) === null;
-  const login = twitchChannelOf(channel);
+  // The typed one: Test must not wait for the field to save.
+  const login = twitchChannelOf(value);
   const { check, messages, listening } = useChatCheck(login, checkTwitchChat);
 
   const save = () => {
     if (draft === null || invalid) return;
     setChannel(draft);
     setDraft(null);
+    if (login !== null) check.mutate(login);
   };
 
   return (

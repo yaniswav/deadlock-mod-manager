@@ -27,6 +27,7 @@ import {
   stepState,
   toneOf,
 } from "@/lib/stream-overlay/stream-steps";
+import { useRunningOverlay } from "@/lib/stream-overlay/use-running-overlay";
 import { StreamAutoVoteCard } from "./stream-auto-vote-card";
 import { StreamNotes } from "./stream-notes";
 import { StreamObsCard } from "./stream-obs-card";
@@ -36,6 +37,7 @@ import { StreamSafeMode } from "./stream-safe-mode";
 import { StreamSceneNames } from "./stream-scene-names";
 import { StreamSection } from "./stream-section";
 import { StreamSocialStreamCard } from "./stream-social-stream-card";
+import { StreamTestEvents } from "./stream-test-events";
 import { StreamTikTokChat } from "./stream-tiktok-chat";
 import { StreamTwitchChannel } from "./stream-twitch-channel";
 import type { useStreamReadyRows } from "./use-stream-ready-rows";
@@ -69,8 +71,14 @@ export const StreamSetup = ({
   checkOf,
 }: StreamSetupProps) => {
   const { t } = useTranslation();
+  const running = useRunningOverlay() !== null;
   const panels = {
-    overlay: <StreamOverlayLinks />,
+    overlay: (
+      <div className='flex flex-col gap-4'>
+        <StreamOverlayLinks />
+        {running && <StreamTestEvents />}
+      </div>
+    ),
     obs: <StreamObsCard />,
     twitch: <StreamTwitchChannel />,
     tiktok: <StreamTikTokChat />,

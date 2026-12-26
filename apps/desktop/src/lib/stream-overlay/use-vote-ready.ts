@@ -3,6 +3,7 @@ import { usePersistedStore } from "@/lib/store";
 import { twitchChannelOf } from "./channel";
 import { socialStreamTargetOf } from "./social-stream-settings";
 import { useTikFinityLink } from "./tikfinity-link";
+import { useOverlayListeners } from "./use-overlay-listeners";
 import { useLiveHero } from "./use-live-hero";
 import { useStreamOverlayStatus } from "./use-stream-overlay-status";
 
@@ -31,6 +32,7 @@ export const useVoteReady = () => {
   );
   const overlayRunning = enabled && !!status;
   const overlayReady = overlayRunning && voteWidget && chatSet;
+  const listeners = useOverlayListeners(overlayRunning && voteWidget);
   return {
     overlayRunning,
     chatSet,
@@ -38,6 +40,7 @@ export const useVoteReady = () => {
     socialStreamOn,
     tikFinityDown: tikTokOn && !otherChatSet && tikFinityLost,
     voteWidget,
+    noPageOpen: overlayRunning && voteWidget && listeners === 0,
     /** The overlay runs with a chat source and the vote widget on. */
     overlayReady,
     /** And the game runs with next-match skins on, so the winner can go on. */

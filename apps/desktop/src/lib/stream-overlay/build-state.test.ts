@@ -84,6 +84,8 @@ const labels: OverlayLabels = {
   defaultLook: "label defaultLook",
   byAuthor: "label byAuthor",
   keepOrSwap: "label keepOrSwap",
+  chatPicked: "label chatPicked",
+  chatKept: "label chatKept",
   nextHeroSkin: "label nextHeroSkin",
   closed: "label closed",
   voteHint: "label voteHint",

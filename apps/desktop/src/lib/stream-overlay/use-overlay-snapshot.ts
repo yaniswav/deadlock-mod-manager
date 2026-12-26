@@ -88,6 +88,8 @@ const overlayLabels = (t: TFunction): OverlayLabels => ({
   defaultLook: t("streamOverlay.page.defaultLook"),
   byAuthor: t("streamOverlay.page.byAuthor"),
   keepOrSwap: t("streamOverlay.page.keepOrSwap"),
+  chatPicked: t("streamOverlay.page.chatPicked"),
+  chatKept: t("streamOverlay.page.chatKept"),
   nextHeroSkin: t("streamOverlay.page.nextHeroSkin"),
   thisHero: t("streamOverlay.page.thisHero"),
   closed: t("streamOverlay.page.closed"),
