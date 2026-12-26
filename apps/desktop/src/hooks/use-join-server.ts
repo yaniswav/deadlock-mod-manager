@@ -8,6 +8,7 @@ import {
   type JoinOutcome,
   joinServer,
 } from "@/components/server-browser/server-join/join-action";
+import { useRefreshModFixes } from "@/hooks/use-mod-health";
 import type { ResolvedRequirementStatus } from "@/hooks/use-server-join";
 import type { useServerStage } from "@/hooks/use-server-stage";
 import { getErrorMessage } from "@/lib/errors";
@@ -49,7 +50,7 @@ const waitForGameExit = async (): Promise<boolean> => {
  */
 export const useJoinServer = (
   server: ServerBrowserEntry | null,
-  stager: ReturnType<typeof useServerStage>,
+  stager: Pick<ReturnType<typeof useServerStage>, "stage">,
 ) => {
   const { t } = useTranslation();
   const confirm = useConfirm();
@@ -58,6 +59,7 @@ export const useJoinServer = (
   const clearLastJoin = usePersistedStore((s) => s.clearLastJoin);
   const consoleLog = usePersistedStore((s) => s.gamePresenceEnabled);
   const squadsLaunch = useSquadsLaunch();
+  const { mutateAsync: refreshModFixes } = useRefreshModFixes();
 
   /** gameinfo.gi is only read at startup, so our changes need a restart. */
   const ensureGameClosed = async (): Promise<boolean> => {
@@ -177,11 +179,16 @@ export const useJoinServer = (
           requirements,
         });
       }
-      // This launch skips launch preparation, where the icon HUD is checked.
+      // This launch skips launch preparation, where the icon HUD and the mod
+      // fixes are checked. Turning the HUD off can outdate the fixes.
       if (!gameRunning) {
-        await squadsLaunch.keepStaleHudOut(
-          getActiveProfile()?.folderName ?? null,
-        );
+        const profileFolder = getActiveProfile()?.folderName ?? null;
+        await squadsLaunch.keepStaleHudOut(profileFolder);
+        if (!needsMods || keepActiveProfile) {
+          // shortcut: outdated fixes still load when this fails, drop their
+          // search path here if a locked package shows up in join reports.
+          await refreshModFixes(profileFolder).catch(() => undefined);
+        }
       }
 
       return await joinServer({
