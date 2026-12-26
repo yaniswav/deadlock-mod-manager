@@ -40,8 +40,16 @@ const sampleEvent = async (world: string) => {
   const { state } = z
     .object({ state: z.object({ streamOverlayToken: z.string() }) })
     .parse(await readPersistedDocument(world));
+  // Another DMM on this computer may hold the first port.
+  const { port } = z
+    .object({ port: z.number() })
+    .parse(
+      await browser.execute(() =>
+        window["__TAURI_INTERNALS__"].invoke("get_stream_overlay_status", {}),
+      ),
+    );
   const response = await fetch(
-    `http://127.0.0.1:43130/api/state?t=${state.streamOverlayToken}`,
+    `http://127.0.0.1:${port}/api/state?t=${state.streamOverlayToken}`,
   );
   return z.object({ test: z.unknown() }).parse(await response.json()).test;
 };
