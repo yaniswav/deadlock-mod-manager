@@ -66,6 +66,7 @@ import { useHostedSourcesSync } from "@/hooks/use-hosted-sources-sync";
 import { useSkinRuntimes } from "@/lib/squads/use-skin-runtimes";
 import { useSyncJoinLinks } from "@/lib/squads/use-sync-join-links";
 import { useAccountLinkListener } from "@/lib/auth/account-link-listener";
+import { disconnectObs } from "@/lib/stream-overlay/use-obs-connection";
 
 interface PendingFontInstall {
   modId: string;
@@ -114,6 +115,10 @@ const App = ({ runtime, storage }: AppProps) => {
   const streamOverlayEnabled = usePersistedStore(
     (state) => state.streamOverlayEnabled,
   );
+  useEffect(() => {
+    // With the feature off, no page is left to disconnect from.
+    if (!streamOverlayFlag) disconnectObs();
+  }, [streamOverlayFlag]);
   useIngestToolInit(integrations?.ingestion !== "disabled");
   const { t } = useTranslation();
   const hasReportedStorageFailure = useRef(false);

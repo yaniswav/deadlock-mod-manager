@@ -2,9 +2,12 @@ import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { $, browser, expect } from "@wdio/globals";
+import { z } from "zod";
 import { startApplication } from "../support/application";
 import { closeApplication } from "../support/application-exit";
 import { step } from "../support/evidence";
+import { clickTrayIcon } from "../support/native-window";
+import { readPersistedDocument } from "../support/observations";
 import { captureView, navigate } from "../support/ui";
 
 const preview = 'iframe[title="Overlay editor"]';
@@ -31,6 +34,31 @@ const startWebSocketServer = async () => {
   }
   return { port: address.port, close: () => server.close() };
 };
+
+/** What OBS is showing: null once the sample event is over. */
+const sampleEvent = async (world: string) => {
+  const { state } = z
+    .object({ state: z.object({ streamOverlayToken: z.string() }) })
+    .parse(await readPersistedDocument(world));
+  const response = await fetch(
+    `http://127.0.0.1:43130/api/state?t=${state.streamOverlayToken}`,
+  );
+  return z.object({ test: z.unknown() }).parse(await response.json()).test;
+};
+
+const setCloseToTray = (closeToTray: boolean) =>
+  browser.execute(
+    (input) => window["__TAURI_INTERNALS__"].invoke("set_tray_behavior", input),
+    { minimizeToTray: false, closeToTray },
+  );
+
+const pageBecomes = (visibility: DocumentVisibilityState) =>
+  browser.waitUntil(() =>
+    browser.execute(
+      (expected) => document.visibilityState === expected,
+      visibility,
+    ),
+  );
 
 describe("stream overlay preview", () => {
   it("loads the overlay page served on this computer", async () => {
@@ -78,6 +106,34 @@ describe("stream overlay preview", () => {
       await browser.switchFrame(null);
     });
     await captureView(world, "stream-overlay-preview.png");
+    if (process.platform === "win32") {
+      // Players stream with DMM in the tray, where Windows pauses its page.
+      await step(
+        "OBS keeps getting updates while DMM is in the tray",
+        async () => {
+          await $("button=Setup").click();
+          await $("button=Overlay links").click();
+          await $("button=Sample match").click();
+          await browser.waitUntil(
+            async () => (await sampleEvent(world)) !== null,
+          );
+          await setCloseToTray(true);
+          await browser.execute(() =>
+            window["__TAURI_INTERNALS__"].invoke("hide_to_tray_on_close", {}),
+          );
+          await pageBecomes("hidden");
+          await expect(await sampleEvent(world)).not.toBe(null);
+          await browser.waitUntil(
+            async () => (await sampleEvent(world)) === null,
+            { timeout: 30_000, timeoutMsg: "The sample match never ended" },
+          );
+          await pageBecomes("hidden");
+          await clickTrayIcon(runtime.processId);
+          await pageBecomes("visible");
+          await setCloseToTray(false);
+        },
+      );
+    }
     await closeApplication(world, runtime.processId);
   });
 });

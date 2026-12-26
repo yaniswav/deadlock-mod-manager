@@ -43,7 +43,7 @@ import { StreamSkinCheckbox } from "./stream-skin-checkbox";
 const NO_HIDDEN: ReadonlySet<string> = new Set();
 
 type StreamVoteFormProps = {
-  voteReady: ReturnType<typeof useVoteReady>;
+  voteReady: ReturnType<typeof useVoteReady> & { noPageOpen: boolean };
   /** The hero the player is on, offered first. */
   liveHero: string | null;
 };
@@ -55,9 +55,21 @@ export const StreamVoteForm = ({
   const { t } = useTranslation();
   const localMods = usePersistedStore((state) => state.localMods);
   const fileChoices = usePersistedStore((state) => state.streamSkinFileChoices);
+  const streamSuggestions = usePersistedStore(
+    (state) => state.streamSuggestions,
+  );
+  // Skins chat got downloaded wait for the streamer's approval first.
+  const unreviewed = useMemo(
+    () => unreviewedSuggestionIds(streamSuggestions),
+    [streamSuggestions],
+  );
   const candidates = useMemo(
-    () => voteCandidates(localMods, fileChoices),
-    [localMods, fileChoices],
+    () =>
+      voteCandidates(
+        localMods.filter((mod) => !unreviewed.has(mod.remoteId)),
+        fileChoices,
+      ),
+    [localMods, unreviewed, fileChoices],
   );
   const groups = useMemo(
     () =>
@@ -66,9 +78,6 @@ export const StreamVoteForm = ({
   );
   const ownSkinPicks = usePersistedStore((state) => state.ownSkinPicks);
   const profileId = usePersistedStore((state) => state.activeProfileId);
-  const streamSuggestions = usePersistedStore(
-    (state) => state.streamSuggestions,
-  );
   const suggested = useMemo(
     () => readySuggestionIds(streamSuggestions, libraryStatuses(localMods)),
     [streamSuggestions, localMods],
@@ -92,15 +101,11 @@ export const StreamVoteForm = ({
     ) ??
     heroes[0] ??
     null;
-  // Skins chat got downloaded wait for the streamer's approval first.
-  const unreviewed = unreviewedSuggestionIds(streamSuggestions);
-  const skins = (hero ? (candidates.get(hero) ?? []) : [])
-    .filter((mod) => !unreviewed.has(mod.remoteId))
-    .sort(
-      (a, b) =>
-        Number(suggested.includes(b.remoteId)) -
-        Number(suggested.includes(a.remoteId)),
-    );
+  const skins = [...(hero ? (candidates.get(hero) ?? []) : [])].sort(
+    (a, b) =>
+      Number(suggested.includes(b.remoteId)) -
+      Number(suggested.includes(a.remoteId)),
+  );
   const picked = selected.filter((id) =>
     skins.some((mod) => mod.remoteId === id),
   );

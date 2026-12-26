@@ -3,6 +3,7 @@ import { CopyIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { overlayUrl } from "@/lib/stream-overlay/overlay-url";
 import { useCopyOverlayLink } from "@/lib/stream-overlay/use-copy-overlay-link";
+import { useOverlayListeners } from "@/lib/stream-overlay/use-overlay-listeners";
 import { usePredictedHero } from "@/lib/stream-overlay/use-hero-tally";
 import { useRunningOverlay } from "@/lib/stream-overlay/use-running-overlay";
 import { useVoteReady } from "@/lib/stream-overlay/use-vote-ready";
@@ -22,7 +23,11 @@ type StreamVotePanelProps = {
 export const StreamVotePanel = ({ onOpen }: StreamVotePanelProps) => {
   const { t } = useTranslation();
   const vote = useStreamVote((state) => state.vote);
-  const voteReady = useVoteReady();
+  const ready = useVoteReady();
+  // Only pages that show votes are counted.
+  const countsPages = ready.overlayRunning && ready.voteWidget;
+  const listeners = useOverlayListeners(countsPages);
+  const voteReady = { ...ready, noPageOpen: countsPages && listeners === 0 };
   const predicted = usePredictedHero();
   const running = useRunningOverlay();
   const copy = useCopyOverlayLink();

@@ -139,7 +139,9 @@ export const StreamSuggestionRow = ({
             {t(`streamOverlay.suggestions.status.${status}`)}
           </span>
           {/* No Dismiss: Clear would drop the entry that keeps this download out of votes. */}
-          {status === "unreviewed" && approveButton}
+          {(status === "unreviewed" ||
+            (status === "failed" && suggestion.status === "autoApproved")) &&
+            approveButton}
           {(status === "ready" ||
             status === "unreviewed" ||
             status === "waitingToApply") &&

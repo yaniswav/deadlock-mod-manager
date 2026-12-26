@@ -287,8 +287,8 @@ export const leastShown =
 /**
  * A vote's skins for one hero, or null when too few are clean. A current skin
  * among the candidates leads as the champion chat may keep, so one challenger
- * is enough; challengers skip unreviewed suggestions, unticked
- * skins and those the hero already wears.
+ * is enough; challengers skip unreviewed suggestions, unticked skins and those
+ * the hero already wears.
  */
 export const pickVoteSkins = ({
   candidates,

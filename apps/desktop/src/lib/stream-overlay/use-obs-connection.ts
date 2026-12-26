@@ -129,11 +129,6 @@ export const useRememberedObsConnect = () => {
     };
     connect();
     const timer = window.setInterval(connect, RECONNECT_MS);
-    return () => {
-      window.clearInterval(timer);
-      // With the whole feature off, no page is left to disconnect from.
-      if (!usePersistedStore.getState().experimentalFeatures["stream-overlay"])
-        disconnectObs();
-    };
+    return () => window.clearInterval(timer);
   }, [mutate]);
 };

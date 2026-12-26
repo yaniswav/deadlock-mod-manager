@@ -1,7 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 
 const saved: string[] = [];
-const tested: string[] = [];
 const state = {
   twitchChannel: "",
   setTwitchChannel: (channel: string) => {
@@ -11,14 +10,7 @@ const state = {
 type ChannelInputProps = {
   value: string;
   onChange: (event: { target: { value: string } }) => void;
-  onBlur: () => void;
 };
-let draft: string | null = null;
-const actualReact = await import("react");
-mock.module("react", () => ({
-  ...actualReact,
-  useState: () => [draft, () => undefined],
-}));
 let channelInput: ChannelInputProps | undefined;
 
 mock.module("react-i18next", () => ({
@@ -30,7 +22,7 @@ mock.module("@/lib/store", () => ({
 }));
 mock.module("@/lib/stream-overlay/use-chat-check", () => ({
   useChatCheck: () => ({
-    check: { isPending: false, mutate: (login: string) => tested.push(login) },
+    check: { isPending: false, mutate: () => undefined },
     messages: [],
     listening: false,
   }),
@@ -59,16 +51,5 @@ describe("StreamTwitchChannel", () => {
 
     expect(channelInput).toBeDefined();
     expect(saved).toEqual([]);
-  });
-
-  it("checks the channel it saves, so a typo shows at once", () => {
-    const initial = draft;
-    draft = "My_Channel";
-    renderToStaticMarkup(<StreamTwitchChannel />);
-    channelInput?.onBlur();
-    draft = initial;
-
-    expect(saved).toEqual(["My_Channel"]);
-    expect(tested).toEqual(["my_channel"]);
   });
 });

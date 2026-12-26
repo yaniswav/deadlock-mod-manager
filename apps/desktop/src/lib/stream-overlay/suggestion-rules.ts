@@ -117,9 +117,8 @@ export const openSuggestionCount = (
 
 /**
  * Entries Clear removes: what the streamer dismissed and downloads that ended.
- * An unreviewed download stays, even a failed one that can be retried, since
- * its entry is what keeps it out of votes,
- * and so does one still waiting to go on.
+ * An unreviewed download stays, even failed, as a retry would let it into
+ * votes; so does an entry still waiting to go on.
  */
 export const finishedSuggestionIds = (
   queue: readonly StreamSuggestion[],
