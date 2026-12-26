@@ -47,6 +47,14 @@ const RECONNECT_MS = 10_000;
 // Module-level so the auto-connect and the Connect button, each with its own mutation, share it.
 let latestAttempt = 0;
 
+/** Drops the connection, one still being made too, and the typed password. */
+export const disconnectObs = () => {
+  latestAttempt += 1;
+  const { client } = useObsConnection.getState();
+  useObsConnection.setState({ status: "idle", client: null, password: "" });
+  client?.close();
+};
+
 /** Shared by every mutation that changes OBS scenes or sources; a reconnect would drop the client under them. */
 export const OBS_SCENE_KEY = ["stream-overlay", "obs-scene"] as const;
 
@@ -121,6 +129,11 @@ export const useRememberedObsConnect = () => {
     };
     connect();
     const timer = window.setInterval(connect, RECONNECT_MS);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      // With the whole feature off, no page is left to disconnect from.
+      if (!usePersistedStore.getState().experimentalFeatures["stream-overlay"])
+        disconnectObs();
+    };
   }, [mutate]);
 };

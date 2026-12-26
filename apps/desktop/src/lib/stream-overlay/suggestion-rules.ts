@@ -117,7 +117,8 @@ export const openSuggestionCount = (
 
 /**
  * Entries Clear removes: what the streamer dismissed and downloads that ended.
- * An unreviewed download stays, since its entry is what keeps it out of votes,
+ * An unreviewed download stays, even a failed one that can be retried, since
+ * its entry is what keeps it out of votes,
  * and so does one still waiting to go on.
  */
 export const finishedSuggestionIds = (
@@ -128,7 +129,9 @@ export const finishedSuggestionIds = (
     .filter((item) => {
       const status = suggestionStatus(item, library.get(item.remoteId));
       return (
-        !isOpen(status) && status !== "unreviewed" && item.status !== "toApply"
+        !isOpen(status) &&
+        !(item.status === "autoApproved" && library.has(item.remoteId)) &&
+        item.status !== "toApply"
       );
     })
     .map((item) => item.remoteId);

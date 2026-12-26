@@ -17,6 +17,7 @@ import {
   planAutoVote,
   predictedHero,
   recordSkinOffers,
+  wornBesideCurrent,
   trackPlayedMatch,
 } from "./auto-vote";
 
@@ -47,6 +48,7 @@ const context = (
   ]),
   unticked: {},
   unreviewed: new Set(),
+  alsoWorn: () => [],
   current: () => null,
   options: 3,
   pick: (count, ids) => ids.slice(0, count),
@@ -373,6 +375,7 @@ describe("pickVoteSkins", () => {
     current: null,
     unticked: [],
     unreviewed: new Set<string>(),
+    alsoWorn: [],
     options: 3,
     pick: (count: number, ids: readonly string[]) => ids.slice(0, count),
   };
@@ -396,6 +399,12 @@ describe("pickVoteSkins", () => {
         unreviewed: new Set(["3"]),
       })?.remoteIds,
     ).toEqual(["2", "4"]);
+  });
+
+  it("never offers a skin the hero already wears as a new one", () => {
+    const worn = { ...base, current: "1", alsoWorn: ["2"] };
+    expect(pickVoteSkins(worn)?.remoteIds).toEqual(["1", "3", "4"]);
+    expect(pickVoteSkins({ ...worn, candidates: ["1", "2"] })).toBeNull();
   });
 
   it("is null when the pool is too small", () => {
@@ -422,6 +431,15 @@ describe("currentSkinId", () => {
 
   it("has no champion for a banked default look", () => {
     expect(currentSkinId(picks, "p1", "Violet", "3")).toBeNull();
+  });
+});
+
+describe("wornBesideCurrent", () => {
+  const picks = [{ profileId: "p1", heroKey: "Haze", remoteId: "9" }];
+
+  it("lists the other worn skins until a banked pick replaces them all", () => {
+    expect(wornBesideCurrent(picks, "p1", "Mina", ["1", "2"])).toEqual(["2"]);
+    expect(wornBesideCurrent(picks, "p1", "Haze", ["1", "2"])).toEqual([]);
   });
 });
 

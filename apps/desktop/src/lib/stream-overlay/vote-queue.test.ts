@@ -23,6 +23,7 @@ const context = (
   ]),
   unticked: {},
   unreviewed: new Set(),
+  alsoWorn: () => [],
   current: () => null,
   options: 2,
   pick: (count, ids) => ids.slice(0, count),

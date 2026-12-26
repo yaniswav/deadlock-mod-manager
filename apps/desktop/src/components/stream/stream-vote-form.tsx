@@ -17,6 +17,7 @@ import {
   currentSkinId,
   leastShown,
   pickVoteSkins,
+  wornBesideCurrent,
 } from "@/lib/stream-overlay/auto-vote";
 import { logStreamActivity } from "@/lib/stream-overlay/stream-activity";
 import {
@@ -91,11 +92,15 @@ export const StreamVoteForm = ({
     ) ??
     heroes[0] ??
     null;
-  const skins = [...(hero ? (candidates.get(hero) ?? []) : [])].sort(
-    (a, b) =>
-      Number(suggested.includes(b.remoteId)) -
-      Number(suggested.includes(a.remoteId)),
-  );
+  // Skins chat got downloaded wait for the streamer's approval first.
+  const unreviewed = unreviewedSuggestionIds(streamSuggestions);
+  const skins = (hero ? (candidates.get(hero) ?? []) : [])
+    .filter((mod) => !unreviewed.has(mod.remoteId))
+    .sort(
+      (a, b) =>
+        Number(suggested.includes(b.remoteId)) -
+        Number(suggested.includes(a.remoteId)),
+    );
   const picked = selected.filter((id) =>
     skins.some((mod) => mod.remoteId === id),
   );
@@ -111,18 +116,17 @@ export const StreamVoteForm = ({
     );
   }
 
-  const current = currentSkinId(
-    ownSkinPicks,
-    profileId,
-    hero,
-    groups.get(hero)?.activeSkins[0]?.remoteId,
+  const wornIds = (groups.get(hero)?.activeSkins ?? []).map(
+    (mod) => mod.remoteId,
   );
+  const current = currentSkinId(ownSkinPicks, profileId, hero, wornIds[0]);
   // The automatic vote's rule, so "Pick for me" offers what it would.
   const suggestion = pickVoteSkins({
     candidates: skins.map((mod) => mod.remoteId),
     current,
     unticked: unticked[hero] ?? [],
-    unreviewed: unreviewedSuggestionIds(streamSuggestions),
+    unreviewed,
+    alsoWorn: wornBesideCurrent(ownSkinPicks, profileId, hero, wornIds),
     options,
     pick: preferSuggestion(suggested, leastShown(offers, Math.random)),
   });

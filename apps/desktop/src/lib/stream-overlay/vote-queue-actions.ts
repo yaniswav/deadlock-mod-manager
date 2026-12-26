@@ -5,7 +5,12 @@ import i18n from "@/lib/i18n";
 import { createLogger } from "@/lib/logger";
 import { groupModsByHero } from "@/lib/mods/hero-mods";
 import { type State, usePersistedStore } from "@/lib/store";
-import { currentSkinId, leastShown, type VoteSkinContext } from "./auto-vote";
+import {
+  currentSkinId,
+  leastShown,
+  type VoteSkinContext,
+  wornBesideCurrent,
+} from "./auto-vote";
 import { logStreamActivity } from "./stream-activity";
 import {
   libraryStatuses,
@@ -50,6 +55,13 @@ export const storeVoteSkinContext = (store: State): VoteSkinContext => {
         store.activeProfileId,
         key,
         groups.get(key)?.activeSkins[0]?.remoteId,
+      ),
+    alsoWorn: (key) =>
+      wornBesideCurrent(
+        store.ownSkinPicks,
+        store.activeProfileId,
+        key,
+        (groups.get(key)?.activeSkins ?? []).map((mod) => mod.remoteId),
       ),
     options: store.streamAutoVote.options,
     pick: preferSuggestion(

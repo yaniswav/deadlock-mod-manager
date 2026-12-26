@@ -239,6 +239,17 @@ export const currentSkinId = <P>(
   return pick ? pick.remoteId : (wornId ?? null);
 };
 
+/** The other skins the hero wears with its current one. A banked pick replaces them all, so it has none. */
+export const wornBesideCurrent = <P>(
+  picks: readonly { profileId: P; heroKey: string }[],
+  profileId: P,
+  hero: string,
+  wornIds: readonly string[],
+): readonly string[] =>
+  picks.some((entry) => entry.profileId === profileId && entry.heroKey === hero)
+    ? []
+    : wornIds.slice(1);
+
 /** How often, and when last, votes offered a skin. */
 export type SkinOffer = { count: number; lastAt: number };
 
@@ -276,13 +287,15 @@ export const leastShown =
 /**
  * A vote's skins for one hero, or null when too few are clean. A current skin
  * among the candidates leads as the champion chat may keep, so one challenger
- * is enough; challengers skip unreviewed suggestions and unticked skins.
+ * is enough; challengers skip unreviewed suggestions, unticked
+ * skins and those the hero already wears.
  */
 export const pickVoteSkins = ({
   candidates,
   current,
   unticked,
   unreviewed,
+  alsoWorn,
   options,
   pick,
 }: {
@@ -290,6 +303,7 @@ export const pickVoteSkins = ({
   current: string | null;
   unticked: readonly string[];
   unreviewed: ReadonlySet<string>;
+  alsoWorn: readonly string[];
   /** Rows in the vote, champion included. */
   options: number;
   pick: (count: number, remoteIds: readonly string[]) => string[];
@@ -300,6 +314,7 @@ export const pickVoteSkins = ({
     (remoteId) =>
       remoteId !== current &&
       !unreviewed.has(remoteId) &&
+      !alsoWorn.includes(remoteId) &&
       !unticked.includes(remoteId),
   );
   if (pool.length < (champion ? 1 : VOTE_MIN_OPTIONS)) return null;
@@ -318,6 +333,8 @@ export type VoteSkinContext = {
   unreviewed: ReadonlySet<string>;
   /** The hero's banked pick, else the skin it wears; the vote's champion. */
   current: (hero: string) => string | null;
+  /** From `wornBesideCurrent`. */
+  alsoWorn: (hero: string) => readonly string[];
   /** Rows in the vote, champion included. */
   options: number;
   pick: (count: number, remoteIds: readonly string[]) => string[];
@@ -332,6 +349,7 @@ export const heroVoteSkins = (heroKey: string, ctx: VoteSkinContext) =>
     current: ctx.current(heroKey),
     unticked: ctx.unticked[heroKey] ?? [],
     unreviewed: ctx.unreviewed,
+    alsoWorn: ctx.alsoWorn(heroKey),
     options: ctx.options,
     pick: ctx.pick,
   });

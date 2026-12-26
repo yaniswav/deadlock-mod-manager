@@ -21,7 +21,7 @@ mock.module("@/lib/obs/obs-client", () => ({
 
 mock.module("@/lib/plugins", () => ({ getPlugins: () => [] }));
 
-const { OBS_SCENE_KEY, useConnectObs, useObsConnection } =
+const { disconnectObs, OBS_SCENE_KEY, useConnectObs, useObsConnection } =
   await import("./use-obs-connection");
 const { usePersistedStore } = await import("@/lib/store");
 
@@ -146,5 +146,28 @@ describe("useConnectObs", () => {
     button.mutate();
     await settle();
     expect(attempts).toHaveLength(1);
+  });
+
+  it("closes the connection and one still under way, and forgets the password", async () => {
+    attempts.length = 0;
+    const live = fakeClient();
+    useObsConnection.setState({
+      status: "connected",
+      client: live,
+      password: "typed",
+    });
+    disconnectObs();
+    expect(live.closed).toBe(true);
+    const idle = { status: "idle" as const, client: null, password: "" };
+    expect(useObsConnection.getState()).toMatchObject(idle);
+
+    renderTwoConnects().button.mutate();
+    await settle();
+    disconnectObs();
+    const late = fakeClient();
+    nextAttempt(0).resolve(late);
+    await settle();
+    expect(late.closed).toBe(true);
+    expect(useObsConnection.getState()).toMatchObject(idle);
   });
 });

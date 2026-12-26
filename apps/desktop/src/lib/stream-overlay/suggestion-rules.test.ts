@@ -300,6 +300,19 @@ describe("suggestionStatus", () => {
     ]);
     expect(openSuggestionCount(queue, library)).toBe(2);
   });
+
+  it("keeps a failed automatic download, which a retry would let into votes", () => {
+    const entry = newSuggestion(
+      catalogMod({ remoteId: "auto" }),
+      "Haze",
+      { by: "viewer", platform: "twitch" },
+      1,
+    );
+    const queue = [{ ...entry, status: "autoApproved" as const }];
+    const failed = new Map([["auto", ModStatus.FailedToDownload]]);
+    expect(finishedSuggestionIds(queue, failed)).toEqual([]);
+    expect(finishedSuggestionIds(queue, new Map())).toEqual(["auto"]);
+  });
 });
 
 describe("newSuggestion", () => {
