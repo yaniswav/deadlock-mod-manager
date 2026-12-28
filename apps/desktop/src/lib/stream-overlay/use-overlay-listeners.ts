@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 const POLL_MS = 5000;
 
-/** How many overlay pages are open; chat's votes only count while one is. */
+/** How many open pages count chat's votes; votes only count while one is open. */
 export const useOverlayListeners = (enabled: boolean) =>
   useQuery({
     queryKey: ["stream-overlay-listeners"],
@@ -14,7 +14,7 @@ export const useOverlayListeners = (enabled: boolean) =>
     meta: { skipGlobalErrorHandler: true },
   }).data;
 
-/** How many overlay pages are open, the ones without votes included. */
+/** Open overlay feeds, with votes or not; pages can share one, so only 0 is exact. */
 export const useOverlayPages = (enabled: boolean) =>
   useQuery({
     queryKey: ["stream-overlay-pages"],

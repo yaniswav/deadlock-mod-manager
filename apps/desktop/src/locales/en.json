@@ -10740,7 +10740,7 @@
       "starting": "Starting the overlay…",
       "startingHint": "If it never starts, turn Stream overlay off and on again.",
       "running": "Running on this computer, port {{port}}.",
-      "pageOpen": "The overlay is open in OBS or a browser.",
+      "pageOpen": "An overlay page is open in OBS or a browser.",
       "noPage": "Not open in OBS yet. If you already added it, refresh the source in OBS.",
       "portWarning": "The usual port was busy, so the overlay uses port {{port}}. Paste the new link into OBS if it changed.",
       "copyHorizontal": "Copy link for Twitch (landscape)",
