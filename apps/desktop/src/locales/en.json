@@ -10749,7 +10749,7 @@
       "copyFailed": "Could not copy the link",
       "regenerate": "Make new links",
       "regenerateTitle": "Make new overlay links?",
-      "regenerateBody": "Every Browser Source using the current links stops working. Paste the new links into OBS. If DMM is connected to OBS, click Update links in the OBS step instead.",
+      "regenerateBody": "Every Browser Source using the current links stops working. Paste the new links into OBS. If DMM is connected to OBS, click Update links in the OBS step instead. A Stream Deck key needs its new link too.",
       "regenerated": "The old links stopped working. Paste a new link into OBS."
     },
     "obs": {
@@ -11090,6 +11090,19 @@
       "formatAllHint": "One vote on several heroes from your list. Chat types the hero and a number, like !haze 2.",
       "allFirst": "Chat votes on up to {{max}} heroes from your list, the hero you just played first.",
       "keepOneSkin": "Keep at least one skin ticked."
+    },
+    "streamDeck": {
+      "title": "Stream Deck",
+      "description": "Start a vote from a Stream Deck key: add System > Website, paste this link, and pick the option that sends a GET request in the background.",
+      "details": "The vote uses the settings above, even with Start votes automatically off. A press while a vote is open does nothing. The link also works in any app on this computer that can open one. Keep it private.",
+      "copy": "Copy Start vote link",
+      "copied": "Start vote link copied. Paste it in a Stream Deck Website key.",
+      "off": "The link shows here once the overlay is running.",
+      "blocked": {
+        "notReady": "Stream Deck: no vote, because something is missing. See Before chat can vote in Stream > Live.",
+        "noHero": "Stream Deck: no vote, because DMM does not know which hero to vote on. Pick heroes in Automatic votes.",
+        "tooFewSkins": "Stream Deck: no vote, because the hero it would be for, or every hero in your list, has too few skins chat can vote on."
+      }
     },
     "suggestions": {
       "title": "Chat suggestions",

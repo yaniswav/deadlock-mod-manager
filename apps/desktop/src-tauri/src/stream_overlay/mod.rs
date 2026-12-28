@@ -56,6 +56,7 @@ const MAX_CONNECTIONS: usize = 256;
 
 const TOKEN_HEADER: &str = "x-overlay-token";
 const VOTE_EVENT: &str = "stream-overlay-vote";
+const START_VOTE_EVENT: &str = "stream-overlay-start-vote";
 const JSON: &str = "application/json";
 
 const PAGE_HTML: &str = include_str!("page/overlay.html");
@@ -213,6 +214,7 @@ struct RequestParts<'a> {
   host: Option<&'a str>,
   origin: Option<&'a str>,
   overlay_token: Option<&'a str>,
+  fetch_site: Option<&'a str>,
 }
 
 /// Split from the response building so the trust rules can be tested without
@@ -227,6 +229,7 @@ enum Decision {
   State,
   Events,
   Vote,
+  StartVote,
 }
 
 const BAD_TOKEN: Decision = Decision::Reject(StatusCode::UNAUTHORIZED, "BAD_TOKEN");
@@ -253,6 +256,17 @@ fn classify(request: &RequestParts<'_>, token: &str, port: u16) -> Decision {
     (&Method::GET, "/api/state") if query_token_ok() => Decision::State,
     (&Method::GET, "/api/events") if query_token_ok() => Decision::Events,
     (&Method::GET, "/api/state" | "/api/events") => BAD_TOKEN,
+    (&Method::GET, "/api/start-vote") => {
+      // A Stream Deck can only send a plain GET, so a web page that learned the
+      // token could too: browsers name the page's site in this header.
+      if request.fetch_site.is_some_and(|site| site != "none") {
+        Decision::Reject(StatusCode::FORBIDDEN, "BAD_ORIGIN")
+      } else if !query_token_ok() {
+        BAD_TOKEN
+      } else {
+        Decision::StartVote
+      }
+    }
     (&Method::POST, "/api/vote") => {
       let page_origin = format!("http://127.0.0.1:{port}");
       if request.origin != Some(page_origin.as_str()) {
@@ -368,6 +382,16 @@ async fn handle_vote(req: Request<Incoming>, app_handle: AppHandle) -> Response<
   respond(StatusCode::NO_CONTENT, None, Empty::<Bytes>::new().boxed())
 }
 
+/// The app decides whether a vote can open; the caller only learns it was asked.
+/// No content, so a browser opening the link shows no page with its token.
+fn handle_start_vote(app_handle: &AppHandle) -> Response<OverlayBody> {
+  if let Err(error) = app_handle.emit(START_VOTE_EVENT, ()) {
+    log::error!("[StreamOverlay] Failed to ask for a vote: {error}");
+    return error_response(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL");
+  }
+  respond(StatusCode::NO_CONTENT, None, Empty::<Bytes>::new().boxed())
+}
+
 async fn route(req: Request<Incoming>, relay: Relay) -> Response<OverlayBody> {
   let mut token = relay.token.clone();
   let current: String = token.borrow_and_update().clone();
@@ -380,6 +404,7 @@ async fn route(req: Request<Incoming>, relay: Relay) -> Response<OverlayBody> {
       host: header("host"),
       origin: header("origin"),
       overlay_token: header(TOKEN_HEADER),
+      fetch_site: header("sec-fetch-site"),
     };
     classify(&request, &current, relay.port)
   };
@@ -403,6 +428,7 @@ async fn route(req: Request<Incoming>, relay: Relay) -> Response<OverlayBody> {
       counts_votes(req.uri().query()).then(VotePage::open),
     ),
     Decision::Vote => handle_vote(req, relay.app_handle).await,
+    Decision::StartVote => handle_start_vote(&relay.app_handle),
   }
 }
 
@@ -593,6 +619,7 @@ mod tests {
       host: Some(HOST),
       origin: None,
       overlay_token: None,
+      fetch_site: None,
     };
     classify(&request, TOKEN, PORT)
   }
@@ -605,6 +632,7 @@ mod tests {
       host: Some(HOST),
       origin,
       overlay_token,
+      fetch_site: None,
     };
     classify(&request, TOKEN, PORT)
   }
@@ -679,6 +707,7 @@ mod tests {
           host,
           origin: Some(ORIGIN),
           overlay_token: Some(TOKEN),
+          fetch_site: None,
         };
         assert_eq!(
           classify(&request, TOKEN, PORT),
@@ -686,6 +715,42 @@ mod tests {
         );
       }
     }
+  }
+
+  fn decide_start_vote(query: Option<&str>, fetch_site: Option<&str>) -> Decision {
+    let request = RequestParts {
+      method: &Method::GET,
+      path: "/api/start-vote",
+      query,
+      host: Some(HOST),
+      origin: None,
+      overlay_token: None,
+      fetch_site,
+    };
+    classify(&request, TOKEN, PORT)
+  }
+
+  #[test]
+  fn starts_a_vote_with_the_token_but_never_for_a_web_page() {
+    let good = format!("t={TOKEN}");
+    let stale = format!("t={OTHER_TOKEN}");
+    // No header from a Stream Deck, "none" from a link typed in a browser.
+    for site in [None, Some("none")] {
+      assert_eq!(decide_start_vote(Some(&good), site), Decision::StartVote);
+      assert_eq!(decide_start_vote(Some(&stale), site), BAD_TOKEN);
+      assert_eq!(decide_start_vote(None, site), BAD_TOKEN);
+    }
+    // Sent by Chrome for an image, a frame, a fetch or a link on a page.
+    for site in ["cross-site", "same-site", "same-origin"] {
+      assert_eq!(
+        decide_start_vote(Some(&good), Some(site)),
+        Decision::Reject(StatusCode::FORBIDDEN, "BAD_ORIGIN")
+      );
+    }
+    assert_eq!(
+      decide(Method::POST, "/api/start-vote", Some(&good)),
+      Decision::Reject(StatusCode::NOT_FOUND, "NOT_FOUND")
+    );
   }
 
   #[test]

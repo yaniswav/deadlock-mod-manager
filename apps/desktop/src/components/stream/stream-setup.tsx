@@ -29,6 +29,7 @@ import {
 } from "@/lib/stream-overlay/stream-steps";
 import { useRunningOverlay } from "@/lib/stream-overlay/use-running-overlay";
 import { StreamAutoVoteCard } from "./stream-auto-vote-card";
+import { StreamDeckLink } from "./stream-deck-link";
 import { StreamNotes } from "./stream-notes";
 import { StreamObsCard } from "./stream-obs-card";
 import { StreamOverlayLinks } from "./stream-overlay-links";
@@ -91,7 +92,12 @@ export const StreamSetup = ({
       </StreamSection>
     ),
     scenes: <StreamSceneNames />,
-    autoVote: <StreamAutoVoteCard />,
+    autoVote: (
+      <div className='flex flex-col gap-4'>
+        <StreamAutoVoteCard />
+        <StreamDeckLink />
+      </div>
+    ),
     safe: <StreamSafeMode />,
     notes: <StreamNotes />,
   } satisfies Record<SetupStep, ReactNode>;

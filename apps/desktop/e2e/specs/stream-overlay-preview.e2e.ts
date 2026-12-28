@@ -35,8 +35,12 @@ const startWebSocketServer = async () => {
   return { port: address.port, close: () => server.close() };
 };
 
-/** What OBS is showing: null once the sample event is over. */
-const sampleEvent = async (world: string) => {
+/** Requests an overlay address with the world's token, as another program does. */
+const requestOverlay = async (
+  world: string,
+  path: string,
+  headers: Record<string, string> = {},
+) => {
   const { state } = z
     .object({ state: z.object({ streamOverlayToken: z.string() }) })
     .parse(await readPersistedDocument(world));
@@ -48,9 +52,15 @@ const sampleEvent = async (world: string) => {
         window["__TAURI_INTERNALS__"].invoke("get_stream_overlay_status", {}),
       ),
     );
-  const response = await fetch(
-    `http://127.0.0.1:${port}/api/state?t=${state.streamOverlayToken}`,
+  return fetch(
+    `http://127.0.0.1:${port}${path}?t=${state.streamOverlayToken}`,
+    { headers },
   );
+};
+
+/** What OBS is showing: null once the sample event is over. */
+const sampleEvent = async (world: string) => {
+  const response = await requestOverlay(world, "/api/state");
   return z.object({ test: z.unknown() }).parse(await response.json()).test;
 };
 
@@ -130,6 +140,16 @@ describe("stream overlay preview", () => {
             window["__TAURI_INTERNALS__"].invoke("hide_to_tray_on_close", {}),
           );
           await pageBecomes("hidden");
+          // A Stream Deck key; no chat is set, so DMM says why no vote opens.
+          const key = await requestOverlay(world, "/api/start-vote");
+          await expect(key.status).toBe(204);
+          const webPage = await requestOverlay(world, "/api/start-vote", {
+            "sec-fetch-site": "cross-site",
+          });
+          await expect(webPage.status).toBe(403);
+          await $(
+            '//*[@data-sonner-toast and contains(., "Stream Deck: no vote")]',
+          ).waitForExist();
           await expect(await sampleEvent(world)).not.toBe(null);
           await browser.waitUntil(
             async () => (await sampleEvent(world)) === null,

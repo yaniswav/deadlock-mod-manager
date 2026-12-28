@@ -7,11 +7,11 @@ import { createLogger } from "@/lib/logger";
 const logger = createLogger("stream-overlay");
 
 /** Copies an overlay link; the links carry the token, so they never show on screen. */
-export const useCopyOverlayLink = () => {
+export const useCopyOverlayLink = (copied?: string) => {
   const { t } = useTranslation();
   return useMutation({
     mutationFn: (url: string) => writeText(url),
-    onSuccess: () => toast.success(t("streamOverlay.links.copied")),
+    onSuccess: () => toast.success(copied ?? t("streamOverlay.links.copied")),
     onError: (error) => {
       logger.withError(error).warn("Could not copy the overlay link");
       toast.error(t("streamOverlay.links.copyFailed"));

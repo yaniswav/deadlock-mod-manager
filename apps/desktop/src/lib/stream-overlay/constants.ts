@@ -158,6 +158,7 @@ export const OVERLAY_SCENE_PHASES: readonly OverlayScenePhase[] = [
 ];
 
 export const STREAM_OVERLAY_VOTE_EVENT = "stream-overlay-vote";
+export const STREAM_OVERLAY_START_VOTE_EVENT = "stream-overlay-start-vote";
 export const STREAM_OVERLAY_STATUS_KEY = ["stream-overlay-status"];
 
 export const VOTE_MIN_OPTIONS = 2;

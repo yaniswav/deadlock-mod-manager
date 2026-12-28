@@ -28,6 +28,10 @@ export const overlayUrl = (
   return `${overlayOrigin(port)}/?${params}`;
 };
 
+/** Opening it, as a Stream Deck key does, asks DMM to start a chat vote. */
+export const startVoteUrl = (port: number, token: string): string =>
+  `${overlayOrigin(port)}/api/start-vote?${new URLSearchParams({ t: token })}`;
+
 /** The page of one of DMM's widget sources in OBS. */
 export const obsWidgetUrl = (
   port: number,
