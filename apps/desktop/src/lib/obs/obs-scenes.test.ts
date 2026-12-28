@@ -478,13 +478,18 @@ describe("setUpObsScenes", () => {
       positionY: 798.552,
       boundsWidth: 1056,
     });
-    expect(
-      obs.transformOf(OBS_SCENES.game, OBS_WIDGET_SOURCES.live),
-    ).toMatchObject({
-      positionX: 72.192,
-      positionY: 300.024,
-      boundsWidth: 714,
-    });
+    // The game's scoreboard, open: 332 to 1589 px on a 1920-wide screen.
+    const card = obs.transformOf(OBS_SCENES.game, OBS_WIDGET_SOURCES.live);
+    const skin = obs.transformOf(OBS_SCENES.game, OBS_WIDGET_SOURCES.skin);
+    expect(Number(card?.positionX)).toBeGreaterThan(0);
+    expect(card?.positionY).toBe(300.024);
+    expect(Number(card?.positionX) + Number(card?.boundsWidth)).toBeLessThan(
+      332 * 2,
+    );
+    expect(Number(skin?.positionX)).toBeGreaterThan(1589 * 2);
+    expect(Number(skin?.positionX) + Number(skin?.boundsWidth)).toBeLessThan(
+      1920 * 2,
+    );
     expect(
       obs.transformOf(OBS_VERTICAL_SCENES.game, OBS_WIDGET_SOURCES.live),
     ).toMatchObject({ positionX: 39.96, positionY: 153.6, boundsWidth: 527 });

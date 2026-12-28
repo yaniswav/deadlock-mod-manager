@@ -68,13 +68,21 @@ export const OBS_PHASE_SCENES = {
 const READ_OBS = 1;
 const ADVANCED = 4;
 
-/** DMM's default layout, so the scenes look like the full overlay, with one exception. */
-const mainPlacements = (fontScale: number): OverlayLayoutPlacements => {
+/**
+ * DMM's default layout, so the scenes look like the full overlay. In the game scene the
+ * match and skin cards shrink to fit either side of the game's scoreboard, which spans
+ * 17.3% to 82.8% of the width while open; the match card also stays above the game's stats.
+ */
+const mainPlacements = (
+  scene: keyof typeof GAME_WIDGETS,
+  fontScale: number,
+): OverlayLayoutPlacements => {
   const { horizontal } = defaultLayouts(fontScale);
+  if (scene !== "game") return horizontal;
   return {
     ...horizontal,
-    // Rank's row, free in the game scene, and smaller: above the game's own stats on the left.
-    live: { ...horizontal.rank, scale: 0.85 },
+    live: { x: 0.83, y: horizontal.rank.y, scale: 0.72 },
+    skin: { ...horizontal.skin, x: 83.2, scale: 0.65 },
   };
 };
 
@@ -931,10 +939,10 @@ const buildMain = async (
   existing: ReadonlySet<string>,
   made: string[],
 ) => {
-  const placements = mainPlacements(b.fontScale);
   // The match card's place, free in the lobby: under rank and session, off the game's abilities.
   const banner = defaultLayouts(b.fontScale).horizontal.live;
   for (const key of ["lobby", "game", "post"] as const) {
+    const placements = mainPlacements(key, b.fontScale);
     const name = OBS_SCENES[key];
     if (existing.has(name)) continue;
     const scene = await b.client.request(
