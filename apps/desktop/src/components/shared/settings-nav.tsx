@@ -6,15 +6,12 @@ type SettingsNavItemProps = {
   value: string;
   icon: ElementType<{ className?: string }>;
   label: string;
-  /** Shown at the end of the row, such as a state icon. */
-  status?: ReactNode;
 } & ComponentProps<typeof TabsTrigger>;
 
 export const SettingsNavItem = ({
   value,
   icon: Icon,
   label,
-  status,
   ...trigger
 }: SettingsNavItemProps) => (
   <TabsTrigger
@@ -29,7 +26,6 @@ export const SettingsNavItem = ({
     value={value}>
     <Icon className='h-4 w-4 shrink-0' />
     <span className='min-w-0 flex-1 truncate text-left'>{label}</span>
-    {status}
   </TabsTrigger>
 );
 

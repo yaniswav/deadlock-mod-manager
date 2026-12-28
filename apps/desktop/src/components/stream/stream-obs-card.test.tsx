@@ -17,8 +17,8 @@ mock.module("@/components/providers/alert-dialog", () => ({
 mock.module("@/lib/stream-overlay/use-running-overlay", () => ({
   useRunningOverlay: () => null,
 }));
-mock.module("./stream-section", () => ({
-  StreamSection: ({ children }: { children: ReactNode }) => children,
+mock.module("./stream-setup-part", () => ({
+  StreamSetupPart: ({ children }: { children: ReactNode }) => children,
 }));
 
 mock.module("@deadlock-mods/ui/components/button", () => ({

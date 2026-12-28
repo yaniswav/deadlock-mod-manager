@@ -130,7 +130,6 @@ describe("stream overlay preview", () => {
         "OBS keeps getting updates while DMM is in the tray",
         async () => {
           await $("button=Setup").click();
-          await $("button=Overlay links").click();
           await $("button=Sample match").click();
           await browser.waitUntil(
             async () => (await sampleEvent(world)) !== null,

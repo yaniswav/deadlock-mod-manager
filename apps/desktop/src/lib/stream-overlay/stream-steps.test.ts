@@ -1,13 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import type { StreamReadyRow } from "./readiness";
 import {
-  firstSetupStep,
+  firstSetupSection,
   pillRow,
   pillState,
   pillStep,
-  SETUP_GROUPS,
-  SETUP_STEPS,
-  stepState,
+  sectionOf,
+  setupStatus,
 } from "./stream-steps";
 
 const rows: StreamReadyRow[] = [
@@ -47,30 +46,105 @@ describe("pillStep", () => {
   });
 });
 
-describe("firstSetupStep", () => {
-  it("opens the first step with a warning", () => {
-    expect(firstSetupStep(rows)).toBe("game");
-  });
+const chatStatus = (...chat: StreamReadyRow[]) => setupStatus(chat, "chat");
 
-  it("opens the warning that comes first in the Setup nav", () => {
+describe("setupStatus", () => {
+  it("finishes the chat step with any one chat", () => {
+    expect(chatStatus({ id: "twitch", state: "ok" })).toBe("done");
+    expect(chatStatus({ id: "tiktok", state: "ok" })).toBe("done");
+    expect(chatStatus({ id: "socialStream", state: "ok" })).toBe("done");
     expect(
-      firstSetupStep([
-        { id: "twitch", state: "warn" },
-        { id: "obs", state: "warn" },
-      ]),
-    ).toBe("obs");
+      chatStatus(
+        { id: "twitch", state: "ok" },
+        { id: "tiktok", state: "silent" },
+      ),
+    ).toBe("done");
   });
 
-  it("opens the overlay links when nothing warns", () => {
-    expect(firstSetupStep([{ id: "overlay", state: "ok" }])).toBe("overlay");
+  it("keeps the chat step open while a chat fails or none is confirmed", () => {
+    expect(chatStatus({ id: "twitch", state: "warn" })).toBe("todo");
+    expect(chatStatus({ id: "tiktok", state: "silent" })).toBe("todo");
+    expect(
+      chatStatus(
+        { id: "twitch", state: "ok" },
+        { id: "tiktok", state: "warn" },
+      ),
+    ).toBe("todo");
+  });
+
+  it("finishes the OBS step on an open overlay page, not on a connection", () => {
+    expect(
+      setupStatus(
+        [
+          { id: "overlay", state: "info" },
+          { id: "obs", state: "ok" },
+        ],
+        "obs",
+      ),
+    ).toBe("todo");
+    expect(setupStatus([{ id: "overlay", state: "ok" }], "obs")).toBe("done");
+  });
+
+  it("finishes the game step with Deadlock closed", () => {
+    expect(
+      setupStatus(
+        [
+          { id: "gameRunning", state: "info" },
+          { id: "bridge", state: "ok" },
+          { id: "nextMatchSkins", state: "ok" },
+        ],
+        "game",
+      ),
+    ).toBe("done");
+    expect(setupStatus(rows, "game")).toBe("todo");
+    expect(setupStatus([{ id: "bridge", state: "checking" }], "game")).toBe(
+      "checking",
+    );
   });
 });
 
-describe("stepState", () => {
-  it("takes the worst state of the step's rows, or null without any", () => {
-    expect(stepState(rows, "game")).toBe("warn");
-    expect(stepState(rows, "twitch")).toBe("ok");
-    expect(stepState(rows, "scenes")).toBeNull();
+describe("the game step where next-match skins can't run", () => {
+  const linux: StreamReadyRow[] = [
+    { id: "overlay", state: "ok" },
+    { id: "twitch", state: "ok" },
+    { id: "bridge", state: "ok" },
+    { id: "nextMatchSkins", state: "info" },
+  ];
+
+  it("is neither done nor something the streamer can finish", () => {
+    expect(setupStatus(linux, "game")).toBe("unavailable");
+    expect(firstSetupSection(linux)).toBeNull();
+  });
+});
+
+describe("firstSetupSection", () => {
+  it("opens the first unfinished step, in page order", () => {
+    expect(firstSetupSection(rows)).toBe("game");
+    expect(
+      firstSetupSection([
+        { id: "overlay", state: "warn" },
+        { id: "twitch", state: "warn" },
+      ]),
+    ).toBe("chat");
+  });
+
+  it("opens nothing once every step is done or still being checked", () => {
+    expect(
+      firstSetupSection([
+        { id: "overlay", state: "ok" },
+        { id: "twitch", state: "ok" },
+        { id: "bridge", state: "checking" },
+      ]),
+    ).toBeNull();
+  });
+});
+
+describe("sectionOf", () => {
+  it("leads every link into Setup to the section that fixes it", () => {
+    expect(sectionOf("overlay")).toBe("obs");
+    expect(sectionOf("socialStream")).toBe("chat");
+    expect(sectionOf(pillStep(rows, "game"))).toBe("game");
+    expect(sectionOf(pillStep([], "safe"))).toBe("safe");
   });
 });
 
@@ -103,12 +177,5 @@ describe("pillRow", () => {
       pillState([...closed, { id: "bridge", state: "warn" }], "game"),
     ).toBe("warn");
     expect(pillStep(closed, "game")).toBe("game");
-  });
-});
-
-describe("SETUP_GROUPS", () => {
-  it("lists every Setup step exactly once", () => {
-    const grouped = SETUP_GROUPS.flatMap((group) => group.steps);
-    expect([...grouped].sort()).toEqual([...SETUP_STEPS].sort());
   });
 });

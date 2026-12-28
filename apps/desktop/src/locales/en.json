@@ -10705,24 +10705,57 @@
       },
       "tooltip": "{{pill}}: {{state}}"
     },
-    "steps": {
-      "overlay": "Overlay links",
-      "obs": "OBS",
-      "twitch": "Twitch",
-      "tiktok": "TikTok",
-      "socialStream": "Social Stream Ninja",
-      "game": "Game",
+    "setup": {
+      "titles": {
+        "chat": "Your chat",
+        "obs": "OBS",
+        "game": "The game",
+        "autoVote": "Automatic votes",
+        "streamDeck": "Stream Deck",
+        "scenes": "Scene switching",
+        "safe": "Stream-safe mode",
+        "links": "New overlay links",
+        "samples": "More samples",
+        "notes": "Before you go live"
+      },
+      "done": "Done",
+      "on": "On",
+      "off": "Off",
+      "chatDescription": "Chat can then vote and type !skin. One chat is enough, and you can use several.",
+      "chats": {
+        "twitch": "Twitch",
+        "tiktok": "TikTok",
+        "socialStream": "Social Stream Ninja"
+      },
       "gameDescription": "What the game needs so chat's pick goes on.",
-      "scenes": "Scenes",
-      "autoVote": "Automatic votes",
-      "safe": "Stream-safe mode",
-      "notes": "Before you go live",
-      "optional": "Optional",
-      "groups": {
-        "onScreen": "On screen",
-        "chat": "Chat (one is enough)",
-        "game": "Game",
-        "votes": "Votes and safety"
+      "obs": {
+        "open": "Overlay is open",
+        "connected": "Connected, overlay not open yet",
+        "notOpen": "Overlay not open yet",
+        "auth": "Wrong password",
+        "unreachable": "OBS is not reachable",
+        "closed": "OBS disconnected"
+      },
+      "game": {
+        "done": "Ready",
+        "checking": "Checking…",
+        "todo_one": "{{count}} thing to fix",
+        "todo_other": "{{count}} things to fix"
+      },
+      "nsfwOn_one": "{{count}} NSFW skin on",
+      "nsfwOn_other": "{{count}} NSFW skins on",
+      "nsfwHint": "They show on stream.",
+      "reviewSkins": "Review skins",
+      "overlayOff": "The stream overlay is off",
+      "overlayOffHint": "Turn it on to get its links, add it to OBS and test it.",
+      "turnOn": "Turn on",
+      "more": "More options",
+      "moreHint": "Automatic votes, Stream Deck, scene switching…",
+      "hints": {
+        "streamDeck": "Start a vote from a key",
+        "links": "Stop the old links from working",
+        "samples": "!skin, kill, assist, death",
+        "notes": "3 things to know"
       }
     },
     "live": {
@@ -10734,8 +10767,8 @@
       "title": "Stream overlay"
     },
     "links": {
-      "title": "Overlay links",
-      "description": "In OBS: + > Browser > paste the link as URL, then set the size: 1920 x 1080 for landscape, 1080 x 1920 for vertical. Or let DMM add everything in the OBS step. Keep links private.",
+      "title": "Or add it yourself",
+      "description": "In OBS: + > Browser > paste a link as URL, then set the size: 1920 x 1080 for landscape, 1080 x 1920 for vertical. Keep links private.",
       "off": "Turn the overlay on to get its links.",
       "starting": "Starting the overlay…",
       "startingHint": "If it never starts, turn Stream overlay off and on again.",
@@ -10749,12 +10782,15 @@
       "copyFailed": "Could not copy the link",
       "regenerate": "Make new links",
       "regenerateTitle": "Make new overlay links?",
-      "regenerateBody": "Every Browser Source using the current links stops working. Paste the new links into OBS. If DMM is connected to OBS, click Update links in the OBS step instead. A Stream Deck key needs its new link too.",
-      "regenerated": "The old links stopped working. Paste a new link into OBS."
+      "regenerateBody": "Every Browser Source using the current links stops working. Copy the new ones in Setup > OBS and paste them into OBS. If DMM is connected to OBS, click Update links in Setup > OBS instead. A Stream Deck key needs its new link too.",
+      "regenerated": "The old links stopped working. Copy a new one in Setup > OBS."
     },
     "obs": {
-      "title": "OBS",
-      "description": "Let DMM create your Deadlock scenes in OBS. The port and password are in OBS > Tools > WebSocket Server Settings > Show Connect Info.",
+      "guide": {
+        "open": "In OBS, open Tools > WebSocket Server Settings.",
+        "enable": "Turn on Enable WebSocket server, then click Show Connect Info.",
+        "password": "Copy the password and paste it here."
+      },
       "port": "Port",
       "password": "Password",
       "connect": "Connect",
@@ -10763,8 +10799,8 @@
       "rememberHint": "Saves the port and password unencrypted on this PC, and connects when you open this page.",
       "status": {
         "connected": "Connected to OBS.",
-        "auth": "Wrong password. Copy it from OBS > Tools > WebSocket Server Settings > Show Connect Info.",
-        "unreachable": "OBS is not reachable on port {{port}}. 1. In OBS, open Tools > WebSocket Server Settings and turn on Enable WebSocket server. 2. Show Connect Info gives the port and password. 3. Enter them here, then click Connect.",
+        "auth": "Wrong password. Copy it again from Show Connect Info.",
+        "unreachable": "OBS is not reachable on port {{port}}. Check that OBS is open, that its WebSocket server is on and that the port is the one in Show Connect Info.",
         "closed": "OBS closed the connection. Connect again."
       },
       "setUp": "Set up scenes",
@@ -10836,7 +10872,7 @@
         "reused_one": "{{count}} DMM source was already in OBS and was reused as it is. If the overlay link changed since, click Update links.",
         "reused_other": "{{count}} DMM sources were already in OBS and were reused as they are. If the overlay link changed since, click Update links.",
         "checkCapture": "Before you stream, start Deadlock and check that OBS shows the game. DMM adds no sound, so check your game audio and mic in OBS too.",
-        "switching": "Scene switching stays as you set it. To let DMM switch scenes as you play, turn it on in the Scenes step, then click Update links.",
+        "switching": "Scene switching stays as you set it. To let DMM switch scenes as you play, turn it on in More options > Scene switching, then click Update links.",
         "vertical": {
           "noCanvasApi": "No TikTok scenes: this OBS can't add scenes to another canvas.",
           "noVerticalCanvas": "No vertical canvas found, so no TikTok scenes were made.",
@@ -10856,7 +10892,7 @@
     "twitch": {
       "title": "Twitch channel",
       "testNeeds": "Enter your channel to test it.",
-      "description": "Chat in this channel can type !skin and vote. The overlay reads chat anonymously.",
+      "description": "DMM reads chat anonymously, so there is nothing to sign in to.",
       "placeholder": "your_channel",
       "invalid": "Use your Twitch login: 3 to 25 letters, digits or underscores.",
       "test": "Test",
@@ -10928,7 +10964,7 @@
       "scenes": {
         "title": "Scene switching",
         "description": "Switches OBS scenes as you queue, load in, play and finish.",
-        "updateLinks": "If DMM's sources are already in OBS, click Update links in the OBS step after turning this on."
+        "updateLinks": "If DMM's sources are already in OBS, click Update links in Setup > OBS after turning this on."
       },
       "when": {
         "rank": "Shows your rank",
@@ -10941,12 +10977,11 @@
       }
     },
     "scenes": {
-      "title": "Scenes",
       "description": "The scene for each phase. OBS stays on its current scene where you pick none.",
       "stay": "Stay on the current scene",
       "missing": "Not in OBS. Pick another scene, or DMM won't switch here.",
-      "connect": "Connect DMM to OBS in the OBS step to pick your scenes from a list and check them.",
-      "notAllowed": "OBS won't let DMM switch scenes yet. Click Update links in the OBS step.",
+      "connect": "Connect DMM to OBS in Setup > OBS to pick your scenes from a list and check them.",
+      "notAllowed": "OBS won't let DMM switch scenes yet. Click Update links in Setup > OBS.",
       "menu": "Menu",
       "queue": "Queue",
       "loading": "Loading",
@@ -11034,7 +11069,6 @@
       "suggestion": "New suggestion for {{hero}}"
     },
     "autoVote": {
-      "title": "Automatic votes",
       "description": "After a match, chat votes on skins for one or more of your heroes.",
       "toggle": "Start votes automatically",
       "setupDescription": "After a match, chat picks the skins one or more of your heroes wear the next time you play them.",
@@ -11096,9 +11130,8 @@
       "keepOneSkin": "Keep at least one skin ticked."
     },
     "streamDeck": {
-      "title": "Stream Deck",
       "description": "Start a vote from a Stream Deck key: add System > Website, paste this link, and pick the option that sends a GET request in the background.",
-      "details": "The vote uses the settings above, even with Start votes automatically off. A press while a vote is open does nothing. Another app on this computer can use the link too, if it sends a plain GET request. Keep it private.",
+      "details": "The vote uses your Automatic votes settings, even with Start votes automatically off. A press while a vote is open does nothing. Another app on this computer can use the link too, if it sends a plain GET request. Keep it private.",
       "copy": "Copy Start vote link",
       "copied": "Start vote link copied. Paste it in a Stream Deck Website key.",
       "off": "The link shows here once the overlay is running.",
@@ -11209,7 +11242,7 @@
       "themeReset": "Theme reset."
     },
     "test": {
-      "title": "Test the overlay",
+      "title": "See it in OBS",
       "description": "Shows a sample event on stream. Nothing reaches the game, chat or your real votes.",
       "blocked": "Not shown: a real match or vote is on screen.",
       "kinds": {
@@ -11296,22 +11329,22 @@
       "obs": {
         "warn": "Not connected",
         "ok": "Connected",
-        "hint": "Open the OBS step to connect again."
+        "hint": "Connect again in Setup > OBS."
       },
       "scenes": {
         "warn": "Scene switching won't work",
         "ok": "Scene switching is ready",
-        "hint": "Open the Scenes step to see why."
+        "hint": "See why in Setup > More options > Scene switching."
       },
       "socialStream": {
         "warn": "Social Stream Ninja has no session",
         "ok": "Social Stream Ninja is set",
-        "hint": "Enter your session ID in the Social Stream Ninja step."
+        "hint": "Enter your session ID in Setup > Your chat."
       },
       "nsfw": {
         "warn": "NSFW skins are on",
         "ok": "No NSFW skins on stream",
-        "hint": "Turn them off in the Stream-safe mode step, or they show on stream."
+        "hint": "Turn them off in Setup > More options > Stream-safe mode, or they show on stream."
       },
       "gameRunning": {
         "ok": "Deadlock is running",
@@ -11344,7 +11377,6 @@
       "friendAlreadyOn": "A friend's NSFW skin already on while the game runs comes off once the game closes."
     },
     "notes": {
-      "title": "Before you go live",
       "bridge": "The live match and skin widgets need the Live Scoreboard Bridge from Stats > Live. Start Deadlock from DMM.",
       "obsPermission": "Scene switching needs the Browser Source's page permissions set to Advanced access in OBS.",
       "local": "The overlay only listens on this computer."

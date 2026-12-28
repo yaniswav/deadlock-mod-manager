@@ -12,7 +12,7 @@ import {
 } from "@/lib/stream-overlay/use-obs-connection";
 import { StreamObsSceneActions } from "./stream-obs-scene-actions";
 import { StreamObsStatus } from "./stream-obs-status";
-import { StreamSection } from "./stream-section";
+import { StreamSetupPart } from "./stream-setup-part";
 
 const PORT = { min: 1, max: 65_535 };
 
@@ -36,9 +36,14 @@ export const StreamObsCard = () => {
   };
 
   return (
-    <StreamSection
-      description={t("streamOverlay.obs.description")}
-      title={t("streamOverlay.obs.title")}>
+    <StreamSetupPart>
+      {status !== "connected" && (
+        <ol className='list-decimal space-y-1 pl-5 text-sm'>
+          <li>{t("streamOverlay.obs.guide.open")}</li>
+          <li>{t("streamOverlay.obs.guide.enable")}</li>
+          <li>{t("streamOverlay.obs.guide.password")}</li>
+        </ol>
+      )}
       <form
         className='flex flex-wrap items-end gap-2'
         onSubmit={(event) => {
@@ -48,23 +53,6 @@ export const StreamObsCard = () => {
           savePort();
           connect.mutate();
         }}>
-        <div className='space-y-1.5'>
-          <Label
-            className='text-muted-foreground text-xs'
-            htmlFor='stream-obs-port'>
-            {t("streamOverlay.obs.port")}
-          </Label>
-          <Input
-            className='w-28'
-            id='stream-obs-port'
-            max={PORT.max}
-            min={PORT.min}
-            onBlur={savePort}
-            onChange={(event) => setDraft(event.target.value)}
-            type='number'
-            value={draft ?? port}
-          />
-        </div>
         <div className='space-y-1.5'>
           <Label
             className='text-muted-foreground text-xs'
@@ -83,11 +71,28 @@ export const StreamObsCard = () => {
             value={password}
           />
         </div>
+        <div className='space-y-1.5'>
+          <Label
+            className='text-muted-foreground text-xs'
+            htmlFor='stream-obs-port'>
+            {t("streamOverlay.obs.port")}
+          </Label>
+          <Input
+            className='w-28'
+            id='stream-obs-port'
+            max={PORT.max}
+            min={PORT.min}
+            onBlur={savePort}
+            onChange={(event) => setDraft(event.target.value)}
+            type='number'
+            value={draft ?? port}
+          />
+        </div>
         <Button
           disabled={sceneBusy}
           isLoading={connect.isPending}
           type='submit'
-          variant='outline'>
+          variant={status === "connected" ? "outline" : "default"}>
           {status === "connected"
             ? t("streamOverlay.obs.reconnect")
             : t("streamOverlay.obs.connect")}
@@ -112,7 +117,12 @@ export const StreamObsCard = () => {
         </div>
       </div>
       <StreamObsStatus port={port} status={status} />
+      {status !== "connected" && (
+        <p className='text-muted-foreground text-sm'>
+          {t("streamOverlay.obs.setUpHint")}
+        </p>
+      )}
       <StreamObsSceneActions connected={status === "connected"} />
-    </StreamSection>
+    </StreamSetupPart>
   );
 };

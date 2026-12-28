@@ -21,7 +21,7 @@ import { StreamAutoVoteFormat } from "./stream-auto-vote-format";
 import { StreamAutoVoteMatchModes } from "./stream-auto-vote-match-modes";
 import { StreamAutoVoteMode } from "./stream-auto-vote-mode";
 import { StreamAutoVoteSkins } from "./stream-auto-vote-skins";
-import { StreamSection } from "./stream-section";
+import { StreamSetupPart } from "./stream-setup-part";
 
 const OPTION_COUNTS = Array.from(
   { length: AUTO_VOTE_OPTIONS.max - AUTO_VOTE_OPTIONS.min + 1 },
@@ -44,9 +44,7 @@ export const StreamAutoVoteCard = () => {
     walksHeroList(settings.format) || settings.heroMode === "list";
 
   return (
-    <StreamSection
-      description={t("streamOverlay.autoVote.setupDescription")}
-      title={t("streamOverlay.autoVote.title")}>
+    <StreamSetupPart description={t("streamOverlay.autoVote.setupDescription")}>
       <SettingToggleRow
         checked={settings.enabled}
         compact
@@ -103,6 +101,6 @@ export const StreamAutoVoteCard = () => {
           </Select>
         </div>
       </div>
-    </StreamSection>
+    </StreamSetupPart>
   );
 };

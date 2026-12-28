@@ -11,10 +11,10 @@ import { checkSocialStream } from "@/lib/stream-overlay/social-stream-chat-check
 import { socialStreamTargetOf } from "@/lib/stream-overlay/social-stream-settings";
 import { useChatCheck } from "@/lib/stream-overlay/use-chat-check";
 import { StreamDetails } from "./stream-details";
-import { StreamSection } from "./stream-section";
 import { StreamSocialStreamPort } from "./stream-social-stream-port";
 import { StreamSocialStreamSession } from "./stream-social-stream-session";
 import { StreamSocialStreamTestResult } from "./stream-social-stream-test-result";
+import { StreamSetupPart } from "./stream-setup-part";
 
 const PREFIX = "streamOverlay.socialStream";
 
@@ -33,7 +33,7 @@ export const StreamSocialStreamCard = () => {
   const { enabled, mode } = settings;
 
   return (
-    <StreamSection
+    <StreamSetupPart
       description={t(`${PREFIX}.description`)}
       title={t(`${PREFIX}.title`)}>
       <SettingToggleRow
@@ -103,6 +103,6 @@ export const StreamSocialStreamCard = () => {
           )}
         </>
       )}
-    </StreamSection>
+    </StreamSetupPart>
   );
 };

@@ -7,8 +7,8 @@ import { usePersistedStore } from "@/lib/store";
 import { twitchChannelOf } from "@/lib/stream-overlay/channel";
 import { checkTwitchChat } from "@/lib/stream-overlay/twitch-chat-check";
 import { useChatCheck } from "@/lib/stream-overlay/use-chat-check";
-import { StreamSection } from "./stream-section";
 import { StreamTwitchTestResult } from "./stream-twitch-test-result";
+import { StreamSetupPart } from "./stream-setup-part";
 
 export const StreamTwitchChannel = () => {
   const { t } = useTranslation();
@@ -30,7 +30,7 @@ export const StreamTwitchChannel = () => {
   };
 
   return (
-    <StreamSection
+    <StreamSetupPart
       description={t("streamOverlay.twitch.description")}
       title={t("streamOverlay.twitch.title")}>
       <Label className='sr-only' htmlFor='stream-overlay-twitch'>
@@ -82,6 +82,6 @@ export const StreamTwitchChannel = () => {
           result={check.data}
         />
       )}
-    </StreamSection>
+    </StreamSetupPart>
   );
 };

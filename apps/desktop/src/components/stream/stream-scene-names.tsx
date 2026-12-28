@@ -5,8 +5,8 @@ import { OVERLAY_SCENE_PHASES } from "@/lib/stream-overlay/constants";
 import { useObsConnection } from "@/lib/stream-overlay/use-obs-connection";
 import { useObsSceneSwitching } from "@/lib/stream-overlay/use-obs-scene-switching";
 import { StreamSceneField } from "./stream-scene-field";
-import { StreamSection } from "./stream-section";
 import { StreamWarningLine } from "./stream-warning-line";
+import { StreamSetupPart } from "./stream-setup-part";
 
 export const StreamSceneNames = () => {
   const { t } = useTranslation();
@@ -18,10 +18,9 @@ export const StreamSceneNames = () => {
   const obs = useObsSceneSwitching();
 
   return (
-    <StreamSection
+    <StreamSetupPart
       description={t("streamOverlay.scenes.description")}
-      details={[t("streamOverlay.widgets.scenes.updateLinks")]}
-      title={t("streamOverlay.scenes.title")}>
+      details={[t("streamOverlay.widgets.scenes.updateLinks")]}>
       <SettingToggleRow
         checked={switching}
         compact
@@ -48,6 +47,6 @@ export const StreamSceneNames = () => {
           />
         ))}
       </div>
-    </StreamSection>
+    </StreamSetupPart>
   );
 };

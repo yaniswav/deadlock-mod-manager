@@ -6,29 +6,44 @@ type ReadyState = StreamReadyRow["state"];
 export const STREAM_PILLS = ["overlay", "chat", "obs", "game", "safe"] as const;
 export type StreamPill = (typeof STREAM_PILLS)[number];
 
-export const SETUP_STEPS = [
-  "overlay",
-  "obs",
-  "twitch",
-  "tiktok",
-  "socialStream",
-  "game",
-  "scenes",
+/** The numbered steps at the top of Setup. */
+export const SETUP_MAIN = ["chat", "obs", "game"] as const;
+export type SetupMain = (typeof SETUP_MAIN)[number];
+
+/** What Setup folds under More options. */
+export const SETUP_OPTIONS = [
   "autoVote",
+  "streamDeck",
+  "scenes",
   "safe",
+  "links",
+  "samples",
   "notes",
 ] as const;
-export type SetupStep = (typeof SETUP_STEPS)[number];
+export type SetupOption = (typeof SETUP_OPTIONS)[number];
 
-/** How the Setup nav lists the steps. */
-export const SETUP_GROUPS = [
-  { id: "onScreen", steps: ["overlay", "obs", "scenes"] },
-  { id: "chat", steps: ["twitch", "tiktok", "socialStream"] },
-  { id: "game", steps: ["game", "notes"] },
-  { id: "votes", steps: ["autoVote", "safe"] },
-] as const satisfies readonly { id: string; steps: readonly SetupStep[] }[];
+export type SetupSection = SetupMain | SetupOption;
 
-/** The status pill and the Setup step that fix each checklist row. */
+/** The section of the Setup page that holds each thing to fix. */
+const STEP_SECTION = {
+  overlay: "obs",
+  obs: "obs",
+  twitch: "chat",
+  tiktok: "chat",
+  socialStream: "chat",
+  game: "game",
+  scenes: "scenes",
+  safe: "safe",
+} as const satisfies Record<string, SetupSection>;
+export type SetupStep = keyof typeof STEP_SECTION;
+
+export const sectionOf = (step: SetupStep): SetupSection => STEP_SECTION[step];
+
+export const isSetupOption = (
+  section: SetupSection | null,
+): section is SetupOption => SETUP_OPTIONS.some((option) => option === section);
+
+/** The status pill and the part of Setup that fix each checklist row. */
 const READY_ROW_PLACES = {
   overlay: { pill: "overlay", step: "overlay" },
   twitch: { pill: "chat", step: "twitch" },
@@ -85,15 +100,25 @@ export const pillState = (
 export const stepRows = (rows: readonly StreamReadyRow[], step: SetupStep) =>
   rows.filter((row) => READY_ROW_PLACES[row.id].step === step);
 
-export const stepRow = (
-  rows: readonly StreamReadyRow[],
-  step: SetupStep,
-): StreamReadyRow | null => worstRow(stepRows(rows, step));
+const setupRows = (rows: readonly StreamReadyRow[], main: SetupMain) =>
+  // Connected to OBS is not on stream, and a pasted link needs no connection.
+  main === "obs"
+    ? stepRows(rows, "overlay")
+    : rows.filter((row) => sectionOf(READY_ROW_PLACES[row.id].step) === main);
 
-export const stepState = (
+export const setupStatus = (
   rows: readonly StreamReadyRow[],
-  step: SetupStep,
-): ReadyState | null => stepRow(rows, step)?.state ?? null;
+  main: SetupMain,
+): "done" | "checking" | "unavailable" | "todo" => {
+  const own = setupRows(rows, main);
+  const states = new Set(own.map((row) => row.state));
+  if (states.has("warn")) return "todo";
+  if (states.has("checking")) return "checking";
+  // Chat's pick can't go on there, so the step is never ready.
+  if (own.some(({ id, state }) => id === "nextMatchSkins" && state === "info"))
+    return "unavailable";
+  return states.has("ok") ? "done" : "todo";
+};
 
 /** The Squads ready-card tone a state is drawn with. */
 export const toneOf = (
@@ -103,7 +128,7 @@ export const toneOf = (
   return state === "silent" ? "info" : state;
 };
 
-/** The Setup step a pill opens: where its first warning is fixed. */
+/** Where a pill leads: to its first warning. */
 export const pillStep = (
   rows: readonly StreamReadyRow[],
   pill: StreamPill,
@@ -113,15 +138,8 @@ export const pillStep = (
   return row ? READY_ROW_PLACES[row.id].step : PILL_DEFAULT_STEP[pill];
 };
 
-export const firstSetupStep = (rows: readonly StreamReadyRow[]): SetupStep => {
-  const warned = new Set<SetupStep>(
-    rows
-      .filter((entry) => entry.state === "warn")
-      .map((entry) => READY_ROW_PLACES[entry.id].step),
-  );
-  return (
-    SETUP_GROUPS.flatMap((group) => group.steps).find((step) =>
-      warned.has(step),
-    ) ?? "overlay"
-  );
-};
+/** The step Setup opens on, or null when none is left to do. */
+export const firstSetupSection = (
+  rows: readonly StreamReadyRow[],
+): SetupMain | null =>
+  SETUP_MAIN.find((main) => setupStatus(rows, main) === "todo") ?? null;

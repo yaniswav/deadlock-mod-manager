@@ -9,19 +9,25 @@ import { useTranslation } from "react-i18next";
 import PageTitle from "@/components/shared/page-title";
 import { StreamEditor } from "@/components/stream/editor/stream-editor";
 import { StreamLive } from "@/components/stream/stream-live";
-import { StreamSetup } from "@/components/stream/stream-setup";
+import {
+  type OpenedSection,
+  StreamSetup,
+} from "@/components/stream/stream-setup";
 import { StreamStatusBar } from "@/components/stream/stream-status-bar";
 import { useStreamReadyRows } from "@/components/stream/use-stream-ready-rows";
 import { usePersistedStore } from "@/lib/store";
 import type { VoteGap } from "@/lib/stream-overlay/vote-blocker";
 import {
-  firstSetupStep,
+  firstSetupSection,
   pillStep,
-  type SetupStep,
+  sectionOf,
 } from "@/lib/stream-overlay/stream-steps";
 
 const STREAM_TABS = ["live", "setup", "look"] as const;
 type StreamTab = (typeof STREAM_TABS)[number];
+
+/** Until Setup is first entered. */
+const CLOSED: OpenedSection = { section: null };
 
 const isStreamTab = (value: string): value is StreamTab =>
   STREAM_TABS.some((tab) => tab === value);
@@ -32,15 +38,14 @@ const Stream = () => {
   const enabled = usePersistedStore((state) => state.streamOverlayEnabled);
   // A first visit starts where the set-up happens; later visits start live.
   const [tab, setTab] = useState<StreamTab>(enabled ? "live" : "setup");
-  // Follows the first warning until the streamer picks a step.
-  // Fixed on entering Setup so the panel never swaps while a warning is being fixed.
-  const [pickedStep, setStep] = useState<SetupStep | null>(() =>
-    enabled ? null : firstSetupStep(ready.rows),
+  // Chosen on entering Setup, null before: a step that turns done must not
+  // fold and take its test results or OBS buttons with it.
+  const [opened, setOpened] = useState<OpenedSection | null>(() =>
+    enabled ? null : { section: firstSetupSection(ready.rows) },
   );
-  const step = pickedStep ?? "overlay";
   // Stable so the memoised Live tab does not re-render with the page.
   const openPlace = useCallback((place: VoteGap["place"]) => {
-    if (place !== "look") setStep(place);
+    if (place !== "look") setOpened({ section: sectionOf(place) });
     setTab(place === "look" ? "look" : "setup");
   }, []);
 
@@ -54,7 +59,7 @@ const Stream = () => {
       <StreamStatusBar
         checkOf={ready.checkOf}
         onOpen={(pill) => {
-          setStep(pillStep(ready.rows, pill));
+          setOpened({ section: sectionOf(pillStep(ready.rows, pill)) });
           setTab("setup");
         }}
         rows={ready.rows}
@@ -63,8 +68,8 @@ const Stream = () => {
         className='flex min-h-0 flex-1 flex-col'
         onValueChange={(value) => {
           if (!isStreamTab(value)) return;
-          if (value === "setup" && pickedStep === null) {
-            setStep(firstSetupStep(ready.rows));
+          if (value === "setup" && opened === null) {
+            setOpened({ section: firstSetupSection(ready.rows) });
           }
           setTab(value);
         }}
@@ -82,9 +87,13 @@ const Stream = () => {
           <StreamLive onOpen={openPlace} />
         </TabsContent>
         <TabsContent
-          className='mt-4 min-h-0 flex-1 data-[state=active]:flex'
+          className='mt-4 min-h-0 flex-1 overflow-y-auto'
           value='setup'>
-          <StreamSetup onStep={setStep} step={step} {...ready} />
+          <StreamSetup
+            onSection={(section) => setOpened({ section })}
+            opened={opened ?? CLOSED}
+            ready={ready}
+          />
         </TabsContent>
         <TabsContent
           className='mt-4 min-h-0 flex-1 overflow-y-auto xl:overflow-hidden'

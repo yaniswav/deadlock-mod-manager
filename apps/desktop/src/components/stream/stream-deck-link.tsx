@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { startVoteUrl } from "@/lib/stream-overlay/overlay-url";
 import { useCopyOverlayLink } from "@/lib/stream-overlay/use-copy-overlay-link";
 import { useRunningOverlay } from "@/lib/stream-overlay/use-running-overlay";
-import { StreamSection } from "./stream-section";
+import { StreamSetupPart } from "./stream-setup-part";
 
 /** A copy button only: the link carries the token, so it never shows on screen. */
 export const StreamDeckLink = () => {
@@ -13,10 +13,9 @@ export const StreamDeckLink = () => {
   const copy = useCopyOverlayLink(t("streamOverlay.streamDeck.copied"));
 
   return (
-    <StreamSection
+    <StreamSetupPart
       description={t("streamOverlay.streamDeck.description")}
-      details={[t("streamOverlay.streamDeck.details")]}
-      title={t("streamOverlay.streamDeck.title")}>
+      details={[t("streamOverlay.streamDeck.details")]}>
       {running ? (
         <Button
           disabled={copy.isPending}
@@ -32,6 +31,6 @@ export const StreamDeckLink = () => {
           {t("streamOverlay.streamDeck.off")}
         </p>
       )}
-    </StreamSection>
+    </StreamSetupPart>
   );
 };

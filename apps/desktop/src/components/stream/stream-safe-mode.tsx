@@ -7,7 +7,7 @@ import useUninstall from "@/hooks/use-uninstall";
 import { usePersistedStore } from "@/lib/store";
 import { installedNsfwSkins } from "@/lib/stream-overlay/readiness";
 import type { LocalMod } from "@/types/mods";
-import { StreamSection } from "./stream-section";
+import { StreamSetupPart } from "./stream-setup-part";
 
 /** Rows name the hero only: the mod's name, author and image stay off stream. */
 export const StreamSafeMode = () => {
@@ -30,10 +30,9 @@ export const StreamSafeMode = () => {
   });
 
   return (
-    <StreamSection
+    <StreamSetupPart
       description={t("streamOverlay.safe.setupDescription")}
-      details={[t("streamOverlay.safe.friendAlreadyOn")]}
-      title={t("streamOverlay.safe.toggle")}>
+      details={[t("streamOverlay.safe.friendAlreadyOn")]}>
       <SettingToggleRow
         checked={safe}
         compact
@@ -74,6 +73,6 @@ export const StreamSafeMode = () => {
           </Button>
         </div>
       )}
-    </StreamSection>
+    </StreamSetupPart>
   );
 };
