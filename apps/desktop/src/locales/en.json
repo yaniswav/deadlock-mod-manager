@@ -11094,7 +11094,7 @@
     "streamDeck": {
       "title": "Stream Deck",
       "description": "Start a vote from a Stream Deck key: add System > Website, paste this link, and pick the option that sends a GET request in the background.",
-      "details": "The vote uses the settings above, even with Start votes automatically off. A press while a vote is open does nothing. The link also works in any app on this computer that can open one. Keep it private.",
+      "details": "The vote uses the settings above, even with Start votes automatically off. A press while a vote is open does nothing. Another app on this computer can use the link too, if it sends a plain GET request. Keep it private.",
       "copy": "Copy Start vote link",
       "copied": "Start vote link copied. Paste it in a Stream Deck Website key.",
       "off": "The link shows here once the overlay is running.",

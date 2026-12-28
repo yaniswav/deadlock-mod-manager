@@ -55,6 +55,7 @@ const HEADER_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_CONNECTIONS: usize = 256;
 
 const TOKEN_HEADER: &str = "x-overlay-token";
+const START_VOTE_PATH: &str = "/api/start-vote";
 const VOTE_EVENT: &str = "stream-overlay-vote";
 const START_VOTE_EVENT: &str = "stream-overlay-start-vote";
 const JSON: &str = "application/json";
@@ -256,7 +257,7 @@ fn classify(request: &RequestParts<'_>, token: &str, port: u16) -> Decision {
     (&Method::GET, "/api/state") if query_token_ok() => Decision::State,
     (&Method::GET, "/api/events") if query_token_ok() => Decision::Events,
     (&Method::GET, "/api/state" | "/api/events") => BAD_TOKEN,
-    (&Method::GET, "/api/start-vote") => {
+    (&Method::GET, START_VOTE_PATH) => {
       // A Stream Deck can only send a plain GET, so a web page that learned the
       // token could too: browsers name the page's site in this header.
       if request.fetch_site.is_some_and(|site| site != "none") {
@@ -410,7 +411,16 @@ async fn route(req: Request<Incoming>, relay: Relay) -> Response<OverlayBody> {
   };
 
   match decision {
-    Decision::Reject(status, reason) => error_response(status, reason),
+    Decision::Reject(status, reason) => {
+      // A Stream Deck shows no error, so the log is the only trace of a refused key.
+      if req.uri().path() == START_VOTE_PATH {
+        log::warn!(
+          "[StreamOverlay] Refused a start-vote link: {reason}, sec-fetch-site {:?}",
+          req.headers().get("sec-fetch-site")
+        );
+      }
+      error_response(status, reason)
+    }
     Decision::Asset { content_type, body } => {
       respond(StatusCode::OK, Some(content_type), full(body))
     }
