@@ -1,7 +1,11 @@
 // keep in sync with overlay.js DEFAULT_LAYOUTS and DEFAULT_THEME
 // (src-tauri/src/stream_overlay/page/overlay.js): the page falls back to them
 // when a snapshot has no layouts or theme, so both must draw the v1 look.
-import { OVERLAY_CANVAS, OVERLAY_WIDGET_IDS } from "./constants";
+import {
+  OVERLAY_CANVAS,
+  OVERLAY_WIDGET_IDS,
+  TIKTOK_COVERED,
+} from "./constants";
 import { PANEL_HEIGHT, stackColumn } from "./panel-heights";
 import type {
   OverlayBackdrop,
@@ -24,14 +28,14 @@ export const DEFAULT_OVERLAY_LAYOUTS: OverlayLayouts = {
     skinPopup: { x: 1.88, y: 45.19, scale: 1 },
   },
   vertical: {
-    rank: { x: 3.7, y: 11, scale: 1.5 },
-    session: { x: 47.6, y: 11, scale: 1.5 },
-    live: { x: 3.7, y: 20, scale: 1.5 },
-    skin: { x: 3.7, y: 37.03, scale: 1.5 },
-    nextSkin: { x: 3.7, y: 46.61, scale: 1.5 },
-    vote: { x: 3.7, y: 56.2, scale: 1.5 },
-    // Over the skin cards, which say the same, not over the match.
-    skinPopup: { x: 3.7, y: 37.03, scale: 0.95 },
+    rank: { x: 3.7, y: 11, scale: 1.38 },
+    session: { x: 44.1, y: 11, scale: 1.38 },
+    live: { x: 3.7, y: 19.43, scale: 1.38 },
+    skin: { x: 3.7, y: 35.26, scale: 1.38 },
+    nextSkin: { x: 3.7, y: 44.2, scale: 1.38 },
+    // Both open over the skin cards for a while: below them is TikTok's chat.
+    vote: { x: 3.7, y: 35.26, scale: 1.38 },
+    skinPopup: { x: 3.7, y: 35.26, scale: 1.38 },
   },
 };
 
@@ -41,7 +45,7 @@ const DEFAULT_COLUMNS = {
     ["rank", "session", "live", "skinPopup"],
     ["skin", "nextSkin", "vote"],
   ],
-  vertical: [["rank", "session", "live", "skin", "nextSkin", "vote"]],
+  vertical: [["rank", "session", "live", "skin", "nextSkin"]],
 } satisfies Record<OverlayLayout, OverlayWidgetId[][]>;
 
 const spreadLayout = (
@@ -49,6 +53,8 @@ const spreadLayout = (
   fontScale: number,
 ): OverlayLayoutPlacements => {
   const { height } = OVERLAY_CANVAS[layout];
+  const vertical = layout === "vertical";
+  const bottom = vertical ? (height * TIKTOK_COVERED.bottom) / 100 : height;
   const placements = { ...DEFAULT_OVERLAY_LAYOUTS[layout] };
   for (const column of DEFAULT_COLUMNS[layout]) {
     const spots = column.map((widget) => ({
@@ -57,14 +63,17 @@ const spreadLayout = (
       zoom: placements[widget].scale,
     }));
     const tops = stackColumn(spots, fontScale);
-    // The largest text fills the 9:16 canvas: the whole column moves up to fit.
+    if (vertical)
+      for (const widget of ["vote", "skinPopup"] as const)
+        tops.set(widget, tops.get("skin") ?? 0);
+    // Large text reaches TikTok's chat in 9:16: the whole column moves up to fit.
     const overflow = Math.max(
       0,
-      ...spots.map(
-        ({ widget, zoom }) =>
-          (tops.get(widget) ?? 0) +
-          PANEL_HEIGHT[widget](fontScale) * zoom -
-          height,
+      ...[...tops].map(
+        ([widget, top]) =>
+          top +
+          PANEL_HEIGHT[widget](fontScale) * placements[widget].scale -
+          bottom,
       ),
     );
     for (const [widget, top] of tops)
@@ -73,8 +82,6 @@ const spreadLayout = (
         y: Math.floor(((top - overflow) * 10_000) / height) / 100,
       };
   }
-  if (layout === "vertical")
-    placements.skinPopup = { ...placements.skinPopup, y: placements.skin.y };
   return placements;
 };
 

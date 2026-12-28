@@ -119,8 +119,13 @@ ol {
   width: 304px;
 }
 
-.stage[data-layout="vertical"] .slot[data-widget="skinPopup"] {
+.stage[data-layout="vertical"][data-solo] .slot[data-widget="skinPopup"] {
   width: 460px;
+}
+
+/* An open vote also stays above a !skin popup: both open over the skin cards. */
+.stage[data-layout="vertical"]:not([data-edit]) .slot[data-widget="vote"] {
+  z-index: 1;
 }
 
 .stage[data-layout="tiktok"] .slot[data-widget="vote"] {
@@ -165,6 +170,12 @@ ol {
 }
 
 /* A filter, not opacity, which the entrance animation fill would override. */
+/* Behind the live widgets: in 9:16 the vote and popup share the skins' place. */
+.stage[data-edit] .slot.is-off:not(.is-selected) {
+  z-index: -1;
+  pointer-events: none;
+}
+
 .slot.is-off > .widget {
   filter: opacity(0.4);
 }
@@ -601,17 +612,41 @@ body[data-bd-motion="still"] .moment {
   animation-name: pop;
 }
 
-/* In 9:16 it covers the skin cards, whose text would show through one layer. */
-.stage[data-layout="vertical"] .card-popup {
-  background-image: linear-gradient(var(--panel), var(--panel));
-}
-
 .card-popup .art {
   aspect-ratio: 16 / 9;
 }
 
 .card-popup .card-name {
   font-size: calc(30px * var(--font-scale));
+}
+
+/* In 9:16 the vote and the popup are at least as tall as the two skin cards they
+   open over; the popup's own source keeps the tall shape. */
+.stage[data-layout="vertical"]:not([data-solo]) .vote,
+.stage[data-layout="vertical"]:not([data-solo]) .card-popup {
+  min-height: calc(62px + 177px * max(1, var(--font-scale)));
+}
+
+.stage[data-layout="vertical"]:not([data-solo]) .vote {
+  align-content: start;
+}
+
+.stage[data-layout="vertical"]:not([data-solo]) .card-popup {
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+
+/* A long one-word name wraps in the narrower column instead of being cut. */
+.stage[data-layout="vertical"] .card-popup .card-name {
+  overflow-wrap: anywhere;
+}
+
+.stage[data-layout="vertical"]:not([data-solo]) .card-popup .art {
+  align-self: stretch;
+  aspect-ratio: auto;
+}
+
+.stage[data-layout="vertical"]:not([data-solo]) .card-popup .card-text {
+  align-self: center;
 }
 
 .card-popup.is-leaving {
@@ -893,10 +928,15 @@ body[data-bd-motion="still"] .moment {
   -webkit-line-clamp: 1;
 }
 
-/* TikTok's strip below the game is wide and low: options go two by two, and the
-   panel hides the skin cards it opens over. */
+/* TikTok's strip below the game is wide and low: options go two by two. */
 .stage[data-layout="tiktok"] .vote {
   gap: 8px;
+}
+
+/* No skin card shows through what opens over it. */
+.stage[data-layout="tiktok"] .vote,
+.stage[data-layout="vertical"] .vote,
+.stage[data-layout="vertical"] .card-popup {
   background: linear-gradient(var(--panel), var(--panel)), var(--panel-solid);
 }
 

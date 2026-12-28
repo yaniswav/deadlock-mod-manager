@@ -2,7 +2,9 @@ import { describe, expect, it } from "bun:test";
 import {
   OVERLAY_CANVAS,
   OBS_WIDGET_IDS,
+  OVERLAY_WIDGET_IDS,
   THEME_FONT_SCALE,
+  TIKTOK_COVERED,
   WIDGET_PANEL_WIDTHS,
   WIDGET_SOURCE_SIZES,
 } from "./constants";
@@ -38,8 +40,8 @@ const COLUMNS = {
     ["skin", "nextSkin", "vote"],
   ],
   vertical: [
-    ["rank", "live", "skin", "nextSkin", "vote"],
-    ["session", "live"],
+    ["rank", "live", "skin", "nextSkin"],
+    ["session", "live", "vote"],
   ],
 } satisfies Record<OverlayLayout, OverlayWidgetId[][]>;
 
@@ -69,6 +71,57 @@ describe("defaultLayouts", () => {
           expect(top(widget)).toBeGreaterThan(bottom(column[i]));
         });
         expect(bottom(column[column.length - 1])).toBeLessThanOrEqual(height);
+      }
+    });
+  }
+});
+
+describe("default 9:16 layout", () => {
+  const { width, height } = OVERLAY_CANVAS.vertical;
+  const covered = {
+    top: (height * TIKTOK_COVERED.top) / 100,
+    bottom: (height * TIKTOK_COVERED.bottom) / 100,
+    railLeft: (width * TIKTOK_COVERED.railLeft) / 100,
+    railTop: (height * TIKTOK_COVERED.railTop) / 100,
+  };
+
+  for (const fontScale of [THEME_FONT_SCALE.min, 1, 1.1, 1.4]) {
+    const { vertical } = defaultLayouts(fontScale);
+    // The min-height of what opens over the skin cards, from overlay.css.
+    const coverHeight = 62 + 177 * Math.max(1, fontScale);
+    const drawn = (widget: OverlayWidgetId) =>
+      widget === "skinPopup" ? coverHeight : PANEL_HEIGHT[widget](fontScale);
+    const spot = (widget: OverlayWidgetId) => {
+      const { x, y, scale } = vertical[widget];
+      const slot = widget === "rank" || widget === "session" ? 304 : 620;
+      const top = (y * height) / 100;
+      return {
+        top,
+        bottom: top + drawn(widget) * scale,
+        right: (x * width) / 100 + slot * scale,
+      };
+    };
+
+    it(`stays clear of TikTok's own UI at text size ${fontScale}`, () => {
+      for (const widget of OVERLAY_WIDGET_IDS) {
+        const { top, bottom, right } = spot(widget);
+        expect(top).toBeGreaterThanOrEqual(covered.top);
+        expect(bottom).toBeLessThanOrEqual(covered.bottom);
+        if (bottom > covered.railTop)
+          expect(right).toBeLessThanOrEqual(covered.railLeft);
+      }
+    });
+
+    it(`opens the vote and the !skin popup over both skin cards at text size ${fontScale}`, () => {
+      for (const widget of ["vote", "skinPopup"] as const) {
+        expect(vertical[widget].x).toBe(vertical.skin.x);
+        expect(vertical[widget].scale).toBe(vertical.skin.scale);
+        expect(spot(widget).top).toBe(spot("skin").top);
+        // Both are at least this tall, whatever the number of options.
+        const top = spot(widget).top;
+        expect(
+          top + coverHeight * vertical[widget].scale,
+        ).toBeGreaterThanOrEqual(spot("nextSkin").bottom - 1);
       }
     });
   }

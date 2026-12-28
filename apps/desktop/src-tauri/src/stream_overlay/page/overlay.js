@@ -4,8 +4,9 @@
 // apps/desktop/src/lib/stream-overlay/layout-defaults.ts.
 // x/y: the widget's top-left corner in % of the stage; scale: 0.5..2.5. These
 // are the v1 rail positions measured with the demo snapshot (16:9: status on
-// the left, skins and vote on the right; 9:16: one column at 1.5x so it reads
-// on a phone, below the top badges and clear of the right-hand buttons).
+// the left, skins and vote on the right; 9:16: one column at 1.38x so it reads
+// on a phone, clear of TikTok's top bar, buttons and chat; the vote and the
+// !skin popup open over the skin cards).
 // shortcut: the 9:16 bounds come from memory of TikTok LIVE, not a capture;
 // re-measure on a private live.
 const DEFAULT_LAYOUTS = {
@@ -19,13 +20,13 @@ const DEFAULT_LAYOUTS = {
     skinPopup: { x: 1.88, y: 45.19, scale: 1 },
   },
   vertical: {
-    rank: { x: 3.7, y: 11, scale: 1.5 },
-    session: { x: 47.6, y: 11, scale: 1.5 },
-    live: { x: 3.7, y: 20, scale: 1.5 },
-    skin: { x: 3.7, y: 37.03, scale: 1.5 },
-    nextSkin: { x: 3.7, y: 46.61, scale: 1.5 },
-    vote: { x: 3.7, y: 56.2, scale: 1.5 },
-    skinPopup: { x: 3.7, y: 37.03, scale: 0.95 },
+    rank: { x: 3.7, y: 11, scale: 1.38 },
+    session: { x: 44.1, y: 11, scale: 1.38 },
+    live: { x: 3.7, y: 19.43, scale: 1.38 },
+    skin: { x: 3.7, y: 35.26, scale: 1.38 },
+    nextSkin: { x: 3.7, y: 44.2, scale: 1.38 },
+    vote: { x: 3.7, y: 35.26, scale: 1.38 },
+    skinPopup: { x: 3.7, y: 35.26, scale: 1.38 },
   },
 };
 const DEFAULT_THEME = {
@@ -969,7 +970,20 @@ function popupSkin() {
   return flagOn("chatSkin") ? (snapshot?.skin ?? null) : null;
 }
 
+// In the default 9:16 layout the vote opens at the popup's place, above it.
+function voteCoversPopup() {
+  if (layout !== "vertical" || soloWidget !== null || ui.vote.hidden)
+    return false;
+  const { vote, skinPopup } = layouts.vertical;
+  return (
+    vote.x === skinPopup.x &&
+    vote.y === skinPopup.y &&
+    !ui.slots.get("vote").classList.contains("is-phase-off")
+  );
+}
+
 function showSkinPopup() {
+  if (voteCoversPopup()) return;
   const skin = popupSkin();
   const now = Date.now();
   if (skin === null || now - popupShownAt < POPUP_COOLDOWN_MS) return;
@@ -991,7 +1005,8 @@ function showChatPick() {
   const pick = snapshot?.chatPick;
   if (editMode || !flagOn("chatSkin") || !isRecord(pick) || pick.nsfw) return;
   const id = String(pick.id);
-  if (shownChatPicks.has(id)) return;
+  // Not marked as shown: renderVote asks again once the vote is gone.
+  if (shownChatPicks.has(id) || voteCoversPopup()) return;
   shownChatPicks.add(id);
   openPopup(pick, label("chatsPick"), true);
 }
@@ -1234,7 +1249,9 @@ function renderVote() {
     session !== null &&
     flagOn("vote") &&
     (editMode || now < session.endsAt + VOTE_LINGER_MS);
+  const closed = !visible && !ui.vote.hidden;
   ui.vote.hidden = !visible;
+  if (closed) showChatPick();
   if (!visible) return;
 
   const open = now < session.endsAt;
@@ -2676,6 +2693,7 @@ else startOverlay();
 function startOverlay() {
   for (const img of document.querySelectorAll("img")) wireImage(img);
   stage.dataset.layout = layout;
+  if (soloWidget !== null) stage.dataset.solo = "";
   applyTheme();
   placeWidgets();
   fitStage();

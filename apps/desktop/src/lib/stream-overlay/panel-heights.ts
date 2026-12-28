@@ -13,7 +13,7 @@ const card = (f: number) =>
  * A panel's height at its slot width (WIDGET_PANEL_WIDTHS) and the theme's font
  * scale, summed from overlay.css and checked against the page in Chrome. Worst
  * case: skin names on two lines, the vote at 4 options in a queue, the wide vote
- * at 3 heroes.
+ * at 3 heroes, the stacked !skin popup (the 9:16 page draws a wide, shorter one).
  */
 export const PANEL_HEIGHT = {
   rank: (f) => 38 + 30.8 * f + 36.8 * floored(f),
