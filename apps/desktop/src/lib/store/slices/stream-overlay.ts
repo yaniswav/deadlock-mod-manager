@@ -10,6 +10,8 @@ import {
   DEFAULT_OVERLAY_BACKDROP,
   DEFAULT_OVERLAY_LAYOUTS,
   DEFAULT_OVERLAY_THEME,
+  defaultLayouts,
+  followFontScale,
 } from "@/lib/stream-overlay/layout-defaults";
 import {
   clampBackdrop,
@@ -81,6 +83,19 @@ export const streamOverlayDeepMergeKeys = [
   "streamOverlayShowWhen",
 ] as const satisfies readonly (keyof StreamOverlaySettingsState)[];
 
+/** A theme with the widgets it moves: larger text needs more room between them. */
+const withTheme = (state: StreamOverlaySettingsState, theme: OverlayTheme) => {
+  const next = clampTheme(theme);
+  const from = state.streamOverlayTheme.fontScale;
+  return {
+    streamOverlayTheme: next,
+    streamOverlayLayouts:
+      next.fontScale === from
+        ? state.streamOverlayLayouts
+        : followFontScale(state.streamOverlayLayouts, from, next.fontScale),
+  };
+};
+
 export const createStreamOverlaySlice: StateCreator<
   StreamOverlaySettingsState,
   [],
@@ -145,20 +160,18 @@ export const createStreamOverlaySlice: StateCreator<
     }),
 
   setStreamOverlayTheme: (theme) =>
-    set((state) => ({
-      streamOverlayTheme: clampTheme({ ...state.streamOverlayTheme, ...theme }),
-    })),
+    set((state) => withTheme(state, { ...state.streamOverlayTheme, ...theme })),
 
   resetStreamOverlayLayout: (layout) =>
     set((state) => ({
       streamOverlayLayouts: {
         ...state.streamOverlayLayouts,
-        [layout]: DEFAULT_OVERLAY_LAYOUTS[layout],
+        [layout]: defaultLayouts(state.streamOverlayTheme.fontScale)[layout],
       },
     })),
 
   resetStreamOverlayTheme: () =>
-    set({ streamOverlayTheme: DEFAULT_OVERLAY_THEME }),
+    set((state) => withTheme(state, DEFAULT_OVERLAY_THEME)),
 
   setStreamOverlayBackdrop: (backdrop) =>
     set((state) => ({

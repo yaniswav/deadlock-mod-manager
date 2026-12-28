@@ -6,7 +6,8 @@ import {
   WIDGET_PANEL_WIDTHS,
   WIDGET_SOURCE_SIZES,
 } from "@/lib/stream-overlay/constants";
-import { DEFAULT_OVERLAY_LAYOUTS } from "@/lib/stream-overlay/layout-defaults";
+import { defaultLayouts } from "@/lib/stream-overlay/layout-defaults";
+import { stackColumn } from "@/lib/stream-overlay/panel-heights";
 import type {
   OverlayLayoutPlacements,
   OverlayScenes,
@@ -62,12 +63,14 @@ export const OBS_PHASE_SCENES = {
 const READ_OBS = 1;
 const ADVANCED = 4;
 
-const { horizontal } = DEFAULT_OVERLAY_LAYOUTS;
 /** DMM's default layout, so the scenes look like the full overlay, with one exception. */
-const H_POS: OverlayLayoutPlacements = {
-  ...horizontal,
-  // Rank's row, free in the game scene, and smaller: above the game's own stats on the left.
-  live: { ...horizontal.rank, scale: 0.85 },
+const mainPlacements = (fontScale: number): OverlayLayoutPlacements => {
+  const { horizontal } = defaultLayouts(fontScale);
+  return {
+    ...horizontal,
+    // Rank's row, free in the game scene, and smaller: above the game's own stats on the left.
+    live: { ...horizontal.rank, scale: 0.85 },
+  };
 };
 
 type Spot = readonly [OverlayWidgetId, number, number, number];
@@ -100,6 +103,32 @@ const SOON_V: readonly Spot[] = [
   ["rank", 10.0, 54.0, 38.0],
   ["session", 52.0, 54.0, 38.0],
 ];
+
+/** Spots on a cw x ch canvas, in px, with `widthOf` turning a spot's width into px; larger text pushes the ones below down. */
+const verticalSpots = (
+  spots: readonly Spot[],
+  [cw, ch]: readonly [number, number],
+  widthOf: (width: number) => number,
+  fontScale: number,
+): Spot[] => {
+  const tops = stackColumn(
+    // The !skin popup covers the column for a few seconds, so it pushes nothing.
+    spots
+      .filter(([widget]) => widget !== "skinPopup")
+      .map(([widget, , y, w]) => ({
+        widget,
+        y: (ch * y) / 100,
+        zoom: widthOf(w) / WIDGET_PANEL_WIDTHS[widget],
+      })),
+    fontScale,
+  );
+  return spots.map(([widget, x, y, w]) => [
+    widget,
+    (cw * x) / 100,
+    tops.get(widget) ?? (ch * y) / 100,
+    widthOf(w),
+  ]);
+};
 
 // Helper sources carry the DMM prefix too, so a streamer's own "Backdrop" is never reused.
 const GAME = "DMM Deadlock (game)";
@@ -165,7 +194,7 @@ type SetupOptions = {
   rebuild: readonly string[];
   /** Whether the streamer let DMM switch scenes; only then may the !skin popup page. */
   sceneSwitching: boolean;
-  /** The overlay theme's font scale; the TikTok landscape panels are laid out for it. */
+  /** The overlay theme's font scale; the widgets are laid out for it. */
   fontScale: number;
 };
 
@@ -773,6 +802,7 @@ const addText = async (
   size: number,
   color: number,
   [x, y]: readonly [number, number],
+  overGame = false,
 ) => {
   // shortcut: an OBS with neither text source kind gets no banners; upgrade if one shows up.
   if (!b.textKind) return;
@@ -784,9 +814,15 @@ const addText = async (
     outline_size: Math.max(2, Math.floor(size / 25)),
     outline_color: BLACK,
     align: "center",
+    // Readable over a bright game too; only the Windows text source has a background.
+    ...(overGame && { bk_color: BLACK, bk_opacity: 80 }),
   };
   const item = await ensureInput(b, scene, name, b.textKind, settings);
-  await place(b, scene, item, { positionX: x, positionY: y, alignment: 0 });
+  await place(b, scene, item, {
+    positionX: x,
+    positionY: y,
+    alignment: overGame ? 5 : 0,
+  });
 };
 
 const addBackdrop = async (
@@ -891,6 +927,9 @@ const buildMain = async (
   existing: ReadonlySet<string>,
   made: string[],
 ) => {
+  const placements = mainPlacements(b.fontScale);
+  // The match card's place, free in the lobby: under rank and session, off the game's abilities.
+  const banner = defaultLayouts(b.fontScale).horizontal.live;
   for (const key of ["lobby", "game", "post"] as const) {
     const name = OBS_SCENES[key];
     if (existing.has(name)) continue;
@@ -909,11 +948,12 @@ const buildMain = async (
           b.texts.skinHint,
           Math.round(ch * 0.032),
           INK,
-          [cw / 2, ch * 0.93],
+          [(cw * banner.x) / 100, (ch * banner.y) / 100],
+          true,
         );
       }
       for (const widget of GAME_WIDGETS[key]) {
-        const { x, y, scale } = H_POS[widget];
+        const { x, y, scale } = placements[widget];
         await addWidget(b, scene, [
           widget,
           (cw * x) / 100,
@@ -1052,14 +1092,13 @@ const buildVertical = async (b: Builder): Promise<ObsVerticalResult> => {
     await fillNewScene(b, scene, async () => {
       if (key === "game") {
         await addGame(b, scene, cw, ch, true);
-        for (const [widget, x, y, w] of V_GAME) {
-          await addWidget(b, scene, [
-            widget,
-            (cw * x) / 100,
-            (ch * y) / 100,
-            (w * cw) / 1080,
-          ]);
-        }
+        for (const spot of verticalSpots(
+          V_GAME,
+          [cw, ch],
+          (w) => (w * cw) / 1080,
+          b.fontScale,
+        ))
+          await addWidget(b, scene, spot);
         return;
       }
       if (key === "landscape") {
@@ -1085,14 +1124,13 @@ const buildVertical = async (b: Builder): Promise<ObsVerticalResult> => {
         CREAM,
         [cw / 2, ch * 0.2],
       );
-      for (const [widget, x, y, w] of SOON_V) {
-        await addWidget(b, scene, [
-          widget,
-          (cw * x) / 100,
-          (ch * y) / 100,
-          (cw * w) / 100,
-        ]);
-      }
+      for (const spot of verticalSpots(
+        SOON_V,
+        [cw, ch],
+        (w) => (cw * w) / 100,
+        b.fontScale,
+      ))
+        await addWidget(b, scene, spot);
     });
     made.push(name);
   }

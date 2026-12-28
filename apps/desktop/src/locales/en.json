@@ -11182,7 +11182,7 @@
       "animations": "Animations",
       "animationsDescription": "Widgets slide in when they appear.",
       "resetTheme": "Reset theme",
-      "panelOpacityLow": "Below 50%, panel text can be hard to read over the game.",
+      "panelOpacityLow": "Below 70%, panel text can be hard to read over the game.",
       "details": "Click a widget to select it, then press the arrow keys to move it, or + or − to resize it. Each widget keeps its place when others are hidden or empty, so leave room for a longer vote.",
       "tiktokHelper": "TikTok's own buttons are drawn on top, so you can see what they cover on a phone.",
       "layoutReset": "{{layout}} layout reset.",

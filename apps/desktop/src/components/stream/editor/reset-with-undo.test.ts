@@ -16,7 +16,7 @@ it("puts back what was there, and offers nothing when the reset changed nothing"
     resetWithUndo({
       read: () => look,
       reset: () => {
-        look = defaults;
+        look = { ...defaults };
       },
       restore: (before) => {
         look = before;
@@ -26,7 +26,7 @@ it("puts back what was there, and offers nothing when the reset changed nothing"
     });
 
   reset();
-  expect(look).toBe(defaults);
+  expect(look).toEqual(defaults);
   reset();
   expect(shown).toHaveLength(1);
 

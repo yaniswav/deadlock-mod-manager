@@ -597,6 +597,11 @@ body[data-bd-motion="still"] .moment {
   animation-name: pop;
 }
 
+/* In 9:16 it covers the skin cards, whose text would show through one layer. */
+.stage[data-layout="vertical"] .card-popup {
+  background-image: linear-gradient(var(--panel), var(--panel));
+}
+
 .card-popup .art {
   aspect-ratio: 16 / 9;
 }

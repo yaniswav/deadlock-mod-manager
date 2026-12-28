@@ -86,16 +86,16 @@ export const OVERLAY_WIDGET_FLAG = {
 
 /**
  * Suggestions only: a widget on its own fits the source's width, so the
- * heights leave room for its tallest content.
+ * heights leave room for its tallest content at the largest font scale.
  */
 export const WIDGET_SOURCE_SIZES = {
-  rank: { width: 440, height: 240 },
-  session: { width: 440, height: 240 },
-  live: { width: 640, height: 340 },
-  skin: { width: 660, height: 200 },
-  nextSkin: { width: 660, height: 200 },
-  vote: { width: 600, height: 560 },
-  skinPopup: { width: 560, height: 520 },
+  rank: { width: 440, height: 300 },
+  session: { width: 440, height: 300 },
+  live: { width: 640, height: 410 },
+  skin: { width: 660, height: 230 },
+  nextSkin: { width: 660, height: 230 },
+  vote: { width: 600, height: 620 },
+  skinPopup: { width: 560, height: 560 },
 } satisfies Record<OverlayWidgetId, WidgetSourceSize>;
 
 /** A widget's width on a 1920-wide canvas: its horizontal slot in overlay.css. */

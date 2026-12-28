@@ -17,7 +17,7 @@ import { StreamEditorColor } from "./stream-editor-color";
 import { StreamEditorSlider } from "./stream-editor-slider";
 
 /** Below this, panel text can get lost over a busy game frame. */
-const LEGIBLE_PANEL_OPACITY = 50;
+const LEGIBLE_PANEL_OPACITY = 70;
 
 export const StreamEditorTheme = () => {
   const { t } = useTranslation();
@@ -30,8 +30,7 @@ export const StreamEditorTheme = () => {
     resetWithUndo({
       read: () => usePersistedStore.getState().streamOverlayTheme,
       reset: resetTheme,
-      restore: (before) =>
-        usePersistedStore.setState({ streamOverlayTheme: before }),
+      restore: setTheme,
       message: t("streamOverlay.editor.themeReset"),
       undoLabel: t("streamOverlay.vote.undo"),
     });

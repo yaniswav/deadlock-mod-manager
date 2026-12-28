@@ -3,7 +3,11 @@ import {
   OVERLAY_WIDGET_IDS,
   TIKTOK_GAME_BOTTOM,
   TIKTOK_GAME_TOP,
+  WIDGET_PANEL_WIDTHS,
 } from "@/lib/stream-overlay/constants";
+import { defaultLayouts } from "@/lib/stream-overlay/layout-defaults";
+import { PANEL_HEIGHT } from "@/lib/stream-overlay/panel-heights";
+import type { OverlayWidgetId } from "@/lib/stream-overlay/types";
 import { z } from "zod";
 import { type ObsClient, ObsRequestError } from "./obs-client";
 import {
@@ -362,22 +366,22 @@ const VERTICAL_NAMES = Object.values(OBS_VERTICAL_SCENES);
 describe("layout math, against the Python prototype's output", () => {
   it("renders Browser Sources wide enough for the canvas", () => {
     expect(sizes(1920)).toEqual([
-      [440, 240, 1],
-      [440, 240, 1],
-      [640, 340, 1],
-      [660, 200, 1],
-      [660, 200, 1],
-      [600, 560, 1],
-      [560, 520, 4],
+      [440, 300, 1],
+      [440, 300, 1],
+      [640, 410, 1],
+      [660, 230, 1],
+      [660, 230, 1],
+      [600, 620, 1],
+      [560, 560, 4],
     ]);
     expect(sizes(3840)).toEqual([
-      [499, 272, 1],
-      [499, 272, 1],
-      [840, 446, 1],
-      [1037, 314, 1],
-      [880, 267, 1],
-      [998, 932, 1],
-      [840, 780, 4],
+      [499, 340, 1],
+      [499, 340, 1],
+      [840, 538, 1],
+      [1037, 361, 1],
+      [880, 307, 1],
+      [998, 1032, 1],
+      [840, 840, 4],
     ]);
   });
 
@@ -395,7 +399,7 @@ describe("layout math, against the Python prototype's output", () => {
       alignment: 5,
       boundsType: "OBS_BOUNDS_SCALE_INNER",
       boundsWidth: 880,
-      boundsHeight: 821.3333333333334,
+      boundsHeight: 909.3333333333334,
       boundsAlignment: 5,
     });
     expect(fill(1080, 1920, true)).toEqual({
@@ -444,7 +448,14 @@ describe("setUpObsScenes", () => {
     expect(browsers.map(([name]) => name).sort()).toEqual(
       [...Object.values(OBS_WIDGET_SOURCES), "DMM background 9:16"].sort(),
     );
-    expect(obs.inputs.get("DMM banner: !skin")?.kind).toBe("text_gdiplus_v3");
+    expect(obs.inputs.get("DMM banner: !skin")).toMatchObject({
+      kind: "text_gdiplus_v3",
+      settings: { bk_color: 0xff000000, bk_opacity: 80 },
+    });
+    // Under rank and session: the game draws the abilities at the bottom.
+    expect(
+      obs.transformOf(OBS_SCENES.lobby, "DMM banner: !skin"),
+    ).toMatchObject({ positionX: 72.192, positionY: 535.896, alignment: 5 });
     expect(obs.inputs.get("DMM backdrop")?.kind).toBe("color_source_v3");
     expect(
       obs.inputs.get(OBS_WIDGET_SOURCES.skinPopup)?.settings,
@@ -753,13 +764,16 @@ describe("TikTok landscape scene", () => {
     const live = obs.transformOf(name, OBS_WIDGET_SOURCES.live);
     const vote = obs.transformOf(name, OBS_WIDGET_SOURCES.vote);
     expect(
-      Number(live?.positionY) + Number(live?.boundsHeight),
+      Number(live?.positionY) +
+        (PANEL_HEIGHT.live(1) * Number(live?.boundsWidth)) /
+          WIDGET_PANEL_WIDTHS.live,
     ).toBeLessThanOrEqual(gameTop);
     expect(Number(vote?.positionY)).toBeGreaterThanOrEqual(gameBottom);
-    // Its panel, 523 px tall at 600 wide with 4 options, stays clear of
-    // TikTok's comments (bottom 30%); only the source's empty bottom reaches them.
+    // Its panel stays clear of TikTok's comments (bottom 30%); only the source's empty bottom reaches them.
     expect(
-      Number(vote?.positionY) + (Number(vote?.boundsWidth) * 523) / 600,
+      Number(vote?.positionY) +
+        (Number(vote?.boundsWidth) * PANEL_HEIGHT.vote(1)) /
+          WIDGET_PANEL_WIDTHS.vote,
     ).toBeLessThanOrEqual(1920 * 0.7);
   });
 
@@ -1590,6 +1604,36 @@ describe("arrange DMM's TikTok widgets", () => {
       expect(
         obs.transformOf(scene.name, OBS_WIDGET_SOURCES[slot.widget]),
       ).toEqual(box(slot.widget, slot.x, slot.y, slot.width));
+  });
+
+  it("spreads the widgets out for a larger text size", async () => {
+    const obs = fakeObs();
+    await setUp(obs, { fontScale: 1.4 });
+    const { live } = defaultLayouts(1.4).horizontal;
+    const shown = (scene: string, widget: OverlayWidgetId) =>
+      z
+        .object({ positionY: z.number(), boundsWidth: z.number() })
+        .parse(obs.transformOf(scene, OBS_WIDGET_SOURCES[widget]));
+    const bottom = (scene: string, widget: OverlayWidgetId) => {
+      const { positionY, boundsWidth } = shown(scene, widget);
+      return (
+        positionY +
+        (PANEL_HEIGHT[widget](1.4) * boundsWidth) / WIDGET_PANEL_WIDTHS[widget]
+      );
+    };
+    for (const [scene, column] of [
+      [OBS_SCENES.lobby, ["skin", "nextSkin", "vote"]],
+      [OBS_VERTICAL_SCENES.game, ["live", "skin", "nextSkin", "vote"]],
+      [OBS_VERTICAL_SCENES.soon, ["skin", "rank"]],
+    ] as const)
+      column.slice(1).forEach((widget, i) => {
+        expect(shown(scene, widget).positionY).toBeGreaterThan(
+          bottom(scene, column[i]),
+        );
+      });
+    expect(
+      obs.transformOf(OBS_SCENES.lobby, "DMM banner: !skin"),
+    ).toMatchObject({ positionY: (2160 * live.y) / 100 });
   });
 
   it("places the widgets for the theme's font scale", async () => {

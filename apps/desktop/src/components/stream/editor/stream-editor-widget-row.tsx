@@ -18,7 +18,7 @@ import {
   WIDGET_SCALE,
   WIDGET_SOURCE_SIZES,
 } from "@/lib/stream-overlay/constants";
-import { DEFAULT_OVERLAY_LAYOUTS } from "@/lib/stream-overlay/layout-defaults";
+import { defaultLayouts } from "@/lib/stream-overlay/layout-defaults";
 import { obsDropUrl } from "@/lib/stream-overlay/overlay-url";
 import type {
   OverlayLayout,
@@ -68,7 +68,10 @@ export const StreamEditorWidgetRow = ({
     (state) => state.setStreamOverlayShowWhen,
   );
 
-  const home = DEFAULT_OVERLAY_LAYOUTS[layout][widget];
+  const fontScale = usePersistedStore(
+    (state) => state.streamOverlayTheme.fontScale,
+  );
+  const home = defaultLayouts(fontScale)[layout][widget];
   const placed = () =>
     usePersistedStore.getState().streamOverlayLayouts[layout][widget];
   const resetPosition = () =>

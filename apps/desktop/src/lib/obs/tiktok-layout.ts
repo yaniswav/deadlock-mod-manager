@@ -4,40 +4,12 @@ import {
   WIDGET_PANEL_WIDTHS,
   WIDGET_SOURCE_SIZES,
 } from "@/lib/stream-overlay/constants";
+import { PANEL_HEIGHT, smallestText } from "@/lib/stream-overlay/panel-heights";
 import type { OverlayWidgetId } from "@/lib/stream-overlay/types";
-
-/** The smallest text of each panel in overlay.css at font scale 1: live's stat labels, every other panel's eyebrow. */
-const SMALLEST_TEXT = {
-  rank: 13,
-  session: 13,
-  live: 12,
-  skin: 13,
-  nextSkin: 13,
-  vote: 13,
-  skinPopup: 13,
-} satisfies Record<OverlayWidgetId, number>;
-
-const card = (f: number) => 22 + Math.max(136 * (2 / 3), 2 + 88.1 * f);
-/**
- * A panel's height at its slot width (WIDGET_PANEL_WIDTHS) and theme font
- * scale f, summed from overlay.css: padding and art stay, text grows with f.
- * Worst case: skin names on both clamped lines, the vote at 4 options with a
- * two-line title.
- */
-const PANEL_HEIGHT = {
-  rank: (f) => 38 + 64.4 * f,
-  session: (f) => 38 + 64.4 * f,
-  live: (f) => 76 + 125.8 * f,
-  skin: card,
-  nextSkin: card,
-  vote: (f) => 320 + 92.3 * f,
-  skinPopup: (f) => 261.6 + 103.2 * f,
-} satisfies Record<OverlayWidgetId, (f: number) => number>;
 
 /**
  * Smallest text a widget is drawn with, in px of a 1080-wide canvas: about
- * 3 pt on a phone. The vote, under the game at 4 options, gets about 8.2. A
- * font scale under 1 lowers it in step: the streamer asked for smaller text.
+ * 3 pt on a phone.
  */
 export const LANDSCAPE_MIN_TEXT = 8;
 /** The !skin popup's zoom over the game: it only shows for a few seconds. */
@@ -109,12 +81,12 @@ const fit = (
   const gutter = GUTTER * u;
   // A widget's size per px of its smallest text.
   const perText = (widget: OverlayWidgetId) => {
-    const zoom = 1 / (SMALLEST_TEXT[widget] * f * u);
+    const zoom = 1 / (smallestText(f) * u);
     return {
       width: WIDGET_PANEL_WIDTHS[widget] * u * zoom,
       height: PANEL_HEIGHT[widget](f) * u * zoom,
       max:
-        (SMALLEST_TEXT[widget] * f * u * WIDGET_SOURCE_SIZES[widget].width) /
+        (smallestText(f) * u * WIDGET_SOURCE_SIZES[widget].width) /
         WIDGET_PANEL_WIDTHS[widget],
     };
   };
@@ -154,8 +126,7 @@ const fit = (
   const unreadable = SHED_ORDER.find((widget) =>
     columns.some(
       ({ column }, i) =>
-        texts[i] < LANDSCAPE_MIN_TEXT * Math.min(1, f) * u &&
-        column.flat().includes(widget),
+        texts[i] < LANDSCAPE_MIN_TEXT * u && column.flat().includes(widget),
     ),
   );
   if (unreadable) return fit(without(strip, unreadable), area, u, f, centered);

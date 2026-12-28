@@ -3,6 +3,7 @@ import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
 import { OVERLAY_WIDGET_IDS } from "@/lib/stream-overlay/constants";
+import { followFontScale } from "@/lib/stream-overlay/layout-defaults";
 import { overlayUrl } from "@/lib/stream-overlay/overlay-url";
 import type {
   OverlayLayout,
@@ -35,20 +36,24 @@ export const StreamEditorWidgetList = ({
     (state) => state.resetStreamOverlayLayout,
   );
   const layoutName = t(`streamOverlay.editor.${layout}`);
-  const reset = () =>
+  const reset = () => {
+    const { fontScale } = usePersistedStore.getState().streamOverlayTheme;
     resetWithUndo({
       read: () => usePersistedStore.getState().streamOverlayLayouts[layout],
       reset: () => resetLayout(layout),
       restore: (before) =>
+        // The text size may have changed since.
         usePersistedStore.setState((state) => ({
-          streamOverlayLayouts: {
-            ...state.streamOverlayLayouts,
-            [layout]: before,
-          },
+          streamOverlayLayouts: followFontScale(
+            { ...state.streamOverlayLayouts, [layout]: before },
+            fontScale,
+            state.streamOverlayTheme.fontScale,
+          ),
         })),
       message: t("streamOverlay.editor.layoutReset", { layout: layoutName }),
       undoLabel: t("streamOverlay.vote.undo"),
     });
+  };
   const scenesOn = usePersistedStore(
     (state) => state.streamOverlayWidgets.scenes,
   );

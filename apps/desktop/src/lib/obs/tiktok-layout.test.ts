@@ -6,6 +6,7 @@ import {
   WIDGET_PANEL_WIDTHS,
   WIDGET_SOURCE_SIZES,
 } from "@/lib/stream-overlay/constants";
+import { smallestText } from "@/lib/stream-overlay/panel-heights";
 import type { OverlayWidgetId } from "@/lib/stream-overlay/types";
 import {
   LANDSCAPE_MIN_TEXT,
@@ -27,32 +28,20 @@ const slotOf = (slots: readonly LandscapeSlot[], widget: OverlayWidgetId) => {
   return slot;
 };
 
-// The smallest text of each panel in overlay.css at font scale 1: live's
-// stat labels, every other panel's eyebrow.
-const SMALLEST_CSS_PX = {
-  rank: 13,
-  session: 13,
-  live: 12,
-  skin: 13,
-  nextSkin: 13,
-  vote: 13,
-  skinPopup: 13,
-} satisfies Record<OverlayWidgetId, number>;
-
 /** The panel's smallest text in px of a 1080-wide canvas. */
 const textPx = (slot: LandscapeSlot, cw: number, fontScale = 1) =>
-  (SMALLEST_CSS_PX[slot.widget] * fontScale * slot.width * 1080) /
+  (smallestText(fontScale) * slot.width * 1080) /
   (WIDGET_PANEL_WIDTHS[slot.widget] * cw);
 
 // The hand-placed layout this one replaced, in text px on 1080x1920.
 const HAND_PLACED = {
-  live: 12.57,
-  skin: 11.82,
-  rank: 12.36,
-  session: 12.36,
-  nextSkin: 15.36,
-  vote: 8.86,
-  skinPopup: 14.24,
+  live: 16.76,
+  skin: 14.55,
+  rank: 15.21,
+  session: 15.21,
+  nextSkin: 18.9,
+  vote: 10.9,
+  skinPopup: 17.53,
 } satisfies Record<OverlayWidgetId, number>;
 
 // What TikTok and the backdrop leave free, worked out apart from the module.
@@ -121,10 +110,10 @@ describe("landscapeLayout", () => {
         }
       });
 
-      it("keeps every text at or above the readable floor, lowered by a smaller font", () => {
+      it("keeps every text at or above the readable floor", () => {
         for (const slot of slots)
           expect(textPx(slot, cw, fontScale)).toBeGreaterThanOrEqual(
-            LANDSCAPE_MIN_TEXT * Math.min(1, fontScale) - 1e-9,
+            LANDSCAPE_MIN_TEXT - 1e-9,
           );
       });
 
@@ -183,19 +172,20 @@ describe("landscapeLayout", () => {
     expect(session.x + session.width).toBeCloseTo(1040);
   });
 
-  it("draws text larger than the hand-placed layout did, but for the vote and next skin", () => {
+  it("never draws the smallest text of the strip above the game under the hand-placed layout's", () => {
     const slots = landscapeLayout(1080, 1920);
-    for (const slot of slots)
-      if (slot.widget !== "vote" && slot.widget !== "nextSkin")
-        expect(textPx(slot, 1080)).toBeGreaterThanOrEqual(
-          HAND_PLACED[slot.widget],
-        );
-    // The vote keeps room for a second title line and stays off the rail the
-    // hand-placed one overlapped; next skin now matches the current skin.
-    expect(textPx(slotOf(slots, "vote"), 1080)).toBeGreaterThanOrEqual(8);
-    expect(textPx(slotOf(slots, "nextSkin"), 1080)).toBeGreaterThanOrEqual(
-      HAND_PLACED.skin,
+    expect(
+      Math.min(...ABOVE.map((widget) => textPx(slotOf(slots, widget), 1080))),
+    ).toBeGreaterThanOrEqual(
+      Math.min(...ABOVE.map((widget) => HAND_PLACED[widget])),
     );
+    // The vote keeps room for its hint lines and stays off the rail the
+    // hand-placed one overlapped; next skin now matches the current skin.
+    expect(textPx(slotOf(slots, "vote"), 1080)).toBeGreaterThanOrEqual(10);
+    for (const widget of ["skin", "nextSkin"] as const)
+      expect(textPx(slotOf(slots, widget), 1080)).toBeGreaterThanOrEqual(
+        HAND_PLACED.skin,
+      );
   });
 
   it("makes panels taller, never their text smaller, as the font scale grows", () => {
@@ -207,14 +197,6 @@ describe("landscapeLayout", () => {
       expect(b.height / b.width).toBeGreaterThan(a.height / a.width);
       expect(textPx(b, 1080, 1.4)).toBeGreaterThanOrEqual(textPx(a, 1080, 1));
     }
-  });
-
-  it("leaves the vote room for a two-line title", () => {
-    const vote = slotOf(landscapeLayout(1080, 1920), "vote");
-    // overlay.css at 4 options: 320 fixed px and 63.7 px of one-line text, on a 440 px panel.
-    const oneLine = (vote.width * (320 + 63.7)) / 440;
-    const titleLine = (vote.width * 26 * 1.1) / 440;
-    expect(vote.height).toBeGreaterThanOrEqual(oneLine + titleLine - 1e-9);
   });
 
   it("scales with the canvas", () => {

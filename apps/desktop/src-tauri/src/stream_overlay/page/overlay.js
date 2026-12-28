@@ -25,7 +25,7 @@ const DEFAULT_LAYOUTS = {
     skin: { x: 3.7, y: 37.03, scale: 1.5 },
     nextSkin: { x: 3.7, y: 46.61, scale: 1.5 },
     vote: { x: 3.7, y: 56.2, scale: 1.5 },
-    skinPopup: { x: 3.7, y: 20, scale: 1.5 },
+    skinPopup: { x: 3.7, y: 37.03, scale: 0.95 },
   },
 };
 const DEFAULT_THEME = {

@@ -21,7 +21,7 @@ export const resetWithUndo = <T>({
   const before = read();
   reset();
   // A second click changed nothing, and its Undo would hide the first one's.
-  if (read() === before) return;
+  if (JSON.stringify(read()) === JSON.stringify(before)) return;
   toast(message, {
     duration: UNDO_MS,
     action: { label: undoLabel, onClick: () => restore(before) },
