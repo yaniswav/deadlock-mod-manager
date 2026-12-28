@@ -35,6 +35,7 @@ const READY_ROW_PLACES = {
   tiktok: { pill: "chat", step: "tiktok" },
   socialStream: { pill: "chat", step: "socialStream" },
   obs: { pill: "obs", step: "obs" },
+  scenes: { pill: "obs", step: "scenes" },
   gameRunning: { pill: "game", step: "game" },
   bridge: { pill: "game", step: "game" },
   nextMatchSkins: { pill: "game", step: "game" },

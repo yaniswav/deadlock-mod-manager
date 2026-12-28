@@ -1,19 +1,21 @@
-import { Input } from "@deadlock-mods/ui/components/input";
-import { Label } from "@deadlock-mods/ui/components/label";
 import { useTranslation } from "react-i18next";
 import { SettingToggleRow } from "@/components/settings/setting-row";
 import { usePersistedStore } from "@/lib/store";
 import { OVERLAY_SCENE_PHASES } from "@/lib/stream-overlay/constants";
+import { useObsConnection } from "@/lib/stream-overlay/use-obs-connection";
+import { useObsSceneSwitching } from "@/lib/stream-overlay/use-obs-scene-switching";
+import { StreamSceneField } from "./stream-scene-field";
 import { StreamSection } from "./stream-section";
+import { StreamWarningLine } from "./stream-warning-line";
 
 export const StreamSceneNames = () => {
   const { t } = useTranslation();
-  const scenes = usePersistedStore((state) => state.streamOverlayScenes);
-  const setScene = usePersistedStore((state) => state.setStreamOverlayScene);
   const switching = usePersistedStore(
     (state) => state.streamOverlayWidgets.scenes,
   );
   const setWidget = usePersistedStore((state) => state.setStreamOverlayWidget);
+  const connected = useObsConnection((state) => state.status === "connected");
+  const obs = useObsSceneSwitching();
 
   return (
     <StreamSection
@@ -28,22 +30,22 @@ export const StreamSceneNames = () => {
         onCheckedChange={(enabled) => setWidget("scenes", enabled)}
         title={t("streamOverlay.widgets.scenes.title")}
       />
+      {switching && !connected && (
+        <p className='text-muted-foreground text-sm'>
+          {t("streamOverlay.scenes.connect")}
+        </p>
+      )}
+      {switching && obs?.canSwitch === false && (
+        <StreamWarningLine text={t("streamOverlay.scenes.notAllowed")} />
+      )}
       <div className='grid gap-3 md:grid-cols-2'>
         {OVERLAY_SCENE_PHASES.map((phase) => (
-          <div className='space-y-1.5' key={phase}>
-            <Label htmlFor={`stream-overlay-scene-${phase}`}>
-              {t(`streamOverlay.scenes.${phase}`)}
-            </Label>
-            <Input
-              autoComplete='off'
-              disabled={!switching}
-              id={`stream-overlay-scene-${phase}`}
-              maxLength={128}
-              onChange={(event) => setScene(phase, event.target.value)}
-              spellCheck={false}
-              value={scenes[phase]}
-            />
-          </div>
+          <StreamSceneField
+            disabled={!switching}
+            key={phase}
+            obsScenes={obs?.scenes}
+            phase={phase}
+          />
         ))}
       </div>
     </StreamSection>

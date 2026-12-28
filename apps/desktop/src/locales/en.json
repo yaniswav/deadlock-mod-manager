@@ -10942,7 +10942,11 @@
     },
     "scenes": {
       "title": "Scenes",
-      "description": "The scene for each phase. Leave a name empty to stay on the current scene.",
+      "description": "The scene for each phase. OBS stays on its current scene where you pick none.",
+      "stay": "Stay on the current scene",
+      "missing": "Not in OBS. Pick another scene, or DMM won't switch here.",
+      "connect": "Connect DMM to OBS in the OBS step to pick your scenes from a list and check them.",
+      "notAllowed": "OBS won't let DMM switch scenes yet. Click Update links in the OBS step.",
       "menu": "Menu",
       "queue": "Queue",
       "loading": "Loading",
@@ -11293,6 +11297,11 @@
         "warn": "Not connected",
         "ok": "Connected",
         "hint": "Open the OBS step to connect again."
+      },
+      "scenes": {
+        "warn": "Scene switching won't work",
+        "ok": "Scene switching is ready",
+        "hint": "Open the Scenes step to see why."
       },
       "socialStream": {
         "warn": "Social Stream Ninja has no session",

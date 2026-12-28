@@ -63,8 +63,19 @@ describe("streamReadyRows", () => {
     streamSafeMode: true,
     nsfwSkinsOn: 0,
     obsConnected: null,
+    sceneSwitchingWorks: null,
     gameRunning: true,
   };
+
+  it("shows scene switching only when DMM can tell it fails", () => {
+    const scenesRow = (sceneSwitchingWorks: boolean | null) =>
+      states({ ...ready, obsConnected: true, sceneSwitchingWorks }).filter(
+        (entry) => entry.startsWith("scenes"),
+      );
+    expect(scenesRow(null)).toEqual([]);
+    expect(scenesRow(true)).toEqual([]);
+    expect(scenesRow(false)).toEqual(["scenes:warn"]);
+  });
 
   it("is all ok when everything is set up", () => {
     expect(states(ready)).toEqual([
@@ -95,6 +106,7 @@ describe("streamReadyRows", () => {
         streamSafeMode: true,
         nsfwSkinsOn: 2,
         obsConnected: null,
+        sceneSwitchingWorks: null,
         gameRunning: true,
       }),
     ).toEqual([

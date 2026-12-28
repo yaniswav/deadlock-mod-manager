@@ -1,6 +1,6 @@
 import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { toast } from "@deadlock-mods/ui/components/sonner";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { createLogger } from "@/lib/logger";
@@ -21,6 +21,7 @@ import { usePersistedStore } from "@/lib/store";
 import { OVERLAY_SCENE_PHASES } from "./constants";
 import { obsWidgetUrl, overlayUrl } from "./overlay-url";
 import { OBS_SCENE_KEY, useObsConnection } from "./use-obs-connection";
+import { OBS_SWITCHING_KEY } from "./use-obs-scene-switching";
 import { useRunningOverlay } from "./use-running-overlay";
 
 const logger = createLogger("stream-overlay");
@@ -86,12 +87,19 @@ export const useArrangeObsWidgets = () => {
   });
 };
 
+/** Reads OBS's scenes again before the operation counts as over, so no old verdict shows after it. */
+const useRefreshSceneCheck = () => {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: OBS_SWITCHING_KEY });
+};
+
 /**
  * Adds DMM's OBS scenes; listed names are rebuilt when still DMM's. Phases point at
  * the scenes this run made; scene switching stays as the streamer set it.
  */
 export const useSetUpObsScenes = () => {
   const { t } = useTranslation();
+  const refreshSceneCheck = useRefreshSceneCheck();
   const running = useRunningOverlay();
   const setScene = usePersistedStore((state) => state.setStreamOverlayScene);
   const sceneSwitching = usePersistedStore(
@@ -145,6 +153,7 @@ export const useSetUpObsScenes = () => {
           .warn("OBS TikTok scenes were not built");
     },
     onError: (error) => logger.withError(error).warn("OBS scene set-up failed"),
+    onSettled: refreshSceneCheck,
     meta: { skipGlobalErrorHandler: true },
   });
 };
@@ -170,6 +179,7 @@ export const useReloadObsSources = () => {
 /** Points DMM's widget sources in OBS at the current overlay link, and nothing else. */
 export const useUpdateObsLinks = () => {
   const { t } = useTranslation();
+  const refreshSceneCheck = useRefreshSceneCheck();
   const running = useRunningOverlay();
   const sceneSwitching = usePersistedStore(
     (state) => state.streamOverlayWidgets.scenes,
@@ -203,6 +213,7 @@ export const useUpdateObsLinks = () => {
       logger.withError(error).warn("Could not update the OBS links");
       toast.error(t("streamOverlay.obs.linksFailed"));
     },
+    onSettled: refreshSceneCheck,
     meta: { skipGlobalErrorHandler: true },
   });
 };

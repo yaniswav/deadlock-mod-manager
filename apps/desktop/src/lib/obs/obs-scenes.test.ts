@@ -25,6 +25,7 @@ import {
   ObsGuardError,
   planObsArrange,
   planObsSetup,
+  readObsSceneSwitching,
   reloadObsSources,
   setUpObsScenes,
   updateObsSourceLinks,
@@ -1467,6 +1468,33 @@ describe("prudent set-up, after review", () => {
     expect(
       obs.inputs.get(OBS_WIDGET_SOURCES.rank)?.settings.webpage_control_level,
     ).toBe(1);
+  });
+
+  it("reads the main scenes and whether DMM's sources may switch them", async () => {
+    const obs = fakeObs();
+    const read = () => readObsSceneSwitching(obs.client);
+    expect((await read()).canSwitch).toBeNull();
+
+    await setUp(obs, { sceneSwitching: false });
+    const { scenes, canSwitch } = await read();
+    expect(canSwitch).toBe(false);
+    expect(scenes).toContain(OBS_SCENES.game);
+    expect(scenes).not.toContain(OBS_VERTICAL_SCENES.game);
+
+    await updateObsSourceLinks(obs.client, () => "http://x/?scenes=1", true);
+    expect((await read()).canSwitch).toBe(true);
+
+    // The permission alone is not enough: the page needs the link's flag too.
+    await updateObsSourceLinks(obs.client, () => "http://x/", true);
+    expect((await read()).canSwitch).toBe(false);
+
+    // A link the streamer pasted, with the permission, switches scenes too.
+    obs.inputs.set("My overlay", {
+      uuid: "own-page",
+      kind: "browser_source",
+      settings: { url: "http://x/?scenes=1", webpage_control_level: 4 },
+    });
+    expect((await read()).canSwitch).toBeNull();
   });
 
   it("leaves a non-browser input named like a widget alone", async () => {

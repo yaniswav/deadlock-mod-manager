@@ -38,7 +38,8 @@ type StreamReadyId =
   | "bridge"
   | "nextMatchSkins"
   | "nsfw"
-  | "obs";
+  | "obs"
+  | "scenes";
 
 export type StreamReadyRow = {
   id: StreamReadyId;
@@ -67,6 +68,8 @@ export type StreamReadyInput = {
   nsfwSkinsOn: number;
   /** Null until the streamer tries to connect to OBS this session. */
   obsConnected: boolean | null;
+  /** Null while scene switching is off or DMM can't tell. */
+  sceneSwitchingWorks: boolean | null;
   gameRunning: boolean;
 };
 
@@ -102,6 +105,7 @@ export const streamReadyRows = (input: StreamReadyInput): StreamReadyRow[] => [
     ? [row("socialStream", input.socialStreamReady)]
     : []),
   ...(input.obsConnected === null ? [] : [row("obs", input.obsConnected)]),
+  ...(input.sceneSwitchingWorks === false ? [row("scenes", false)] : []),
   // Not a set-up problem: the Game pill stays neutral until Deadlock starts.
   { id: "gameRunning", state: input.gameRunning ? "ok" : "info" },
   bridgeRow(input),

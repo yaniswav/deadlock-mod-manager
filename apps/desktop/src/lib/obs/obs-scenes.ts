@@ -1189,6 +1189,53 @@ const widgetBrowserSources = async (client: ObsClient) => {
   });
 };
 
+const pageSettings = z.object({
+  inputSettings: z.object({
+    url: z.string().default(""),
+    webpage_control_level: z.number().default(READ_OBS),
+  }),
+});
+
+/** Never log the settings: DMM's links carry the token. */
+const pageSwitches = async (client: ObsClient, inputUuid: string) => {
+  const { url, webpage_control_level } = (
+    await client.request("GetInputSettings", { inputUuid }, pageSettings)
+  ).inputSettings;
+  return webpage_control_level >= ADVANCED && url.includes("scenes=1");
+};
+
+export type ObsSceneSwitching = {
+  /** The main canvas's scenes, the only ones DMM switches. */
+  scenes: string[];
+  /** Null without the source DMM switches scenes from: a pasted link may do it instead. */
+  canSwitch: boolean | null;
+};
+
+export const readObsSceneSwitching = async (
+  client: ObsClient,
+): Promise<ObsSceneSwitching> => {
+  const scenes = (await sceneNamesOf(client)).map((scene) => scene.sceneName);
+  const { inputs } = await client.request(
+    "GetInputList",
+    undefined,
+    inputKinds,
+  );
+  const pages = inputs.filter((input) =>
+    input.inputKind?.startsWith("browser_source"),
+  );
+  const popup = pages.find(
+    (input) => input.inputName === OBS_WIDGET_SOURCES.skinPopup,
+  );
+  if (!popup) return { scenes, canSwitch: null };
+  if (await pageSwitches(client, popup.inputUuid))
+    return { scenes, canSwitch: true };
+  for (const page of pages) {
+    if (page !== popup && (await pageSwitches(client, page.inputUuid)))
+      return { scenes, canSwitch: null };
+  }
+  return { scenes, canSwitch: false };
+};
+
 const animatedBackdropInputs = async (client: ObsClient) =>
   (await client.request("GetInputList", undefined, inputKinds)).inputs.filter(
     (input) =>

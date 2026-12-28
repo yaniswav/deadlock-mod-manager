@@ -14,11 +14,13 @@ import {
   type StreamReadyRow,
   streamReadyRows,
 } from "@/lib/stream-overlay/readiness";
+import { sceneSwitchingWorks } from "@/lib/stream-overlay/scene-check";
 import { socialStreamTargetOf } from "@/lib/stream-overlay/social-stream-settings";
 import { toneOf } from "@/lib/stream-overlay/stream-steps";
 import { useTikFinityLink } from "@/lib/stream-overlay/tikfinity-link";
 import { useOverlayPages } from "@/lib/stream-overlay/use-overlay-listeners";
 import { useObsConnection } from "@/lib/stream-overlay/use-obs-connection";
+import { useObsSceneSwitching } from "@/lib/stream-overlay/use-obs-scene-switching";
 import { useRunningOverlay } from "@/lib/stream-overlay/use-running-overlay";
 import type { BridgeStatus } from "@/types/generated/BridgeStatus";
 
@@ -64,6 +66,11 @@ export const useStreamReadyRows = () => {
   const obsConnected = useObsConnection((state) =>
     state.status === "idle" ? null : state.status === "connected",
   );
+  const switching = usePersistedStore(
+    (state) => state.streamOverlayWidgets.scenes,
+  );
+  const sceneNames = usePersistedStore((state) => state.streamOverlayScenes);
+  const obsScenes = useObsSceneSwitching();
   // The vote checklist reads the same query through useLiveHero.
   const gameRunning = useGameRunning();
   const rows = streamReadyRows({
@@ -82,6 +89,10 @@ export const useStreamReadyRows = () => {
     streamSafeMode,
     nsfwSkinsOn,
     obsConnected,
+    sceneSwitchingWorks:
+      switching && obsScenes
+        ? sceneSwitchingWorks(sceneNames, obsScenes)
+        : null,
     gameRunning,
   });
 
