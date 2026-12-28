@@ -38,6 +38,9 @@ export type OverlayScenes = Record<OverlayScenePhase, string>;
 
 export type OverlayLayout = "horizontal" | "vertical";
 
+/** A widget source DMM makes in OBS: the TikTok scene has a wide vote of its own. */
+export type ObsWidgetId = OverlayWidgetId | "tiktokVote";
+
 /** A widget the page draws on its own; `skinPopup` shows with the `chatSkin` flag. */
 export type OverlayWidgetId =
   | "rank"

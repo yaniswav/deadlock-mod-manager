@@ -5,7 +5,7 @@ import {
   WIDGET_SOURCE_SIZES,
 } from "@/lib/stream-overlay/constants";
 import { PANEL_HEIGHT, smallestText } from "@/lib/stream-overlay/panel-heights";
-import type { OverlayWidgetId } from "@/lib/stream-overlay/types";
+import type { ObsWidgetId } from "@/lib/stream-overlay/types";
 
 /**
  * Smallest text a widget is drawn with, in px of a 1080-wide canvas: about
@@ -24,26 +24,30 @@ const GUTTER = 24;
 const RAIL = 34;
 
 /** Columns laid left to right, each a stack of rows of widgets. */
-type Strip = readonly (readonly (readonly OverlayWidgetId[])[])[];
+type Strip = readonly (readonly (readonly ObsWidgetId[])[])[];
 
 // Live, rank and session share the shorter strip above the game, so rank and
-// session show there in the menu too; the vote, the tallest panel, takes the
-// taller strip below, with the skin over next skin beside it.
+// session show there in the menu too; the skins share the taller strip below,
+// which the vote covers whole while chat votes.
 const ABOVE_GAME: Strip = [[["live"]], [["rank"]], [["session"]]];
-const BELOW_GAME: Strip = [[["vote"]], [["skin"], ["nextSkin"]]];
+const BELOW_GAME: Strip = [[["skin"]], [["nextSkin"]]];
+const VOTE_OVER: Strip = [[["tiktokVote"]]];
+/** Scenes made before the wide vote show the shared one, beside the skins. */
+const BELOW_WITH_NARROW_VOTE: Strip = [[["vote"]], [["skin"], ["nextSkin"]]];
 /** A widget too small to read leaves in this order; live stays longest. */
-const SHED_ORDER: readonly OverlayWidgetId[] = [
+const SHED_ORDER: readonly ObsWidgetId[] = [
   "session",
   "rank",
   "nextSkin",
   "skin",
   "vote",
+  "tiktokVote",
   "live",
 ];
 
 /** A widget's drawn panel on the canvas; the OBS source shares its top-left corner and width. */
 export type LandscapeSlot = {
-  widget: OverlayWidgetId;
+  widget: ObsWidgetId;
   x: number;
   y: number;
   width: number;
@@ -52,7 +56,7 @@ export type LandscapeSlot = {
 
 type Area = { left: number; right: number; top: number; bottom: number };
 
-const without = (strip: Strip, widget: OverlayWidgetId): Strip =>
+const without = (strip: Strip, widget: ObsWidgetId): Strip =>
   strip
     .map((column) =>
       column
@@ -80,7 +84,7 @@ const fit = (
   if (strip.length === 0) return [];
   const gutter = GUTTER * u;
   // A widget's size per px of its smallest text.
-  const perText = (widget: OverlayWidgetId) => {
+  const perText = (widget: ObsWidgetId) => {
     const zoom = 1 / (smallestText(f) * u);
     return {
       width: WIDGET_PANEL_WIDTHS[widget] * u * zoom,
@@ -160,13 +164,14 @@ const fit = (
 /**
  * Where each widget goes in DMM's TikTok landscape scene on a cw x ch canvas
  * at the theme's font scale: live, rank and session between TikTok's top bar
- * and the game, the vote, skin and next skin between the game and the
- * comments, the !skin popup over the game.
+ * and the game, skin and next skin between the game and the comments with the
+ * vote over them, the !skin popup over the game.
  */
 export const landscapeLayout = (
   cw: number,
   ch: number,
   fontScale = 1,
+  narrowVote = false,
 ): LandscapeSlot[] => {
   const u = cw / 1080;
   const gameTop = (ch * TIKTOK_GAME_TOP) / 100;
@@ -188,18 +193,16 @@ export const landscapeLayout = (
     fontScale,
     true,
   );
-  const below = fit(
-    BELOW_GAME,
-    area(
-      gameTop + band + (RAIL + PAD) * u,
-      (ch * TIKTOK_COVERED.bottom) / 100 - PAD * u,
-      // Lined up under the strip above, which the buttons never narrow.
-      above.length > 0 ? Math.min(...above.map((slot) => slot.x)) : undefined,
-    ),
-    u,
-    fontScale,
-    false,
+  const belowArea = area(
+    gameTop + band + (RAIL + PAD) * u,
+    (ch * TIKTOK_COVERED.bottom) / 100 - PAD * u,
+    // Lined up under the strip above, which the buttons never narrow.
+    above.length > 0 ? Math.min(...above.map((slot) => slot.x)) : undefined,
   );
+  // Bottom to top, as OBS stacks them.
+  const below = (
+    narrowVote ? [BELOW_WITH_NARROW_VOTE] : [BELOW_GAME, VOTE_OVER]
+  ).flatMap((strip) => fit(strip, belowArea, u, fontScale, false));
   const popupZoom = Math.min(
     POPUP_ZOOM,
     (band - 2 * PAD * u) / (PANEL_HEIGHT.skinPopup(fontScale) * u),

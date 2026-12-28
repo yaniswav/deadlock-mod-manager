@@ -766,7 +766,7 @@ describe("TikTok landscape scene", () => {
     const gameTop = Number(game?.positionY) - 607.5 / 2;
     const gameBottom = gameTop + 607.5;
     const live = obs.transformOf(name, OBS_WIDGET_SOURCES.live);
-    const vote = obs.transformOf(name, OBS_WIDGET_SOURCES.vote);
+    const vote = obs.transformOf(name, OBS_WIDGET_SOURCES.tiktokVote);
     expect(
       Number(live?.positionY) +
         (PANEL_HEIGHT.live(1) * Number(live?.boundsWidth)) /
@@ -776,8 +776,8 @@ describe("TikTok landscape scene", () => {
     // Its panel stays clear of TikTok's comments (bottom 30%); only the source's empty bottom reaches them.
     expect(
       Number(vote?.positionY) +
-        (Number(vote?.boundsWidth) * PANEL_HEIGHT.vote(1)) /
-          WIDGET_PANEL_WIDTHS.vote,
+        (Number(vote?.boundsWidth) * PANEL_HEIGHT.tiktokVote(1)) /
+          WIDGET_PANEL_WIDTHS.tiktokVote,
     ).toBeLessThanOrEqual(1920 * 0.7);
   });
 
@@ -819,7 +819,7 @@ describe("TikTok landscape scene, plug and play", () => {
     const dropped = new Set<string>([
       "DMM background 9:16",
       OBS_WIDGET_SOURCES.rank,
-      OBS_WIDGET_SOURCES.vote,
+      OBS_WIDGET_SOURCES.tiktokVote,
       OBS_WIDGET_SOURCES.skinPopup,
       "DMM Deadlock (game)",
     ]);
@@ -1571,6 +1571,10 @@ describe("guardObsClient", () => {
 });
 
 describe("arrange DMM's TikTok widgets", () => {
+  // The scene shows its own wide vote, not the one the other scenes share.
+  const LANDSCAPE_SOURCES = Object.values(OBS_WIDGET_SOURCES)
+    .filter((name) => name !== OBS_WIDGET_SOURCES.vote)
+    .sort();
   const MUTATING = /^(Set|Create|Remove|Press)/;
   const mutations = (obs: ReturnType<typeof fakeObs>, from: number) =>
     obs.log.slice(from).filter((entry) => MUTATING.test(entry.type));
@@ -1591,10 +1595,11 @@ describe("arrange DMM's TikTok widgets", () => {
     const result = await arrangeObsLandscape(obs.client, 1);
 
     expect({ ...result, move: [...result.move].sort() }).toEqual({
-      move: Object.values(OBS_WIDGET_SOURCES).sort(),
+      move: LANDSCAPE_SOURCES,
       locked: [],
       duplicates: [],
       transformed: [],
+      oldVote: [],
     });
     const sent = mutations(obs, from);
     expect(sent.every((entry) => entry.type === "SetSceneItemTransform")).toBe(
@@ -1605,6 +1610,25 @@ describe("arrange DMM's TikTok widgets", () => {
     );
     expect(obs.transformOf(scene.name, "Their camera")).toBeUndefined();
     for (const slot of landscapeLayout(1080, 1920))
+      expect(
+        obs.transformOf(scene.name, OBS_WIDGET_SOURCES[slot.widget]),
+      ).toEqual(box(slot.widget, slot.x, slot.y, slot.width));
+  });
+
+  it("keeps the narrow vote's layout in a scene made before the wide one", async () => {
+    const obs = fakeObs();
+    await setUp(obs);
+    const scene = obs.sceneNamed(OBS_VERTICAL_SCENES.landscape);
+    if (!scene) throw new Error("no landscape scene");
+    scene.items = scene.items.map((item) =>
+      item === OBS_WIDGET_SOURCES.tiktokVote ? OBS_WIDGET_SOURCES.vote : item,
+    );
+
+    const { move, oldVote } = await arrangeObsLandscape(obs.client, 1);
+
+    expect(move).toContain(OBS_WIDGET_SOURCES.vote);
+    expect(oldVote).toEqual([OBS_WIDGET_SOURCES.vote]);
+    for (const slot of landscapeLayout(1080, 1920, 1, true))
       expect(
         obs.transformOf(scene.name, OBS_WIDGET_SOURCES[slot.widget]),
       ).toEqual(box(slot.widget, slot.x, slot.y, slot.width));
@@ -1663,7 +1687,7 @@ describe("arrange DMM's TikTok widgets", () => {
     const scene = OBS_VERTICAL_SCENES.landscape;
     const before = obs.transformOf(scene, OBS_WIDGET_SOURCES.live);
     obs.itemState.set(OBS_WIDGET_SOURCES.live, { sceneItemLocked: true });
-    obs.itemState.set(OBS_WIDGET_SOURCES.vote, {
+    obs.itemState.set(OBS_WIDGET_SOURCES.tiktokVote, {
       sceneItemTransform: { rotation: 90, cropLeft: 0 },
     });
     obs.itemState.set(OBS_WIDGET_SOURCES.rank, {
@@ -1677,7 +1701,7 @@ describe("arrange DMM's TikTok widgets", () => {
     expect(result).toEqual(plan);
     expect(result.locked).toEqual([OBS_WIDGET_SOURCES.live]);
     expect([...result.transformed].sort()).toEqual(
-      [OBS_WIDGET_SOURCES.rank, OBS_WIDGET_SOURCES.vote].sort(),
+      [OBS_WIDGET_SOURCES.rank, OBS_WIDGET_SOURCES.tiktokVote].sort(),
     );
     expect(result.move).toHaveLength(OVERLAY_WIDGET_IDS.length - 3);
     expect(mutations(obs, from)).toHaveLength(OVERLAY_WIDGET_IDS.length - 3);
@@ -1708,9 +1732,7 @@ describe("arrange DMM's TikTok widgets", () => {
 
     const plan = await planObsArrange(obs.client, 1);
 
-    expect([...plan.move].sort()).toEqual(
-      Object.values(OBS_WIDGET_SOURCES).sort(),
-    );
+    expect([...plan.move].sort()).toEqual(LANDSCAPE_SOURCES);
     expect(mutations(obs, from)).toEqual([]);
   });
 

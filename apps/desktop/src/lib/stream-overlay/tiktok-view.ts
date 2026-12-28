@@ -12,7 +12,7 @@ export const tiktokPlacements = (fontScale: number): TikTokPlacements => {
     landscapeLayout(width, height, fontScale)
       .filter((slot) => slot.widget !== "skinPopup")
       .map((slot) => [
-        slot.widget,
+        slot.widget === "tiktokVote" ? "vote" : slot.widget,
         {
           x: (slot.x / width) * 100,
           y: (slot.y / height) * 100,

@@ -1,5 +1,6 @@
 import type {
   OverlayFont,
+  ObsWidgetId,
   OverlayLayout,
   OverlayScenePhase,
   OverlayScenes,
@@ -55,6 +56,11 @@ export const OVERLAY_WIDGET_IDS = [
   "skinPopup",
 ] as const satisfies readonly OverlayWidgetId[];
 
+export const OBS_WIDGET_IDS = [
+  ...OVERLAY_WIDGET_IDS,
+  "tiktokVote",
+] as const satisfies readonly ObsWidgetId[];
+
 export const OVERLAY_SHOW_WHEN = [
   "always",
   "inMatch",
@@ -95,8 +101,10 @@ export const WIDGET_SOURCE_SIZES = {
   skin: { width: 660, height: 230 },
   nextSkin: { width: 660, height: 230 },
   vote: { width: 600, height: 620 },
+  // The strip below the game in the TikTok scene, at the canvas's full width.
+  tiktokVote: { width: 1080, height: 319 },
   skinPopup: { width: 560, height: 560 },
-} satisfies Record<OverlayWidgetId, WidgetSourceSize>;
+} satisfies Record<ObsWidgetId, WidgetSourceSize>;
 
 /** A widget's width on a 1920-wide canvas: its horizontal slot in overlay.css. */
 export const WIDGET_PANEL_WIDTHS = {
@@ -107,7 +115,8 @@ export const WIDGET_PANEL_WIDTHS = {
   skin: 440,
   nextSkin: 440,
   vote: 440,
-} satisfies Record<OverlayWidgetId, number>;
+  tiktokVote: 830,
+} satisfies Record<ObsWidgetId, number>;
 
 export const OVERLAY_LAYOUTS = [
   "horizontal",

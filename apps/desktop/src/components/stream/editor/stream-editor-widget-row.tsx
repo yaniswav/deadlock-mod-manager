@@ -21,6 +21,7 @@ import {
 import { defaultLayouts } from "@/lib/stream-overlay/layout-defaults";
 import { obsDropUrl } from "@/lib/stream-overlay/overlay-url";
 import type {
+  ObsWidgetId,
   OverlayLayout,
   OverlayWidgetId,
 } from "@/lib/stream-overlay/types";
@@ -30,6 +31,8 @@ import { StreamObsDragHandle } from "./stream-obs-drag-handle";
 
 type StreamEditorWidgetRowProps = {
   widget: OverlayWidgetId;
+  /** The OBS source this row links to; the TikTok view has its own vote. */
+  source: ObsWidgetId;
   layout: OverlayLayout;
   selected: boolean;
   /** True in the TikTok view, where a click selects nothing and so opens nothing. */
@@ -43,6 +46,7 @@ type StreamEditorWidgetRowProps = {
 
 export const StreamEditorWidgetRow = ({
   widget,
+  source,
   layout,
   selected,
   alwaysOpen,
@@ -123,11 +127,11 @@ export const StreamEditorWidgetRow = ({
             className='shrink-0 whitespace-nowrap text-muted-foreground text-xs tabular-nums'
             title={t(
               "streamOverlay.editor.sourceSize",
-              WIDGET_SOURCE_SIZES[widget],
+              WIDGET_SOURCE_SIZES[source],
             )}>
             {t(
               "streamOverlay.editor.sourceSizeShort",
-              WIDGET_SOURCE_SIZES[widget],
+              WIDGET_SOURCE_SIZES[source],
             )}
           </span>
           <span
@@ -177,8 +181,8 @@ export const StreamEditorWidgetRow = ({
               // Set-up's own name, so set-up and reload find this source too.
               url={obsDropUrl(
                 widgetUrl,
-                OBS_WIDGET_SOURCES[widget],
-                WIDGET_SOURCE_SIZES[widget],
+                OBS_WIDGET_SOURCES[source],
+                WIDGET_SOURCE_SIZES[source],
               )}
               widgetName={name}
             />

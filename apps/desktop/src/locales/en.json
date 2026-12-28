@@ -10822,7 +10822,8 @@
       "arrangeSkipped": {
         "locked": "Locked in OBS, so left where you put them: {{sources}}.",
         "transformed": "Rotated or cropped in OBS, so left as they are: {{sources}}.",
-        "duplicates": "In the scene more than once, so only the first copy moves: {{sources}}."
+        "duplicates": "In the scene more than once, so only the first copy moves: {{sources}}.",
+        "oldVote": "{{sources}} is the narrow vote. For the wide one, delete the TikTok landscape scene in OBS, along with anything you added to it, then click Set up scenes."
       },
       "reload": "Reload OBS sources",
       "reloaded_one": "Reloaded {{count}} OBS source.",
@@ -11137,7 +11138,7 @@
       "horizontal": "16:9",
       "vertical": "9:16",
       "tiktok": "TikTok",
-      "tiktokNote": "Read only: your TikTok scene as Set up scenes and Arrange TikTok widgets lay it out in OBS.",
+      "tiktokNote": "Read only: a new TikTok scene as Set up scenes lays it out in OBS. An open vote covers the skin cards.",
       "frame": "Overlay editor",
       "off": "Turn the overlay on to edit it here.",
       "widgetsTitle": "Widgets",

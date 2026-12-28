@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { usePersistedStore } from "@/lib/store";
 import { OVERLAY_WIDGET_IDS } from "@/lib/stream-overlay/constants";
 import { followFontScale } from "@/lib/stream-overlay/layout-defaults";
-import { overlayUrl } from "@/lib/stream-overlay/overlay-url";
+import { obsWidgetUrl, overlayUrl } from "@/lib/stream-overlay/overlay-url";
 import type {
   OverlayLayout,
   OverlayWidgetId,
@@ -58,14 +58,17 @@ export const StreamEditorWidgetList = ({
     (state) => state.streamOverlayWidgets.scenes,
   );
   const copy = useCopyOverlayLink();
+  const sourceOf = (widget: OverlayWidgetId) =>
+    !resettable && widget === "vote" ? "tiktokVote" : widget;
   // The !skin popup source sits in every game scene, so it is the one that switches scenes.
-  const widgetUrl = (widget: OverlayWidgetId) =>
-    running
-      ? overlayUrl(running.status.port, running.token, layout, {
-          widget,
-          scenes: widget === "skinPopup" && scenesOn,
-        })
-      : null;
+  const widgetUrl = (widget: OverlayWidgetId) => {
+    if (!running) return null;
+    const { port } = running.status;
+    const scenes = widget === "skinPopup" && scenesOn;
+    return resettable
+      ? overlayUrl(port, running.token, layout, { widget, scenes })
+      : obsWidgetUrl(port, running.token, sourceOf(widget), scenes);
+  };
   const copyLink =
     running && !copy.isPending
       ? (widget: OverlayWidgetId) => {
@@ -99,6 +102,7 @@ export const StreamEditorWidgetList = ({
             onCopyLink={copyLink}
             onSelect={onSelect}
             selected={selected === widget}
+            source={sourceOf(widget)}
             widget={widget}
             widgetUrl={widgetUrl(widget)}
           />

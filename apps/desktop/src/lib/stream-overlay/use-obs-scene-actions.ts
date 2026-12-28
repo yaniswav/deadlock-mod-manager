@@ -19,7 +19,7 @@ import {
 } from "@/lib/obs/obs-scenes";
 import { usePersistedStore } from "@/lib/store";
 import { OVERLAY_SCENE_PHASES } from "./constants";
-import { overlayUrl } from "./overlay-url";
+import { obsWidgetUrl, overlayUrl } from "./overlay-url";
 import { OBS_SCENE_KEY, useObsConnection } from "./use-obs-connection";
 import { useRunningOverlay } from "./use-running-overlay";
 
@@ -46,9 +46,9 @@ const themeFontScale = () =>
 export const planObsArrangeWidgets = () =>
   planObsArrange(connectedClient(), themeFontScale());
 
-/** One sentence per kind of widget source Arrange leaves where it is. */
+/** One sentence per kind of widget source Arrange cannot place as a new scene would. */
 export const arrangeSkipped = (t: TFunction, plan: ObsArrangePlan) =>
-  (["locked", "transformed", "duplicates"] as const)
+  (["locked", "transformed", "duplicates", "oldVote"] as const)
     .filter((kind) => plan[kind].length > 0)
     .map((kind) =>
       t(`streamOverlay.obs.arrangeSkipped.${kind}`, {
@@ -111,11 +111,7 @@ export const useSetUpObsScenes = () => {
           fontScale: themeFontScale(),
           // The token rides in the source URL: never log the settings.
           urlOf: (widget, scenes) =>
-            overlayUrl(running.status.port, running.token, "horizontal", {
-              widget,
-              scenes,
-              demo: false,
-            }),
+            obsWidgetUrl(running.status.port, running.token, widget, scenes),
           backdropUrl: overlayUrl(
             running.status.port,
             running.token,
@@ -187,11 +183,12 @@ export const useUpdateObsLinks = () => {
       return updateObsSourceLinks(
         client,
         (widget) =>
-          overlayUrl(running.status.port, running.token, "horizontal", {
+          obsWidgetUrl(
+            running.status.port,
+            running.token,
             widget,
-            scenes: sceneSwitching && widget === "skinPopup",
-            demo: false,
-          }),
+            sceneSwitching && widget === "skinPopup",
+          ),
         sceneSwitching,
         overlayUrl(running.status.port, running.token, "vertical", {
           backdrop: true,

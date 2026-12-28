@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   editorUrl,
+  obsWidgetUrl,
   obsDropUrl,
   overlayOrigin,
   overlayUrl,
@@ -30,6 +31,15 @@ describe("overlayUrl", () => {
       "http://127.0.0.1:43130/?t=abc&layout=vertical&widget=skinPopup",
     );
     expect(editorUrl(43132)).toBe("http://127.0.0.1:43132/?edit=1");
+  });
+
+  it("gives the TikTok scene its own wide vote page", () => {
+    expect(obsWidgetUrl(43130, "abc", "tiktokVote", false)).toBe(
+      "http://127.0.0.1:43130/?t=abc&layout=tiktok&widget=vote&demo=0",
+    );
+    expect(obsWidgetUrl(43130, "abc", "skinPopup", true)).toBe(
+      "http://127.0.0.1:43130/?t=abc&layout=horizontal&scenes=1&widget=skinPopup&demo=0",
+    );
   });
 
   it("shares its origin with the editor's message checks", () => {

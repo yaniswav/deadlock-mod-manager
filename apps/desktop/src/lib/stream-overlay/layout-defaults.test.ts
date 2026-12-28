@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   OVERLAY_CANVAS,
-  OVERLAY_WIDGET_IDS,
+  OBS_WIDGET_IDS,
   THEME_FONT_SCALE,
   WIDGET_PANEL_WIDTHS,
   WIDGET_SOURCE_SIZES,
@@ -76,7 +76,7 @@ describe("defaultLayouts", () => {
 
 describe("WIDGET_SOURCE_SIZES", () => {
   it("leaves room for every widget at the largest text size", () => {
-    for (const widget of OVERLAY_WIDGET_IDS) {
+    for (const widget of OBS_WIDGET_IDS) {
       const { width, height } = WIDGET_SOURCE_SIZES[widget];
       const drawn =
         (PANEL_HEIGHT[widget](THEME_FONT_SCALE.max) * width) /

@@ -90,8 +90,8 @@ const DEFAULT_LABELS = {
 };
 // ---------------------------------------------------------------------------
 
-// "tiktok" is the editor's read-only view of DMM's TikTok scene: 16:9 widgets
-// where Set up places them on a 9:16 canvas, over the background.
+// "tiktok" is DMM's TikTok scene: in the editor, a read-only view of 16:9 widgets
+// where Set up places them on a 9:16 canvas; in OBS, its wide vote alone.
 const STAGE_SIZE = {
   horizontal: [1920, 1080],
   vertical: [1080, 1920],
@@ -242,6 +242,9 @@ const soloWidget =
     ? params.get("widget")
     : null;
 let layout = params.get("layout") === "vertical" ? "vertical" : "horizontal";
+// The TikTok scene's own vote source: as wide as the strip below the game.
+if (soloWidget === "vote" && params.get("layout") === "tiktok")
+  layout = "tiktok";
 
 const stage = byId("stage");
 const ui = collectUi();
@@ -624,6 +627,7 @@ function applyTheme() {
     ],
     ["--text-rgb", rgb(theme.text).join(", ")],
     ["--panel", `rgba(${rgb(theme.panel).join(", ")}, ${opacity})`],
+    ["--panel-solid", theme.panel],
     [
       "--on-accent",
       contrast(accent, ON_ACCENT_DARK) >= contrast(accent, ON_ACCENT_LIGHT)

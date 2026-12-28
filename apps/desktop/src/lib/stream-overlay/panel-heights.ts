@@ -1,4 +1,4 @@
-import type { OverlayWidgetId } from "./types";
+import type { ObsWidgetId, OverlayWidgetId } from "./types";
 
 /** overlay.css keeps small text at its size when the font scale is under 1. */
 const floored = (fontScale: number) => Math.max(1, fontScale);
@@ -12,7 +12,8 @@ const card = (f: number) =>
 /**
  * A panel's height at its slot width (WIDGET_PANEL_WIDTHS) and the theme's font
  * scale, summed from overlay.css and checked against the page in Chrome. Worst
- * case: skin names on two lines, the vote at 4 options in a queue.
+ * case: skin names on two lines, the vote at 4 options in a queue, the wide vote
+ * at 3 heroes.
  */
 export const PANEL_HEIGHT = {
   rank: (f) => 38 + 30.8 * f + 36.8 * floored(f),
@@ -21,8 +22,9 @@ export const PANEL_HEIGHT = {
   skin: card,
   nextSkin: card,
   vote: (f) => 285 + 28.6 * f + 88.9 * floored(f),
+  tiktokVote: (f) => 168 + 54 * floored(f),
   skinPopup: (f) => 261.4 + 64.8 * f + 38.4 * floored(f),
-} satisfies Record<OverlayWidgetId, (fontScale: number) => number>;
+} satisfies Record<ObsWidgetId, (fontScale: number) => number>;
 
 /** Clear space kept between two widgets that larger text pushes together. */
 const ROW_GAP = 8;

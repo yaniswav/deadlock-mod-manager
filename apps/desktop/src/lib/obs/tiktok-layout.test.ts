@@ -1,13 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import {
-  OVERLAY_WIDGET_IDS,
+  OBS_WIDGET_IDS,
   TIKTOK_COVERED,
   TIKTOK_GAME_TOP,
   WIDGET_PANEL_WIDTHS,
   WIDGET_SOURCE_SIZES,
 } from "@/lib/stream-overlay/constants";
 import { smallestText } from "@/lib/stream-overlay/panel-heights";
-import type { OverlayWidgetId } from "@/lib/stream-overlay/types";
+import type { ObsWidgetId } from "@/lib/stream-overlay/types";
 import {
   LANDSCAPE_MIN_TEXT,
   type LandscapeSlot,
@@ -22,7 +22,7 @@ const overlaps = (a: Box, b: Box) =>
   a.y < b.y + b.height &&
   b.y < a.y + a.height;
 
-const slotOf = (slots: readonly LandscapeSlot[], widget: OverlayWidgetId) => {
+const slotOf = (slots: readonly LandscapeSlot[], widget: ObsWidgetId) => {
   const slot = slots.find((entry) => entry.widget === widget);
   if (!slot) throw new Error(`${widget} not placed`);
   return slot;
@@ -41,8 +41,7 @@ const HAND_PLACED = {
   session: 15.21,
   nextSkin: 18.9,
   vote: 10.9,
-  skinPopup: 17.53,
-} satisfies Record<OverlayWidgetId, number>;
+};
 
 // What TikTok and the backdrop leave free, worked out apart from the module.
 const zones = (cw: number, ch: number) => {
@@ -75,7 +74,6 @@ const zones = (cw: number, ch: number) => {
 const gutterOf = (a: LandscapeSlot, b: LandscapeSlot) => b.x - (a.x + a.width);
 
 const ABOVE = ["live", "rank", "session"] as const;
-const BELOW = ["vote", "skin", "nextSkin"] as const;
 
 describe("landscapeLayout", () => {
   for (const [cw, ch, fontScale] of [
@@ -88,16 +86,36 @@ describe("landscapeLayout", () => {
       const slots = landscapeLayout(cw, ch, fontScale);
       const panels = slots.filter((slot) => slot.widget !== "skinPopup");
 
-      it("places every widget", () => {
+      it("places every widget, with the wide vote for the vote", () => {
         expect(slots.map((slot) => slot.widget).sort()).toEqual(
-          [...OVERLAY_WIDGET_IDS].sort(),
+          OBS_WIDGET_IDS.filter((widget) => widget !== "vote").sort(),
         );
       });
 
-      it("never overlaps two panels", () => {
-        for (const a of panels)
-          for (const b of panels)
+      it("never overlaps two panels, but for the vote over the skins", () => {
+        const always = panels.filter((slot) => slot.widget !== "tiktokVote");
+        for (const a of always)
+          for (const b of always)
             if (a !== b) expect(overlaps(a, b)).toBe(false);
+      });
+
+      it("opens the vote across the strip below the game, over both skins", () => {
+        const vote = slotOf(slots, "tiktokVote");
+        const left = slotOf(slots, "live").x;
+        expect(vote.x).toBeCloseTo(left);
+        for (const widget of ["skin", "nextSkin"] as const) {
+          const skin = slotOf(slots, widget);
+          expect(slots.indexOf(skin)).toBeLessThan(slots.indexOf(vote));
+          expect(skin.y).toBeCloseTo(vote.y);
+          expect(skin.x).toBeGreaterThanOrEqual(vote.x - 1e-9);
+          expect(skin.x + skin.width).toBeLessThanOrEqual(
+            vote.x + vote.width + 1e-9,
+          );
+          expect(skin.height).toBeLessThan(vote.height);
+        }
+        expect(
+          gutterOf(slotOf(slots, "skin"), slotOf(slots, "nextSkin")),
+        ).toBeCloseTo((24 * cw) / 1080);
       });
 
       it("keeps panels inside the canvas, off TikTok's UI and the framed game", () => {
@@ -136,11 +154,13 @@ describe("landscapeLayout", () => {
         expect(gutterOf(rank, session)).toBeCloseTo(gutterOf(live, rank));
       });
 
-      it("lines the strip below up under it with the same gutters, bottoms aligned", () => {
+      it("keeps the vote beside the skins for a scene made before the wide vote", () => {
         const [live, rank] = ABOVE.map((widget) => slotOf(slots, widget));
-        const [vote, skin, nextSkin] = BELOW.map((widget) =>
-          slotOf(slots, widget),
-        );
+        const older = landscapeLayout(cw, ch, fontScale, true);
+        const [vote, skin, nextSkin] = (
+          ["vote", "skin", "nextSkin"] as const
+        ).map((widget) => slotOf(older, widget));
+        expect(older.map((slot) => slot.widget)).not.toContain("tiktokVote");
         const gutter = gutterOf(live, rank);
         expect(vote.x).toBeCloseTo(live.x);
         expect(skin.y).toBeCloseTo(vote.y);
@@ -179,9 +199,10 @@ describe("landscapeLayout", () => {
     ).toBeGreaterThanOrEqual(
       Math.min(...ABOVE.map((widget) => HAND_PLACED[widget])),
     );
-    // The vote keeps room for its hint lines and stays off the rail the
-    // hand-placed one overlapped; next skin now matches the current skin.
-    expect(textPx(slotOf(slots, "vote"), 1080)).toBeGreaterThanOrEqual(10);
+    // Next skin now matches the current skin.
+    expect(textPx(slotOf(slots, "tiktokVote"), 1080)).toBeGreaterThanOrEqual(
+      HAND_PLACED.vote,
+    );
     for (const widget of ["skin", "nextSkin"] as const)
       expect(textPx(slotOf(slots, widget), 1080)).toBeGreaterThanOrEqual(
         HAND_PLACED.skin,
@@ -191,7 +212,7 @@ describe("landscapeLayout", () => {
   it("makes panels taller, never their text smaller, as the font scale grows", () => {
     const small = landscapeLayout(1080, 1920, 1);
     const big = landscapeLayout(1080, 1920, 1.4);
-    for (const widget of ["live", "vote", "rank"] as const) {
+    for (const widget of ["live", "tiktokVote", "rank"] as const) {
       const a = slotOf(small, widget);
       const b = slotOf(big, widget);
       expect(b.height / b.width).toBeGreaterThan(a.height / a.width);
@@ -210,10 +231,20 @@ describe("landscapeLayout", () => {
   });
 
   it("leaves out what a too-short canvas cannot draw readably, lowest priority first", () => {
-    const placed = landscapeLayout(1080, 1500).map((slot) => slot.widget);
+    const placed = landscapeLayout(1080, 1500, 1, true).map(
+      (slot) => slot.widget,
+    );
     expect(placed).toContain("live");
     expect(placed).not.toContain("nextSkin");
     expect(placed).not.toContain("vote");
+    expect(landscapeLayout(1080, 1500).map((slot) => slot.widget)).toEqual([
+      "live",
+      "rank",
+      "session",
+      "skin",
+      "nextSkin",
+      "skinPopup",
+    ]);
   });
 
   it("is deterministic", () => {

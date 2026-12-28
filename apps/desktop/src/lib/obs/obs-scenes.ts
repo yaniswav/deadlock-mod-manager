@@ -1,7 +1,7 @@
 import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { z } from "zod";
 import {
-  OVERLAY_WIDGET_IDS,
+  OBS_WIDGET_IDS,
   TIKTOK_GAME_TOP,
   WIDGET_PANEL_WIDTHS,
   WIDGET_SOURCE_SIZES,
@@ -9,6 +9,7 @@ import {
 import { defaultLayouts } from "@/lib/stream-overlay/layout-defaults";
 import { stackColumn } from "@/lib/stream-overlay/panel-heights";
 import type {
+  ObsWidgetId,
   OverlayLayoutPlacements,
   OverlayScenes,
   OverlayWidgetId,
@@ -33,8 +34,9 @@ export const OBS_WIDGET_SOURCES = {
   skin: "DMM skin",
   nextSkin: "DMM next skin",
   vote: "DMM vote",
+  tiktokVote: "DMM vote (TikTok)",
   skinPopup: "DMM !skin popup",
-} satisfies Record<OverlayWidgetId, string>;
+} satisfies Record<ObsWidgetId, string>;
 
 export const OBS_SCENES = {
   lobby: "Deadlock Lobby",
@@ -186,7 +188,7 @@ export type ObsSetupResult = {
 
 type SetupOptions = {
   /** The widget's page; `scenes` lets that page switch OBS scenes. */
-  urlOf: (widget: OverlayWidgetId, scenes: boolean) => string;
+  urlOf: (widget: ObsWidgetId, scenes: boolean) => string;
   /** DMM's animated background page. */
   backdropUrl: string;
   texts: ObsSceneTexts;
@@ -245,7 +247,7 @@ type Builder = {
   before: ReadonlySet<string>;
   /** Widget sources that were already there and got placed as they are. */
   reused: Set<string>;
-  settingsOf: (widget: OverlayWidgetId) => ReturnType<typeof widgetSettings>;
+  settingsOf: (widget: ObsWidgetId) => ReturnType<typeof widgetSettings>;
   backdropUrl: string;
   gameKind: string | null;
   /** The game capture to place: the streamer's own when OBS has one, since it already shows the game. */
@@ -350,7 +352,7 @@ const DMM_SOURCES = new Set<string>([
 ]);
 
 /** Only the !skin popup page switches scenes, for all of them, and only when the streamer allowed it. */
-const controlLevel = (widget: OverlayWidgetId, sceneSwitching: boolean) =>
+const controlLevel = (widget: ObsWidgetId, sceneSwitching: boolean) =>
   sceneSwitching && widget === "skinPopup" ? ADVANCED : READ_OBS;
 
 // Only set-up makes these; widget sources can also come from a drag into OBS.
@@ -365,7 +367,7 @@ const DMM_SCENE_MARKERS = new Set<string>([
 /** Browser Source settings; the source renders at least as wide as the widest place it is shown, for sharp text on a 4K canvas. */
 export const widgetSettings = (
   url: string,
-  widget: OverlayWidgetId,
+  widget: ObsWidgetId,
   canvasWidth: number,
   advanced = false,
 ) => {
@@ -402,12 +404,7 @@ export const fill = (cw: number, ch: number, crop: boolean) => ({
 });
 
 /** A widget's top-left corner at x, y, `w` px wide. */
-export const box = (
-  widget: OverlayWidgetId,
-  x: number,
-  y: number,
-  w: number,
-) => {
+export const box = (widget: ObsWidgetId, x: number, y: number, w: number) => {
   const { width, height } = WIDGET_SOURCE_SIZES[widget];
   return {
     positionX: x,
@@ -779,7 +776,7 @@ const place = (b: Builder, scene: SceneRef, item: number, transform: ObsData) =>
 const addWidget = async (
   b: Builder,
   scene: SceneRef,
-  [widget, x, y, w]: Spot,
+  [widget, x, y, w]: readonly [ObsWidgetId, number, number, number],
 ) =>
   place(
     b,
@@ -1167,7 +1164,7 @@ const widgetBrowserSources = async (client: ObsClient) => {
     undefined,
     inputKinds,
   );
-  return OVERLAY_WIDGET_IDS.flatMap((widget) => {
+  return OBS_WIDGET_IDS.flatMap((widget) => {
     const input = inputs.find(
       (entry) =>
         entry.inputName === OBS_WIDGET_SOURCES[widget] &&
@@ -1322,7 +1319,7 @@ export const setUpObsScenes = async (
  */
 export const updateObsSourceLinks = async (
   client: ObsClient,
-  urlOf: (widget: OverlayWidgetId) => string,
+  urlOf: (widget: ObsWidgetId) => string,
   sceneSwitching: boolean,
   backdropUrl?: string,
 ) => {
@@ -1366,6 +1363,8 @@ export type ObsArrangePlan = {
   duplicates: string[];
   /** Rotated or cropped by the streamer; DMM's own widgets are neither. */
   transformed: string[];
+  /** The shared narrow vote, in a scene made before TikTok had a wide one. */
+  oldVote: string[];
 };
 
 const rotatedOrCropped = (
@@ -1406,9 +1405,19 @@ const landscapeMoves = async (client: ObsClient, fontScale: number) => {
     locked: [],
     duplicates: [],
     transformed: [],
+    oldVote: [],
   };
   const moves: { sceneItemId: number; slot: LandscapeSlot }[] = [];
-  for (const slot of landscapeLayout(found.cw, found.ch, fontScale)) {
+  const shows = (widget: ObsWidgetId) =>
+    sceneItems.some((item) => item.sourceName === OBS_WIDGET_SOURCES[widget]);
+  const narrowVote = shows("vote") && !shows("tiktokVote");
+  if (narrowVote) plan.oldVote.push(OBS_WIDGET_SOURCES.vote);
+  for (const slot of landscapeLayout(
+    found.cw,
+    found.ch,
+    fontScale,
+    narrowVote,
+  )) {
     const source = sources.find((entry) => entry.widget === slot.widget);
     const copies = sceneItems.filter(
       (item) => source && item.sourceUuid === source.inputUuid,

@@ -123,6 +123,10 @@ ol {
   width: 460px;
 }
 
+.stage[data-layout="tiktok"] .slot[data-widget="vote"] {
+  width: 830px;
+}
+
 .stage[data-edit] {
   user-select: none;
 }
@@ -887,6 +891,70 @@ body[data-bd-motion="still"] .moment {
 
 .vote[data-trim="3"] .hint > :first-child {
   -webkit-line-clamp: 1;
+}
+
+/* TikTok's strip below the game is wide and low: options go two by two, and the
+   panel hides the skin cards it opens over. */
+.stage[data-layout="tiktok"] .vote {
+  gap: 8px;
+  background: linear-gradient(var(--panel), var(--panel)), var(--panel-solid);
+}
+
+.stage[data-layout="tiktok"] .vote-head > div {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.stage[data-layout="tiktok"] .vote-head .title {
+  flex: 1;
+  min-width: 0;
+}
+
+.stage[data-layout="tiktok"] .vote-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 14px;
+}
+
+.stage[data-layout="tiktok"] .vote-heroes {
+  grid-template-columns: repeat(2, auto minmax(0, 1fr));
+  row-gap: 4px;
+}
+
+/* Fewer options make wider tiles; their height stays, or three heroes overflow. */
+.stage[data-layout="tiktok"] .vote-tile-art {
+  max-height: 30px;
+}
+
+/* Readable on a phone, and the same at every text size: larger would only cut
+   the names and hide the pictures. */
+.stage[data-layout="tiktok"] .vote-tile-label {
+  font-size: 16px;
+}
+
+.stage[data-layout="tiktok"] .vote-tile-number,
+.stage[data-layout="tiktok"] .vote-tile .vote-count {
+  font-size: 13px;
+}
+
+/* Sets the second hero of a row apart from the first one's options. */
+.stage[data-layout="tiktok"] .vote-hero:nth-child(even) .vote-key {
+  margin-left: 16px;
+}
+
+.stage[data-layout="tiktok"] .hint {
+  display: flex;
+  gap: 14px;
+}
+
+.stage[data-layout="tiktok"] .hint > :first-child {
+  flex: none;
+  -webkit-line-clamp: 1;
+}
+
+.stage[data-layout="tiktok"] .hint > :not(:first-child) {
+  flex: 1;
+  text-align: right;
 }
 
 :root[data-animations="off"] .widget,

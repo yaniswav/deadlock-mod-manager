@@ -1,4 +1,4 @@
-import type { OverlayLayout, OverlayWidgetId } from "./types";
+import type { ObsWidgetId, OverlayLayout, OverlayWidgetId } from "./types";
 
 export const overlayOrigin = (port: number): string =>
   `http://127.0.0.1:${port}`;
@@ -17,7 +17,7 @@ type OverlayUrlOptions = {
 export const overlayUrl = (
   port: number,
   token: string,
-  layout: OverlayLayout,
+  layout: OverlayLayout | "tiktok",
   { demo, scenes = false, widget, backdrop = false }: OverlayUrlOptions = {},
 ): string => {
   const params = new URLSearchParams({ t: token, layout });
@@ -27,6 +27,17 @@ export const overlayUrl = (
   if (demo !== undefined) params.set("demo", demo ? "1" : "0");
   return `${overlayOrigin(port)}/?${params}`;
 };
+
+/** The page of one of DMM's widget sources in OBS. */
+export const obsWidgetUrl = (
+  port: number,
+  token: string,
+  widget: ObsWidgetId,
+  scenes: boolean,
+): string =>
+  widget === "tiktokVote"
+    ? overlayUrl(port, token, "tiktok", { widget: "vote", demo: false })
+    : overlayUrl(port, token, "horizontal", { widget, scenes, demo: false });
 
 /**
  * The editor page: sample data only, so no token; the layout comes with the
