@@ -1297,6 +1297,7 @@ function renderHeroVotes(session, open) {
   // A vote that comes back too late for its ballots is a new session under the same id.
   if (session.heroes[0].block === undefined) {
     ui.voteHeroes.replaceChildren(...session.heroes.map(heroVoteBlock));
+    ui.voteHeroes.dataset.heroes = String(session.heroes.length);
   }
   let total = 0;
   for (const hero of session.heroes) {

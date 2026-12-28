@@ -961,25 +961,79 @@ body[data-bd-motion="still"] .moment {
   row-gap: 4px;
 }
 
-/* Fewer options make wider tiles; their height stays, or three heroes overflow. */
-.stage[data-layout="tiktok"] .vote-tile-art {
-  max-height: 30px;
+/* Readable on a phone, where the strip is about 6 cm wide. */
+.stage[data-layout="tiktok"] .vote-label {
+  font-size: max(24px, calc(18px * var(--font-scale)));
+  line-height: 1.2;
 }
 
-/* Readable on a phone, and the same at every text size: larger would only cut
-   the names and hide the pictures. */
-.stage[data-layout="tiktok"] .vote-tile-label {
-  font-size: 16px;
+.stage[data-layout="tiktok"] .vote-row .vote-key {
+  font-size: 22px;
 }
 
+.stage[data-layout="tiktok"] .vote-row .vote-count {
+  font-size: 26px;
+}
+
+/* On several heroes, the same at every text size: larger would only cut the
+   names and hide the pictures. */
+.stage[data-layout="tiktok"] .vote-hero-key,
 .stage[data-layout="tiktok"] .vote-tile-number,
 .stage[data-layout="tiktok"] .vote-tile .vote-count {
-  font-size: 13px;
+  font-size: 20px;
+}
+
+/* Two heroes get a full row each, so the skins' names fit. */
+.stage[data-layout="tiktok"] .vote-heroes[data-heroes="2"] {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* Lower as the hint grows with the text: the source's height is fixed. */
+.stage[data-layout="tiktok"] .vote-tile-art {
+  aspect-ratio: 3 / 1;
+  max-height: calc(47px - 15px * max(1, var(--font-scale)));
+}
+
+.stage[data-layout="tiktok"] .vote-tile-label {
+  font-size: 20px;
+}
+
+/* Three share two rows: the pictures take the names' room. A name sits behind
+   its picture, so it shows for a skin without one. */
+.stage[data-layout="tiktok"] .vote-heroes[data-heroes="3"] .vote-tile-label {
+  grid-area: 1 / 1;
+  align-self: start;
+  max-width: 75px;
+  padding: 0 4px;
+}
+
+.stage[data-layout="tiktok"] .vote-heroes[data-heroes="3"] .vote-tile-art {
+  grid-area: 1 / 1;
+  min-width: 0;
+  aspect-ratio: 3 / 2;
+  max-height: 50px;
 }
 
 /* Sets the second hero of a row apart from the first one's options. */
-.stage[data-layout="tiktok"] .vote-hero:nth-child(even) .vote-key {
+.stage[data-layout="tiktok"]
+  .vote-heroes[data-heroes="3"]
+  .vote-hero:nth-child(even)
+  .vote-key {
   margin-left: 16px;
+}
+
+/* Readable on a phone too. */
+.stage[data-layout="vertical"] .vote-hero-key {
+  font-size: max(19px, calc(15px * var(--font-scale)));
+}
+
+.stage[data-layout="vertical"] .vote-tile-number,
+.stage[data-layout="vertical"] .vote-tile .vote-count {
+  font-size: max(18px, calc(13px * var(--font-scale)));
+}
+
+.stage[data-layout="vertical"] .vote-tile-label {
+  font-size: max(17px, calc(12px * var(--font-scale)));
 }
 
 .stage[data-layout="tiktok"] .hint {
