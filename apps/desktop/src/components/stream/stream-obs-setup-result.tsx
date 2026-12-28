@@ -15,7 +15,12 @@ export const StreamObsSetupResult = ({ result }: StreamObsSetupResultProps) => {
   return (
     <div className='space-y-1 text-sm' role='status'>
       {made.length > 0 && (
-        <p>{t("streamOverlay.obs.result.made", { scenes: made.join(", ") })}</p>
+        <>
+          <p>
+            {t("streamOverlay.obs.result.made", { scenes: made.join(", ") })}
+          </p>
+          <p>{t("streamOverlay.obs.result.checkCapture")}</p>
+        </>
       )}
       {existing.length > 0 && (
         <p className='text-muted-foreground'>
