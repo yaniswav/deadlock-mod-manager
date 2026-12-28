@@ -448,6 +448,10 @@ describe("setUpObsScenes", () => {
     expect(browsers.map(([name]) => name).sort()).toEqual(
       [...Object.values(OBS_WIDGET_SOURCES), "DMM background 9:16"].sort(),
     );
+    // OBS never finds a window whose class, the middle part, is empty.
+    expect(obs.inputs.get("DMM Deadlock (game)")?.settings).toMatchObject({
+      window: "Deadlock:SDL_app:deadlock.exe",
+    });
     expect(obs.inputs.get("DMM banner: !skin")).toMatchObject({
       kind: "text_gdiplus_v3",
       settings: { bk_color: 0xff000000, bk_opacity: 80 },

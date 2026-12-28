@@ -142,7 +142,7 @@ const SKIN_HINT = "DMM hint: !skin";
 const VERTICAL_SOON_TITLE = "DMM title: soon 9:16";
 const GAME_SETTINGS = {
   capture_mode: "window",
-  window: "Deadlock::deadlock.exe",
+  window: "Deadlock:SDL_app:deadlock.exe",
   priority: 2,
   capture_cursor: true,
 };
