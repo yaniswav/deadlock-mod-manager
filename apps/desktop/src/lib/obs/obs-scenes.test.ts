@@ -380,7 +380,7 @@ describe("layout math, against the Python prototype's output", () => {
       [840, 538, 1],
       [1037, 361, 1],
       [880, 307, 1],
-      [998, 1032, 1],
+      [1056, 1091, 1],
       [840, 840, 4],
     ]);
   });
@@ -474,9 +474,9 @@ describe("setUpObsScenes", () => {
     expect(
       obs.transformOf(OBS_SCENES.lobby, OBS_WIDGET_SOURCES.vote),
     ).toMatchObject({
-      positionX: 2888.064,
+      positionX: expect.closeTo(2712.192, 3),
       positionY: 798.552,
-      boundsWidth: 880,
+      boundsWidth: 1056,
     });
     expect(
       obs.transformOf(OBS_SCENES.game, OBS_WIDGET_SOURCES.live),

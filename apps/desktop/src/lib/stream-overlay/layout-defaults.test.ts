@@ -76,6 +76,19 @@ describe("defaultLayouts", () => {
   }
 });
 
+describe("default 16:9 vote", () => {
+  it("is drawn larger than the skin cards and keeps their right edge", () => {
+    const { skin, vote } = DEFAULT_OVERLAY_LAYOUTS.horizontal;
+    const { width } = OVERLAY_CANVAS.horizontal;
+    const voteRight =
+      (vote.x * width) / 100 + WIDGET_PANEL_WIDTHS.vote * vote.scale;
+    const skinRight =
+      (skin.x * width) / 100 + WIDGET_PANEL_WIDTHS.skin * skin.scale;
+    expect(vote.scale).toBeGreaterThan(skin.scale);
+    expect(Math.abs(voteRight - skinRight)).toBeLessThan(1);
+  });
+});
+
 describe("default 9:16 layout", () => {
   const { width, height } = OVERLAY_CANVAS.vertical;
   const covered = {

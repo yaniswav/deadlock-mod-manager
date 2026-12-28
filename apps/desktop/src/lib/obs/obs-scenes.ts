@@ -6,7 +6,10 @@ import {
   WIDGET_PANEL_WIDTHS,
   WIDGET_SOURCE_SIZES,
 } from "@/lib/stream-overlay/constants";
-import { defaultLayouts } from "@/lib/stream-overlay/layout-defaults";
+import {
+  DEFAULT_OVERLAY_LAYOUTS,
+  defaultLayouts,
+} from "@/lib/stream-overlay/layout-defaults";
 import { stackColumn } from "@/lib/stream-overlay/panel-heights";
 import type {
   ObsWidgetId,
@@ -372,8 +375,12 @@ export const widgetSettings = (
   advanced = false,
 ) => {
   const { width, height } = WIDGET_SOURCE_SIZES[widget];
+  const scale =
+    widget === "tiktokVote"
+      ? 1
+      : DEFAULT_OVERLAY_LAYOUTS.horizontal[widget].scale;
   const shown = [
-    (WIDGET_PANEL_WIDTHS[widget] * canvasWidth) / 1920,
+    (WIDGET_PANEL_WIDTHS[widget] * scale * canvasWidth) / 1920,
     ...SOON_H.filter(([spot]) => spot === widget).map(
       ([, , , w]) => (w * canvasWidth) / 100,
     ),

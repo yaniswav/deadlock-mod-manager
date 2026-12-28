@@ -16,7 +16,7 @@ const DEFAULT_LAYOUTS = {
     live: { x: 1.88, y: 24.81, scale: 1 },
     skin: { x: 75.21, y: 13.89, scale: 1 },
     nextSkin: { x: 75.21, y: 25.43, scale: 1 },
-    vote: { x: 75.21, y: 36.97, scale: 1 },
+    vote: { x: 70.63, y: 36.97, scale: 1.2 },
     skinPopup: { x: 1.88, y: 45.19, scale: 1 },
   },
   vertical: {
