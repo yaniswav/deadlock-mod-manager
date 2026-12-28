@@ -553,6 +553,12 @@ pub fn listeners() -> usize {
   vote_pages()
 }
 
+/// Open overlay pages, whatever they show: each holds one event feed, or shares
+/// the feed of another page in the same browser.
+pub fn open_pages() -> usize {
+  SNAPSHOT.receiver_count()
+}
+
 pub async fn status() -> Option<StreamOverlayStatus> {
   SERVER
     .lock()

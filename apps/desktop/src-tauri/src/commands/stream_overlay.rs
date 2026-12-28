@@ -22,6 +22,11 @@ pub fn get_stream_overlay_listeners() -> usize {
 }
 
 #[tauri::command]
+pub fn get_stream_overlay_pages() -> usize {
+  stream_overlay::open_pages()
+}
+
+#[tauri::command]
 pub async fn get_stream_overlay_status() -> Result<Option<StreamOverlayStatus>, Error> {
   Ok(stream_overlay::status().await)
 }

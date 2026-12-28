@@ -124,7 +124,7 @@ ol {
 }
 
 /* An open vote also stays above a !skin popup: both open over the skin cards. */
-.stage[data-layout="vertical"]:not([data-edit]) .slot[data-widget="vote"] {
+.stage[data-layout="vertical"] .slot[data-widget="vote"] {
   z-index: 1;
 }
 
@@ -147,7 +147,7 @@ ol {
 }
 
 .stage[data-edit] .slot.is-selected {
-  z-index: 1;
+  z-index: 2;
   outline: calc(2 * var(--edit-px)) solid var(--cream);
   outline-offset: calc(3 * var(--edit-px));
 }

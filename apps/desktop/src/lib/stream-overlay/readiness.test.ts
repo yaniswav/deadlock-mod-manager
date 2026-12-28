@@ -49,6 +49,7 @@ const states = (input: StreamReadyInput) =>
 describe("streamReadyRows", () => {
   const ready: StreamReadyInput = {
     overlayRunning: true,
+    overlayPages: 1,
     twitchChannelSet: true,
     tiktokEnabled: false,
     tikFinityConnected: true,
@@ -80,6 +81,7 @@ describe("streamReadyRows", () => {
     expect(
       states({
         overlayRunning: false,
+        overlayPages: null,
         twitchChannelSet: false,
         tiktokEnabled: false,
         tikFinityConnected: null,
@@ -103,6 +105,14 @@ describe("streamReadyRows", () => {
       "nextMatchSkins:warn",
       "nsfw:warn",
     ]);
+  });
+
+  it("tells a running overlay nothing shows from one on screen", () => {
+    expect(states({ ...ready, overlayPages: 0 })).toContain("overlay:info");
+    expect(states({ ...ready, overlayPages: null })).toContain("overlay:ok");
+    expect(
+      states({ ...ready, overlayRunning: false, overlayPages: 0 }),
+    ).toContain("overlay:warn");
   });
 
   it("only counts a current bridge as ready, and waits on an unknown one", () => {

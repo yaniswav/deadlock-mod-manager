@@ -42,12 +42,14 @@ type StreamReadyId =
 
 export type StreamReadyRow = {
   id: StreamReadyId;
-  /** "checking" only while the bridge status is still unknown; "info" while Deadlock is closed or where next-match skins can't run; "silent" while TikFinity answers but no chat came through. */
+  /** "checking" only while the bridge status is still unknown; "info" while Deadlock is closed, no overlay page is open or where next-match skins can't run; "silent" while TikFinity answers but no chat came through. */
   state: "ok" | "warn" | "checking" | "info" | "silent";
 };
 
 export type StreamReadyInput = {
   overlayRunning: boolean;
+  /** Overlay pages open in OBS or a browser, null while unknown. */
+  overlayPages: number | null;
   twitchChannelSet: boolean;
   tiktokEnabled: boolean;
   /** Null while the overlay is off, or before the first answer. */
@@ -79,7 +81,10 @@ const bridgeRow = (input: StreamReadyInput): StreamReadyRow => {
 };
 
 export const streamReadyRows = (input: StreamReadyInput): StreamReadyRow[] => [
-  row("overlay", input.overlayRunning),
+  // Like the closed game, not a set-up problem: OBS may open later.
+  input.overlayRunning && input.overlayPages === 0
+    ? { id: "overlay", state: "info" }
+    : row("overlay", input.overlayRunning),
   ...(input.twitchChannelSet ||
   !(input.tiktokEnabled || input.socialStreamEnabled)
     ? [row("twitch", input.twitchChannelSet)]

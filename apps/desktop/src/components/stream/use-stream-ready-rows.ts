@@ -17,6 +17,7 @@ import {
 import { socialStreamTargetOf } from "@/lib/stream-overlay/social-stream-settings";
 import { toneOf } from "@/lib/stream-overlay/stream-steps";
 import { useTikFinityLink } from "@/lib/stream-overlay/tikfinity-link";
+import { useOverlayPages } from "@/lib/stream-overlay/use-overlay-listeners";
 import { useObsConnection } from "@/lib/stream-overlay/use-obs-connection";
 import { useRunningOverlay } from "@/lib/stream-overlay/use-running-overlay";
 import type { BridgeStatus } from "@/types/generated/BridgeStatus";
@@ -39,6 +40,7 @@ const hintOf = (
 export const useStreamReadyRows = () => {
   const { t } = useTranslation();
   const overlayRunning = useRunningOverlay() !== null;
+  const overlayPages = useOverlayPages(overlayRunning) ?? null;
   const { status: bridge, statusFailed } = useLiveBridge();
   const twitchChannelSet = usePersistedStore(
     (state) => twitchChannelOf(state.twitchChannel) !== null,
@@ -66,6 +68,7 @@ export const useStreamReadyRows = () => {
   const gameRunning = useGameRunning();
   const rows = streamReadyRows({
     overlayRunning,
+    overlayPages,
     twitchChannelSet,
     tiktokEnabled,
     tikFinityConnected,

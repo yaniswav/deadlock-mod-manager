@@ -10972,6 +10972,7 @@
       "endNow": "End now",
       "nobodyCounts": "Nothing counts chat's votes: the overlay isn't open in OBS. Add it as a Browser source, or refresh its source there.",
       "noHeroes": "No hero has two skins chat can choose from yet.",
+      "findSkins": "Find skins",
       "won": "Chat picked {{name}} for {{hero}}.",
       "wonWithProblem": "Chat picked {{name}} for {{hero}}. {{problem}}",
       "kept": "Chat kept {{hero}}'s current skin.",
@@ -11133,7 +11134,7 @@
     },
     "editor": {
       "title": "Overlay editor",
-      "description": "Drag a widget to move it and scroll over it to resize it. OBS follows your changes live.",
+      "description": "Drag a widget to move it. Click it, then scroll over it to resize it. OBS follows your changes live.",
       "layout": "Canvas",
       "horizontal": "16:9",
       "vertical": "9:16",
@@ -11227,7 +11228,7 @@
       "motionHint": "Still looks best after TikTok compresses your stream.",
       "pattern": "Scene",
       "customHint": "Custom draws one of the scenes in a color of your own instead of your widgets' accent.",
-      "pulseHint": "Every style pulses once when a vote opens.",
+      "pulseHint": "With Calm or Lively, the background also pulses once when a vote opens.",
       "color": "Color",
       "frame": "Frame",
       "frameDescription": "Lit rails above and below the game so it stands out in dark scenes. They stay put if you move the game in OBS.",
@@ -11253,6 +11254,7 @@
         "ok": "Live Scoreboard Bridge is up to date",
         "checking": "Checking the Live Scoreboard Bridge",
         "warn": "Live Scoreboard Bridge isn't ready",
+        "open": "Open Stats > Live",
         "hint": {
           "notInstalled": "Install it from Stats > Live.",
           "outdated": "It rebuilds from your game files when Deadlock closes.",
@@ -11264,13 +11266,15 @@
         "ok": "Next-match skins are on",
         "warn": "Next-match skins are off",
         "info": "Next-match skins are Windows only",
-        "hint": "Chat can't vote until they are on. Turn on changing skins between matches in Hero Skins settings.",
+        "hint": "Chat can't vote until they are on.",
         "hintInfo": "Chat votes need them, so they only work on Windows."
       },
       "overlay": {
         "warn": "Overlay is not running",
         "ok": "Overlay is running",
-        "hint": "Turn Stream overlay on at the top of the page."
+        "info": "Overlay is running, but not open in OBS",
+        "hint": "Turn Stream overlay on at the top of the page.",
+        "hintInfo": "Add its link to OBS as a Browser Source, or refresh the source there."
       },
       "obs": {
         "warn": "Not connected",

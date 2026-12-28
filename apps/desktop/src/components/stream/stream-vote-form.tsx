@@ -9,6 +9,7 @@ import {
 } from "@deadlock-mods/ui/components/select";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { HeroIcon } from "@/components/heroes/hero-icon";
 import { groupModsByHero } from "@/lib/mods/hero-mods";
 import { usePersistedStore } from "@/lib/store";
@@ -116,7 +117,10 @@ export const StreamVoteForm = ({
   if (!hero) {
     return (
       <p className='text-muted-foreground text-sm'>
-        {t("streamOverlay.vote.noHeroes")}
+        {t("streamOverlay.vote.noHeroes")}{" "}
+        <Link className='text-primary underline' to='/mods'>
+          {t("streamOverlay.vote.findSkins")}
+        </Link>
       </p>
     );
   }

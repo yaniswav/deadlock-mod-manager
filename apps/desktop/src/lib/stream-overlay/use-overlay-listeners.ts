@@ -13,3 +13,13 @@ export const useOverlayListeners = (enabled: boolean) =>
     refetchIntervalInBackground: true,
     meta: { skipGlobalErrorHandler: true },
   }).data;
+
+/** How many overlay pages are open, the ones without votes included. */
+export const useOverlayPages = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["stream-overlay-pages"],
+    queryFn: () => invoke<number>("get_stream_overlay_pages"),
+    enabled,
+    refetchInterval: POLL_MS,
+    meta: { skipGlobalErrorHandler: true },
+  }).data;
