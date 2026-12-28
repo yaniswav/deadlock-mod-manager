@@ -11007,14 +11007,14 @@
       "copyVoteLink": "Copy vote widget link",
       "queueStart": "Vote on my heroes in turn",
       "queueNext": "Next vote: {{hero}} ({{index}}/{{total}})",
-      "queueStopped": "Heroes in turn stopped: the next vote could not start.",
+      "queueStopped": "No more votes for now: the next one could not start.",
       "queueTooFew": "No hero in your list has enough skins chat can vote on.",
       "allStart": "Vote on my heroes at once",
       "allTitle": "Chat is picking skins for {{heroes}}",
       "heroNoVotes": "Nobody voted for {{hero}}.",
       "cancelledAll": "Vote on {{heroes}} cancelled.",
       "cancelledByOff": "Stream overlay turned off. Vote on {{heroes}} cancelled.",
-      "queueStoppedByOff": "Stream overlay turned off. Heroes in turn stopped."
+      "queueStoppedByOff": "Stream overlay turned off. The next votes are cancelled."
     },
     "nextPicks": {
       "title": "Waiting for your next match",
@@ -11091,8 +11091,8 @@
       "formatQueue": "Heroes in turn",
       "formatQueueHint": "One short vote per hero in your list, one after another, with a short pause. Stops when you leave the hideout.",
       "formatAll": "All at once",
-      "formatAllHint": "One vote on several heroes from your list. Chat types the hero and a number, like !haze 2.",
-      "allFirst": "Chat votes on up to {{max}} heroes from your list, the hero you just played first.",
+      "formatAllHint": "Chat votes on several heroes from your list at the same time, typing the hero and a number, like !haze 2.",
+      "allFirst": "Up to {{max}} heroes per vote, the hero you just played first. With more in your list, another vote follows after a short pause, until you leave the hideout.",
       "keepOneSkin": "Keep at least one skin ticked."
     },
     "streamDeck": {

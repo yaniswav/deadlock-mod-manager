@@ -1003,15 +1003,32 @@ body[data-bd-motion="still"] .moment {
 .stage[data-layout="tiktok"] .vote-heroes[data-heroes="3"] .vote-tile-label {
   grid-area: 1 / 1;
   align-self: start;
-  max-width: 75px;
   padding: 0 4px;
 }
 
 .stage[data-layout="tiktok"] .vote-heroes[data-heroes="3"] .vote-tile-art {
   grid-area: 1 / 1;
   min-width: 0;
-  aspect-ratio: 3 / 2;
-  max-height: 50px;
+  height: 50px;
+  max-height: none;
+  aspect-ratio: auto;
+}
+
+/* The name's crown, over the picture. */
+.stage[data-layout="tiktok"]
+  .vote-heroes[data-heroes="3"]
+  .is-crowned
+  .vote-tile-art::after {
+  content: "\265B";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--panel-solid);
+  color: var(--cream-text);
+  font-size: 17px;
+  line-height: 20px;
 }
 
 /* Sets the second hero of a row apart from the first one's options. */

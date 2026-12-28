@@ -8,7 +8,7 @@ import {
   setSystemTime,
 } from "bun:test";
 import { createInstance } from "i18next";
-import type { OpenVote } from "./types";
+import type { HeroVote, OpenVote } from "./types";
 import { QUEUE_PAUSE_MS, type VoteQueue } from "./vote-queue";
 
 const noop = () => undefined;
@@ -67,15 +67,18 @@ await i18n.init({ resources: {} });
 const t = i18n.t;
 
 const START = 1_000_000;
-const vote: OpenVote = {
-  id: "vote-1",
+const haze: HeroVote = {
   heroKey: "Haze",
   remoteIds: ["1", "2"],
   champion: false,
+};
+const vote: OpenVote = {
+  ...haze,
+  id: "vote-1",
   endsAt: START + 5000,
 };
 const queue: VoteQueue = {
-  votes: [vote, { ...vote, heroKey: "Mina" }],
+  votes: [haze, { ...haze, heroKey: "Mina" }],
   index: 0,
   voteId: vote.id,
   nextAt: null,

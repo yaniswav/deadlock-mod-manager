@@ -203,7 +203,7 @@ export type OverlayVote = {
   options: OverlayVoteOption[];
   /** Option 0 is the hero's current skin, which a win or a tie keeps. */
   champion: boolean;
-  /** Set while the vote is one of several heroes' in turn. */
+  /** Set while the vote is one of several that follow each other. */
   step?: VoteStep;
   /** Set when chat votes on several heroes at once, typing `!{command} 2`. */
   heroes?: OverlayHeroVote[];
@@ -386,6 +386,9 @@ export type HeroVote = {
   /** `remoteIds[0]` is the current skin; its win changes nothing. */
   champion: boolean;
 };
+
+/** A vote waiting its turn; with `group`, on several heroes at once, this one first. */
+export type QueuedVote = HeroVote & { group?: HeroVote[] };
 
 /**
  * A chat vote DMM has opened; only labels and images leave the app. With

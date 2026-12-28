@@ -20,7 +20,7 @@ type VoteQueueContext = {
 };
 
 const announceStopped = (reason: string, t: TFunction) => {
-  logger.withMetadata({ reason }).info("Heroes in turn stopped");
+  logger.withMetadata({ reason }).info("Vote queue stopped");
   toast.info(t("streamOverlay.vote.queueStopped"));
 };
 

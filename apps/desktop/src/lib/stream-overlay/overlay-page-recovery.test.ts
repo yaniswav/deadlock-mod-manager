@@ -107,6 +107,7 @@ const loadHeroBlocks = (): HeroBlocksHarness => {
     const label = () => "";
     const votesText = () => "";
     const voteHint = () => "";
+    const voteQueueLines = () => ({ step: "", next: "" });
     const setText = () => {};
     const renderVoteClock = () => {};
     const renderVoteRow = () => {};

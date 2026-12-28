@@ -8,10 +8,10 @@ import {
   voteQueueHeroes,
 } from "@/lib/stream-overlay/vote-queue";
 import {
+  startStreamGroupVote,
   startStreamVoteQueue,
   storeVoteSkinContext,
 } from "@/lib/stream-overlay/vote-queue-actions";
-import { startStreamGroupVote } from "@/lib/stream-overlay/vote-group-actions";
 import { useStreamVoteQueue } from "@/lib/stream-overlay/vote-queue-store";
 
 type StreamVoteQueueStartProps = {

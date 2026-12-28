@@ -20,8 +20,8 @@ import {
 } from "./suggestion-rules";
 import { challengers, openVote } from "./vote";
 import { voteCandidates } from "./vote-candidates";
-import type { HeroVote, OpenVote } from "./types";
-import { listHeroes } from "./vote-group";
+import type { HeroVote, OpenVote, QueuedVote } from "./types";
+import { groupHeroVotes, listHeroes, openGroupVote } from "./vote-group";
 import {
   advanceVoteQueue,
   QUEUE_PAUSE_MS,
@@ -74,29 +74,43 @@ export const storeVoteSkinContext = (store: State): VoteSkinContext => {
   };
 };
 
-/** Opens the vote of the queue's current hero, the way an automatic vote opens. */
+/** Opens the queue's current vote, the way an automatic vote opens. */
 export const openQueuedVote = (t: TFunction) => {
   const queue = useStreamVoteQueue.getState().queue;
   const entry = queue?.votes[queue.index];
   if (!queue || !entry) return;
   const at = Date.now();
   const store = usePersistedStore.getState();
-  const vote = openVote({
+  const heroes = entry.group ?? [entry];
+  const timing = {
     id: crypto.randomUUID(),
-    heroKey: entry.heroKey,
-    remoteIds: entry.remoteIds,
-    champion: entry.champion,
     durationS: store.streamAutoVote.durationS,
     now: at,
-  });
+  };
+  const vote = entry.group
+    ? openGroupVote({ ...timing, lead: entry, heroes: entry.group })
+    : openVote({
+        ...timing,
+        heroKey: entry.heroKey,
+        remoteIds: entry.remoteIds,
+        champion: entry.champion,
+      });
   // Before the vote, so its first snapshot already carries the step.
   advanceStreamVoteQueue({ kind: "opened", voteId: vote.id });
   useStreamVote.setState({ vote });
   store.setStreamLastVotedHero(entry.heroKey);
-  store.recordStreamSkinOffers(challengers(vote), at);
+  store.recordStreamSkinOffers(
+    heroes.flatMap((hero) => challengers(hero)),
+    at,
+  );
+  const names = listHeroes(
+    heroes.map((hero) => hero.heroKey),
+    i18n.language,
+  );
   logger
     .withMetadata({
-      hero: entry.heroKey,
+      hero: names,
+      auto: queue.auto,
       step: queue.index + 1,
       total: queue.votes.length,
     })
@@ -104,29 +118,43 @@ export const openQueuedVote = (t: TFunction) => {
   if (queue.index > 0) {
     toast.info(
       t("streamOverlay.vote.queueNext", {
-        hero: entry.heroKey,
+        hero: names,
         index: queue.index + 1,
         total: queue.votes.length,
       }),
     );
   } else if (queue.auto) {
-    toast.info(t("streamOverlay.autoVote.started", { hero: entry.heroKey }));
+    toast.info(t("streamOverlay.autoVote.started", { hero: names }));
   }
-  logStreamActivity({
-    at,
-    kind: "voteStarted",
-    hero: entry.heroKey,
-    auto: queue.auto,
-  });
+  for (const hero of heroes) {
+    logStreamActivity({
+      at,
+      kind: "voteStarted",
+      hero: hero.heroKey,
+      auto: queue.auto,
+    });
+  }
 };
 
 export const startStreamVoteQueue = (
-  votes: HeroVote[],
+  votes: QueuedVote[],
   auto: boolean,
   t: TFunction,
 ) => {
   useStreamVoteQueue.setState({ queue: startVoteQueue(votes, auto) });
   openQueuedVote(t);
+};
+
+/** "All at once"; a single hero gets a plain vote. False when no hero can be voted on. */
+export const startStreamGroupVote = (
+  votes: readonly HeroVote[],
+  auto: boolean,
+  t: TFunction,
+): boolean => {
+  const queued = groupHeroVotes(votes);
+  if (queued.length === 0) return false;
+  startStreamVoteQueue(queued, auto, t);
+  return true;
 };
 
 /** Empties the vote slot; a queue whose vote this was stops. Returns that queue, for an undo. */

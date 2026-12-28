@@ -1330,7 +1330,7 @@ function renderHeroVotes(session, open) {
       : voteHint(false, total, 0),
   );
   setText(ui.voteTie, "");
-  setText(ui.voteStep, "");
+  setText(ui.voteStep, voteQueueLines(session.step).step);
   setText(ui.voteNext, "");
   // The heroes leave the hint one line in the fixed-height source.
   ui.vote.dataset.trim = "3";
@@ -1451,6 +1451,7 @@ function renderVoteRow(row, option, index, count, total, standing) {
     row.label,
     `${index === standing.crown ? "\u265B " : ""}${option.label}`,
   );
+  row.root.classList.toggle("is-crowned", index === standing.crown);
   setImage(row.image, option.image);
   setText(row.count, String(count));
   row.fill.style.transform = `scaleX(${total > 0 ? count / total : 0})`;

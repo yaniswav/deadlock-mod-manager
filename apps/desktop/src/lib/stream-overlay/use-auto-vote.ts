@@ -24,10 +24,10 @@ import { useSettledPhase } from "./use-settled-phase";
 import { useVoteReady } from "./use-vote-ready";
 import { buildVoteQueue, voteQueueHeroes } from "./vote-queue";
 import {
+  startStreamGroupVote,
   startStreamVoteQueue,
   storeVoteSkinContext,
 } from "./vote-queue-actions";
-import { startStreamGroupVote } from "./vote-group-actions";
 import { useStreamVote } from "./vote-store";
 import { useVoteQueue } from "./use-vote-queue";
 

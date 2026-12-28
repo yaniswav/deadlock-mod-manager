@@ -1,5 +1,4 @@
 import { describe, expect, it } from "bun:test";
-import { MAX_GROUP_HEROES } from "./constants";
 import {
   groupHeroVotes,
   heroVoteId,
@@ -22,15 +21,17 @@ const group = openGroupVote({
 });
 
 describe("groupHeroVotes", () => {
-  it("keeps at most the cap, in order", () => {
-    const many = ["A", "B", "C", "D", "E"].map((heroKey) => ({
+  it("splits a long list into votes of three, in order, the last alone if one is left", () => {
+    const [a, b, c, d, e, f, g] = [..."ABCDEFG"].map((heroKey) => ({
       heroKey,
       remoteIds: ["1", "2"],
       champion: true,
     }));
-    expect(groupHeroVotes(many).map((vote) => vote.heroKey)).toEqual(
-      ["A", "B", "C", "D", "E"].slice(0, MAX_GROUP_HEROES),
-    );
+    expect(groupHeroVotes([a, b, c, d, e, f, g])).toEqual([
+      { ...a, group: [a, b, c] },
+      { ...d, group: [d, e, f] },
+      g,
+    ]);
   });
 
   it("drops a hero chat could not name apart from a command or another hero", () => {
@@ -42,10 +43,7 @@ describe("groupHeroVotes", () => {
       { ...mina, heroKey: "HAZE" },
       geist,
     ];
-    expect(groupHeroVotes(votes).map((vote) => vote.heroKey)).toEqual([
-      "Haze",
-      "Lady Geist",
-    ]);
+    expect(groupHeroVotes(votes)).toEqual([{ ...haze, group: [haze, geist] }]);
   });
 });
 

@@ -9,8 +9,8 @@ import { planRemoteVote } from "./remote-vote";
 import { usePredictedHero } from "./use-hero-tally";
 import { useLiveHero } from "./use-live-hero";
 import { useVoteReady } from "./use-vote-ready";
-import { startStreamGroupVote } from "./vote-group-actions";
 import {
+  startStreamGroupVote,
   startStreamVoteQueue,
   storeVoteSkinContext,
 } from "./vote-queue-actions";

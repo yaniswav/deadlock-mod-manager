@@ -50,9 +50,9 @@ mock.module("@deadlock-mods/ui/components/sonner", () => ({
 }));
 
 const { runVoteQueue } = await import("./vote-queue-runtime");
-const { cancelStreamVote, startStreamVoteQueue } =
+const { cancelStreamVote, startStreamGroupVote, startStreamVoteQueue } =
   await import("./vote-queue-actions");
-const { QUEUE_PAUSE_MS } = await import("./vote-queue");
+const { QUEUE_PAUSE_MS, queueStep } = await import("./vote-queue");
 const { useStreamVoteQueue } = await import("./vote-queue-store");
 const { useStreamVote } = await import("./vote-store");
 const { openVote } = await import("./vote");
@@ -71,8 +71,11 @@ const queued = (heroKey: string): HeroVote => ({
 let listeners: number | undefined;
 let stop: () => void = noop;
 
-const startQueue = (...heroes: string[]) => {
+const run = () => {
   stop = runVoteQueue(() => ({ phase: "menu", ready: true, listeners, t }));
+};
+const startQueue = (...heroes: string[]) => {
+  run();
   startStreamVoteQueue(heroes.map(queued), false, t);
 };
 
@@ -96,6 +99,28 @@ afterEach(() => {
   useStreamVoteQueue.setState({ queue: null });
   jest.useRealTimers();
   setSystemTime();
+});
+
+describe("all at once", () => {
+  const openHeroes = () =>
+    useStreamVote.getState().vote?.group?.heroes.map((hero) => hero.heroKey);
+
+  it("votes on the heroes past three in a next vote, after the pause", () => {
+    run();
+    startStreamGroupVote(["A", "B", "C", "D", "E"].map(queued), false, t);
+    expect(openHeroes()).toEqual(["A", "B", "C"]);
+    const vote = useStreamVote.getState().vote;
+    expect(
+      queueStep(useStreamVoteQueue.getState().queue, vote?.id ?? ""),
+    ).toEqual({ index: 1, total: 2, next: "D" });
+
+    closeVote();
+    wait(QUEUE_PAUSE_MS);
+    expect(openHeroes()).toEqual(["D", "E"]);
+    closeVote();
+    wait(QUEUE_PAUSE_MS);
+    expect(openHero()).toBeNull();
+  });
 });
 
 describe("heroes in turn", () => {

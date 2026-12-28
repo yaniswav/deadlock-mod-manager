@@ -1,5 +1,5 @@
 import { MAX_GROUP_HEROES } from "./constants";
-import type { HeroVote, OpenVote } from "./types";
+import type { HeroVote, OpenVote, QueuedVote } from "./types";
 import { openVote } from "./vote";
 
 // Chat commands a hero's name must not take over.
@@ -18,17 +18,21 @@ export const voteSessionOf = (voteId: string) =>
 export const heroCommand = (heroKey: string) =>
   heroKey.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/** The heroes one "all at once" vote takes: each needs its own command. */
-export const groupHeroVotes = (votes: readonly HeroVote[]): HeroVote[] => {
+/** The votes "All at once" runs, as many heroes in each as fit on screen; each hero needs its own command. */
+export const groupHeroVotes = (votes: readonly HeroVote[]): QueuedVote[] => {
   const taken = new Set(RESERVED_COMMANDS);
-  return votes
-    .filter((vote) => {
-      const command = heroCommand(vote.heroKey);
-      if (command === "" || taken.has(command)) return false;
-      taken.add(command);
-      return true;
-    })
-    .slice(0, MAX_GROUP_HEROES);
+  const heroes = votes.filter((vote) => {
+    const command = heroCommand(vote.heroKey);
+    if (command === "" || taken.has(command)) return false;
+    taken.add(command);
+    return true;
+  });
+  const queued: QueuedVote[] = [];
+  for (let i = 0; i < heroes.length; i += MAX_GROUP_HEROES) {
+    const group = heroes.slice(i, i + MAX_GROUP_HEROES);
+    queued.push(group.length > 1 ? { ...group[0], group } : group[0]);
+  }
+  return queued;
 };
 
 /** Heroes for a sentence: "Haze, Mina and Violet". */
