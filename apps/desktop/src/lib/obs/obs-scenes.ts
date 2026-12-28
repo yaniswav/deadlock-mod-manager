@@ -6,7 +6,9 @@ import {
   WIDGET_PANEL_WIDTHS,
   WIDGET_SOURCE_SIZES,
 } from "@/lib/stream-overlay/constants";
+import { DEFAULT_OVERLAY_LAYOUTS } from "@/lib/stream-overlay/layout-defaults";
 import type {
+  OverlayLayoutPlacements,
   OverlayScenes,
   OverlayWidgetId,
 } from "@/lib/stream-overlay/types";
@@ -60,17 +62,13 @@ export const OBS_PHASE_SCENES = {
 const READ_OBS = 1;
 const ADVANCED = 4;
 
-// Widget top-left corner in % of a 16:9 canvas (DMM's default layout, so it looks like the full overlay).
-
-const H_POS = {
-  rank: [1.88, 13.89],
-  session: [13.13, 13.89],
-  live: [1.88, 24.81],
-  skin: [75.21, 13.89],
-  nextSkin: [75.21, 25.43],
-  vote: [75.21, 36.97],
-  skinPopup: [1.88, 45.19],
-} satisfies Record<OverlayWidgetId, readonly [number, number]>;
+const { horizontal } = DEFAULT_OVERLAY_LAYOUTS;
+/** DMM's default layout, so the scenes look like the full overlay, with one exception. */
+const H_POS: OverlayLayoutPlacements = {
+  ...horizontal,
+  // Rank's row, free in the game scene, and smaller: above the game's own stats on the left.
+  live: { ...horizontal.rank, scale: 0.85 },
+};
 
 type Spot = readonly [OverlayWidgetId, number, number, number];
 
@@ -915,12 +913,12 @@ const buildMain = async (
         );
       }
       for (const widget of GAME_WIDGETS[key]) {
-        const [x, y] = H_POS[widget];
+        const { x, y, scale } = H_POS[widget];
         await addWidget(b, scene, [
           widget,
           (cw * x) / 100,
           (ch * y) / 100,
-          (WIDGET_PANEL_WIDTHS[widget] * cw) / 1920,
+          (WIDGET_PANEL_WIDTHS[widget] * scale * cw) / 1920,
         ]);
       }
     });

@@ -464,6 +464,13 @@ describe("setUpObsScenes", () => {
       boundsWidth: 880,
     });
     expect(
+      obs.transformOf(OBS_SCENES.game, OBS_WIDGET_SOURCES.live),
+    ).toMatchObject({
+      positionX: 72.192,
+      positionY: 300.024,
+      boundsWidth: 714,
+    });
+    expect(
       obs.transformOf(OBS_VERTICAL_SCENES.game, OBS_WIDGET_SOURCES.live),
     ).toMatchObject({ positionX: 39.96, positionY: 153.6, boundsWidth: 527 });
     expect(obs.pressed).toEqual([]);
