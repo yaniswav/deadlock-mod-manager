@@ -20,6 +20,25 @@ describe("the overlay page's Twitch reader", () => {
     ]);
     expect(page.sent).toEqual(["PONG :tmi.twitch.tv"]);
   });
+
+  it("leaves out the other channel's viewers in a Shared Chat", () => {
+    const page = loadPageChat();
+    const said = (tags: string, login: string) =>
+      `${tags}:${login}!${login}@${login}.tmi.twitch.tv PRIVMSG #fixture :!2`;
+    page.twitch(
+      [
+        said("@id=a;room-id=1;source-room-id=1 ", "ours"),
+        said("@id=b;room-id=1;source-room-id=2 ", "theirs"),
+        said("@id=c;room-id=1 ", "alone"),
+        said("", "untagged"),
+      ].join("\r\n"),
+    );
+    expect(page.heard.map(({ viewerId }) => viewerId)).toEqual([
+      "twitch:ours",
+      "twitch:alone",
+      "twitch:untagged",
+    ]);
+  });
 });
 
 describe("the overlay page's TikFinity reader", () => {

@@ -41,6 +41,16 @@ describe("listenToChat", () => {
     ]);
   });
 
+  it("leaves out the other channel's viewers in a Shared Chat", () => {
+    const twitch = startTwitch();
+    twitch.open();
+    const said = (login: string, source: string) =>
+      `@room-id=1;source-room-id=${source} :${login}!${login}@${login}.tmi.twitch.tv PRIVMSG #fixturechannel :!suggest 123`;
+    twitch.receive(said("theirs", "2"));
+    twitch.receive(said("ours", "1"));
+    expect(twitch.chats.map(({ viewerId }) => viewerId)).toEqual(["ours"]);
+  });
+
   it("stays connected past the minute a chat test lasts", () => {
     const twitch = startTwitch();
     twitch.open();

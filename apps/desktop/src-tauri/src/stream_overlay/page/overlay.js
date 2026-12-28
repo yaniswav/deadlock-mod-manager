@@ -165,7 +165,7 @@ const DEMO_VOTE_WEIGHTS = [0.3, 0.8, 1];
 const OBS_CONTROL_ADVANCED = 4;
 const TWITCH_IRC_URL = "wss://irc-ws.chat.twitch.tv:443";
 const TWITCH_CHANNEL = /^[a-z0-9_]{3,25}$/;
-const IRC_PRIVMSG = /^:([^!\s]+)!\S+ PRIVMSG #\S+ :(.*)$/;
+const IRC_PRIVMSG = /^(?:@(\S*) )?:([^!\s]+)!\S+ PRIVMSG #\S+ :(.*)$/;
 const IRC_JOINED = /^:\S+ JOIN #/;
 // TikFinity's local Event API; the host is fixed, only the port is the user's.
 const TIKFINITY_URL = "ws://127.0.0.1:";
@@ -1546,6 +1546,8 @@ function openChat() {
   socket.addEventListener("open", () => {
     const nick = `justinfan${10000 + Math.floor(Math.random() * 90000)}`;
     socket.send("PASS SCHMOOPIIE");
+    // Tags tell which channel a Shared Chat message comes from; Twitch gives them with commands only.
+    socket.send("CAP REQ :twitch.tv/tags twitch.tv/commands");
     socket.send(`NICK ${nick}`);
     socket.send(`JOIN #${channel}`);
   });
@@ -1683,9 +1685,19 @@ function readIrc(socket, data) {
       chat.attempts = 0;
     } else {
       const message = IRC_PRIVMSG.exec(line);
-      if (message !== null) onChatMessage(`twitch:${message[1]}`, message[2]);
+      if (message !== null && !fromPartnerChannel(message[1] ?? "")) {
+        onChatMessage(`twitch:${message[2]}`, message[3]);
+      }
     }
   }
+}
+
+// A Shared Chat repeats the other channels' messages in this one.
+function fromPartnerChannel(tags) {
+  const { "room-id": room, "source-room-id": source } = Object.fromEntries(
+    tags.split(";").map((tag) => tag.split("=")),
+  );
+  return Boolean(source) && source !== room;
 }
 
 function onChatMessage(user, text) {

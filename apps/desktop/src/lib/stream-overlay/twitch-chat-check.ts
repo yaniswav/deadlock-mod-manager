@@ -52,6 +52,9 @@ const readLine = (
   } else {
     const message = PRIVMSG.exec(rest);
     if (message === null) return;
+    // A Shared Chat repeats the other channels' messages in this one.
+    const source = tagOf(tags, "source-room-id");
+    if (source !== "" && source !== tagOf(tags, "room-id")) return;
     check.chat(
       tagOf(tags, "display-name") || message[1],
       withoutAction(message[2]),
