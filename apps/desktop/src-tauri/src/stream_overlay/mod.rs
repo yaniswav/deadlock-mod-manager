@@ -25,12 +25,17 @@ use std::time::Duration;
 use tauri::Emitter;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
-use tokio::task::JoinHandle;
+use tokio::task::JoinSet;
 use tokio::time::{Instant, Interval, interval_at};
 use ts_rs::TS;
 
 /// Distinct from Grimoire's 43110-43114 and the forge bridge's 43120-43124.
 const OVERLAY_PORTS: [u16; 5] = [43130, 43131, 43132, 43133, 43134];
+/// The second one keeps an OBS link made while another program held the first
+/// port working once it is free again.
+/// shortcut: a link made next to a second copy of the app is on a later port and
+/// still breaks; remember the port if that turns up.
+const LISTENED_PORTS: usize = 2;
 
 const MAX_STATE_BYTES: usize = 64 * 1024;
 const MAX_VOTE_BYTES: usize = 1024;
@@ -64,7 +69,7 @@ type OverlayBody = BoxBody<Bytes, Infallible>;
 #[serde(rename_all = "camelCase")]
 pub struct StreamOverlayStatus {
   pub port: u16,
-  /// False when the first port was taken, so URLs saved in OBS are stale.
+  /// False when the first port was taken, so URLs saved in OBS may be stale.
   pub preferred_port: bool,
 }
 
@@ -88,7 +93,7 @@ struct Running {
   port: u16,
   token: watch::Sender<String>,
   shutdown: watch::Sender<bool>,
-  task: JoinHandle<()>,
+  loops: JoinSet<()>,
 }
 
 static SERVER: tokio::sync::Mutex<Option<Running>> = tokio::sync::Mutex::const_new(None);
@@ -459,14 +464,19 @@ async fn accept_loop(listener: TcpListener, relay: Relay) {
   }
 }
 
-async fn bind_first_free() -> Option<(TcpListener, u16)> {
-  for port in OVERLAY_PORTS {
+/// The first free ports, best one first.
+async fn bind_free(ports: &[u16]) -> Vec<(TcpListener, u16)> {
+  let mut bound = Vec::with_capacity(LISTENED_PORTS);
+  for &port in ports {
+    if bound.len() == LISTENED_PORTS {
+      break;
+    }
     let addr = SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, port));
     if let Ok(listener) = TcpListener::bind(addr).await {
-      return Some((listener, port));
+      bound.push((listener, port));
     }
   }
-  None
+  bound
 }
 
 /// Starting again with a new token ends every feed opened with the old one.
@@ -489,7 +499,8 @@ pub async fn start(app_handle: AppHandle, token: String) -> Result<StreamOverlay
     return Ok(status_for(running.port));
   }
 
-  let Some((listener, port)) = bind_first_free().await else {
+  let listeners = bind_free(&OVERLAY_PORTS).await;
+  let Some(&(_, port)) = listeners.first() else {
     return Err(Error::InvalidInput(
       "No free loopback port for the stream overlay".to_string(),
     ));
@@ -502,12 +513,19 @@ pub async fn start(app_handle: AppHandle, token: String) -> Result<StreamOverlay
     shutdown: shutdown_rx,
     app_handle,
   };
-  let task = tokio::spawn(accept_loop(listener, relay));
+  let mut loops = JoinSet::new();
+  for (listener, port) in listeners {
+    let relay = Relay {
+      port,
+      ..relay.clone()
+    };
+    loops.spawn(accept_loop(listener, relay));
+  }
   *server = Some(Running {
     port,
     token: token_tx,
     shutdown: shutdown_tx,
-    task,
+    loops,
   });
 
   log::info!("[StreamOverlay] Listening on 127.0.0.1:{port}");
@@ -518,12 +536,14 @@ pub async fn start(app_handle: AppHandle, token: String) -> Result<StreamOverlay
 /// and the URL saved in OBS keeps working.
 pub async fn stop() {
   let mut server = SERVER.lock().await;
-  let Some(running) = server.take() else {
+  let Some(mut running) = server.take() else {
     return;
   };
   running.shutdown.send_replace(true);
-  if let Err(error) = running.task.await {
-    log::warn!("[StreamOverlay] Accept loop ended abnormally: {error}");
+  while let Some(ended) = running.loops.join_next().await {
+    if let Err(error) = ended {
+      log::warn!("[StreamOverlay] Accept loop ended abnormally: {error}");
+    }
   }
   log::info!("[StreamOverlay] Stopped");
 }
@@ -904,6 +924,22 @@ mod tests {
     drop(open);
     let next = timeout(LONG, next_connection(&listener, &slots)).await;
     assert!(next.is_ok_and(|next| next.is_some()));
+  }
+
+  #[tokio::test]
+  async fn a_link_made_on_a_fallback_port_works_once_the_first_is_free_again() {
+    let any = (Ipv4Addr::LOCALHOST, 0);
+    let first = TcpListener::bind(any).await.unwrap();
+    let second = TcpListener::bind(any).await.unwrap();
+    let ports = [&first, &second].map(|taken| taken.local_addr().unwrap().port());
+    drop(second);
+    let ports_of = |bound: Vec<(TcpListener, u16)>| -> Vec<u16> {
+      bound.into_iter().map(|(_, port)| port).collect()
+    };
+
+    assert_eq!(ports_of(bind_free(&ports).await), [ports[1]]);
+    drop(first);
+    assert_eq!(ports_of(bind_free(&ports).await), ports);
   }
 
   #[test]

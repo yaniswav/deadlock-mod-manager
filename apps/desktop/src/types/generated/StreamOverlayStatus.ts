@@ -3,7 +3,7 @@
 export type StreamOverlayStatus = {
   port: number;
   /**
-   * False when the first port was taken, so URLs saved in OBS are stale.
+   * False when the first port was taken, so URLs saved in OBS may be stale.
    */
   preferredPort: boolean;
 };
