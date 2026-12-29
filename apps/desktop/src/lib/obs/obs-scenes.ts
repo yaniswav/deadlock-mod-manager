@@ -2,6 +2,7 @@ import { RuntimeError } from "@deadlock-mods/common/client-errors";
 import { z } from "zod";
 import {
   OBS_WIDGET_IDS,
+  OVERLAY_CANVAS,
   TIKTOK_GAME_TOP,
   WIDGET_PANEL_WIDTHS,
   WIDGET_SOURCE_SIZES,
@@ -10,7 +11,7 @@ import {
   DEFAULT_OVERLAY_LAYOUTS,
   defaultLayouts,
 } from "@/lib/stream-overlay/layout-defaults";
-import { stackColumn } from "@/lib/stream-overlay/panel-heights";
+import { PANEL_HEIGHT, stackColumn } from "@/lib/stream-overlay/panel-heights";
 import type {
   ObsWidgetId,
   OverlayLayoutPlacements,
@@ -68,10 +69,15 @@ export const OBS_PHASE_SCENES = {
 const READ_OBS = 1;
 const ADVANCED = 4;
 
+/** The game's minimap starts at 637 px on a 1080-high screen, measured to about 15 px on one capture. */
+const MINIMAP_CLEAR_Y = 622;
+
 /**
  * DMM's default layout, so the scenes look like the full overlay. In the game scene the
  * match and skin cards shrink to fit either side of the game's scoreboard, which spans
  * 17.3% to 82.8% of the width while open; the match card also stays above the game's stats.
+ * A vote opens under the skin card, above the minimap: it may cover the end of an open
+ * scoreboard, since fitting beside it would make the vote too small to read.
  */
 const mainPlacements = (
   scene: keyof typeof GAME_WIDGETS,
@@ -79,10 +85,24 @@ const mainPlacements = (
 ): OverlayLayoutPlacements => {
   const { horizontal } = defaultLayouts(fontScale);
   if (scene !== "game") return horizontal;
+  const { width, height } = OVERLAY_CANVAS.horizontal;
+  const skin = { ...horizontal.skin, x: 83.2, scale: 0.65 };
+  const voteTop =
+    (skin.y * height) / 100 + PANEL_HEIGHT.skin(fontScale) * skin.scale + 8;
+  const voteScale = Math.min(
+    0.95,
+    (MINIMAP_CLEAR_Y - voteTop) / PANEL_HEIGHT.vote(fontScale),
+  );
+  const right = (skin.x * width) / 100 + WIDGET_PANEL_WIDTHS.skin * skin.scale;
   return {
     ...horizontal,
     live: { x: 0.83, y: horizontal.rank.y, scale: 0.72 },
-    skin: { ...horizontal.skin, x: 83.2, scale: 0.65 },
+    skin,
+    vote: {
+      x: ((right - WIDGET_PANEL_WIDTHS.vote * voteScale) * 100) / width,
+      y: (voteTop * 100) / height,
+      scale: voteScale,
+    },
   };
 };
 

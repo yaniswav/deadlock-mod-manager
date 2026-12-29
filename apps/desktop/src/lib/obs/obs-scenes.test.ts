@@ -498,6 +498,31 @@ describe("setUpObsScenes", () => {
     expect(obs.requests).not.toContain("SetCurrentProgramScene");
   });
 
+  for (const fontScale of [1, 1.4]) {
+    it(`keeps an in-game vote off the game's minimap at text size ${fontScale}`, async () => {
+      const obs = fakeObs();
+      await setUp(obs, { fontScale });
+      const spot = (widget: "skin" | "vote") => {
+        const placed = obs.transformOf(
+          OBS_SCENES.game,
+          OBS_WIDGET_SOURCES[widget],
+        );
+        const top = Number(placed?.positionY);
+        const width = Number(placed?.boundsWidth);
+        const zoom = width / WIDGET_PANEL_WIDTHS[widget];
+        return {
+          top,
+          bottom: top + PANEL_HEIGHT[widget](fontScale) * zoom,
+          right: Number(placed?.positionX) + width,
+        };
+      };
+      expect(spot("vote").top).toBeGreaterThan(spot("skin").bottom);
+      // The minimap's top edge: 637 px on a 1080-high screen.
+      expect(spot("vote").bottom).toBeLessThan(637 * 2);
+      expect(spot("vote").right).toBeCloseTo(spot("skin").right, 0);
+    });
+  }
+
   it("is idempotent and leaves existing sources' links alone", async () => {
     const obs = fakeObs();
     await setUp(obs);
