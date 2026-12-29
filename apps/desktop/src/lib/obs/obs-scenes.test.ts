@@ -91,6 +91,8 @@ type FakeOptions = {
   virtualCam?: boolean | null;
   /** The scene on program, by name. */
   program?: string;
+  /** The main canvas. */
+  video?: { baseWidth: number; baseHeight: number };
 };
 
 const fail = (type: string, code: number): never => {
@@ -109,6 +111,7 @@ const fakeObs = ({
   recording = false,
   virtualCam = false,
   program = "Just chatting",
+  video = { baseWidth: 3840, baseHeight: 2160 },
 }: FakeOptions = {}) => {
   const scenes: FakeScene[] = [];
   const inputs = new Map<string, FakeInput>();
@@ -179,7 +182,7 @@ const fakeObs = ({
               })),
           };
         }
-        return { baseWidth: 3840, baseHeight: 2160 };
+        return video;
       case "GetInputKindList":
         return {
           inputKinds: [
@@ -520,6 +523,61 @@ describe("setUpObsScenes", () => {
       // The minimap's top edge: 637 px on a 1080-high screen.
       expect(spot("vote").bottom).toBeLessThan(637 * 2);
       expect(spot("vote").right).toBeCloseTo(spot("skin").right, 0);
+    });
+  }
+
+  for (const [baseWidth, baseHeight] of [
+    [2560, 1080],
+    [3440, 1440],
+    [1920, 1200],
+  ] as const) {
+    it(`keeps widgets apart and on screen on a ${baseWidth}x${baseHeight} canvas`, async () => {
+      const obs = fakeObs({ video: { baseWidth, baseHeight } });
+      await setUp(obs);
+      const rects = (scene: string, widgets: readonly OverlayWidgetId[]) =>
+        widgets.map((widget) => {
+          const placed = obs.transformOf(scene, OBS_WIDGET_SOURCES[widget]);
+          const left = Number(placed?.positionX);
+          const top = Number(placed?.positionY);
+          const width = Number(placed?.boundsWidth);
+          const zoom = width / WIDGET_PANEL_WIDTHS[widget];
+          return {
+            left,
+            top,
+            right: left + width,
+            bottom: top + PANEL_HEIGHT[widget](1) * zoom,
+          };
+        });
+      for (const [scene, widgets] of [
+        [OBS_SCENES.lobby, ["rank", "session", "skin", "nextSkin", "vote"]],
+        [OBS_SCENES.game, ["live", "skin", "vote"]],
+        [OBS_SCENES.post, ["rank", "session", "nextSkin", "vote"]],
+        [OBS_SCENES.soon, ["vote", "rank", "session", "skin"]],
+      ] as const) {
+        const placed = rects(scene, widgets);
+        for (const [index, a] of placed.entries()) {
+          expect(a.right).toBeLessThanOrEqual(baseWidth);
+          expect(a.bottom).toBeLessThanOrEqual(baseHeight);
+          for (const b of placed.slice(index + 1))
+            expect(
+              a.right <= b.left ||
+                b.right <= a.left ||
+                a.bottom <= b.top ||
+                b.bottom <= a.top,
+            ).toBe(true);
+        }
+      }
+      const [skin, vote] = rects(OBS_SCENES.game, ["skin", "vote"]);
+      expect(vote?.right).toBeCloseTo(skin?.right ?? 0, 0);
+      // The game's HUD scales with the screen's height.
+      expect(vote?.bottom).toBeLessThan((637 * baseHeight) / 1080);
+      // The !skin hint line sits at 92% of the starting soon scene.
+      const [soonVote] = rects(OBS_SCENES.soon, ["vote"]);
+      expect(soonVote?.bottom).toBeLessThan(baseHeight * 0.9);
+      expect(((soonVote?.left ?? 0) + (soonVote?.right ?? 0)) / 2).toBeCloseTo(
+        baseWidth / 2,
+        0,
+      );
     });
   }
 

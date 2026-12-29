@@ -73,9 +73,16 @@ export const OBS_PHASE_SCENES = {
 const READ_OBS = 1;
 const ADVANCED = 4;
 
-/** The game's minimap starts at 637 px on a 1080-high screen, measured to about 15 px on one capture. */
-// shortcut: right for 16:9 canvases only, scale it by the canvas ratio if a streamer uses ultrawide.
+/** The game's minimap starts at 637 px on a 1080-high screen, measured to about 15 px on one 16:9 capture. */
+// shortcut: assumes the game's HUD scales with the height on ultrawide too; measure it there if a streamer reports an overlap.
 const MINIMAP_CLEAR_Y = 622;
+
+/** Canvas px per layout px: the 1920x1080 layout fits whole, so an ultrawide canvas gets space, not taller widgets. */
+const layoutUnit = (cw: number, ch: number) =>
+  Math.min(
+    cw / OVERLAY_CANVAS.horizontal.width,
+    ch / OVERLAY_CANVAS.horizontal.height,
+  );
 
 /**
  * DMM's default layout, so the scenes look like the full overlay. In the game scene the
@@ -83,14 +90,18 @@ const MINIMAP_CLEAR_Y = 622;
  * 17.3% to 82.8% of the width while open; the match card also stays above the game's stats.
  * A vote opens under the skin card, above the minimap: it may cover the end of an open
  * scoreboard, since fitting beside it would make the vote too small to read.
+ * `width` and `height` are the canvas in layout px.
  */
 const mainPlacements = (
   scene: keyof typeof GAME_WIDGETS,
   fontScale: number,
+  width: number,
+  height: number,
 ): OverlayLayoutPlacements => {
   const { horizontal } = defaultLayouts(fontScale);
   if (scene !== "game") return horizontal;
-  const { width, height } = OVERLAY_CANVAS.horizontal;
+  const minimapY =
+    (MINIMAP_CLEAR_Y * height) / OVERLAY_CANVAS.horizontal.height;
   const skin = { ...horizontal.skin, x: 83.2, scale: 0.65 };
   const voteTop =
     (skin.y * height) / 100 +
@@ -98,7 +109,7 @@ const mainPlacements = (
     ROW_GAP;
   const voteScale = Math.min(
     0.95,
-    (MINIMAP_CLEAR_Y - voteTop) / PANEL_HEIGHT.vote(fontScale),
+    (minimapY - voteTop) / PANEL_HEIGHT.vote(fontScale),
   );
   const right = (skin.x * width) / 100 + WIDGET_PANEL_WIDTHS.skin * skin.scale;
   return {
@@ -968,8 +979,9 @@ const buildMain = async (
 ) => {
   // The match card's place, free in the lobby: under rank and session, off the game's abilities.
   const banner = defaultLayouts(b.fontScale).horizontal.live;
+  const unit = layoutUnit(cw, ch);
   for (const key of ["lobby", "game", "post"] as const) {
-    const placements = mainPlacements(key, b.fontScale);
+    const placements = mainPlacements(key, b.fontScale, cw / unit, ch / unit);
     const name = OBS_SCENES[key];
     if (existing.has(name)) continue;
     const scene = await b.client.request(
@@ -997,7 +1009,7 @@ const buildMain = async (
           widget,
           (cw * x) / 100,
           (ch * y) / 100,
-          (WIDGET_PANEL_WIDTHS[widget] * scale * cw) / 1920,
+          WIDGET_PANEL_WIDTHS[widget] * scale * unit,
         ]);
       }
     });
@@ -1045,11 +1057,12 @@ const buildMain = async (
         [cw / 2, ch * 0.92],
       );
       for (const [widget, x, y, w] of SOON_H) {
+        const width = (w * OVERLAY_CANVAS.horizontal.width * unit) / 100;
         await addWidget(b, scene, [
           widget,
-          (cw * x) / 100,
+          (cw * (x + w / 2)) / 100 - width / 2,
           (ch * y) / 100,
-          (cw * w) / 100,
+          width,
         ]);
       }
     });
