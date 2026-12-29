@@ -24,6 +24,10 @@ const start = {
     const { mutate } = actions.useArrangeObsWidgets();
     return () => mutate();
   },
+  "Resize vote": () => {
+    const { mutate } = actions.useResizeObsVote();
+    return () => mutate();
+  },
   Reload: () => {
     const { mutate } = actions.useReloadObsSources();
     return () => mutate();

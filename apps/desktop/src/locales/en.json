@@ -10849,6 +10849,22 @@
       "rebuildKeep": "Kept as they are, since they hold something of yours or sit inside another scene: {{scenes}}.",
       "rebuildNothing": "No scene holds only DMM's sources, so there is nothing to rebuild.",
       "rebuildConfirm": "Rebuild",
+      "voteSize": {
+        "label": "Vote size during a match",
+        "hint": {
+          "readable": "Easiest to read, and clear of the minimap. It covers the last enemies while your scoreboard is open.",
+          "between": "Clear of the minimap. It covers the last enemies while your scoreboard is open.",
+          "besideScoreboard": "Clear of the minimap and your open scoreboard, but hard to read on a phone."
+        },
+        "useReadable": "Easy to read, {{value}}% (recommended)",
+        "useBesideScoreboard": "Clear of the scoreboard, {{value}}%",
+        "apply": "Apply in OBS",
+        "applyHint": "Resizes DMM's vote in the Deadlock In game scene and puts it back in its place. Set up scenes uses this size too.",
+        "resized": "Resized the vote in Deadlock In game.",
+        "missing": "DMM's vote isn't in the Deadlock In game scene. Click Set up scenes to add it if the scene is missing.",
+        "kept": "The vote is locked, rotated or cropped in OBS, so DMM left it as it is.",
+        "failed": "Couldn't resize the vote. Check that OBS is still open, then try again."
+      },
       "arrange": "Arrange TikTok widgets",
       "arrangeHint": "Fits DMM's widgets around TikTok's top bar, comments and side buttons in the TikTok landscape scene.",
       "arrangeTitle": "Arrange DMM's TikTok widgets?",
@@ -10859,10 +10875,10 @@
       "arrangeNothing": "No DMM widget source in the TikTok landscape scene to arrange.",
       "arrangeFailed": "Couldn't arrange the TikTok widgets. Check that OBS is still open, then try again.",
       "arrangeBusy": {
-        "streaming": "OBS is live. Stop the stream before arranging the widgets.",
-        "recording": "OBS is recording. Stop the recording before arranging the widgets.",
-        "virtualCam": "OBS's virtual camera is on. Stop it before arranging the widgets.",
-        "onProgram": "Switch to another scene before arranging the widgets."
+        "streaming": "OBS is live. Stop the stream before moving DMM's widgets.",
+        "recording": "OBS is recording. Stop the recording before moving DMM's widgets.",
+        "virtualCam": "OBS's virtual camera is on. Stop it before moving DMM's widgets.",
+        "onProgram": "Switch to another scene before moving DMM's widgets."
       },
       "arrangeRefused": {
         "noCanvasApi": "This OBS can't reach another canvas, so there is no TikTok scene to arrange.",

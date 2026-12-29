@@ -11,17 +11,15 @@ import {
   DEFAULT_OVERLAY_LAYOUTS,
   defaultLayouts,
 } from "@/lib/stream-overlay/layout-defaults";
-import {
-  PANEL_HEIGHT,
-  ROW_GAP,
-  stackColumn,
-} from "@/lib/stream-overlay/panel-heights";
+import { stackColumn } from "@/lib/stream-overlay/panel-heights";
 import type {
   ObsWidgetId,
   OverlayLayoutPlacements,
   OverlayScenes,
   OverlayWidgetId,
+  WidgetPlacement,
 } from "@/lib/stream-overlay/types";
+import { gameSkinSpot, gameVoteSpot } from "./game-vote";
 import {
   OBS_NOT_READY,
   OBS_RESOURCE_NOT_FOUND,
@@ -73,10 +71,6 @@ export const OBS_PHASE_SCENES = {
 const READ_OBS = 1;
 const ADVANCED = 4;
 
-/** The game's minimap starts at 637 px on a 1080-high screen, measured to about 15 px on one 16:9 capture. */
-// shortcut: assumes the game's HUD scales with the height on ultrawide too; measure it there if a streamer reports an overlap.
-const MINIMAP_CLEAR_Y = 622;
-
 /** Canvas px per layout px: the 1920x1080 layout fits whole, so an ultrawide canvas gets space, not taller widgets. */
 const layoutUnit = (cw: number, ch: number) =>
   Math.min(
@@ -88,41 +82,39 @@ const layoutUnit = (cw: number, ch: number) =>
  * DMM's default layout, so the scenes look like the full overlay. In the game scene the
  * match and skin cards shrink to fit either side of the game's scoreboard, which spans
  * 17.3% to 82.8% of the width while open; the match card also stays above the game's stats.
- * A vote opens under the skin card, above the minimap: it may cover the end of an open
- * scoreboard, since fitting beside it would make the vote too small to read.
- * `width` and `height` are the canvas in layout px.
+ * A vote opens under the skin card, above the minimap: past `gameVoteSizes`' smaller size
+ * it covers the end of an open scoreboard.
  */
 const mainPlacements = (
   scene: keyof typeof GAME_WIDGETS,
-  fontScale: number,
-  width: number,
-  height: number,
+  { fontScale, voteSize }: Pick<SetupOptions, "fontScale" | "voteSize">,
+  cw: number,
+  ch: number,
 ): OverlayLayoutPlacements => {
   const { horizontal } = defaultLayouts(fontScale);
   if (scene !== "game") return horizontal;
-  const minimapY =
-    (MINIMAP_CLEAR_Y * height) / OVERLAY_CANVAS.horizontal.height;
-  const skin = { ...horizontal.skin, x: 83.2, scale: 0.65 };
-  const voteTop =
-    (skin.y * height) / 100 +
-    PANEL_HEIGHT.skin(fontScale) * skin.scale +
-    ROW_GAP;
-  const voteScale = Math.min(
-    0.95,
-    (minimapY - voteTop) / PANEL_HEIGHT.vote(fontScale),
-  );
-  const right = (skin.x * width) / 100 + WIDGET_PANEL_WIDTHS.skin * skin.scale;
+  const unit = layoutUnit(cw, ch);
   return {
     ...horizontal,
     live: { x: 0.83, y: horizontal.rank.y, scale: 0.72 },
-    skin,
-    vote: {
-      x: ((right - WIDGET_PANEL_WIDTHS.vote * voteScale) * 100) / width,
-      y: (voteTop * 100) / height,
-      scale: voteScale,
-    },
+    skin: gameSkinSpot(fontScale),
+    vote: gameVoteSpot(fontScale, voteSize, cw / unit, ch / unit),
   };
 };
+
+/** A widget's box on a cw x ch main canvas. */
+const mainSpot = (
+  widget: OverlayWidgetId,
+  { x, y, scale }: WidgetPlacement,
+  cw: number,
+  ch: number,
+) =>
+  [
+    widget,
+    (cw * x) / 100,
+    (ch * y) / 100,
+    WIDGET_PANEL_WIDTHS[widget] * scale * layoutUnit(cw, ch),
+  ] as const;
 
 type Spot = readonly [OverlayWidgetId, number, number, number];
 
@@ -247,6 +239,8 @@ type SetupOptions = {
   sceneSwitching: boolean;
   /** The overlay theme's font scale; the widgets are laid out for it. */
   fontScale: number;
+  /** The streamer's size for an in-game vote. */
+  voteSize: number;
 };
 
 /** OBS is live or recording, or shows a scene a rebuild would remove. */
@@ -304,6 +298,7 @@ type Builder = {
   textKind: string | null;
   colorKind: string;
   fontScale: number;
+  voteSize: number;
 };
 
 const ack = z.object({});
@@ -981,7 +976,7 @@ const buildMain = async (
   const banner = defaultLayouts(b.fontScale).horizontal.live;
   const unit = layoutUnit(cw, ch);
   for (const key of ["lobby", "game", "post"] as const) {
-    const placements = mainPlacements(key, b.fontScale, cw / unit, ch / unit);
+    const placements = mainPlacements(key, b, cw, ch);
     const name = OBS_SCENES[key];
     if (existing.has(name)) continue;
     const scene = await b.client.request(
@@ -1004,13 +999,7 @@ const buildMain = async (
         );
       }
       for (const widget of GAME_WIDGETS[key]) {
-        const { x, y, scale } = placements[widget];
-        await addWidget(b, scene, [
-          widget,
-          (cw * x) / 100,
-          (ch * y) / 100,
-          WIDGET_PANEL_WIDTHS[widget] * scale * unit,
-        ]);
+        await addWidget(b, scene, mainSpot(widget, placements[widget], cw, ch));
       }
     });
     made.push(name);
@@ -1319,6 +1308,7 @@ export const setUpObsScenes = async (
     rebuild,
     sceneSwitching,
     fontScale,
+    voteSize,
   }: SetupOptions,
   wait: (ms: number) => Promise<void>,
   now: () => number = Date.now,
@@ -1355,6 +1345,7 @@ export const setUpObsScenes = async (
       latestKind(inputKinds, "text_ft2_source"),
     colorKind: latestKind(inputKinds, "color_source") ?? "color_source",
     fontScale,
+    voteSize,
   };
 
   const listed = await sceneNamesOf(client);
@@ -1570,4 +1561,54 @@ export const arrangeObsLandscape = async (
       ack,
     );
   return plan;
+};
+
+/**
+ * Moves DMM's vote in its in-game scene to where set-up would put it at this
+ * size, and changes nothing else; one the streamer locked, rotated or cropped stays.
+ */
+export const resizeObsGameVote = async (
+  client: ObsClient,
+  fontScale: number,
+  voteSize: number,
+): Promise<"resized" | "missing" | "kept"> => {
+  await assertNotBusy(client, new Set());
+  const scene = (await sceneNamesOf(client)).find(
+    (entry) => entry.sceneName === OBS_SCENES.game,
+  );
+  const source = (await widgetBrowserSources(client)).find(
+    (entry) => entry.widget === "vote",
+  );
+  if (!scene || !source) return "missing";
+  const { sceneUuid } = scene;
+  const { sceneItems } = await client.request(
+    "GetSceneItemList",
+    { sceneUuid },
+    sceneItemList,
+  );
+  const item = sceneItems.find(
+    (entry) =>
+      entry.sourceUuid === source.inputUuid && entry.sceneItemId != null,
+  );
+  if (item?.sceneItemId == null) return "missing";
+  if (item.sceneItemLocked || rotatedOrCropped(item.sceneItemTransform))
+    return "kept";
+  const { baseWidth: cw, baseHeight: ch } = await client.request(
+    "GetVideoSettings",
+    undefined,
+    videoSize,
+  );
+  const { vote } = mainPlacements("game", { fontScale, voteSize }, cw, ch);
+  const guarded = guardObsClient(client);
+  guarded.permitArrange(sceneUuid, [item.sceneItemId]);
+  await guarded.request(
+    "SetSceneItemTransform",
+    {
+      sceneUuid,
+      sceneItemId: item.sceneItemId,
+      sceneItemTransform: box(...mainSpot("vote", vote, cw, ch)),
+    },
+    ack,
+  );
+  return "resized";
 };

@@ -35,6 +35,9 @@ mock.module("@deadlock-mods/ui/components/input", () => ({
 mock.module("@deadlock-mods/ui/components/label", () => ({
   Label: () => null,
 }));
+mock.module("@deadlock-mods/ui/components/slider", () => ({
+  Slider: () => null,
+}));
 mock.module("@deadlock-mods/ui/components/sonner", () => ({ toast: {} }));
 mock.module("@/lib/plugins", () => ({ getPlugins: () => [] }));
 
@@ -48,6 +51,7 @@ mock.module("@/lib/stream-overlay/use-obs-scene-actions", () => ({
   planObsScenes: idle,
   useArrangeObsWidgets: idle,
   useReloadObsSources: idle,
+  useResizeObsVote: idle,
   useUpdateObsLinks: idle,
   useSetUpObsScenes: () => ({
     isPending: false,

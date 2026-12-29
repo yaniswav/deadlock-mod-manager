@@ -12,6 +12,7 @@ import {
 } from "@/lib/stream-overlay/use-obs-connection";
 import { StreamObsSceneActions } from "./stream-obs-scene-actions";
 import { StreamObsStatus } from "./stream-obs-status";
+import { StreamObsVoteSize } from "./stream-obs-vote-size";
 import { StreamSetupPart } from "./stream-setup-part";
 
 const PORT = { min: 1, max: 65_535 };
@@ -123,6 +124,7 @@ export const StreamObsCard = () => {
         </p>
       )}
       <StreamObsSceneActions connected={status === "connected"} />
+      {status === "connected" && <StreamObsVoteSize />}
     </StreamSetupPart>
   );
 };

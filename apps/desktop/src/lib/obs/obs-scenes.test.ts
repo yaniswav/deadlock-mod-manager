@@ -27,6 +27,7 @@ import {
   planObsSetup,
   readObsSceneSwitching,
   reloadObsSources,
+  resizeObsGameVote,
   setUpObsScenes,
   updateObsSourceLinks,
   widgetSettings,
@@ -341,6 +342,7 @@ const setUp = (
     token = "TOKEN",
     sceneSwitching = true,
     fontScale = 1,
+    voteSize = 0.95,
   } = {},
 ) =>
   setUpObsScenes(
@@ -353,10 +355,15 @@ const setUp = (
       rebuild: rebuild ? Object.values(OBS_SCENES) : [],
       sceneSwitching,
       fontScale,
+      voteSize,
     },
     wait,
     now,
   );
+
+const MUTATING = /^(Set|Remove|Create|Press)/;
+const mutations = (obs: ReturnType<typeof fakeObs>, from: number) =>
+  obs.log.slice(from).filter((entry) => MUTATING.test(entry.type));
 
 const MAIN_NAMES = Object.values(OBS_SCENES);
 
@@ -694,6 +701,7 @@ describe("setUpObsScenes", () => {
         rebuild: [],
         sceneSwitching: false,
         fontScale: 1,
+        voteSize: 0.95,
       },
       wait,
     );
@@ -733,6 +741,7 @@ describe("setUpObsScenes", () => {
           rebuild: [],
           sceneSwitching: false,
           fontScale: 1,
+          voteSize: 0.95,
         },
         wait,
       );
@@ -804,6 +813,7 @@ describe("setUpObsScenes", () => {
           rebuild: [],
           sceneSwitching: false,
           fontScale: 1,
+          voteSize: 0.95,
         },
         wait,
         now,
@@ -1013,8 +1023,6 @@ describe("the streamer's game capture", () => {
 });
 
 describe("prudent set-up", () => {
-  const MUTATING = /^(Set|Remove|Create|Press)/;
-
   /** OBS as a streamer who already had things named like DMM's. */
   const crowdedObs = (options: FakeOptions = {}) => {
     const obs = fakeObs(options);
@@ -1338,6 +1346,7 @@ describe("prudent set-up, after review", () => {
         rebuild: [OBS_SCENES.lobby],
         sceneSwitching: false,
         fontScale: 1,
+        voteSize: 0.95,
       },
       wait,
       now,
@@ -1474,6 +1483,7 @@ describe("prudent set-up, after review", () => {
         rebuild: [],
         sceneSwitching: false,
         fontScale: 1,
+        voteSize: 0.95,
       },
       wait,
       now,
@@ -1514,6 +1524,7 @@ describe("prudent set-up, after review", () => {
         rebuild: [OBS_SCENES.game],
         sceneSwitching: false,
         fontScale: 1,
+        voteSize: 0.95,
       },
       wait,
       now,
@@ -1691,10 +1702,6 @@ describe("arrange DMM's TikTok widgets", () => {
   const LANDSCAPE_SOURCES = Object.values(OBS_WIDGET_SOURCES)
     .filter((name) => name !== OBS_WIDGET_SOURCES.vote)
     .sort();
-  const MUTATING = /^(Set|Create|Remove|Press)/;
-  const mutations = (obs: ReturnType<typeof fakeObs>, from: number) =>
-    obs.log.slice(from).filter((entry) => MUTATING.test(entry.type));
-
   it("moves only DMM's widget sources in its landscape scene, to the layout", async () => {
     const obs = fakeObs();
     obs.inputs.set("Their camera", {
@@ -1923,5 +1930,51 @@ describe("arrange DMM's TikTok widgets", () => {
     await expect(
       transform({ sceneUuid: "landscape", sceneItemId: 5 }),
     ).resolves.toEqual({});
+  });
+});
+
+describe("resizeObsGameVote", () => {
+  const game = OBS_SCENES.game;
+  const vote = OBS_WIDGET_SOURCES.vote;
+
+  it("moves only the in-game vote, to where a new scene would put it", async () => {
+    const obs = fakeObs();
+    await setUp(obs);
+    const lobbyVote = obs.transformOf(OBS_SCENES.lobby, vote);
+    const from = obs.log.length;
+
+    expect(await resizeObsGameVote(obs.client, 1, 0.65)).toBe("resized");
+
+    const fresh = fakeObs();
+    await setUp(fresh, { voteSize: 0.65 });
+    expect(obs.transformOf(game, vote)).toEqual(fresh.transformOf(game, vote));
+    expect(mutations(obs, from)).toHaveLength(1);
+    expect(obs.transformOf(OBS_SCENES.lobby, vote)).toBe(lobbyVote);
+  });
+
+  it("leaves a vote the streamer locked or rotated", async () => {
+    for (const state of [
+      { sceneItemLocked: true },
+      { sceneItemTransform: { rotation: 90 } },
+    ]) {
+      const obs = fakeObs();
+      await setUp(obs);
+      obs.itemState.set(vote, state);
+      const from = obs.log.length;
+      expect(await resizeObsGameVote(obs.client, 1, 0.65)).toBe("kept");
+      expect(mutations(obs, from)).toEqual([]);
+    }
+  });
+
+  it("says so when the scene or its vote is not there", async () => {
+    expect(await resizeObsGameVote(fakeObs().client, 1, 0.65)).toBe("missing");
+  });
+
+  it("refuses while OBS is live", async () => {
+    const obs = fakeObs({ streaming: true });
+    await setUp(obs);
+    await expect(resizeObsGameVote(obs.client, 1, 0.65)).rejects.toBeInstanceOf(
+      ObsBusyError,
+    );
   });
 });

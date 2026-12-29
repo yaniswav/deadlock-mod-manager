@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { createLogger } from "@/lib/logger";
+import { gameVoteSizes } from "@/lib/obs/game-vote";
 import {
   arrangeObsLandscape,
   OBS_PHASE_SCENES,
@@ -14,6 +15,7 @@ import {
   planObsArrange,
   planObsSetup,
   reloadObsSources,
+  resizeObsGameVote,
   setUpObsScenes,
   updateObsSourceLinks,
 } from "@/lib/obs/obs-scenes";
@@ -42,6 +44,13 @@ export const planObsAddScenes = () => planObsAdd(connectedClient());
 
 const themeFontScale = () =>
   usePersistedStore.getState().streamOverlayTheme.fontScale;
+
+/** The size the slider shows: the streamer's, or the largest that fits their text size. */
+const shownVoteSize = () =>
+  Math.min(
+    usePersistedStore.getState().streamObsVoteSize,
+    gameVoteSizes(themeFontScale()).readable,
+  );
 
 /** What Arrange would move and leave in DMM's TikTok landscape scene, for the current theme. */
 export const planObsArrangeWidgets = () =>
@@ -87,6 +96,31 @@ export const useArrangeObsWidgets = () => {
   });
 };
 
+/** Puts DMM's vote in its in-game scene at the streamer's size. */
+export const useResizeObsVote = () => {
+  const { t } = useTranslation();
+  return useMutation({
+    mutationKey: OBS_SCENE_KEY,
+    mutationFn: async () =>
+      resizeObsGameVote(connectedClient(), themeFontScale(), shownVoteSize()),
+    onSuccess: (outcome) =>
+      outcome === "resized"
+        ? toast.success(t("streamOverlay.obs.voteSize.resized"))
+        : toast.info(t(`streamOverlay.obs.voteSize.${outcome}`)),
+    onError: (error) => {
+      logger.withError(error).warn("Could not resize the in-game vote");
+      toast.error(
+        t(
+          error instanceof ObsBusyError
+            ? arrangeErrorKey(error)
+            : "streamOverlay.obs.voteSize.failed",
+        ),
+      );
+    },
+    meta: { skipGlobalErrorHandler: true },
+  });
+};
+
 /** Reads OBS's scenes again before the operation counts as over, so no old verdict shows after it. */
 const useRefreshSceneCheck = () => {
   const queryClient = useQueryClient();
@@ -117,6 +151,7 @@ export const useSetUpObsScenes = () => {
           rebuild,
           sceneSwitching,
           fontScale: themeFontScale(),
+          voteSize: shownVoteSize(),
           // The token rides in the source URL: never log the settings.
           urlOf: (widget, scenes) =>
             obsWidgetUrl(running.status.port, running.token, widget, scenes),
