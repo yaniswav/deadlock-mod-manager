@@ -11,7 +11,11 @@ import {
   DEFAULT_OVERLAY_LAYOUTS,
   defaultLayouts,
 } from "@/lib/stream-overlay/layout-defaults";
-import { PANEL_HEIGHT, stackColumn } from "@/lib/stream-overlay/panel-heights";
+import {
+  PANEL_HEIGHT,
+  ROW_GAP,
+  stackColumn,
+} from "@/lib/stream-overlay/panel-heights";
 import type {
   ObsWidgetId,
   OverlayLayoutPlacements,
@@ -70,6 +74,7 @@ const READ_OBS = 1;
 const ADVANCED = 4;
 
 /** The game's minimap starts at 637 px on a 1080-high screen, measured to about 15 px on one capture. */
+// shortcut: right for 16:9 canvases only, scale it by the canvas ratio if a streamer uses ultrawide.
 const MINIMAP_CLEAR_Y = 622;
 
 /**
@@ -88,7 +93,9 @@ const mainPlacements = (
   const { width, height } = OVERLAY_CANVAS.horizontal;
   const skin = { ...horizontal.skin, x: 83.2, scale: 0.65 };
   const voteTop =
-    (skin.y * height) / 100 + PANEL_HEIGHT.skin(fontScale) * skin.scale + 8;
+    (skin.y * height) / 100 +
+    PANEL_HEIGHT.skin(fontScale) * skin.scale +
+    ROW_GAP;
   const voteScale = Math.min(
     0.95,
     (MINIMAP_CLEAR_Y - voteTop) / PANEL_HEIGHT.vote(fontScale),

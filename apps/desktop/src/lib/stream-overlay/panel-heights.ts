@@ -27,7 +27,7 @@ export const PANEL_HEIGHT = {
 } satisfies Record<ObsWidgetId, (fontScale: number) => number>;
 
 /** Clear space kept between two widgets that larger text pushes together. */
-const ROW_GAP = 8;
+export const ROW_GAP = 8;
 
 type Spot = { widget: OverlayWidgetId; y: number; zoom: number };
 
